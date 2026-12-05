@@ -61,7 +61,8 @@ MAX_ZCAR_UNPACKED_BYTES = 64 * 1024 * 1024
 MAX_WASM_MEMORY_CAP = 64 * 1024 * 1024
 WASM_PAGE_SIZE = 65536
 CANONICAL_DT = (2026, 12, 5, 0, 0, 0)
-DEFAULT_PROC_MEM_LIMIT_BYTES = 512 * 1024 * 1024  # Win32 private commit limit / POSIX RLIMIT_DATA
+DEFAULT_PROC_MEM_LIMIT_BYTES = 512 * 1024 * 1024  # Win32 private commit limit / POSIX explicit limit
+POSIX_DEFAULT_RLIMIT_DATA_BYTES = 2 * 1024 * 1024 * 1024  # POSIX Linux RLIMIT_DATA (allows Node 24 512MiB CodeRange + runtime)
 POSIX_DEFAULT_RLIMIT_AS_BYTES = 64 * 1024 * 1024 * 1024  # POSIX virtual address space cap (allows Node 24/V8 13.x + Wasm guard cages)
 MAX_WORKER_OUTPUT_BYTES = 1024 * 1024  # 1 MiB stdout/stderr cap per METRON VII
 
@@ -954,12 +955,17 @@ def _run_process_contained(
             resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
             resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024 * 1024, 16 * 1024 * 1024))
             if os.uname().sysname.lower() == "linux" and process_memory_bytes > 0:
-                resource.setrlimit(resource.RLIMIT_DATA, (process_memory_bytes, process_memory_bytes))
+                data_cap = (
+                    process_memory_bytes
+                    if process_memory_bytes < 256 * 1024 * 1024
+                    else max(process_memory_bytes, POSIX_DEFAULT_RLIMIT_DATA_BYTES)
+                )
                 va_cap = (
                     process_memory_bytes
-                    if process_memory_bytes < 64 * 1024 * 1024
+                    if process_memory_bytes < 256 * 1024 * 1024
                     else max(process_memory_bytes, POSIX_DEFAULT_RLIMIT_AS_BYTES)
                 )
+                resource.setrlimit(resource.RLIMIT_DATA, (data_cap, data_cap))
                 resource.setrlimit(resource.RLIMIT_AS, (va_cap, va_cap))
 
         try:
@@ -1025,12 +1031,17 @@ def _run_process_contained(
             raise WasmContainmentError(f"Contained child output exceeded {max_output_bytes} byte cap")
         mech = f"posix_setsid_rlimit_cpu_{cpu_seconds}s"
         if os.uname().sysname.lower() == "linux":
+            data_cap = (
+                process_memory_bytes
+                if process_memory_bytes < 256 * 1024 * 1024
+                else max(process_memory_bytes, POSIX_DEFAULT_RLIMIT_DATA_BYTES)
+            )
             va_cap = (
                 process_memory_bytes
-                if process_memory_bytes < 64 * 1024 * 1024
+                if process_memory_bytes < 256 * 1024 * 1024
                 else max(process_memory_bytes, POSIX_DEFAULT_RLIMIT_AS_BYTES)
             )
-            mech += f"_data_{process_memory_bytes}_as_{va_cap}"
+            mech += f"_data_{data_cap}_as_{va_cap}"
         return subprocess.CompletedProcess(
             cmd,
             rc,
