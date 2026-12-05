@@ -1,0 +1,122 @@
+name: ZKAEDI PROPYLAIA OMEGA Onboarding CI
+
+on:
+  push:
+    branches:
+      - "propylaia/public-engineering-launch"
+      - "aether/v6.4.0-dev"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  onboarding-linux:
+    name: onboarding-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated revision (SHA-pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (>= 24.8.0, SHA-pinned)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install toolchain & hash-pinned dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc wabt
+          python3 -m pip install --require-hashes --only-binary=:all: \
+            -r releases/aether-v6.3-anexelegktos/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: Fresh-clone ZCC build, C99 & WASM32 compilation, SDK & Onboarding verification
+        run: |
+          make zcc
+          ./zcc examples/quickstart/hello_c99.c -lm -o /tmp/hello_c99
+          /tmp/hello_c99
+          ./zcc --target=wasm32 -O2 examples/quickstart/vec_dot_wasm.c -o /tmp/vec_dot_wasm.wasm
+          wasm-validate /tmp/vec_dot_wasm.wasm
+          node examples/quickstart/run_wasm.mjs /tmp/vec_dot_wasm.wasm
+          python3 -O -B examples/quickstart/sdk_python_demo.py
+          node examples/quickstart/sdk_node_demo.mjs
+          python3 -O -B examples/quickstart/bench_quickstart.py
+          python3 -O -B releases/exomartyria-omega-g19/exomartyria_omega_verify_receipt.py --self-test \
+            --author-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json
+          python3 -O -B tools/verify_propylaia_onboarding.py
+
+  onboarding-windows:
+    name: onboarding-windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated revision (SHA-pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (>= 24.8.0, SHA-pinned)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-pinned Wasmtime
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: `
+            -r releases/aether-v6.3-anexelegktos/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: Verify SDK demos, quickstart benchmarks, receipt validator & onboarding hygiene
+        run: |
+          python -O -B examples/quickstart/sdk_python_demo.py
+          node examples/quickstart/sdk_node_demo.mjs
+          python -O -B examples/quickstart/bench_quickstart.py
+          python -O -B releases/exomartyria-omega-g19/exomartyria_omega_verify_receipt.py --self-test `
+            --author-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json
+          python -O -B tools/verify_propylaia_onboarding.py
+
+  onboarding-macos-arm64:
+    name: onboarding-macos-arm64
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated revision (SHA-pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (>= 24.8.0, SHA-pinned)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install hash-pinned Wasmtime
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: \
+            -r releases/aether-v6.3-anexelegktos/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: Verify SDK demos, quickstart benchmarks, receipt validator & onboarding hygiene
+        run: |
+          python3 -O -B examples/quickstart/sdk_python_demo.py
+          node examples/quickstart/sdk_node_demo.mjs
+          python3 -O -B examples/quickstart/bench_quickstart.py
+          python3 -O -B releases/exomartyria-omega-g19/exomartyria_omega_verify_receipt.py --self-test \
+            --author-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json
+          python3 -O -B tools/verify_propylaia_onboarding.py

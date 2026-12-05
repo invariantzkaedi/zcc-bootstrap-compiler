@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title>DIAPHANEIA Ω — ZKAEDI Public Engineering Evidence Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182133;
+      --border: #263249;
+      --text: #e6edf7;
+      --muted: #93a4bd;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --blocked: #ef4444;
+      --ci: #818cf8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .ambient-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    .shell {
+      position: relative;
+      z-index: 1000;
+      pointer-events: auto;
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    header {
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--surface) 0%, #101725 100%);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0 0 14px;
+    }
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      border: 1px solid transparent;
+    }
+    .pill-ci { background: rgba(129, 140, 248, 0.14); color: #a5b4fc; border-color: rgba(129, 140, 248, 0.35); }
+    .pill-author { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+    .pill-pending { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .pill-blocked { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .pill-audit { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.35); }
+
+    .controls-bar {
+      position: relative;
+      z-index: 1000;
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .filter-btn {
+      cursor: pointer;
+      user-select: auto;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .filter-btn:hover { border-color: var(--accent); }
+    .filter-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .filter-count {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .chart-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin-bottom: 18px;
+    }
+    .chart-panel h2 {
+      margin: 0 0 4px;
+      font-size: 1.05rem;
+    }
+    .chart-caption {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      background: #0d1320;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .card.hidden { display: none; }
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 1.02rem;
+    }
+    .metric {
+      font-family: var(--mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 6px 0;
+    }
+    .card p, .card li {
+      color: var(--muted);
+      font-size: 0.87rem;
+      margin: 0 0 6px;
+    }
+    .card ul {
+      padding-left: 18px;
+      margin: 4px 0;
+    }
+    code, .mono {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #dbeafe;
+      word-break: break-all;
+    }
+    .links {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.8rem;
+      font-family: var(--mono);
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 26px;
+      padding: 14px 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.83rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-grid" aria-hidden="true"></div>
+  <main class="shell">
+    <header>
+      <h1>DIAPHANEIA Ω — Public Engineering Evidence Dashboard</h1>
+      <p class="subtitle">
+        Frozen Qualification Candidate: <strong>ZKAEDI AETHER v6.3.0 (ANEXELEGKTOS Ω)</strong> ·
+        Commit <code>6db9916180dd9b3f565112c5622ca599a622ba28</code> ·
+        Solo Developer Release Classification: <strong>Level 4 — Hosted-CI Corroborated</strong>
+      </p>
+      <div class="status-strip">
+        <span class="pill pill-ci">HOSTED-CI: 6/6 PASS (v6.3.0)</span>
+        <span class="pill pill-author">AUTHOR-LOCAL: 18/20 GATES PASS</span>
+        <span class="pill pill-pending">THIRD-PARTY-PENDING: G19 NOT_EXECUTED</span>
+        <span class="pill pill-audit">AUDIT-NONE: NO EXTERNAL SECURITY AUDIT</span>
+        <span class="pill pill-blocked">RELEASE-BLOCKED: G20 WITHHELD</span>
+      </div>
+    </header>
+
+    <section class="controls-bar" aria-label="Provenance Filter Controls">
+      <div class="filter-group" id="filterButtons">
+        <button type="button" class="filter-btn active" data-filter="ALL" onclick="applyProvenanceFilter('ALL', this)">All Panels (9)</button>
+        <button type="button" class="filter-btn" data-filter="HOSTED-CI" onclick="applyProvenanceFilter('HOSTED-CI', this)">HOSTED-CI</button>
+        <button type="button" class="filter-btn" data-filter="AUTHOR-LOCAL" onclick="applyProvenanceFilter('AUTHOR-LOCAL', this)">AUTHOR-LOCAL</button>
+        <button type="button" class="filter-btn" data-filter="THIRD-PARTY-PENDING" onclick="applyProvenanceFilter('THIRD-PARTY-PENDING', this)">THIRD-PARTY-PENDING</button>
+        <button type="button" class="filter-btn" data-filter="AUDIT-NONE" onclick="applyProvenanceFilter('AUDIT-NONE', this)">AUDIT-NONE</button>
+        <button type="button" class="filter-btn" data-filter="RELEASE-BLOCKED" onclick="applyProvenanceFilter('RELEASE-BLOCKED', this)">RELEASE-BLOCKED</button>
+      </div>
+      <div class="filter-count" id="visibleCount">Showing 9 of 9 evidence panels</div>
+    </section>
+
+    <section class="chart-panel">
+      <h2>Verification Scale &amp; Gate Distribution (Log10 Check Volume per Component)</h2>
+      <p class="chart-caption">Visual summary of check counts recorded in frozen v6.3.0 qualification artifacts. Provenance varies per panel below.</p>
+      <canvas id="evidenceChart" width="960" height="240"></canvas>
+    </section>
+
+    <section class="grid" id="evidenceGrid">
+      <article class="card" data-provenance="HOSTED-CI">
+        <div>
+          <div class="card-top">
+            <h3>1. Hosted GitHub Actions Matrix</h3>
+            <span class="pill pill-ci">HOSTED-CI</span>
+          </div>
+          <div class="metric">6 / 6 Jobs PASS · 0 Annotations</div>
+          <ul>
+            <li>Run <code>47517898829</code>: <code>windows-verification</code>, <code>offline-anastasis-ubuntu</code>, <code>macos-arm64-polyglotta</code></li>
+            <li>Run <code>47517898859</code>: <code>validate</code>, <code>bootstrap-hash</code>, <code>swarm-verify</code></li>
+            <li>Note: Hosted CI corroborates reproducibility on GitHub runners; it is <strong>not</strong> third-party human reproduction (G19).</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47517898829" target="_blank" rel="noopener">Run 47517898829</a>
+          <a href="https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47517898859" target="_blank" rel="noopener">Run 47517898859</a>
+          <a href="../releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.post_ci_receipt.json">Post-CI Receipt</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="HOSTED-CI">
+        <div>
+          <div class="card-top">
+            <h3>2. Compiler Bootstrap Convergence</h3>
+            <span class="pill pill-ci">HOSTED-CI</span>
+          </div>
+          <div class="metric">Stage 2 == Stage 3 == GCC/Clang DDC</div>
+          <ul>
+            <li>Compiler source closure: <code>196</code> files (SHA-256 <code>750b05b4...c1db</code>)</li>
+            <li>DDC Raw Assembly SHA-256: <code>5489e5e852178cda3826295260fae0bb36b94c07eb80f229333284a30e52fee2</code></li>
+            <li>Gate 2 Bidirectional Inter-Op: <code>100:2.5:9:28</code>; 3 byte-identical WASM targets + 17 kernel checks</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../releases/aether-v6.3-anexelegktos/ANASTASIS_VI_REPORT.json">ANASTASIS_VI_REPORT.json</a>
+          <a href="../tools/aether_v6_3_anastasis_vi.py">aether_v6_3_anastasis_vi.py</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="HOSTED-CI">
+        <div>
+          <div class="card-top">
+            <h3>3. Reproducible Canonical Archive Digests</h3>
+            <span class="pill pill-ci">HOSTED-CI</span>
+          </div>
+          <div class="metric">7,209,927 B · 413 Entries · ZIP_STORED</div>
+          <ul>
+            <li><code>ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip</code>: <code>51bb863e49fea0ddc70195659588b9432733262f754138abc840f74788d4b5ba</code></li>
+            <li>Parity verified across Ubuntu CI, Windows 3.12/3.15 (zlib-ng), WSL 3.14, and fresh CRLF checkout</li>
+            <li><code>412</code> root <code>SHA256SUMS</code> + <code>7/7</code> nested historical release manifests</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.sha256">ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.sha256</a>
+          <a href="../releases/aether-v6.3-anexelegktos/SHA256SUMS">v6.3 SHA256SUMS</a>
+          <a href="../tools/aether_v6_3_seal_and_zip.py">aether_v6_3_seal_and_zip.py</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="HOSTED-CI">
+        <div>
+          <div class="card-top">
+            <h3>4. Formal SMT Proof Obligations</h3>
+            <span class="pill pill-ci">HOSTED-CI</span>
+          </div>
+          <div class="metric">8/8 UNSAT + 8/8 SAT + 8/8 Bridge</div>
+          <ul>
+            <li>Standalone <code>.smt2</code> models checked by Z3 under network isolation (Ubuntu CI + WSL Z3 <code>4.13.3</code>)</li>
+            <li>Covers quorum identity uniqueness, canonical digest injectivity, WASM export bounds, trailing bytes, P256/b64u bijection, JobObject transitions, memory caps, and revoked roots</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../releases/aether-v6.3-anexelegktos/APODEIXIS_VII_SMT_PROOFS.json">APODEIXIS_VII_SMT_PROOFS.json</a>
+          <a href="../releases/aether-v6.3-anexelegktos/smt/">SMT Files</a>
+          <a href="../tools/aether_v6_3_apodeixis_vii.py">aether_v6_3_apodeixis_vii.py</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="AUTHOR-LOCAL">
+        <div>
+          <div class="card-top">
+            <h3>5. Adversarial, Differential &amp; Containment Suite</h3>
+            <span class="pill pill-author">AUTHOR-LOCAL</span>
+          </div>
+          <div class="metric">1,000,000 Adversarial · 0 False Accepts</div>
+          <ul>
+            <li>1,000,000 structure-aware inputs (34 mutators, 100% unique hashes), 2,000 DIAKRISIS positive controls, 10,000 blind holdout, 8/8 minimizer</li>
+            <li>Cross-language Py/JS differential parity: <code>1,200/1,200</code> + <code>10/10</code> EXELENCHOS containment controls + <code>560</code> cartridge checks (also ran in CI)</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../releases/aether-v6.3-anexelegktos/NEMESIS_VIII_POLYMORPHIA_REPORT.json">NEMESIS_VIII Report</a>
+          <a href="../releases/aether-v6.3-anexelegktos/METRON_VII_EXELENCHOS_REPORT.json">METRON_VII Report</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="HOSTED-CI">
+        <div>
+          <div class="card-top">
+            <h3>6. Cryptographic Provenance &amp; Quorum</h3>
+            <span class="pill pill-ci">HOSTED-CI</span>
+          </div>
+          <div class="metric">SLSA Attestation + 2-of-3 Hybrid PQC</div>
+          <ul>
+            <li><code>gh attestation verify</code> PASS via Sigstore Rekor (<code>2026-12-05T04:08:56-08:00</code>)</li>
+            <li>Signer workflow: <code>aether_v6_3_reusable_build.yml</code></li>
+            <li>Qualification-only quorum (<code>ES256</code> + <code>ML-DSA-65</code>, non-production custody)</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.hybrid_sig.json">ZIP Hybrid Sig</a>
+          <a href="../releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json">Qualification Anchor</a>
+          <a href="../releases/aether-v6.3-anexelegktos/mldsa65_startup_kat.json">ML-DSA-65 KAT</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="AUTHOR-LOCAL">
+        <div>
+          <div class="card-top">
+            <h3>7. Historical Release Preservation</h3>
+            <span class="pill pill-author">AUTHOR-LOCAL</span>
+          </div>
+          <div class="metric">v3.0 through v6.3.0 Preserved</div>
+          <ul>
+            <li>All frozen baselines (<code>8</code> protected compiler <code>.c</code> files + <code>BOOTSTRAP_BASELINES.tsv</code>) intact</li>
+            <li>All <code>7/7</code> historical manifests verified byte-for-byte without retroactive rewriting</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../BOOTSTRAP_BASELINES.tsv">BOOTSTRAP_BASELINES.tsv</a>
+          <a href="../releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_PREREGISTERED_THRESHOLDS.json">Preregistered Thresholds</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="AUDIT-NONE">
+        <div>
+          <div class="card-top">
+            <h3>8. Known Limitations &amp; Open Discrepancies</h3>
+            <span class="pill pill-audit">AUDIT-NONE</span>
+          </div>
+          <div class="metric">APORIA VI &amp; VII Disclosed · No Security Audit</div>
+          <ul>
+            <li>Partial C99/ARM64 conformance; JIT trust in upstream Wasmtime Cranelift &amp; V8 TurboFan</li>
+            <li>Windows JobObject (512 MiB commit, ActiveProcessLimit=1) vs Linux unprivileged RLIMIT asymmetry</li>
+            <li>Zero external security audits completed (<code>AUDIT-NONE</code>)</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="../releases/aether-v6.3-anexelegktos/APORIA_VI_UNPROVED_OBLIGATIONS.json">APORIA_VI_UNPROVED_OBLIGATIONS.json</a>
+          <a href="../releases/exomartyria-omega-g19/APORIA_VII_DISCREPANCY_LOG.json">APORIA_VII_DISCREPANCY_LOG.json</a>
+          <a href="../docs/TROUBLESHOOTING.md">TROUBLESHOOTING.md</a>
+        </div>
+      </article>
+
+      <article class="card" data-provenance="THIRD-PARTY-PENDING">
+        <div>
+          <div class="card-top">
+            <h3>9. External Reproduction &amp; Production Gate</h3>
+            <span class="pill pill-pending">THIRD-PARTY-PENDING</span>
+          </div>
+          <div class="metric">G19: PENDING · G20: BLOCKED</div>
+          <ul>
+            <li><strong>G19:</strong> <code>NOT_EXECUTED_AWAITING_THIRD_PARTY</code> — waiting for genuine external operator execution via detached kit &amp; Issue #6.</li>
+            <li><strong>G20:</strong> <code>BLOCKED_WITHHELD_RELEASE_AUTHORIZATION</code> — frozen v6.3.0 has zero production deployment.</li>
+          </ul>
+        </div>
+        <div class="links">
+          <a href="https://github.com/invariantzkaedi/zcc-bootstrap-compiler/issues/6" target="_blank" rel="noopener">GitHub Issue #6 Challenge</a>
+          <a href="../releases/exomartyria-omega-g19/EXOMARTYRIA_OMEGA_OPERATOR_KIT.md">G19 Operator Kit</a>
+          <a href="../SOLO_RELEASE_POLICY.md">Solo Release Policy</a>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <strong>Provenance Legend:</strong>
+      <code>HOSTED-CI</code> = Verified on GitHub Actions Linux/Windows/macOS runners &amp; Rekor provenance ·
+      <code>AUTHOR-LOCAL</code> = Executed &amp; recorded on solo author workstation ·
+      <code>THIRD-PARTY-PENDING</code> = Requires non-author human reproduction (<code>G19</code>) ·
+      <code>AUDIT-NONE</code> = No third-party security audit performed ·
+      <code>RELEASE-BLOCKED</code> = Production release authorization withheld (<code>G20</code>).
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const CHART_SERIES = [
+        { label: "NEMESIS 1M", value: 1000000, logVal: 6.0, color: "#38bdf8", prov: "AUTHOR-LOCAL" },
+        { label: "Holdout 10k", value: 10000, logVal: 4.0, color: "#60a5fa", prov: "AUTHOR-LOCAL" },
+        { label: "DIAKRISIS 2k", value: 2000, logVal: 3.3, color: "#22c55e", prov: "AUTHOR-LOCAL" },
+        { label: "Py/JS Diff", value: 1200, logVal: 3.08, color: "#818cf8", prov: "HOSTED-CI" },
+        { label: "ZCAR Vec", value: 560, logVal: 2.75, color: "#a78bfa", prov: "HOSTED-CI" },
+        { label: "ZIP Entries", value: 413, logVal: 2.62, color: "#818cf8", prov: "HOSTED-CI" },
+        { label: "C Closure", value: 196, logVal: 2.29, color: "#818cf8", prov: "HOSTED-CI" },
+        { label: "Archive Ctrl", value: 27, logVal: 1.43, color: "#34d399", prov: "HOSTED-CI" },
+        { label: "SMT / Cont", value: 18, logVal: 1.26, color: "#f59e0b", prov: "HOSTED-CI" }
+      ];
+
+      function drawEvidenceChart() {
+        const canvas = typeof document !== "undefined" ? document.getElementById("evidenceChart") : null;
+        if (!canvas || canvas.width < 50 || canvas.height < 50 || !canvas.getContext) {
+          return;
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = "#0d1320";
+        ctx.fillRect(0, 0, w, h);
+
+        const padL = 56;
+        const padR = 24;
+        const padT = 24;
+        const padB = 46;
+        const plotW = Math.max(1, w - padL - padR);
+        const plotH = Math.max(1, h - padT - padB);
+
+        ctx.strokeStyle = "#223047";
+        ctx.lineWidth = 1;
+        ctx.fillStyle = "#93a4bd";
+        ctx.font = "11px monospace";
+        for (let tick = 0; tick <= 6; tick += 2) {
+          const y = padT + plotH - (tick / 6.3) * plotH;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(w - padR, y);
+          ctx.stroke();
+          ctx.fillText("1e" + tick, 12, y + 4);
+        }
+
+        const slotW = plotW / CHART_SERIES.length;
+        const barW = Math.max(14, Math.floor(slotW * 0.56));
+        for (let i = 0; i < CHART_SERIES.length; i++) {
+          const item = CHART_SERIES[i];
+          const barH = Math.max(4, (item.logVal / 6.3) * plotH);
+          const x = Math.round(padL + i * slotW + (slotW - barW) / 2);
+          const y = Math.round(padT + plotH - barH);
+
+          ctx.fillStyle = item.color;
+          ctx.fillRect(x, y, barW, barH);
+
+          ctx.fillStyle = "#e6edf7";
+          ctx.font = "11px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(String(item.value), x + barW / 2, Math.max(12, y - 6));
+
+          ctx.fillStyle = "#93a4bd";
+          ctx.font = "10px monospace";
+          ctx.fillText(item.label, x + barW / 2, h - 18);
+        }
+      }
+
+      window.applyProvenanceFilter = function applyProvenanceFilter(filterKey, btnEl) {
+        if (typeof document === "undefined") return;
+        const buttons = document.querySelectorAll(".filter-btn");
+        for (let i = 0; i < buttons.length; i++) {
+          buttons[i].classList.remove("active");
+        }
+        if (btnEl && btnEl.classList) {
+          btnEl.classList.add("active");
+        }
+
+        const cards = document.querySelectorAll("#evidenceGrid .card");
+        let shown = 0;
+        for (let i = 0; i < cards.length; i++) {
+          const prov = cards[i].getAttribute("data-provenance") || "";
+          const show =
+            filterKey === "ALL" ||
+            prov === filterKey ||
+            (filterKey === "RELEASE-BLOCKED" && cards[i].textContent.indexOf("G20") !== -1);
+          if (show) {
+            cards[i].classList.remove("hidden");
+            shown++;
+          } else {
+            cards[i].classList.add("hidden");
+          }
+        }
+        const counter = document.getElementById("visibleCount");
+        if (counter) {
+          counter.textContent = "Showing " + shown + " of " + cards.length + " evidence panels";
+        }
+      };
+
+      function initDashboard() {
+        try {
+          drawEvidenceChart();
+        } catch (err) {
+          if (typeof console !== "undefined" && console.error) {
+            console.error("Chart render error:", err);
+          }
+        }
+        if (typeof document !== "undefined") {
+          const btns = document.querySelectorAll("#filterButtons .filter-btn");
+          for (let i = 0; i < btns.length; i++) {
+            btns[i].addEventListener("click", function () {
+              const key = this.getAttribute("data-filter") || "ALL";
+              window.applyProvenanceFilter(key, this);
+            });
+          }
+        }
+      }
+
+      if (typeof document !== "undefined") {
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", initDashboard);
+        } else {
+          initDashboard();
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
