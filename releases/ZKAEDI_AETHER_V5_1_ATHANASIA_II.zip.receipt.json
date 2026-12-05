@@ -1,0 +1,11 @@
+{
+  "archive_name": "ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip",
+  "archive_sha256": "a9d624748377f38286eb60d699ca2f500dd6802cd6871535d38b198fbea0352c",
+  "archive_bytes": 1385096,
+  "entry_count": 304,
+  "root_sha256sums_count": 303,
+  "compiler_source_files": 196,
+  "inner_manifest_sha256": "38e7da2c49b00f262456f11b5ecec2186cd702851554d1f304d08e3a258f9867",
+  "outer_deployment_manifest_sha256": "29a4c342c0e54eb9c114cffa84a0be9b2124594e8598c518fc5ca070e874457d",
+  "generated_at_utc": "2026-12-05T08:30:00Z"
+}

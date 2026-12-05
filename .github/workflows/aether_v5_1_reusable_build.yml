@@ -1,0 +1,192 @@
+name: ZKAEDI AETHER v5.1.0 Reusable Isolated Build & Verification
+
+on:
+  workflow_call:
+    inputs:
+      challenge_seed:
+        description: "Deterministic ANAGNORISIS / live-edge challenge seed"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  offline-autogenesis-ubuntu:
+    name: offline-autogenesis-ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Provision Offline Toolchain Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc clang wabt
+          python3 -m pip install --require-hashes --only-binary=:all: -r releases/aether-v5.1-athanasia/requirements-wasmtime-lock.txt
+
+      - name: Run AUTOGENESIS II, ANASTASIS, Reproducible ZIP & 38 NEMESIS III Controls Under Network Isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if unshare -r -n true 2>/dev/null; then
+            NS_CMD=(unshare -r -n)
+          elif sudo -n unshare -n true 2>/dev/null; then
+            NS_CMD=(sudo -n -E env "PATH=$PATH" unshare -n)
+          else
+            echo "FATAL: Network namespace isolation unavailable on runner" >&2
+            exit 1
+          fi
+          echo "ENFORCED_ISOLATION_CMD=${NS_CMD[*]}"
+
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v5_1_aletheia_audit.py --output "${{ runner.temp }}/aletheia_v51_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v5_anagnorisis.py --challenge-seed "${{ inputs.challenge_seed }}" --output "${{ runner.temp }}/anagnorisis_v51_ubuntu.json"
+          "${NS_CMD[@]}" python3 -B -W error::ResourceWarning tools/aether_v5_polyglotta_wasmtime.py --output "${{ runner.temp }}/wasmtime_v51_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v5_1_autogenesis_offline.py --verify-network-denied --output "${{ runner.temp }}/autogenesis_ii_offline_ci.json" --anastasis-output "${{ runner.temp }}/anastasis_offline_ci.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v5_1_seal_and_zip.py --rebuild-only-zip "${{ runner.temp }}/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip" --verify-against releases/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip.sha256 | tee "${{ runner.temp }}/linux_reproducible_zip_v51.json"
+          "${NS_CMD[@]}" python3 -B -W error::ResourceWarning releases/aether-v5.1-athanasia/ATHANASIA_II_INDEPENDENT_VERIFIER.py --zip "${{ runner.temp }}/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip" --hybrid-sig releases/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip.hybrid_sig.json --trust-anchor releases/aether-v5.1-athanasia/EXTERNAL_ROOT_ANCHOR.json --self-test | tee "${{ runner.temp }}/linux_strict_verifier_v51.json"
+
+      - name: SDK Syntax & Compilation Audit
+        run: |
+          node --check sdk/aether_v5_1_client.mjs
+          node --check tools/crypto/mldsa65_wasm_bridge.mjs
+          python3 -O -B -m py_compile sdk/aether_v5_1_client.py tools/aether_v5_1_kleidokrator.py tools/aether_v5_1_verify_release.py
+
+      - name: Verify Zero Tracked Workspace Mutations Before Attestation
+        run: git diff --exit-code releases/ workers/ sdk/ tools/
+
+      - name: Upload Hosted Offline Linux Reports & Rebuilt Bundle (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v5-1-ci-linux-offline
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/aletheia_v51_ubuntu.json
+            ${{ runner.temp }}/anagnorisis_v51_ubuntu.json
+            ${{ runner.temp }}/wasmtime_v51_ubuntu.json
+            ${{ runner.temp }}/autogenesis_ii_offline_ci.json
+            ${{ runner.temp }}/anastasis_offline_ci.json
+            ${{ runner.temp }}/linux_reproducible_zip_v51.json
+            ${{ runner.temp }}/linux_strict_verifier_v51.json
+            ${{ runner.temp }}/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip
+
+      - name: Attest CI-Rebuilt Bundle Provenance (DIAPHANEIA III, SHA-pinned v4.2.2)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip
+
+  windows-verification:
+    name: windows-verification
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Windows Fail-Closed Dual-Flag Archive, Hybrid Sig & 38-Control Verification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -O -B -W error::ResourceWarning tools/aether_v5_1_aletheia_audit.py --output "$env:RUNNER_TEMP\aletheia_v51_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning tools/aether_v5_apodeixis_oracle.py --output "$env:RUNNER_TEMP\apodeixis_v51_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning tools/aether_v5_anagnorisis.py --challenge-seed "${{ inputs.challenge_seed }}" --output "$env:RUNNER_TEMP\anagnorisis_v51_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning tools/aether_v5_1_seal_and_zip.py --rebuild-only-zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip" --verify-against releases/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip.sha256 | Tee-Object -FilePath "$env:RUNNER_TEMP\win_reproducible_zip_v51.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning releases/aether-v5.1-athanasia/ATHANASIA_II_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip" --hybrid-sig releases/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip.hybrid_sig.json --trust-anchor releases/aether-v5.1-athanasia/EXTERNAL_ROOT_ANCHOR.json --self-test | Tee-Object -FilePath "$env:RUNNER_TEMP\win_strict_verifier_O_v51.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -W error::ResourceWarning releases/aether-v5.1-athanasia/ATHANASIA_II_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip" --hybrid-sig releases/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip.hybrid_sig.json --trust-anchor releases/aether-v5.1-athanasia/EXTERNAL_ROOT_ANCHOR.json --self-test | Tee-Object -FilePath "$env:RUNNER_TEMP\win_strict_verifier_noO_v51.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: SDK Syntax & Compilation Audit
+        shell: pwsh
+        run: |
+          node --check sdk/aether_v5_1_client.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check tools/crypto/mldsa65_wasm_bridge.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -m py_compile sdk/aether_v5_1_client.py tools/aether_v5_1_kleidokrator.py tools/aether_v5_1_verify_release.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Hosted Windows Reports (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v5-1-ci-windows
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/aletheia_v51_win.json
+            ${{ runner.temp }}/apodeixis_v51_win.json
+            ${{ runner.temp }}/anagnorisis_v51_win.json
+            ${{ runner.temp }}/win_reproducible_zip_v51.json
+            ${{ runner.temp }}/win_strict_verifier_O_v51.json
+            ${{ runner.temp }}/win_strict_verifier_noO_v51.json
+
+  live-edge-qualification:
+    name: live-edge-qualification
+    needs:
+      - offline-autogenesis-ubuntu
+      - windows-verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Live Cloudflare Edge SPHRAGIS III Challenge Verification
+        run: python3 -O -B -W error::ResourceWarning tools/aether_v5_1_live_edge_qualify.py --challenge-seed "${{ inputs.challenge_seed }}" --output "${{ runner.temp }}/live_edge_v51_ci.json"
+
+      - name: Upload Live Edge Qualification Report (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v5-1-ci-live-edge
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/live_edge_v51_ci.json

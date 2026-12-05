@@ -1,0 +1,40 @@
+{
+  "version": "5.1.0",
+  "role": "delegated_edge_compute",
+  "active_key_id": "fe4093d0fabaccc66b2673a0ff2fd94e",
+  "grace_key_id": "559a855e916cc562d50e82546fded064",
+  "revoked_key_id": "a4468f38ef015f14a1e84449a23f29c6",
+  "trust_root_version": 2,
+  "crl_version": 1,
+  "external_root_anchor_sha256": "595389f96fa16eb8480ac6f34f545e6d778ad363a49601f5c4096cf73c604f4f",
+  "active_public_jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "eOqBr462uwtVy1a5MVssRuutz6kJAZo1X85u0UPBpKg",
+    "y": "WuKXa2_EQ6-6pYBFw9hTwsrlx5zZlFm8Kzgww7j4fmo",
+    "ext": true,
+    "key_ops": [
+      "verify"
+    ]
+  },
+  "grace_public_jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "tyWeBo1jSRNI8beLB_XKaOAcKqBM09N9FGO3cv8ncnA",
+    "y": "IjoGXBDA5wQ0_h2ZKyezx5Ix8dxqhS-r3nzODKxlABc",
+    "ext": true,
+    "key_ops": [
+      "verify"
+    ]
+  },
+  "revoked_public_jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "97ByFpTO7rVKt7E2JAezfzFFiA6Ph0PY7AGSMsyX7sY",
+    "y": "56Tj30w-jJQJl8GwfrGuEpyHgQe_XqZ5FFhLT-7lEc8",
+    "ext": true,
+    "key_ops": [
+      "verify"
+    ]
+  }
+}

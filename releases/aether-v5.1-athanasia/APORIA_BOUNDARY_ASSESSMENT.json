@@ -1,0 +1,52 @@
+{
+  "schema": "ZKAEDI_AETHER_V5_1_APORIA_ASSESSMENT_V1",
+  "version": "5.1.0",
+  "codename": "ATHANASIA-II",
+  "governing_rule": "ZCC-EF-7",
+  "established_capabilities": [
+    {
+      "authority": "KLEIDOKRATOR",
+      "claim": "Offline 2-of-3 root quorum using both ES256 P-256 and FIPS 204 ML-DSA-65 (via ZCC-compiled WASM32 engine + OpenSSL 3.5 cross-check)",
+      "evidence_class": "OBSERVED",
+      "scope": "DELEGATION_CERT.json, CHRONOS_REVOCATION_LIST.json, DIADOCHOS_SUCCESSION_MANIFEST.json, BUILD_MANIFEST_HYBRID_SIG.json, detached release .hybrid_sig.json"
+    },
+    {
+      "authority": "SPHRAGIS III + CHRONOS III",
+      "claim": "Delegated edge compute signing with multi-key grace support, signed CRL revocation, monotonic trust_root_version & crl_version rollback protection, and key expiry enforcement",
+      "evidence_class": "OBSERVED",
+      "scope": "https://zkaedi-aether-v5-1-athanasia.zkaedi.workers.dev, sdk/aether_v5_1_client.py, sdk/aether_v5_1_client.mjs"
+    },
+    {
+      "authority": "AUTOGENESIS II + ANASTASIS",
+      "claim": "Bit-identical ZCC self-host reconstruction (GCC/Clang DDC) and deterministic WASM rebuild of scalar, SIMD128, and ML-DSA-65 binaries under enforced network isolation (unshare -n)",
+      "evidence_class": "OBSERVED",
+      "scope": "x86_64 Linux clean-room namespace with intentional outbound TCP negative controls"
+    }
+  ],
+  "explicit_limitations_and_deferred": [
+    {
+      "id": "APORIA-01",
+      "topic": "SLSA Build Level 3 hardware/tenant builder isolation",
+      "status": "ARCHITECTURALLY_PREPARED_NOT_CLAIMED",
+      "detail": "aether_v5_1_reusable_build.yml uses isolated workflow_call jobs with minimal permissions and GitHub actions/attest-build-provenance; however GitHub Actions hosted runners support SLSA Build Level 2 guarantees without an independent ephemeral external builder hardware root."
+    },
+    {
+      "id": "APORIA-02",
+      "topic": "Offline root key physical separation",
+      "status": "LOCAL_ENCRYPTED_CUSTODY",
+      "detail": "All three encrypted KLEIDOKRATOR root shares reside outside the Git repository under Windows DPAPI + scrypt (N=32768) protection on the operator workstation rather than air-gapped geographically separated HSM hardware tokens."
+    },
+    {
+      "id": "APORIA-03",
+      "topic": "Edge Worker online post-quantum signing",
+      "status": "DELEGATED_ES256_AT_EDGE",
+      "detail": "Live Cloudflare Workers runtime receipts sign with delegated ES256 P-256 while root governance (delegation certs, CRLs, succession manifests, and release archives) enforces hybrid ES256 + ML-DSA-65."
+    },
+    {
+      "id": "APORIA-04",
+      "topic": "Additional platforms & runtimes (ARM64, macOS, Wasmer)",
+      "status": "DEFERRED",
+      "detail": "Hosted CI qualifies x86_64 Ubuntu Linux (Node 24 + Wasmtime 51.0.0) and x86_64 Windows (Node 24); macOS/ARM64/Wasmer runtimes remain deferred to POLYGLOTTA II."
+    }
+  ]
+}

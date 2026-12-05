@@ -1,0 +1,237 @@
+{
+  "schema": "ZKAEDI_AETHER_V5_1_PREREGISTRATION_CONTRACT",
+  "version": "5.1.0",
+  "codename": "ATHANASIA-II",
+  "governing_rule_version": "ZCC-EF-7/1.0.0",
+  "evidence_tier_target": "E3",
+  "evidence_tier_assigned_at": "2026-12-05T07:57:35Z",
+  "branch": "aether/v5.1.0-athanasia-ii",
+  "base_commit_sha": "a1a2585f94d88eb33c212ca8562fe55d316f7449",
+  "preserved_branches": {
+    "main": "775f5dadba9368d3ec293d732738311666b96792",
+    "apeiron/v11-anexartesia": "775f5dadba9368d3ec293d732738311666b96792"
+  },
+  "frozen_predecessor": {
+    "tag": "v5.0.1-athanasia",
+    "commit_sha": "a1a2585f94d88eb33c212ca8562fe55d316f7449",
+    "archive_sha256": "70b9b0a4265d630936a2de20a9eb6b872df1b390d2c3d1c026450d271b3df27f",
+    "trust_root_sha256": "173e3811ee08b21f0b5a7aaceca8d804259ffa2ecf53503beae0bbf00606e974",
+    "inner_manifest_sha256": "ecf83af0d2c53f453105b424a70d13ecfd718c0fd38bcf6d0e5e85ce8757f9d3",
+    "ci_run_id": 47493089347
+  },
+  "authorities": [
+    "ATHANASIA II",
+    "SPHRAGIS III",
+    "DIAPHANEIA III",
+    "EXOMARTYRIA II",
+    "AUTOGENESIS II",
+    "AIONOKRATOR",
+    "KLEIDOKRATOR",
+    "DIADOCHOS II",
+    "CHRONOS III",
+    "NEMESIS III",
+    "METRON III",
+    "APORIA",
+    "ANASTASIS",
+    "AUTARKEIA",
+    "PARADOXON"
+  ],
+  "nemesis_iii_preregistered_controls_count": 38,
+  "nemesis_iii_controls": [
+    {
+      "id": "NC-01",
+      "category": "KLEIDOKRATOR",
+      "name": "forged_es256_signature_in_quorum"
+    },
+    {
+      "id": "NC-02",
+      "category": "KLEIDOKRATOR",
+      "name": "forged_mldsa65_signature_in_quorum"
+    },
+    {
+      "id": "NC-03",
+      "category": "KLEIDOKRATOR",
+      "name": "single_root_insufficient_for_2_of_3_quorum"
+    },
+    {
+      "id": "NC-04",
+      "category": "KLEIDOKRATOR",
+      "name": "duplicate_root_id_replay_2x_same_signer"
+    },
+    {
+      "id": "NC-05",
+      "category": "KLEIDOKRATOR",
+      "name": "unknown_untrusted_root_id_rejected"
+    },
+    {
+      "id": "NC-06",
+      "category": "KLEIDOKRATOR",
+      "name": "hybrid_policy_es256_only_strip_mldsa65_rejected"
+    },
+    {
+      "id": "NC-07",
+      "category": "KLEIDOKRATOR",
+      "name": "hybrid_policy_mldsa65_only_strip_es256_rejected"
+    },
+    {
+      "id": "NC-08",
+      "category": "KLEIDOKRATOR",
+      "name": "algorithm_confusion_alg_none_or_hmac_rejected"
+    },
+    {
+      "id": "NC-09",
+      "category": "KLEIDOKRATOR",
+      "name": "context_domain_separation_mismatch_rejected"
+    },
+    {
+      "id": "NC-10",
+      "category": "KLEIDOKRATOR",
+      "name": "malformed_mldsa65_signature_wrong_length_rejected"
+    },
+    {
+      "id": "NC-11",
+      "category": "KLEIDOKRATOR",
+      "name": "corrupted_base64_or_non_hex_signature_rejected"
+    },
+    {
+      "id": "NC-12",
+      "category": "KLEIDOKRATOR",
+      "name": "duplicate_json_key_injection_rejected"
+    },
+    {
+      "id": "NC-13",
+      "category": "KLEIDOKRATOR",
+      "name": "self_authenticating_archive_without_external_anchor_rejected"
+    },
+    {
+      "id": "NC-14",
+      "category": "KLEIDOKRATOR",
+      "name": "substituted_external_anchor_fingerprint_rejected"
+    },
+    {
+      "id": "NC-15",
+      "category": "SPHRAGIS_III",
+      "name": "revoked_delegated_key_rejected"
+    },
+    {
+      "id": "NC-16",
+      "category": "SPHRAGIS_III",
+      "name": "expired_delegated_key_rejected"
+    },
+    {
+      "id": "NC-17",
+      "category": "SPHRAGIS_III",
+      "name": "not_before_future_delegated_key_rejected"
+    },
+    {
+      "id": "NC-18",
+      "category": "SPHRAGIS_III",
+      "name": "unknown_delegated_key_id_rejected"
+    },
+    {
+      "id": "NC-19",
+      "category": "SPHRAGIS_III",
+      "name": "duplicate_key_id_in_keyring_rejected"
+    },
+    {
+      "id": "NC-20",
+      "category": "SPHRAGIS_III",
+      "name": "delegation_cert_missing_or_untrusted_root_rejected"
+    },
+    {
+      "id": "NC-21",
+      "category": "SPHRAGIS_III",
+      "name": "grace_key_disallowed_for_fresh_live_signing"
+    },
+    {
+      "id": "NC-22",
+      "category": "SPHRAGIS_III",
+      "name": "expired_grace_key_rejected"
+    },
+    {
+      "id": "NC-23",
+      "category": "SPHRAGIS_III",
+      "name": "root_custody_key_disallowed_as_online_edge_key"
+    },
+    {
+      "id": "NC-24",
+      "category": "CHRONOS_III",
+      "name": "stale_trust_root_version_rollback_rejected"
+    },
+    {
+      "id": "NC-25",
+      "category": "CHRONOS_III",
+      "name": "stale_crl_version_rollback_rejected"
+    },
+    {
+      "id": "NC-26",
+      "category": "CHRONOS_III",
+      "name": "expired_crl_timestamp_rejected"
+    },
+    {
+      "id": "NC-27",
+      "category": "CHRONOS_III",
+      "name": "unsigned_or_tampered_crl_rejected"
+    },
+    {
+      "id": "NC-28",
+      "category": "DIADOCHOS_II",
+      "name": "tampered_predecessor_archive_sha256_rejected"
+    },
+    {
+      "id": "NC-29",
+      "category": "DIADOCHOS_II",
+      "name": "unsigned_or_forged_diadochos_lineage_rejected"
+    },
+    {
+      "id": "NC-30",
+      "category": "DIAPHANEIA_II",
+      "name": "counterfeit_provenance_wrong_repo_or_commit_rejected"
+    },
+    {
+      "id": "NC-31",
+      "category": "DIAPHANEIA_II",
+      "name": "counterfeit_provenance_digest_mismatch_rejected"
+    },
+    {
+      "id": "NC-32",
+      "category": "ATHANASIA_II",
+      "name": "zip_payload_byte_flip_rejected"
+    },
+    {
+      "id": "NC-33",
+      "category": "ATHANASIA_II",
+      "name": "zip_rogue_unlisted_file_rejected"
+    },
+    {
+      "id": "NC-34",
+      "category": "ATHANASIA_II",
+      "name": "zip_path_traversal_entry_rejected"
+    },
+    {
+      "id": "NC-35",
+      "category": "ATHANASIA_II",
+      "name": "zip_symlink_entry_rejected"
+    },
+    {
+      "id": "NC-36",
+      "category": "ATHANASIA_II",
+      "name": "zip_case_collision_entry_rejected"
+    },
+    {
+      "id": "NC-37",
+      "category": "ATHANASIA_II",
+      "name": "zip_compression_bomb_ratio_rejected"
+    },
+    {
+      "id": "NC-38",
+      "category": "PARADOXON",
+      "name": "compromised_worker_key_plus_substituted_archive_cannot_pass_hybrid_policy"
+    }
+  ],
+  "aporia_declared_boundaries": [
+    "GitHub-hosted runners and GitHub Attestations provide SLSA Build Level 2 + isolated reusable workflow architecture; full SLSA Build Level 3 hardware/builder tenant isolation beyond GitHub hosted runner guarantees is explicitly scoped.",
+    "2-of-3 offline KLEIDOKRATOR root key shares are persisted in local encrypted custody outside the repository rather than geographically separated FIPS 140-3 HSMs.",
+    "Cloudflare Workers runtime executes delegated ES256 online signing at the edge; full post-quantum ML-DSA-65 release authentication is enforced on release bundles, delegation certs, CRLs, and manifests."
+  ]
+}

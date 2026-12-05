@@ -1,0 +1,408 @@
+{
+  "version": "5.0.0",
+  "status": "VERIFIED_DAG_EXECUTION",
+  "spec": {
+    "template_id": "wave-to-fft-spectral",
+    "description": "1D FDTD Wave Simulation -> Radix-2 FFT Spectral Analyzer -> FIPS 180-4 SHA-256 Attestation",
+    "fusion_policy": "verified_only",
+    "budget": {
+      "max_ops": 500000,
+      "max_working_set_bytes": 65536,
+      "max_wasm_linear_memory_bytes": 262144,
+      "max_stages": 6
+    },
+    "stages": [
+      {
+        "id": "wave",
+        "kernel": "wave_1d_step",
+        "mode": "auto",
+        "params": {
+          "n": 64,
+          "steps": 24,
+          "seed": 5100
+        }
+      },
+      {
+        "id": "spectrum",
+        "kernel": "fft_1d",
+        "mode": "auto",
+        "depends_on": [
+          "wave"
+        ],
+        "input_from": {
+          "stage": "wave",
+          "field": "floats_to_re"
+        },
+        "params": {
+          "n": 64,
+          "inverse": 0
+        }
+      },
+      {
+        "id": "attest",
+        "kernel": "sha256_bytes",
+        "mode": "auto",
+        "depends_on": [
+          "spectrum"
+        ],
+        "input_from": {
+          "stage": "spectrum",
+          "field": "out_bytes_hex"
+        },
+        "params": {}
+      }
+    ]
+  },
+  "topological_order": [
+    "wave",
+    "spectrum",
+    "attest"
+  ],
+  "fusion_policy": "verified_only",
+  "fusion_mode": "isolated_verified",
+  "budget": {
+    "estimated_ops": 28288,
+    "max_ops": 500000,
+    "estimated_working_set_bytes": 1312,
+    "max_working_set_bytes": 65536,
+    "wasm_linear_memory_bytes": 262144,
+    "max_wasm_linear_memory_bytes": 262144,
+    "host_overhead_bytes": 16384
+  },
+  "resource_accounting": {
+    "total_post_bind_ops": 11248,
+    "executed_ops": 11248,
+    "avoided_ops": 0,
+    "peak_working_set_bytes": 1024,
+    "wasm_linear_memory_bytes": 262144,
+    "host_overhead_bytes": 16384,
+    "wall_ms": 0
+  },
+  "stages": [
+    {
+      "id": "wave",
+      "kernel": "wave_1d_step",
+      "mode": "scalar",
+      "cache_status": "MISS",
+      "depends_on": [],
+      "op_count": 9216,
+      "working_set_bytes": 1024,
+      "wasm_linear_memory_bytes": 262144,
+      "exec_ms": 0,
+      "input_sha256": "e2bfceaac0d6885a59e397cd83ade79fef190160962f93dc9d3a96d239126ec0",
+      "output_sha256": "6d27964ac8d5cb119863c810808f309623cd252950fe36bcf2c97a22b01ce5db",
+      "receipt_sha256": "357b43e2563e2dc1d6811b514eb966578b30464e0b1a046a6e75244f95d2ac22",
+      "result": {
+        "n": 64,
+        "steps": 24,
+        "energy_x1000": 23271,
+        "preview": [
+          0,
+          -1.8204705715179443,
+          1.4286671876907349,
+          -0.1041094958782196,
+          1.0372645854949951,
+          0.24242335557937622,
+          -0.6383309364318848,
+          -1.4951756000518799,
+          -0.03324270248413086,
+          -0.6842275261878967,
+          -0.5578553080558777,
+          2.1514840126037598,
+          -0.7874531745910645,
+          0.024400323629379272,
+          -0.30013537406921387,
+          0.8962246775627136,
+          -1.499211311340332,
+          0.046176083385944366,
+          -1.167758822441101,
+          1.7570080757141113,
+          -1.0509639978408813,
+          0.43698227405548096,
+          -0.14400628209114075,
+          1.4823647737503052,
+          0.05787786841392517,
+          0.11253154277801514,
+          -0.1299198865890503,
+          -0.6045557260513306,
+          -1.762197732925415,
+          -1.6269577741622925,
+          0.9046451449394226,
+          0.46935907006263733
+        ]
+      }
+    },
+    {
+      "id": "spectrum",
+      "kernel": "fft_1d",
+      "mode": "simd128",
+      "cache_status": "MISS",
+      "depends_on": [
+        "wave"
+      ],
+      "op_count": 240,
+      "working_set_bytes": 128,
+      "wasm_linear_memory_bytes": 262144,
+      "exec_ms": 0,
+      "input_sha256": "720b2a76ef0dd8e40d6cf80ba374f764a0d3e283ea0f9d59d9c9f4b7dbd7685a",
+      "output_sha256": "d456d8523fa15609fed1fe8d5b7e58221f60455befc73b3ff2f6e22988cd64db",
+      "receipt_sha256": "b8e7e97085bf581d670f8a73cce0a02003930b023263aa4ca82aa5e4f7493318",
+      "result": {
+        "n": 8,
+        "inverse": 0,
+        "re_preview": [
+          -1.3497315645217896,
+          -3.479586601257324,
+          0.24692833423614502,
+          1.4050571918487549,
+          5.0049333572387695,
+          1.405057430267334,
+          0.24692833423614502,
+          -3.479586362838745
+        ],
+        "im_preview": [
+          0,
+          -1.5919549465179443,
+          -0.021237848326563835,
+          2.54205584526062,
+          0,
+          -2.54205584526062,
+          0.021237848326563835,
+          1.5919549465179443
+        ],
+        "magnitudes": [
+          1.3497315645217896,
+          3.8264661853193545,
+          0.24783996540142486,
+          2.904519518403964,
+          5.0049333572387695,
+          2.9045196337386203,
+          0.24783996540142486,
+          3.8264659685140696
+        ]
+      }
+    },
+    {
+      "id": "attest",
+      "kernel": "sha256_bytes",
+      "mode": "scalar",
+      "cache_status": "MISS",
+      "depends_on": [
+        "spectrum"
+      ],
+      "op_count": 1792,
+      "working_set_bytes": 352,
+      "wasm_linear_memory_bytes": 262144,
+      "exec_ms": 0,
+      "input_sha256": "fcdb56c32e621aa4605e86e2a45cdbd4e0e7ae4a34d4b9381acc63eb86acac09",
+      "output_sha256": "336b3ceb159052a77a3b4bea60297ca2dd29f7104c31d44ee0f5f02ab96638b6",
+      "receipt_sha256": "bb7727bcc90cab5cb4650bdb24271b25fcdf4b34cf4671ea230ec588c3c372e2",
+      "result": {
+        "byte_len": 64,
+        "sha256": "d456d8523fa15609fed1fe8d5b7e58221f60455befc73b3ff2f6e22988cd64db"
+      }
+    }
+  ],
+  "merkle": {
+    "root": "dbc0498faec968273c94999e87a3a410611a17822b98808ec674934215fb953f",
+    "leaf_hashes": [
+      "cd052c20a58a37434cb6d1127dbd4d2d863d22e803018ea10a17a06ae3b12f36",
+      "d19511d1bd27c0529dc9db06a0f9d3dfb023d1a49e9298afc1caffd549ce2701",
+      "9104b3d6473e111a2d13c61541c9f0272e2bd193cae9d0b245390c4c024f5596"
+    ],
+    "proofs": [
+      {
+        "index": 0,
+        "receipt_sha256": "357b43e2563e2dc1d6811b514eb966578b30464e0b1a046a6e75244f95d2ac22",
+        "leaf_hash": "cd052c20a58a37434cb6d1127dbd4d2d863d22e803018ea10a17a06ae3b12f36",
+        "steps": [
+          {
+            "position": "right",
+            "hash": "d19511d1bd27c0529dc9db06a0f9d3dfb023d1a49e9298afc1caffd549ce2701"
+          },
+          {
+            "position": "right",
+            "hash": "7fa5b9c86e5fa44668420baaf44d20b86d08c589f99f7f4228cf34403f2e2a12"
+          }
+        ]
+      },
+      {
+        "index": 1,
+        "receipt_sha256": "b8e7e97085bf581d670f8a73cce0a02003930b023263aa4ca82aa5e4f7493318",
+        "leaf_hash": "d19511d1bd27c0529dc9db06a0f9d3dfb023d1a49e9298afc1caffd549ce2701",
+        "steps": [
+          {
+            "position": "left",
+            "hash": "cd052c20a58a37434cb6d1127dbd4d2d863d22e803018ea10a17a06ae3b12f36"
+          },
+          {
+            "position": "right",
+            "hash": "7fa5b9c86e5fa44668420baaf44d20b86d08c589f99f7f4228cf34403f2e2a12"
+          }
+        ]
+      },
+      {
+        "index": 2,
+        "receipt_sha256": "bb7727bcc90cab5cb4650bdb24271b25fcdf4b34cf4671ea230ec588c3c372e2",
+        "leaf_hash": "9104b3d6473e111a2d13c61541c9f0272e2bd193cae9d0b245390c4c024f5596",
+        "steps": [
+          {
+            "position": "right",
+            "hash": "9104b3d6473e111a2d13c61541c9f0272e2bd193cae9d0b245390c4c024f5596"
+          },
+          {
+            "position": "left",
+            "hash": "99a3d552c690899d0e61672cc69022add10a5d76b27b2119be9614a68c9aef82"
+          }
+        ]
+      }
+    ]
+  },
+  "stage_receipts": [
+    {
+      "receipt_version": "5.1.0",
+      "algorithm": "ECDSA_P256_SHA256",
+      "key_id": "fe4093d0fabaccc66b2673a0ff2fd94e",
+      "trust_mode": "delegated_pinned_es256",
+      "trust_root_version": 2,
+      "issued_at_ms": 1796458177438,
+      "receipt_type": "dag_stage",
+      "stage_id": "wave",
+      "kernel": "wave_1d_step",
+      "execution_mode": "scalar",
+      "kairos_recommended": "scalar",
+      "cache_status": "MISS",
+      "cache_key": "266ffb0ba36b6f95b77bab8a1640905a2f4e470b4c6b2817f0c32e31549e3565",
+      "depends_on": [],
+      "compiler_version": "ZCC-v5.1.0-ATHANASIA-II",
+      "compiler_commit": "a1a2585f9",
+      "wasm_module_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+      "deployment_manifest_sha256": "38e7da2c49b00f262456f11b5ecec2186cd702851554d1f304d08e3a258f9867",
+      "outer_deployment_manifest_sha256": "authenticated-via-outer-manifest",
+      "predecessor_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+      "predecessor_receipt_sha256": null,
+      "input_sha256": "e2bfceaac0d6885a59e397cd83ade79fef190160962f93dc9d3a96d239126ec0",
+      "output_sha256": "6d27964ac8d5cb119863c810808f309623cd252950fe36bcf2c97a22b01ce5db",
+      "op_count": 9216,
+      "working_set_bytes": 1024,
+      "wasm_linear_memory_bytes": 262144,
+      "exec_ms": 0,
+      "receipt_sha256": "357b43e2563e2dc1d6811b514eb966578b30464e0b1a046a6e75244f95d2ac22",
+      "signature_b64u": "5wHCyp1ydPuhXPOqlCGBlecGGB85zH6IFaQTOsWr-djp5XHs4PdJ6xKJ-V2LR8fSs2SBr9sfGNYAkT-J419dDQ",
+      "signature_hex": "e701c2ca9d7274fba15cf3aa94218195e706181f39cc7e8815a4133ac5abf9d8e9e571ece0f749eb1289f95d8b47c7d2b36481afdb1f18d600913f89e35f5d0d"
+    },
+    {
+      "receipt_version": "5.1.0",
+      "algorithm": "ECDSA_P256_SHA256",
+      "key_id": "fe4093d0fabaccc66b2673a0ff2fd94e",
+      "trust_mode": "delegated_pinned_es256",
+      "trust_root_version": 2,
+      "issued_at_ms": 1796458177438,
+      "receipt_type": "dag_stage",
+      "stage_id": "spectrum",
+      "kernel": "fft_1d",
+      "execution_mode": "simd128",
+      "kairos_recommended": "simd128",
+      "cache_status": "MISS",
+      "cache_key": "63cc2b6c884355f5c05c93634afd853320b6fdea27907b50a69c1cd046bfb7ac",
+      "depends_on": [
+        "wave"
+      ],
+      "compiler_version": "ZCC-v5.1.0-ATHANASIA-II",
+      "compiler_commit": "a1a2585f9",
+      "wasm_module_sha256": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+      "deployment_manifest_sha256": "38e7da2c49b00f262456f11b5ecec2186cd702851554d1f304d08e3a258f9867",
+      "outer_deployment_manifest_sha256": "authenticated-via-outer-manifest",
+      "predecessor_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+      "predecessor_receipt_sha256": "357b43e2563e2dc1d6811b514eb966578b30464e0b1a046a6e75244f95d2ac22",
+      "input_sha256": "720b2a76ef0dd8e40d6cf80ba374f764a0d3e283ea0f9d59d9c9f4b7dbd7685a",
+      "output_sha256": "d456d8523fa15609fed1fe8d5b7e58221f60455befc73b3ff2f6e22988cd64db",
+      "op_count": 240,
+      "working_set_bytes": 128,
+      "wasm_linear_memory_bytes": 262144,
+      "exec_ms": 0,
+      "receipt_sha256": "b8e7e97085bf581d670f8a73cce0a02003930b023263aa4ca82aa5e4f7493318",
+      "signature_b64u": "C-eacUDvHzE03QEbWfYWdH9QSQx_cqF8xGcflAVaebqZaM4WAYLUe4Eg_ZrQTButJJYIXhfQ9uOTezWNOz86zg",
+      "signature_hex": "0be79a7140ef1f3134dd011b59f616747f50490c7f72a17cc4671f94055a79ba9968ce160182d47b8120fd9ad04c1bad2496085e17d0f6e3937b358d3b3f3ace"
+    },
+    {
+      "receipt_version": "5.1.0",
+      "algorithm": "ECDSA_P256_SHA256",
+      "key_id": "fe4093d0fabaccc66b2673a0ff2fd94e",
+      "trust_mode": "delegated_pinned_es256",
+      "trust_root_version": 2,
+      "issued_at_ms": 1796458177438,
+      "receipt_type": "dag_stage",
+      "stage_id": "attest",
+      "kernel": "sha256_bytes",
+      "execution_mode": "scalar",
+      "kairos_recommended": "scalar",
+      "cache_status": "MISS",
+      "cache_key": "fc6f985918e4e01310ef55aefad83ea60cd911805efad7074066a0b51a0dd967",
+      "depends_on": [
+        "spectrum"
+      ],
+      "compiler_version": "ZCC-v5.1.0-ATHANASIA-II",
+      "compiler_commit": "a1a2585f9",
+      "wasm_module_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+      "deployment_manifest_sha256": "38e7da2c49b00f262456f11b5ecec2186cd702851554d1f304d08e3a258f9867",
+      "outer_deployment_manifest_sha256": "authenticated-via-outer-manifest",
+      "predecessor_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+      "predecessor_receipt_sha256": "b8e7e97085bf581d670f8a73cce0a02003930b023263aa4ca82aa5e4f7493318",
+      "input_sha256": "fcdb56c32e621aa4605e86e2a45cdbd4e0e7ae4a34d4b9381acc63eb86acac09",
+      "output_sha256": "336b3ceb159052a77a3b4bea60297ca2dd29f7104c31d44ee0f5f02ab96638b6",
+      "op_count": 1792,
+      "working_set_bytes": 352,
+      "wasm_linear_memory_bytes": 262144,
+      "exec_ms": 0,
+      "receipt_sha256": "bb7727bcc90cab5cb4650bdb24271b25fcdf4b34cf4671ea230ec588c3c372e2",
+      "signature_b64u": "XUVow0wr5Nk17HmpE6J0uCp9EZnnPXTk8s-fMPLoAq_Xg_mnoBRcwCKAJfrTSiHE438aqG0KYuR_yqMMsM0D8A",
+      "signature_hex": "5d4568c34c2be4d935ec79a913a274b82a7d1199e73d74e4f2cf9f30f2e802afd783f9a7a0145cc0228025fad34a21c4e37f1aa86d0a62e47fcaa30cb0cd03f0"
+    }
+  ],
+  "root_receipt": {
+    "receipt_version": "5.1.0",
+    "algorithm": "ECDSA_P256_SHA256",
+    "key_id": "fe4093d0fabaccc66b2673a0ff2fd94e",
+    "trust_mode": "delegated_pinned_es256",
+    "trust_root_version": 2,
+    "issued_at_ms": 1796458177438,
+    "receipt_type": "dag_root",
+    "stage_count": 3,
+    "topological_order": [
+      "wave",
+      "spectrum",
+      "attest"
+    ],
+    "merkle_root": "dbc0498faec968273c94999e87a3a410611a17822b98808ec674934215fb953f",
+    "merkle_leaf_hashes": [
+      "cd052c20a58a37434cb6d1127dbd4d2d863d22e803018ea10a17a06ae3b12f36",
+      "d19511d1bd27c0529dc9db06a0f9d3dfb023d1a49e9298afc1caffd549ce2701",
+      "9104b3d6473e111a2d13c61541c9f0272e2bd193cae9d0b245390c4c024f5596"
+    ],
+    "fusion_policy": "verified_only",
+    "fusion_mode": "isolated_verified",
+    "compiler_version": "ZCC-v5.1.0-ATHANASIA-II",
+    "compiler_commit": "a1a2585f9",
+    "deployment_manifest_sha256": "38e7da2c49b00f262456f11b5ecec2186cd702851554d1f304d08e3a258f9867",
+    "outer_deployment_manifest_sha256": "authenticated-via-outer-manifest",
+    "predecessor_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+    "final_stage_id": "attest",
+    "final_output_sha256": "336b3ceb159052a77a3b4bea60297ca2dd29f7104c31d44ee0f5f02ab96638b6",
+    "total_post_bind_ops": 11248,
+    "executed_ops": 11248,
+    "avoided_ops": 0,
+    "peak_working_set_bytes": 1024,
+    "wasm_linear_memory_bytes": 262144,
+    "wall_ms": 0,
+    "receipt_sha256": "0aad3cf1afaf4d17be5a37903df650a43be4ea842d89ad02ef6fa968dfefc1f1",
+    "signature_b64u": "ZjiTbtckyopu5-g-d453_X5B-Ceb_cxNC_6v6uRzu_R8HyZkH6tfbco2_eFP-eRMG5H2JzvrfGvybAYF9hu3fw",
+    "signature_hex": "6638936ed724ca8a6ee7e83e778e77fd7e41f8279bfdcc4d0bfeafeae473bbf47c1f26641fab5f6dca36fde14ff9e44c1b91f6273beb7c6bf26c0605f61bb77f"
+  },
+  "offline_verified": {
+    "valid": true,
+    "merkle_root": "dbc0498faec968273c94999e87a3a410611a17822b98808ec674934215fb953f",
+    "stage_count": 3,
+    "errors": []
+  }
+}

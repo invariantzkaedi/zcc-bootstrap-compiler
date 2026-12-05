@@ -1,0 +1,8 @@
+# ZKAEDI AETHER v5.1.0 ("ATHANASIA II") — Security Architecture Model
+
+## Trust Hierarchy
+1. **Tier 0 — Offline 2-of-3 Root Quorum (`KLEIDOKRATOR` + `AIONOKRATOR`):** Three independent root identities (`root-01`, `root-02`, `root-03`), each holding ECDSA P-256 (ES256) and FIPS 204 ML-DSA-65 keys protected under `scrypt(N=32768, r=8, p=1)` + `SHA3-256-CTR` + `HMAC-SHA256-AAD` + Windows DPAPI outside the repository. Neither GitHub nor Cloudflare holds root keys.
+2. **Tier 1 — Hybrid Policy (`REQUIRE_BOTH_ES256_AND_MLDSA65`):** Validation requires BOTH classical ES256 and post-quantum ML-DSA-65 signatures from >= 2 distinct active roots, verified deterministically via ZCC-compiled zero-import WebAssembly (`tools/crypto/zcc_mldsa65_edge_suite_zcc.wasm`) and cross-checked with OpenSSL 3.5.5 on Linux.
+3. **Tier 2 — Delegated Online Key & Revocation (`SPHRAGIS III` + `CHRONOS III`):** Cloudflare Workers hold only a short-lived delegated ES256 operational key certified by `DELEGATION_CERT.json` and governed by `CHRONOS_REVOCATION_LIST.json` (monotonic versions + strict expiry timestamps).
+4. **Tier 3 — Predecessor Continuity (`DIADOCHOS II`) & Hosted Attestation (`DIAPHANEIA III`):** Signed succession binds `v5.0.1-athanasia` (`a1a2585f94d88eb33c212ca8562fe55d316f7449`) to `v5.1.0`, while isolated Node 24 reusable GitHub Actions workflows attest CI-rebuilt archives under Sigstore / Rekor.
+5. **PARADOXON Invariant:** Compromise of the Cloudflare Worker signing secret + GitHub provenance or substitution of the archive fails closed unless >= 2 offline root keys co-sign both ES256 and ML-DSA-65 envelopes matching the consumer's external `EXTERNAL_ROOT_ANCHOR.json`.

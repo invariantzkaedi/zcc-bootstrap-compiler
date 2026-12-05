@@ -1,0 +1,187 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:51005100-5100-4000-9000-athanasia0510",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-05T08:30:00Z",
+    "component": {
+      "type": "application",
+      "name": "zkaedi-aether-v5-1-athanasia",
+      "version": "5.1.0"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "name": "aether-v5-1-scalar-wasm",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-1-athanasia/src/wasm/aether_v5_scalar.wasm"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "aether-v5-1-simd128-wasm",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-1-athanasia/src/wasm/aether_v5_simd128.wasm"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "zcc-mldsa65-edge-suite-wasm",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba5bf347e706c2030f1a5ba271ac64356647316941664bc908e05c152c6084d2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "tools/crypto/zcc_mldsa65_edge_suite_zcc.wasm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-1-worker-index",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f1988a9e93767d3ebb189e3d38723a1294bfb310077eb1faf5bb07ab2d03156a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-1-athanasia/src/index.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-1-aegis-sphragis-iii",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6ac068cf3e3e26e0755ce2d0e48efd3c85d1708d3333076a2d3d04e9e7172fb2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-1-athanasia/src/aegis_v5.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-1-sphragis-artifacts",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "63acb61e113c1d3abf321fcd56d18e27d2334e76c30004aee1f3e1a18df57d27"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-1-athanasia/src/sphragis_artifacts.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-1-sdk-py",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3b8e0ffd4acc6091b0892ea4a748657fad2a9e9254f6aecee6442c01aa265ed4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "sdk/aether_v5_1_client.py"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-1-sdk-mjs",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "351af9b163f2dafc7c86016e785e0455bb52cb777a19e7b8f93e59d1c3de05dc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "sdk/aether_v5_1_client.mjs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-1-kleidokrator",
+      "version": "5.1.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "75e7a0c8e91d21d9efefb37ce9604154cdba9d775159f63581beef69bb7a7bf7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "tools/aether_v5_1_kleidokrator.py"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "zcc-bootstrap-compiler-closure",
+      "version": "5.1.0-ATHANASIA-II",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db"
+        }
+      ],
+      "properties": [
+        {
+          "name": "file_count",
+          "value": "196"
+        }
+      ]
+    }
+  ],
+  "dependencies": []
+}

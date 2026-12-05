@@ -1,0 +1,21 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ZKAEDI AETHER v5.1.0 (ATHANASIA II) API",
+    "version": "5.1.0",
+    "description": "Sovereign verifiable WASM32 + SIMD128 scientific compute API governed by KLEIDOKRATOR 2-of-3 Hybrid Root Authority, SPHRAGIS III, CHRONOS III, DIADOCHOS II, METRON III, and AIONOKRATOR FIPS 204 ML-DSA-65."
+  },
+  "servers": [
+    { "url": "https://zkaedi-aether-v5-1-athanasia.zkaedi.workers.dev" }
+  ],
+  "paths": {
+    "/v1/health": { "get": { "summary": "Service health & build fingerprints" } },
+    "/v1/capabilities": { "get": { "summary": "Capabilities, kernels & provenance" } },
+    "/v1/trust-root": { "get": { "summary": "SPHRAGIS III delegated multi-key trust root + delegation cert + CRL" } },
+    "/v1/revocations": { "get": { "summary": "CHRONOS III signed certificate revocation list" } },
+    "/v1/execute": { "post": { "summary": "Execute kernel with METRON III budget & delegated ES256 receipt" } },
+    "/v1/dag": { "post": { "summary": "Execute multi-stage DAG with Merkle receipt chain" } },
+    "/v1/dag/replay": { "post": { "summary": "CHRONOS III deterministic replay verification" } },
+    "/qualify": { "get": { "summary": "Live 17-kernel scalar vs SIMD128 parity suite" } }
+  }
+}

@@ -1,0 +1,8 @@
+# Hash-pinned Wasmtime Python wheel lockfile for POLYGLOTTA cross-runtime verification (x86_64 manylinux + Python 3.12 cp312)
+wasmtime==51.0.0 \
+    --hash=sha256:93f5679ee80fa9c2739d456fb8ed8e0ee6fe41b5dd1c4045238d39a8e11076b0 \
+    --hash=sha256:de1b1a6bd34f673ff97b84bf3122a4bb97cc80ac601bd470d236c057661eb2e6 \
+    --hash=sha256:df167c225a198301980b1838922f6c5425163644fb1a8c3222749030187bf7d1 \
+    --hash=sha256:e49334d3689578da44042e2bb0bb8a972f8e936b8e0242797e05bf3b95d226e1
+typing-extensions==4.15.0 \
+    --hash=sha256:f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548

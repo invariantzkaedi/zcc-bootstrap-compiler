@@ -1,0 +1,29 @@
+{
+  "schema": "ZKAEDI_AETHER_V5_1_METRON_III_BENCHMARK",
+  "version": "5.1.0",
+  "baseline_comparison": {
+    "v5_0_1_archive_bytes": 1218285,
+    "v5_0_1_entry_count": 268,
+    "v5_0_1_wasm_scalar_bytes": 17599,
+    "v5_0_1_wasm_simd128_bytes": 20394,
+    "v5_1_0_mldsa65_wasm_bytes": 13710
+  },
+  "verification_latency_ms": {
+    "es256_stdlib_verify_p50_ms": 62.38,
+    "es256_stdlib_verify_p95_ms": 84.104,
+    "hybrid_2of3_es256_plus_mldsa65_zcc_wasm_p50_ms": 186.832,
+    "hybrid_2of3_es256_plus_mldsa65_zcc_wasm_p95_ms": 223.807
+  },
+  "live_worker_execute_latency_ms": {
+    "endpoint": "https://zkaedi-aether-v5-1-athanasia.zkaedi.workers.dev/v1/execute",
+    "samples": 5,
+    "p50_ms": 110.6,
+    "p95_ms": 127.697
+  },
+  "signed_artifact_sizes_bytes": {
+    "EXTERNAL_ROOT_ANCHOR.json": 14053,
+    "DELEGATION_CERT.json": 15700,
+    "CHRONOS_REVOCATION_LIST.json": 14932
+  },
+  "VERDICT": "PASS"
+}

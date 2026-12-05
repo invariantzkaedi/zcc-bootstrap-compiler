@@ -1,0 +1,36 @@
+{
+  "schema": "ZKAEDI_AETHER_V5_1_LIVE_EDGE_REPORT",
+  "version": "5.1.0",
+  "live_url": "https://zkaedi-aether-v5-1-athanasia.zkaedi.workers.dev",
+  "cf_colo": "SMF",
+  "challenge_seed": 5100,
+  "active_delegated_key_id": "fe4093d0fabaccc66b2673a0ff2fd94e",
+  "trust_mode": "delegated_pinned_es256",
+  "trust_root_version": 2,
+  "crl_version": 1,
+  "anchor_verification": {
+    "valid": true,
+    "anchor_sha256": "595389f96fa16eb8480ac6f34f545e6d778ad363a49601f5c4096cf73c604f4f",
+    "trust_root_version": 2,
+    "crl_version": 1,
+    "errors": []
+  },
+  "crl_hybrid_verification": {
+    "valid": true,
+    "verified_roots": [
+      "root-01",
+      "root-02"
+    ],
+    "quorum_required": 2,
+    "payload_sha256": "f8595d65cd755466a6df0f427dfe204578a0010138377aa873acd68ed517c413",
+    "anchor_sha256": "595389f96fa16eb8480ac6f34f545e6d778ad363a49601f5c4096cf73c604f4f",
+    "openssl_crosscheck": false,
+    "errors": []
+  },
+  "qualify_parity_matches": 17,
+  "single_receipt_sha256": "77a6dbaf62a1b9b19f851286d503584960c28fc243719af2f76136090903a95a",
+  "dag_merkle_root": "97de2e8ef88ca410cfe9a076cb6b689bb1b621d3765b1f4a9ab033b8ad12a48d",
+  "chronos_replay_match": true,
+  "metron_budget_422_enforced": true,
+  "VERDICT": "PASS"
+}
