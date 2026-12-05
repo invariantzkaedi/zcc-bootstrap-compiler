@@ -1,0 +1,122 @@
+{
+  "schema": "ZKAEDI_AUTOKRATOR_PREREGISTERED_THRESHOLDS_V1",
+  "version": "6.0.0",
+  "governing_protocol": "ZCC-EF-8",
+  "evidence_tier_assigned_at": "2026-12-05T08:52:25Z",
+  "numeric_thresholds": {
+    "quorum_boolean_matrix_total": 64,
+    "quorum_boolean_matrix_authorized": 10,
+    "quorum_boolean_matrix_rejected": 54,
+    "chronos_stateful_transitions_min": 10000,
+    "chronos_crash_recovery_trials_min": 1000,
+    "nemesis_seeded_mutations_min": 10000,
+    "tournament_evaluations_min": 1000,
+    "tournament_unauthorized_promotions_max": 0,
+    "aletheia_python_assert_nodes_max": 0,
+    "metron_cached_speedup_min_x": 2.0,
+    "canonical_archive_cross_python_mismatch_max": 0,
+    "ci_node20_deprecation_annotations_max": 0
+  },
+  "mandatory_gates": [
+    {
+      "id": "G01",
+      "name": "Frozen baseline preservation (9/9 compiler + v3.0/v4.0/v5.0.1/v5.1.0)",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G02",
+      "name": "Canonical ZIP_STORED archive identity across Python runtimes",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G03",
+      "name": "Hybrid 2-of-3 ES256 + ML-DSA-65 quorum correctness (64/64 + crypto)",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G04",
+      "name": "DIADOCHOS III dual-quorum root succession",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G05",
+      "name": "CHRONOS IV durable rollback & revocation resistance + recovery",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G06",
+      "name": "Independent cryptographic interoperability (ZCC-WASM + OpenSSL where present)",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G07",
+      "name": "Numerical cross-backend parity across .zcar & 17 kernels",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G08",
+      "name": "Resource budget & capability enforcement",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G09",
+      "name": "Concurrent trust-state consistency",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G10",
+      "name": "Crash recovery without silent state reset",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G11",
+      "name": "NEMESIS IV adversarial & 10,000-mutation qualification",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G12",
+      "name": "Blind holdout tournament challenge qualification (0 unauthorized promotions)",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G13",
+      "name": "Offline compiler & WASM reconstruction (unshare -r -n)",
+      "scope": "LINUX_AND_CI"
+    },
+    {
+      "id": "G14",
+      "name": "Hosted multi-OS CI (Ubuntu x86_64, Windows x86_64, macOS ARM64)",
+      "scope": "HOSTED_CI"
+    },
+    {
+      "id": "G15",
+      "name": "Build provenance (--signer-workflow gh attestation verify)",
+      "scope": "HOSTED_CI"
+    },
+    {
+      "id": "G16",
+      "name": "ALETHEIA III zero-shared-code independent release verification",
+      "scope": "LOCAL_AND_CI"
+    },
+    {
+      "id": "G17",
+      "name": "Secret custody audit & split-share ceremony tooling (physical HSM separation external)",
+      "scope": "HYBRID_EXTERNAL_BOUNDARY"
+    },
+    {
+      "id": "G18",
+      "name": "Explicit APORIA boundaries documented",
+      "scope": "LOCAL"
+    },
+    {
+      "id": "G19",
+      "name": "Security model, migration guide, and reproduction docs",
+      "scope": "LOCAL"
+    },
+    {
+      "id": "G20",
+      "name": "Immutable v6.0 publication eligibility (withheld until explicit release authorization)",
+      "scope": "EXTERNAL_APPROVAL_REQUIRED"
+    }
+  ]
+}

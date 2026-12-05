@@ -40,6 +40,7 @@ Makefile  text eol=lf
 *.wasm    binary
 *.mjs     text eol=lf
 releases/** -text
+cartridges/** -text
 workers/aether-v5-athanasia/** -text
 workers/aether-v5-1-athanasia/** -text
 *.tsv     text eol=lf

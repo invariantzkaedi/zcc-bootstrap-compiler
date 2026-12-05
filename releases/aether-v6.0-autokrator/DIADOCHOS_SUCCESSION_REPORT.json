@@ -1,0 +1,38 @@
+{
+  "schema": "ZKAEDI_DIADOCHOS_III_SUCCESSION_REPORT_V1",
+  "version": "6.0.0",
+  "generated_at_utc": "2026-12-05T09:07:33Z",
+  "transition_v1_to_v2": {
+    "valid": true,
+    "previous_version": 1,
+    "next_version": 2,
+    "old_verified_roots": [
+      "root-01",
+      "root-03"
+    ],
+    "new_verified_roots": [
+      "root-01",
+      "root-02"
+    ],
+    "errors": []
+  },
+  "transition_v2_to_v3": {
+    "valid": true,
+    "previous_version": 2,
+    "next_version": 3,
+    "old_verified_roots": [
+      "root-02",
+      "root-03"
+    ],
+    "new_verified_roots": [
+      "root-01",
+      "root-03"
+    ],
+    "errors": []
+  },
+  "negative_controls": {
+    "new_root_self_authorize_rejected": true,
+    "version_skip_v1_to_v3_rejected": true
+  },
+  "VERDICT": "PASS"
+}

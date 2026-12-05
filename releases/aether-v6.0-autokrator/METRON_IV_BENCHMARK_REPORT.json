@@ -1,0 +1,62 @@
+{
+  "schema": "ZKAEDI_METRON_IV_BENCHMARK_V1",
+  "version": "6.0.0",
+  "generated_at_utc": "2026-12-05T09:08:38Z",
+  "es256_receipt_verify_ms": {
+    "samples": 25,
+    "p50_ms": 2.605,
+    "p95_ms": 2.878,
+    "mean_ms": 2.653,
+    "payload_bytes": 996
+  },
+  "hybrid_es256_mldsa65_receipt_verify_ms": {
+    "samples": 15,
+    "p50_ms": 52.643,
+    "p95_ms": 56.177,
+    "mean_ms": 53.255,
+    "payload_bytes": 7640
+  },
+  "mnemosyne_iv_paired_pipeline": {
+    "workload_requests": 30,
+    "epochs": 3,
+    "uncached_total_s": 2.2707,
+    "cached_total_s": 0.3366,
+    "verified_throughput_uncached_ops_s": 13.21,
+    "verified_throughput_cached_ops_s": 89.14,
+    "measured_speedup_x": 6.75,
+    "cache_hits": 27,
+    "cache_misses": 3,
+    "crl_invalidation_count": 3
+  },
+  "cartridge_benchmarks": [
+    {
+      "cartridge": "aether_vec_fma_v1.zcar",
+      "sha256": "fdc9082cd65713d975aeaf1a1968743fecabf791cfdc88a1df262284f6d5cb75",
+      "bytes": 99530,
+      "kernel_id": "math.vec_fma_like_f32",
+      "checks_passed": 128,
+      "backends": {
+        "node_scalar": true,
+        "node_simd128": true,
+        "wasmtime_scalar": "NOT_SUPPORTED"
+      },
+      "elapsed_ms": 181.47,
+      "VERDICT": "PASS"
+    },
+    {
+      "cartridge": "aether_fft1d_v1.zcar",
+      "sha256": "fd6af0b796ae48c5f78ff84b632322d8ad75411490481da17dd1d0471c6b75a4",
+      "bytes": 151811,
+      "kernel_id": "spectral.fft_1d",
+      "checks_passed": 992,
+      "backends": {
+        "node_scalar": true,
+        "node_simd128": true,
+        "wasmtime_scalar": "NOT_SUPPORTED"
+      },
+      "elapsed_ms": 546.04,
+      "VERDICT": "PASS"
+    }
+  ],
+  "VERDICT": "PASS"
+}

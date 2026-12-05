@@ -1,0 +1,23 @@
+{
+  "schema": "ZKAEDI_CHRONOS_IV_ROLLBACK_REPORT_V1",
+  "version": "6.0.0",
+  "generated_at_utc": "2026-12-05T08:56:36Z",
+  "stateful_transitions_verified": 10000,
+  "final_trust_root_version": 41,
+  "final_crl_version": 10001,
+  "negative_controls": {
+    "tr_rollback_rejected": true,
+    "equal_tr_equivocation_rejected": true,
+    "crl_rollback_rejected": true,
+    "equal_crl_equivocation_rejected": true,
+    "expired_crl_rejected": true,
+    "clock_rollback_rejected": true,
+    "corrupt_state_rejected": true,
+    "missing_state_no_silent_reset": true,
+    "stale_recovery_backup_rejected": true
+  },
+  "crash_recovery_trials": 1000,
+  "crash_recovery_passed": 1000,
+  "elapsed_seconds": 28.095,
+  "VERDICT": "PASS"
+}

@@ -1,0 +1,185 @@
+{
+  "schema": "ZKAEDI_DIAPHANEIA_III_TRANSPARENCY_V1",
+  "version": "6.0.0",
+  "generated_at_utc": "2026-12-05T08:56:36Z",
+  "merkle_root_sha256": "89c3b29cf73104a5950ff2fe268174885cc10717dbecdba3af9c93d146952964",
+  "leaf_count": 8,
+  "inclusion_proofs": [
+    {
+      "index": 0,
+      "label": "v5.1.0/EXTERNAL_ROOT_ANCHOR.json",
+      "entry_sha256": "4b9ccc1857213bbb302adfe25a2faf327b87eeb60bb72e48c2801db7ccd8e778",
+      "leaf_hash": "cf1871239e177aea8385ca3e3846b50c5b5a6821c2053f61c8bcd0634588b0c4",
+      "audit_path": [
+        {
+          "side": "right",
+          "hash": "11163e1dcc7ddfcaddca7a0012a6afe2e564d10052e3d6d209f9529334e41d09"
+        },
+        {
+          "side": "right",
+          "hash": "4ea87049794a0f56724c6213691b1ec84659e8a7911203216a6b7ff6b2c359d3"
+        },
+        {
+          "side": "right",
+          "hash": "863fe41b16b3a5adc9b61564d0e0d4c6add15a280d9688092be1da4c14029965"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "v5.1.0/TRUST_ROOT_FINGERPRINT_V5_1.txt",
+      "entry_sha256": "a8dbdd53c8077f4bc64163bd7cb5802579221b96ad1cf3ec27e66400bbdecd1a",
+      "leaf_hash": "11163e1dcc7ddfcaddca7a0012a6afe2e564d10052e3d6d209f9529334e41d09",
+      "audit_path": [
+        {
+          "side": "left",
+          "hash": "cf1871239e177aea8385ca3e3846b50c5b5a6821c2053f61c8bcd0634588b0c4"
+        },
+        {
+          "side": "right",
+          "hash": "4ea87049794a0f56724c6213691b1ec84659e8a7911203216a6b7ff6b2c359d3"
+        },
+        {
+          "side": "right",
+          "hash": "863fe41b16b3a5adc9b61564d0e0d4c6add15a280d9688092be1da4c14029965"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "v6.0.0/AUTOKRATOR_CAPABILITY_REGISTRY.json",
+      "entry_sha256": "ba62f51c5982e481bd6a6e43b9f1f4f3547827e5b3956fd2e17c23bba6465234",
+      "leaf_hash": "d0187cdcd27bb317810c29035bbd19c3842f7f1f02476997969e07f4bd7a044a",
+      "audit_path": [
+        {
+          "side": "right",
+          "hash": "4a3380970589084795a3a87b6d773ceeb238c96b7afeb5c4551018db3a9300b9"
+        },
+        {
+          "side": "left",
+          "hash": "599df2f62900edeb566890348cf6ecad6231b8b576a0bcfee3240dff1b2c4245"
+        },
+        {
+          "side": "right",
+          "hash": "863fe41b16b3a5adc9b61564d0e0d4c6add15a280d9688092be1da4c14029965"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "label": "v6.0.0/AUTOKRATOR_PREREGISTERED_THRESHOLDS.json",
+      "entry_sha256": "1facb1db6e9472d25a349e26f2f895246ce85db457d053618efdc6cdea3f4498",
+      "leaf_hash": "4a3380970589084795a3a87b6d773ceeb238c96b7afeb5c4551018db3a9300b9",
+      "audit_path": [
+        {
+          "side": "left",
+          "hash": "d0187cdcd27bb317810c29035bbd19c3842f7f1f02476997969e07f4bd7a044a"
+        },
+        {
+          "side": "left",
+          "hash": "599df2f62900edeb566890348cf6ecad6231b8b576a0bcfee3240dff1b2c4245"
+        },
+        {
+          "side": "right",
+          "hash": "863fe41b16b3a5adc9b61564d0e0d4c6add15a280d9688092be1da4c14029965"
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "label": "v6.0.0/EXOMARTYRIA_SLSA_REQUIREMENTS_MATRIX.json",
+      "entry_sha256": "5c6432d5b6533b10a6c135d80ba87c9f1602afe2a688dad381f15ddfdbe722f9",
+      "leaf_hash": "d4440e62c1907c96f6e99f89a824aaeba5df42746251fad75d21cb5c008eba3a",
+      "audit_path": [
+        {
+          "side": "right",
+          "hash": "d1ad9c72df4e881249b827fe4ea8dc96811d2d5d9aa57d4b24264cd5890304ef"
+        },
+        {
+          "side": "right",
+          "hash": "0fc5edf33fa3a80389601e435d57b0b841f3cf15a7b540d2343f60c934017fd1"
+        },
+        {
+          "side": "left",
+          "hash": "8d973af1fc0fafa534db5ae2d5d6485f0252e505cc9fc250d039aeefd034f214"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "label": "v6.0.0/KLEIDOKRATOR_CUSTODY_REPORT.json",
+      "entry_sha256": "cbbc54ac98bc89ccb1e65af81892056a63fb96a99b727544bf352ede16aa7ca4",
+      "leaf_hash": "d1ad9c72df4e881249b827fe4ea8dc96811d2d5d9aa57d4b24264cd5890304ef",
+      "audit_path": [
+        {
+          "side": "left",
+          "hash": "d4440e62c1907c96f6e99f89a824aaeba5df42746251fad75d21cb5c008eba3a"
+        },
+        {
+          "side": "right",
+          "hash": "0fc5edf33fa3a80389601e435d57b0b841f3cf15a7b540d2343f60c934017fd1"
+        },
+        {
+          "side": "left",
+          "hash": "8d973af1fc0fafa534db5ae2d5d6485f0252e505cc9fc250d039aeefd034f214"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "label": "v6.0.0/DIADOCHOS_SUCCESSION_REPORT.json",
+      "entry_sha256": "da0b838acadf9cf82251a2a1b89d7edcf3afb9d01ba45a7f83db01bf881d12d4",
+      "leaf_hash": "b40e262f947c7cc80111daa4b1880c2ccd428994abc4fb8a266638520883b156",
+      "audit_path": [
+        {
+          "side": "right",
+          "hash": "1dd881a9c2176e29fcacfd2b2050fcc21d85da37094aeba3eb9a9bf3e852023c"
+        },
+        {
+          "side": "left",
+          "hash": "0b75d54bae9d6fad3262d301ad578d53f902c28d469b359ead20b9ce1bb972ba"
+        },
+        {
+          "side": "left",
+          "hash": "8d973af1fc0fafa534db5ae2d5d6485f0252e505cc9fc250d039aeefd034f214"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "label": "v6.0.0/CHRONOS_ROLLBACK_REPORT.json",
+      "entry_sha256": "a6c6a1ad4674473103bdc00671fec556bc2d01361b2356c179ffa11f2d99cd04",
+      "leaf_hash": "1dd881a9c2176e29fcacfd2b2050fcc21d85da37094aeba3eb9a9bf3e852023c",
+      "audit_path": [
+        {
+          "side": "left",
+          "hash": "b40e262f947c7cc80111daa4b1880c2ccd428994abc4fb8a266638520883b156"
+        },
+        {
+          "side": "left",
+          "hash": "0b75d54bae9d6fad3262d301ad578d53f902c28d469b359ead20b9ce1bb972ba"
+        },
+        {
+          "side": "left",
+          "hash": "8d973af1fc0fafa534db5ae2d5d6485f0252e505cc9fc250d039aeefd034f214"
+        }
+      ]
+    }
+  ],
+  "tamper_negative_control_rejected": true,
+  "witness_channels": {
+    "sigstore_rekor_v51_baseline": {
+      "status": "OBSERVED_IN_V51_ATTESTATION",
+      "log_uri": "https://rekor.sigstore.dev"
+    },
+    "github_ci_attestation_v60": {
+      "status": "PENDING_CI_RUN",
+      "workflow": ".github/workflows/aether_v6_0_reusable_build.yml"
+    },
+    "independent_third_party_non_github_witness": {
+      "status": "BLOCKED_EXTERNAL_OPERATOR",
+      "detail": "External operator-controlled mirror/DNSSEC/transparency witness requires external publication authorization."
+    }
+  },
+  "VERDICT": "PASS"
+}

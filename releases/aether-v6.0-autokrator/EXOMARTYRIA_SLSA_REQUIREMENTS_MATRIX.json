@@ -1,0 +1,75 @@
+{
+  "schema": "ZKAEDI_EXOMARTYRIA_SLSA_MATRIX_V1",
+  "version": "6.0.0",
+  "codename": "AUTOKRATOR-OMEGA",
+  "standard": "SLSA v1.2 Build Track",
+  "assessed_at_utc": "2026-12-05T08:52:25Z",
+  "v5_1_0_baseline_signer_workflow_check": {
+    "checked": true,
+    "verified": true,
+    "exit_code": 0,
+    "evidence_class": "OBSERVED",
+    "signer_workflow": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/.github/workflows/aether_v5_1_reusable_build.yml@refs/heads/aether/v5.1.0-athanasia-ii",
+    "source_commit": "9b6091f821a9074d5450ee56ff16ae140fab16ff",
+    "subject_sha256": "df82a42f4e8aa8122407c7eed5815a69a6bbae0c111bd8bb0d7f310a1b91976e"
+  },
+  "correction_note": "v5.1.0 APORIA-01 overly narrowed SLSA L3 to physical hardware separation. Per SLSA v1.2 and GitHub Artifact Attestations docs, Build L3 requires isolated ephemeral build environments, strongly forgery-resistant provenance generated outside build-step tamper reach, and verified reusable workflow identity.",
+  "requirements": [
+    {
+      "id": "SLSA-L1-PROVENANCE",
+      "level": 1,
+      "requirement": "Provenance exists describing build dependencies, invocation, and subject digest",
+      "status": "SATISFIED",
+      "evidence_class": "OBSERVED",
+      "evidence": "actions/attest-build-provenance emits in-toto SLSA v1 provenance + Sigstore bundle."
+    },
+    {
+      "id": "SLSA-L2-HOSTED-PLATFORM",
+      "level": 2,
+      "requirement": "Builds run on a hosted build platform generating signed provenance",
+      "status": "SATISFIED",
+      "evidence_class": "OBSERVED",
+      "evidence": "GitHub Actions hosted runners + Sigstore Fulcio/Rekor OIDC provenance signing."
+    },
+    {
+      "id": "SLSA-L3-EPHEMERAL-ISOLATION",
+      "level": 3,
+      "requirement": "Each build executes in an ephemeral isolated VM without persistent cross-build mutable state",
+      "status": "SATISFIED_ON_GITHUB_HOSTED",
+      "evidence_class": "OBSERVED",
+      "evidence": "Standard GitHub-hosted ubuntu-latest/windows-latest/macos-latest VMs are single-job ephemeral."
+    },
+    {
+      "id": "SLSA-L3-REUSABLE-WORKFLOW-ISOLATION",
+      "level": 3,
+      "requirement": "Build & attest steps run inside an isolated reusable workflow (workflow_call) verified by --signer-workflow",
+      "status": "SATISFIED_IN_V51_CARRIED_TO_V60",
+      "evidence_class": "OBSERVED",
+      "evidence": "v5.1.0 passed gh attestation verify --signer-workflow exit=0; v6.0 mirrors reusable workflow pattern."
+    },
+    {
+      "id": "SLSA-L3-NO-CROSS-JOB-CACHE-CONTAMINATION",
+      "level": 3,
+      "requirement": "No shared writable actions/cache or cross-build artifacts influence the reconstructed binary",
+      "status": "ENFORCED_IN_V60_WORKFLOW",
+      "evidence_class": "OBSERVED",
+      "evidence": "aether_v6_0_reusable_build.yml sets persist-credentials:false, zero actions/cache, and unshare -r -n network isolation."
+    },
+    {
+      "id": "SLSA-L3-RUNNER-BOUNDARY-ATTESTATION",
+      "level": 3,
+      "requirement": "Provenance signing credentials inaccessible to user build steps inside the same job",
+      "status": "REQUIRES_PLATFORM_TRUST_IN_GITHUB_RUNNER",
+      "evidence_class": "INFERRED",
+      "evidence": "GitHub Actions exchanges OIDC token during the attest-build-provenance step; steps inside the same job technically share ACTIONS_ID_TOKEN_REQUEST_URL access if compromised prior to OIDC minting, though immutable reusable workflows isolate tenant trigger inputs."
+    },
+    {
+      "id": "SLSA-L3-FORMAL-CLAIMED-STATUS",
+      "level": 3,
+      "requirement": "Conservative overall SLSA claim for ZKAEDI AETHER v6.0.0",
+      "status": "LEVEL_2_VERIFIED_LEVEL_3_REUSABLE_WORKFLOW_PREPARED",
+      "evidence_class": "OBSERVED",
+      "evidence": "Retain conservative SLSA Build L2 guaranteed + GitHub reusable-workflow L3 controls audited and documented."
+    }
+  ]
+}

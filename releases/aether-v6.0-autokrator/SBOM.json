@@ -1,0 +1,72 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:60000000-0000-4000-8000-000000000600",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-05T09:00:00Z",
+    "component": {
+      "type": "application",
+      "name": "zkaedi-aether-autokrator",
+      "version": "6.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "name": "zcc-bootstrap-compiler",
+      "version": "closure-196-files",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "zcc-mldsa65-edge-suite",
+      "version": "fips204-ml-dsa-65",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ba5bf347e706c2030f1a5ba271ac64356647316941664bc908e05c152c6084d2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-scalar-wasm",
+      "version": "5.1.0-frozen",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-simd128-wasm",
+      "version": "5.1.0-frozen",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "wasmtime",
+      "version": "51.0.0",
+      "scope": "required-polyglotta"
+    },
+    {
+      "type": "library",
+      "name": "typing-extensions",
+      "version": "4.15.0",
+      "scope": "required-polyglotta"
+    }
+  ]
+}

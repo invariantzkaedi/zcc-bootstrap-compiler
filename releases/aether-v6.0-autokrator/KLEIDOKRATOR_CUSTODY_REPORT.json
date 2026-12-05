@@ -1,0 +1,29 @@
+{
+  "schema": "ZKAEDI_KLEIDOKRATOR_II_CUSTODY_REPORT_V1",
+  "version": "6.0.0",
+  "generated_at_utc": "2026-12-05T09:07:33Z",
+  "custody_scope": "ISOLATED_QUALIFICATION_SHARES_PRODUCTION_V51_UNTOUCHED",
+  "physical_separation_status": "BLOCKED_EXTERNAL_HARDWARE",
+  "exhaustive_64_quorum_matrix": {
+    "total_combinations": 64,
+    "authorized": 10,
+    "rejected": 54,
+    "extra_controls": {
+      "duplicate_signer_rejected": true,
+      "mixed_identity_cross_alg_rejected": true,
+      "unknown_signer_rejected": true,
+      "oversized_4_votes_rejected": true
+    },
+    "VERDICT": "PASS"
+  },
+  "split_share_ceremony": {
+    "single_share_assembly_rejected": true,
+    "valid_2of3_verified": true,
+    "verified_roots": [
+      "root-01",
+      "root-02"
+    ],
+    "context_transplant_rejected": true
+  },
+  "VERDICT": "PASS"
+}

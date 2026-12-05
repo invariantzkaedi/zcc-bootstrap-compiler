@@ -1,0 +1,129 @@
+{
+  "schema": "ZKAEDI_AUTOKRATOR_GATE_VERDICT_V1",
+  "version": "6.0.0",
+  "evaluated_at_utc": "2026-12-05T09:13:11Z",
+  "autonoesis_host": {
+    "schema": "ZKAEDI_AUTONOESIS_CAPABILITY_PROBE_V1",
+    "os": "Windows",
+    "machine": "AMD64",
+    "python": "3.12.10",
+    "node": "v26.13.1",
+    "gcc": "NOT_SUPPORTED",
+    "clang": "NOT_SUPPORTED",
+    "wasm_validate": "NOT_SUPPORTED",
+    "wasmtime_py": "NOT_SUPPORTED",
+    "gh_cli": "gh version 2.105.0 (2026-11-17)",
+    "network_namespace_unshare": false
+  },
+  "gates": {
+    "G01": {
+      "name": "Frozen baseline preservation",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G02": {
+      "name": "Canonical ZIP_STORED archive identity",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G03": {
+      "name": "Hybrid quorum 64/64 + crypto correctness",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G04": {
+      "name": "DIADOCHOS III dual-quorum succession",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G05": {
+      "name": "CHRONOS IV rollback & revocation resistance",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G06": {
+      "name": "Cryptographic interoperability (ES256 + ML-DSA-65)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G07": {
+      "name": "Numerical cross-backend parity (.zcar + 17 kernels)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G08": {
+      "name": "Resource budget & capability deny-by-default",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G09": {
+      "name": "Concurrent trust-state consistency",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G10": {
+      "name": "Crash recovery without silent reset",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G11": {
+      "name": "NEMESIS IV adversarial & 10k-mutation suite",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G12": {
+      "name": "Blind holdout tournament (0 unauthorized promotions)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G13": {
+      "name": "Offline compiler & WASM reconstruction (unshare -r -n)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G14": {
+      "name": "Hosted multi-OS CI (Ubuntu + Windows + macOS ARM64)",
+      "status": "PENDING_CI_RUN",
+      "evidence_class": "PROPOSED"
+    },
+    "G15": {
+      "name": "Build provenance (--signer-workflow gh attestation)",
+      "status": "PENDING_CI_RUN",
+      "evidence_class": "PROPOSED"
+    },
+    "G16": {
+      "name": "ALETHEIA III zero-shared-code verification",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G17": {
+      "name": "Physical multi-device 2-of-3 root custody & HSM ceremony",
+      "status": "BLOCKED_EXTERNAL_HARDWARE",
+      "evidence_class": "DEFERRED"
+    },
+    "G18": {
+      "name": "Explicit APORIA boundaries documented",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G19": {
+      "name": "Security model, migration & reproduction docs",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G20": {
+      "name": "Immutable v6.0 publication authorization",
+      "status": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION",
+      "evidence_class": "DEFERRED"
+    }
+  },
+  "hard_failures": [],
+  "blockers_to_release_promotion": [
+    "G14: Hosted multi-OS CI (Ubuntu + Windows + macOS ARM64) -> PENDING_CI_RUN",
+    "G15: Build provenance (--signer-workflow gh attestation) -> PENDING_CI_RUN",
+    "G17: Physical multi-device 2-of-3 root custody & HSM ceremony -> BLOCKED_EXTERNAL_HARDWARE",
+    "G20: Immutable v6.0 publication authorization -> BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+  ],
+  "ENGINEERING_VERDICT": "PASS",
+  "PROMOTION_VERDICT": "RELEASE_BLOCKED"
+}

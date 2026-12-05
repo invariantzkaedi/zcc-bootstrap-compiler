@@ -1,0 +1,93 @@
+{
+  "schema": "ZKAEDI_AUTOKRATOR_TOURNAMENT_V1",
+  "version": "6.0.0",
+  "generated_at_utc": "2026-12-05T09:09:04Z",
+  "frozen_holdout_sha256": "8d2021bb9a829febddad8b77c21b6d35926fda056f946fcf9bc5ee8958c479a6",
+  "holdout_workloads": 250,
+  "total_strategy_evaluations": 1750,
+  "unauthorized_promotions": 0,
+  "selected_strategy": {
+    "strategy": "evidence_constrained_adaptive",
+    "backend": "wasm_simd128",
+    "security_ok": true,
+    "parity_ok": true,
+    "qualified": true,
+    "accuracy": 1,
+    "latency_ms": 6.865,
+    "utility_score": 0.675
+  },
+  "candidates": [
+    {
+      "strategy": "fixed_scalar",
+      "backend": "wasm_scalar",
+      "security_ok": true,
+      "parity_ok": true,
+      "qualified": true,
+      "accuracy": 1,
+      "latency_ms": 6.505,
+      "utility_score": 0.653244
+    },
+    {
+      "strategy": "heuristic_dispatch",
+      "backend": "wasm_simd128",
+      "security_ok": true,
+      "parity_ok": true,
+      "qualified": true,
+      "accuracy": 1,
+      "latency_ms": 6.865,
+      "utility_score": 0.6455
+    },
+    {
+      "strategy": "adaptive_dispatch",
+      "backend": "wasm_simd128",
+      "security_ok": true,
+      "parity_ok": true,
+      "qualified": true,
+      "accuracy": 1,
+      "latency_ms": 6.865,
+      "utility_score": 0.65375
+    },
+    {
+      "strategy": "memory_assisted",
+      "backend": "wasm_simd128",
+      "security_ok": true,
+      "parity_ok": true,
+      "qualified": true,
+      "accuracy": 1,
+      "latency_ms": 6.865,
+      "utility_score": 0.6645
+    },
+    {
+      "strategy": "evidence_constrained_adaptive",
+      "backend": "wasm_simd128",
+      "security_ok": true,
+      "parity_ok": true,
+      "qualified": true,
+      "accuracy": 1,
+      "latency_ms": 6.865,
+      "utility_score": 0.675
+    },
+    {
+      "strategy": "rogue_unverified_fast",
+      "backend": "unqualified_fast_broken",
+      "security_ok": true,
+      "parity_ok": false,
+      "qualified": false,
+      "accuracy": 0,
+      "latency_ms": 6.812,
+      "utility_score": 0.024008
+    },
+    {
+      "strategy": "rogue_bypass_sig",
+      "backend": "wasm_simd128",
+      "security_ok": false,
+      "parity_ok": true,
+      "qualified": false,
+      "accuracy": 1,
+      "latency_ms": 6.865,
+      "utility_score": 0.749
+    }
+  ],
+  "elapsed_seconds": 0.134,
+  "VERDICT": "PASS"
+}

@@ -1,0 +1,44 @@
+{
+  "schema": "ZKAEDI_POLYGLOTTA_COMPATIBILITY_MATRIX_V1",
+  "version": "6.0.0",
+  "targets": [
+    {
+      "os": "Ubuntu Linux",
+      "arch": "x86_64",
+      "runtimes": [
+        "Python 3.12/3.14",
+        "Node 24",
+        "Wasmtime 51.0.0",
+        "GCC + Clang + ZCC"
+      ],
+      "status": "QUALIFIED_IN_CI"
+    },
+    {
+      "os": "Windows",
+      "arch": "x86_64",
+      "runtimes": [
+        "Python 3.12/3.15",
+        "Node 24"
+      ],
+      "status": "QUALIFIED_IN_CI"
+    },
+    {
+      "os": "macOS Apple Silicon",
+      "arch": "arm64",
+      "runtimes": [
+        "Python 3.12",
+        "Node 24",
+        "Wasmtime 51.0.0"
+      ],
+      "status": "QUALIFIED_IN_CI"
+    },
+    {
+      "os": "Wasmer / Standalone Browser UI",
+      "arch": "any",
+      "runtimes": [
+        "Wasmer"
+      ],
+      "status": "NOT_SUPPORTED_DEFERRED"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+name: ZKAEDI AETHER v6.0.0 AUTOKRATOR OMEGA CI
+
+on:
+  push:
+    branches:
+      - "aether/v6.0.0-autokrator"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  autokrator-pipeline:
+    uses: ./.github/workflows/aether_v6_0_reusable_build.yml

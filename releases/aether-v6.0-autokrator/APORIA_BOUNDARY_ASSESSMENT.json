@@ -1,0 +1,75 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_APORIA_BOUNDARY_ASSESSMENT",
+  "version": "6.0.0",
+  "codename": "AUTOKRATOR-OMEGA",
+  "governing_protocol": "ZCC-EF-8",
+  "established_capabilities": [
+    {
+      "authority": "KLEIDOKRATOR II",
+      "claim": "2-of-3 hybrid ES256+ML-DSA-65 quorum, 64/64 exhaustive Boolean policy oracle, 7 typed domain contexts, and split-share CLI ceremony",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "DIADOCHOS III",
+      "claim": "Dual-quorum succession (Q_old >= 2 and Q_new >= 2 and v_new = v_old + 1) tested end-to-end across v1->v2->v3",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "CHRONOS IV",
+      "claim": "Transactional fsync anti-rollback store with equal-version digest consistency, 10k transitions + 1k crash/recovery trials",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "NEMESIS IV",
+      "claim": "21 named cryptographic/quorum/receipt/zip attacks + 10,000 deterministic seeded mutations rejected",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ERGASTERION + SPHRAGIS IV + METRON IV",
+      "claim": "Signed .zcar ZKAEDI_CARTRIDGE_V1 bundles, v6 input/output/kernel/nonce receipts, MNEMOSYNE IV trust-context cache speedup",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ATHANASIA III + ALETHEIA III",
+      "claim": "Canonical ZIP_STORED bit-identical across zlib and zlib-ng Python runtimes + zero-shared-code verifier",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "EXOMARTYRIA III",
+      "claim": "SLSA v1.2 Build L3 requirements audit and Node 24 SHA-pinned Linux/Windows/macOS ARM64 CI workflow",
+      "evidence_class": "OBSERVED"
+    }
+  ],
+  "blocked_or_deferred_boundaries": [
+    {
+      "id": "APORIA-V6-01",
+      "topic": "Physical 3-device HSM root key separation",
+      "status": "BLOCKED_EXTERNAL_HARDWARE",
+      "detail": "Split-share ceremony tooling is verified across isolated directories on disk; physical hardware tokens on 3 separate operator machines remain an external ceremony requirement."
+    },
+    {
+      "id": "APORIA-V6-02",
+      "topic": "Production root-key rotation & immutable v6.0 release publication",
+      "status": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION",
+      "detail": "Pre-release bundles are signed with an isolated QUALIFICATION_ROOT_ANCHOR (production v5.1 custody untouched); live Cloudflare deploy, root rotation, and gh release create require explicit operator approval."
+    },
+    {
+      "id": "APORIA-V6-03",
+      "topic": "Independent non-GitHub third-party compiler reconstruction & transparency witness",
+      "status": "BLOCKED_EXTERNAL_OPERATOR",
+      "detail": "Hosted CI reconstructs on GitHub Actions Ubuntu/Windows/macOS + Sigstore Rekor; an unrelated third-party operator rebuild requires external execution."
+    },
+    {
+      "id": "APORIA-V6-04",
+      "topic": "SLSA Build Level 3 runner credential boundary",
+      "status": "LEVEL_2_GUARANTEED_L3_WORKFLOW_PREPARED",
+      "detail": "Reusable workflow_call isolation + --signer-workflow verified on GitHub-hosted ephemeral runners; full OIDC step-isolation relies on GitHub platform guarantees."
+    },
+    {
+      "id": "APORIA-V6-05",
+      "topic": "Additional non-Wasmtime standalone WASM runtimes (Wasmer)",
+      "status": "DEFERRED",
+      "detail": "Qualified across Node.js V8 WebAssembly and Wasmtime 51.0.0; Wasmer remains deferred."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "VERDICT": "PASS",
+  "archive_sha256": "f4e9348e24273b12bb51b6612261e248ab1223b930f8f38c8f2f650e459841c8",
+  "entry_count": 311,
+  "nested_sha256sums": {
+    "v3.0": 5,
+    "v4.0": 7,
+    "v5.0.1": 25,
+    "v5.1.0": 26,
+    "v6.0.0": 21
+  },
+  "zero_assert_files_verified": 12,
+  "detached_hybrid_sig_verified": true,
+  "cartridge_sigs_verified": {
+    "cartridges/aether_vec_fma_v1.zcar": true,
+    "cartridges/aether_fft1d_v1.zcar": true
+  },
+  "self_test_controls": {
+    "deflated_noncanonical_zip_rejected": true,
+    "traversal_rejected": true,
+    "dup_key_rejected": true,
+    "assert_ast_rejected": true,
+    "self_auth_without_anchor_rejected": true,
+    "tampered_zip_rejected": true
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "schema": "ZKAEDI_AUTOKRATOR_CAPABILITY_REGISTRY_V1",
+  "version": "6.0.0",
+  "codename": "AUTOKRATOR-OMEGA",
+  "generated_at_utc": "2026-12-05T08:52:25Z",
+  "inherited_verified_baseline": {
+    "protected_compiler_baselines": {
+      "part0_pp.c": "5bfb912ae7ab5c875513e0bafe375efd3a4064f02991b249fa9a6346de7924ac",
+      "part1.c": "47f2cefc28a65d94fd1f539a007462f95d9b3cbf89e422336c83e53cca06f800",
+      "part2.c": "7a06464bd10584eb3c6aa4bc5e7b9880f6fce8166cac4f0702e9226e52fa3dc7",
+      "part3.c": "3fc41e5c1d4af40b185b877262272aff1081e2bf4a6301595567bcc65fdd74c1",
+      "part4.c": "3f20b400953ecb1e97d35aed0caac31b28dcb2366afbcd2b89942ba525d08eeb",
+      "part5.c": "f77b73eb74a7b45b03bd819e5815095a143567ce7cca4308f7f3d1d909a9a9c5",
+      "part6_wasm.c": "13b7db5f3aa384f43d78b699c3b3e7c21c13088e1225f1db4bd6963de62c6092",
+      "src/wasm_emit.c": "e8f94b80d9c8a0b5211ae689c03c5e9a46b760002da405d772d22dc0326f9236",
+      "BOOTSTRAP_BASELINES.tsv": "01eb459fd12b66fbd12e4879993677ef3453a4b46e6137325143293c1250575d"
+    },
+    "frozen_releases": {
+      "v3.0": {
+        "entry_count": 5,
+        "sha256sums_sha256": "4290e346415bdbfa68a8ff020318d6ab3e6f7fed7d359089b30e185f3b73768c"
+      },
+      "v4.0": {
+        "entry_count": 7,
+        "sha256sums_sha256": "012d7472d0030b71b12ed1fb4bd1c92e14c33cfb799f572ed3105002a603e24a"
+      },
+      "v5.0.1": {
+        "entry_count": 25,
+        "sha256sums_sha256": "95a9135ec0bf35683b0ecde8b433478937c96b02af4fc3bbe8668d4312e80a05"
+      },
+      "v5.1.0": {
+        "entry_count": 26,
+        "sha256sums_sha256": "42efc6dabe5d4f67b17f726478efa7d753e8564c8fb8b4d9528caed52585b175"
+      }
+    },
+    "v5_1_0_archive": {
+      "path": "releases/ZKAEDI_AETHER_V5_1_ATHANASIA_II.zip",
+      "sha256": "df82a42f4e8aa8122407c7eed5815a69a6bbae0c111bd8bb0d7f310a1b91976e",
+      "bytes": 1384821
+    }
+  },
+  "authorities": [
+    {
+      "id": "KLEIDOKRATOR_II",
+      "phase": 1,
+      "priority": "P0",
+      "role": "2-of-3 hybrid ES256+ML-DSA-65 quorum + 64-combo matrix + split-share ceremony"
+    },
+    {
+      "id": "DIADOCHOS_III",
+      "phase": 1,
+      "priority": "P0",
+      "role": "Dual-quorum root succession (Q_old >= 2 and Q_new >= 2 and v_new = v_old + 1)"
+    },
+    {
+      "id": "CHRONOS_IV",
+      "phase": 1,
+      "priority": "P1",
+      "role": "Transactional anti-rollback state, equal-version digest consistency, crash recovery"
+    },
+    {
+      "id": "NEMESIS_IV",
+      "phase": 1,
+      "priority": "P0",
+      "role": "Exhaustive 64-combo + cryptographic + 10,000-mutation stateful adversarial engine"
+    },
+    {
+      "id": "DIAPHANEIA_III",
+      "phase": 1,
+      "priority": "P1",
+      "role": "Deterministic Merkle transparency bundle + Rekor witness linkage (external witness explicitly bounded)"
+    },
+    {
+      "id": "EXOMARTYRIA_III",
+      "phase": 1,
+      "priority": "P1",
+      "role": "SLSA v1.2 Build L3 audit + Node 24 SHA-pinned Multi-OS CI + --signer-workflow provenance"
+    },
+    {
+      "id": "SPHRAGIS_IV",
+      "phase": 2,
+      "priority": "P2",
+      "role": "v6 input/output/kernel/policy/trust-bound compute receipts (ES256 + optional hybrid ML-DSA-65)"
+    },
+    {
+      "id": "ALETHEIA_III",
+      "phase": 2,
+      "priority": "P1",
+      "role": "Zero-shared-code standalone independent verifier"
+    },
+    {
+      "id": "METRON_IV",
+      "phase": 2,
+      "priority": "P2",
+      "role": "Trust-aware MNEMOSYNE IV caching + paired latency/speedup benchmarks"
+    },
+    {
+      "id": "AUTOGENESIS_III",
+      "phase": 2,
+      "priority": "P1",
+      "role": "Clean-room GCC/Clang DDC ZCC rebuild + WASM reconstruction under unshare -r -n"
+    },
+    {
+      "id": "POLYGLOTTA_II",
+      "phase": 2,
+      "priority": "P2",
+      "role": "Linux x86_64 + Windows x86_64 + macOS ARM64 multi-runtime qualification"
+    },
+    {
+      "id": "ERGASTERION",
+      "phase": 2,
+      "priority": "P2",
+      "role": "Portable canonical .zcar ZKAEDI_CARTRIDGE_V1 kernel bundles"
+    },
+    {
+      "id": "ATHANASIA_III",
+      "phase": 2,
+      "priority": "P2",
+      "role": "Compression-toolchain-independent canonical ZIP_STORED release archive"
+    },
+    {
+      "id": "AUTONOESIS",
+      "phase": 3,
+      "priority": "P2",
+      "role": "Host capability probe & honest NOT_SUPPORTED reporting"
+    },
+    {
+      "id": "SOPHIA_KAIROS",
+      "phase": 3,
+      "priority": "P2",
+      "role": "Frozen-holdout evidence-constrained strategy dispatch (zero unauthorized promotions)"
+    },
+    {
+      "id": "AUTOKRATOR_OMEGA",
+      "phase": 3,
+      "priority": "P0",
+      "role": "Unified G01..G20 gate enforcement with fail-closed RELEASE_BLOCKED on missing external approvals"
+    }
+  ]
+}
