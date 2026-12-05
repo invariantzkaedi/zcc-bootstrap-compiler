@@ -46,6 +46,11 @@ jobs:
           ./zcc --target=wasm32 -O2 examples/quickstart/vec_dot_wasm.c -o /tmp/vec_dot_wasm.wasm
           wasm-validate /tmp/vec_dot_wasm.wasm
           node examples/quickstart/run_wasm.mjs /tmp/vec_dot_wasm.wasm
+          if [ -f examples/v6_4_preview/zmath_blas1.c ]; then
+            ./zcc --target=wasm32 -O2 examples/v6_4_preview/zmath_blas1.c -o /tmp/zmath_blas1.wasm
+            wasm-validate /tmp/zmath_blas1.wasm
+            node examples/v6_4_preview/test_zmath_blas1.mjs /tmp/zmath_blas1.wasm
+          fi
           python3 -O -B examples/quickstart/sdk_python_demo.py
           node examples/quickstart/sdk_node_demo.mjs
           python3 -O -B examples/quickstart/bench_quickstart.py
