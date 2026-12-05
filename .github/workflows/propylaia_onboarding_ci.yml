@@ -89,7 +89,7 @@ jobs:
 
   onboarding-macos-arm64:
     name: onboarding-macos-arm64
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 15
     steps:
       - name: Checkout isolated revision (SHA-pinned)
