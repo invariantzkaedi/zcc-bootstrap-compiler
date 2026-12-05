@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/releases/exomartyria-omega-g19/EXOMARTYRIA_OMEGA_RECEIPT_SCHEMA.json",
+  "title": "ZKAEDI EXOMARTYRIA OMEGA G19 Independent Reproduction Receipt Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "codename",
+    "authority",
+    "governing_rule_version",
+    "evidence_tier_assigned_at",
+    "executed_at_utc",
+    "target",
+    "operator",
+    "environment",
+    "checklist",
+    "aporia_vii",
+    "verdicts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ZKAEDI_EXOMARTYRIA_OMEGA_G19_RECEIPT_V1"
+    },
+    "version": {
+      "const": "6.3.0"
+    },
+    "codename": {
+      "const": "ANEXELEGKTOS-OMEGA"
+    },
+    "authority": {
+      "const": "EXOMARTYRIA_OMEGA"
+    },
+    "governing_rule_version": {
+      "const": "ZCC-EF-7 1.0.0"
+    },
+    "evidence_tier_assigned_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "executed_at_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit_sha",
+        "branch",
+        "archive_name",
+        "archive_bytes",
+        "archive_sha256",
+        "archive_entry_count",
+        "verifier_sha256",
+        "post_ci_receipt_sha256",
+        "compiler_closure_sha256",
+        "ddc_raw_assembly_sha256"
+      ],
+      "properties": {
+        "commit_sha": {
+          "const": "6db9916180dd9b3f565112c5622ca599a622ba28"
+        },
+        "branch": {
+          "const": "aether/v6.3.0-anexelegktos"
+        },
+        "archive_name": {
+          "const": "ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip"
+        },
+        "archive_bytes": {
+          "const": 7209927
+        },
+        "archive_sha256": {
+          "const": "51bb863e49fea0ddc70195659588b9432733262f754138abc840f74788d4b5ba"
+        },
+        "archive_entry_count": {
+          "const": 413
+        },
+        "verifier_sha256": {
+          "const": "c7103e76f04967abc0bf5cdde0e1f593a62569e2bab39f06cbdb0cce60bf632a"
+        },
+        "post_ci_receipt_sha256": {
+          "const": "d1191533a25936905f3fdf876b2b4e159ecea38180380d5ae9bda9c8cdc33000"
+        },
+        "compiler_closure_sha256": {
+          "const": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db"
+        },
+        "ddc_raw_assembly_sha256": {
+          "const": "5489e5e852178cda3826295260fae0bb36b94c07eb80f229333284a30e52fee2"
+        }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operator_authority_id",
+        "operator_key_algorithm",
+        "operator_public_key_sha256",
+        "independence_declaration"
+      ],
+      "properties": {
+        "operator_authority_id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "operator_key_algorithm": {
+          "enum": ["ED25519", "ES256"]
+        },
+        "operator_public_key_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "independence_declaration": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "author_workstation_used",
+            "author_private_keys_used",
+            "author_working_dir_used",
+            "fourth_independent_environment"
+          ],
+          "properties": {
+            "author_workstation_used": { "const": false },
+            "author_private_keys_used": { "const": false },
+            "author_working_dir_used": { "const": false },
+            "fourth_independent_environment": { "const": true }
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os",
+        "kernel",
+        "arch",
+        "python_version",
+        "node_version",
+        "z3_version",
+        "gcc_version",
+        "clang_version",
+        "network_isolated_anastasis"
+      ],
+      "properties": {
+        "os": { "type": "string", "minLength": 1 },
+        "kernel": { "type": "string", "minLength": 1 },
+        "arch": { "type": "string", "minLength": 1 },
+        "python_version": { "type": "string", "minLength": 1 },
+        "node_version": { "type": "string", "minLength": 1 },
+        "z3_version": { "type": "string", "minLength": 1 },
+        "gcc_version": { "type": "string", "minLength": 1 },
+        "clang_version": { "type": "string", "minLength": 1 },
+        "network_isolated_anastasis": { "type": "boolean" }
+      }
+    },
+    "checklist": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step_01_pin_commit",
+        "step_02_verify_zip_digest",
+        "step_03_provision_fourth_env",
+        "step_04_authenticate_archive_413",
+        "step_05_verify_sigs_and_provenance",
+        "step_06_offline_compiler_reconstruct",
+        "step_07_stage2_stage3_identity",
+        "step_08_standalone_formal_diff_adv",
+        "step_09_record_aporia_vii",
+        "step_10_signed_receipt"
+      ],
+      "properties": {
+        "step_01_pin_commit": { "$ref": "#/$defs/stepEntry" },
+        "step_02_verify_zip_digest": { "$ref": "#/$defs/stepEntry" },
+        "step_03_provision_fourth_env": { "$ref": "#/$defs/stepEntry" },
+        "step_04_authenticate_archive_413": { "$ref": "#/$defs/stepEntry" },
+        "step_05_verify_sigs_and_provenance": { "$ref": "#/$defs/stepEntry" },
+        "step_06_offline_compiler_reconstruct": { "$ref": "#/$defs/stepEntry" },
+        "step_07_stage2_stage3_identity": { "$ref": "#/$defs/stepEntry" },
+        "step_08_standalone_formal_diff_adv": { "$ref": "#/$defs/stepEntry" },
+        "step_09_record_aporia_vii": { "$ref": "#/$defs/stepEntry" },
+        "step_10_signed_receipt": { "$ref": "#/$defs/stepEntry" }
+      }
+    },
+    "aporia_vii": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "discrepancy_log_sha256",
+        "blocking_discrepancy_count",
+        "discrepancy_ids"
+      ],
+      "properties": {
+        "discrepancy_log_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "blocking_discrepancy_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "discrepancy_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "verdicts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "g01_to_g18_preserved",
+        "g19_verdict",
+        "g20_verdict"
+      ],
+      "properties": {
+        "g01_to_g18_preserved": { "const": true },
+        "g19_verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "DISCREPANCY_RECORDED",
+            "INCONCLUSIVE",
+            "NOT_EXECUTED_AWAITING_THIRD_PARTY"
+          ]
+        },
+        "g20_verdict": {
+          "const": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stepEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "command",
+        "observed_value",
+        "exit_code",
+        "evidence_class"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "DISCREPANCY_RECORDED",
+            "INCONCLUSIVE",
+            "NOT_EXECUTED"
+          ]
+        },
+        "command": { "type": "string", "minLength": 1 },
+        "observed_value": { "type": "string", "minLength": 1 },
+        "exit_code": { "type": "integer" },
+        "evidence_class": { "const": "OBSERVED" }
+      }
+    }
+  }
+}

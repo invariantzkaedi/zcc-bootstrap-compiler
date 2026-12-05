@@ -1,0 +1,73 @@
+{
+  "schema": "ZKAEDI_APORIA_VII_DISCREPANCY_LOG_V1",
+  "authority": "EXOMARTYRIA_OMEGA",
+  "version": "6.3.0",
+  "codename": "ANEXELEGKTOS-OMEGA",
+  "governing_rules": [
+    "ZCC-EF-0",
+    "ZCC-EF-7"
+  ],
+  "frozen_candidate": {
+    "branch": "aether/v6.3.0-anexelegktos",
+    "commit_sha": "6db9916180dd9b3f565112c5622ca599a622ba28",
+    "archive_name": "ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip",
+    "archive_bytes": 7209927,
+    "archive_sha256": "51bb863e49fea0ddc70195659588b9432733262f754138abc840f74788d4b5ba",
+    "post_ci_receipt_sha256": "d1191533a25936905f3fdf876b2b4e159ecea38180380d5ae9bda9c8cdc33000",
+    "verifier_sha256": "c7103e76f04967abc0bf5cdde0e1f593a62569e2bab39f06cbdb0cce60bf632a"
+  },
+  "gate_status": {
+    "g01_to_g18": "PASS",
+    "g19": "NOT_EXECUTED_AWAITING_THIRD_PARTY",
+    "g20": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+  },
+  "pre_handoff_audited_entries": [
+    {
+      "id": "APORIA-VII-001",
+      "category": "MINOR_DOC_TYPO",
+      "blocking_for_g19": false,
+      "evidence_class": "OBSERVED",
+      "summary": "ANEXELEGKTOS_PREREGISTERED_THRESHOLDS.json G07 text cites '/usr/bin/z3 (5.4.1)' whereas APODEIXIS_VII_SMT_PROOFS.json records 'Z3 version 4.13.3 - 64 bit'.",
+      "detail": "Preserved verbatim in frozen commit 6db9916180dd9b3f565112c5622ca599a622ba28 to obey strict freeze boundaries. Third-party operators should expect Z3 4.13.x (or upstream Ubuntu z3) rather than 5.4.1.",
+      "candidate_mutated": false
+    },
+    {
+      "id": "APORIA-VII-002",
+      "category": "OS_CONTAINMENT_ASYMMETRY",
+      "blocking_for_g19": false,
+      "evidence_class": "OBSERVED",
+      "summary": "Windows Job Object containment guarantees (512 MiB commit, ActiveProcessLimit=1) differ semantically from Linux unprivileged unshare -r -n containment (RLIMIT_DATA=2 GiB, RLIMIT_AS=64 GiB virtual cage, killpg post-timeout reaping).",
+      "detail": "Consistent with recorded APORIA-04, APORIA-05, and POLYGLOTTA_V_CONTAINMENT_MATRIX.json in v6.3.0. Linux does not enforce cgroup v2 memory.max/pids.max inside unprivileged user namespaces; functional containment controls (EXELENCHOS 10/10) pass on both platforms.",
+      "candidate_mutated": false
+    },
+    {
+      "id": "APORIA-VII-003",
+      "category": "DOC_PLACEHOLDER_IN_SEALED_KIT",
+      "blocking_for_g19": false,
+      "evidence_class": "OBSERVED",
+      "summary": "Sealed releases/aether-v6.3-anexelegktos/EXTERNAL_OPERATOR_REPRO_KIT.md references <EXACT_COMMIT_SHA_FROM_POST_CI_RECEIPT> due to causal pre-commit sealing.",
+      "detail": "Resolved out-of-band without mutating the canonical ZIP via detached post_ci_receipt.json (d1191533...) and detached EXOMARTYRIA_OMEGA_OPERATOR_KIT.md binding exact commit 6db9916180dd9b3f565112c5622ca599a622ba28.",
+      "candidate_mutated": false
+    },
+    {
+      "id": "APORIA-VII-004",
+      "category": "PENDING_EXTERNAL_AUTHORITY",
+      "blocking_for_g19": true,
+      "evidence_class": "OBSERVED",
+      "summary": "Genuine independent third-party cold-start reproduction in a 4th environment has not yet executed.",
+      "detail": "Author workstation execution cannot grant E3 G19 certification under ZCC-EF-0/ZCC-EF-7. G19 remains strictly NOT_EXECUTED_AWAITING_THIRD_PARTY until an external operator runs the kit and emits a valid non-author signed receipt.",
+      "candidate_mutated": false
+    },
+    {
+      "id": "APORIA-VII-005",
+      "category": "WITHHELD_RELEASE_AUTHORITY",
+      "blocking_for_g19": false,
+      "blocking_for_g20": true,
+      "evidence_class": "OBSERVED",
+      "summary": "Production release promotion and physical split-custody HSM signing ceremony remain explicitly withheld.",
+      "detail": "G20 remains BLOCKED_WITHHELD_RELEASE_AUTHORIZATION. Qualification roots (root-01..root-03) are strictly non-production.",
+      "candidate_mutated": false
+    }
+  ],
+  "external_operator_discrepancies": []
+}

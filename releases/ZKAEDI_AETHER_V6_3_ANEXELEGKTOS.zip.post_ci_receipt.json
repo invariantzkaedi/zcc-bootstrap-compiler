@@ -1,0 +1,116 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_3_POST_CI_RECEIPT_V1",
+  "authority": "EXOMARTYRIA_VI",
+  "version": "6.3.0",
+  "codename": "ANEXELEGKTOS-OMEGA",
+  "authority_label": "QUALIFICATION_QUORUM_NOT_PRODUCTION_ROOT",
+  "commit_sha": "6db9916180dd9b3f565112c5622ca599a622ba28",
+  "branch": "aether/v6.3.0-anexelegktos",
+  "archive_name": "ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip",
+  "archive_bytes": 7209927,
+  "archive_sha256": "51bb863e49fea0ddc70195659588b9432733262f754138abc840f74788d4b5ba",
+  "verifier_sha256": "c7103e76f04967abc0bf5cdde0e1f593a62569e2bab39f06cbdb0cce60bf632a",
+  "ci_runs": {
+    "aether_v6_3": {
+      "run_id": "47517898829",
+      "url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47517898829",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "job_id": 145667443813,
+          "name": "anexelegktos-pipeline / windows-verification",
+          "conclusion": "success"
+        },
+        {
+          "job_id": 145667443936,
+          "name": "anexelegktos-pipeline / offline-anastasis-ubuntu",
+          "conclusion": "success"
+        },
+        {
+          "job_id": 145667444019,
+          "name": "anexelegktos-pipeline / macos-arm64-polyglotta",
+          "conclusion": "success"
+        }
+      ],
+      "artifacts": [
+        {
+          "artifact_id": 15931544176,
+          "name": "aether-v6-3-ci-windows",
+          "size_in_bytes": 3690,
+          "digest": "sha256:682350f1ddb02efea81456a6f72a0ebcfd0a7fd9854334b2c367aa53f681d0a2"
+        },
+        {
+          "artifact_id": 15931549501,
+          "name": "aether-v6-3-ci-linux-offline",
+          "size_in_bytes": 1541021,
+          "digest": "sha256:10cd89afa0568ecd2ad160c240d560b993c601230fbbe110f944caff42c304e8"
+        },
+        {
+          "artifact_id": 15932085379,
+          "name": "aether-v6-3-ci-macos-arm64",
+          "size_in_bytes": 2494,
+          "digest": "sha256:14dc445869f11203280298ceb296e18ba0005ee3504c2dbb200d7c23503db10d"
+        }
+      ]
+    },
+    "zkaedi_compiler_ci": {
+      "run_id": "47517898859",
+      "url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47517898859",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "job_id": 145667443860,
+          "name": "validate",
+          "conclusion": "success"
+        },
+        {
+          "job_id": 145667444050,
+          "name": "bootstrap-hash",
+          "conclusion": "success"
+        },
+        {
+          "job_id": 145667444076,
+          "name": "swarm-verify",
+          "conclusion": "success"
+        }
+      ]
+    }
+  },
+  "slsa_provenance": {
+    "verified": true,
+    "signer_workflow": "invariantzkaedi/zcc-bootstrap-compiler/.github/workflows/aether_v6_3_reusable_build.yml",
+    "verified_timestamps": [
+      {
+        "type": "Tlog",
+        "uri": "https://rekor.sigstore.dev",
+        "timestamp": "2026-12-05T04:08:56-08:00"
+      }
+    ]
+  },
+  "gates_passed": 18,
+  "gates_total": 20,
+  "gates_final_state": {
+    "G01": "PASS",
+    "G02": "PASS",
+    "G03": "PASS",
+    "G04": "PASS",
+    "G05": "PASS",
+    "G06": "PASS",
+    "G07": "PASS",
+    "G08": "PASS",
+    "G09": "PASS",
+    "G10": "PASS",
+    "G11": "PASS",
+    "G12": "PASS",
+    "G13": "PASS",
+    "G14": "PASS",
+    "G15": "PASS",
+    "G16": "PASS",
+    "G17": "PASS",
+    "G18": "PASS",
+    "G19": "NOT_EXECUTED_AWAITING_THIRD_PARTY",
+    "G20": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+  },
+  "engineering_verdict": "PASS",
+  "promotion_verdict": "RELEASE_BLOCKED"
+}
