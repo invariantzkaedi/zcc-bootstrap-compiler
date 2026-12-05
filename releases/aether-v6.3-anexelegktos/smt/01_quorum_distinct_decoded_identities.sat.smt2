@@ -1,0 +1,7 @@
+(set-logic QF_LIA)
+(declare-const s1 Int) (declare-const s2 Int) (declare-const s3 Int)
+(declare-const es1 Int) (declare-const es2 Int) (declare-const es3 Int)
+(declare-const ml1 Int) (declare-const ml2 Int) (declare-const ml3 Int)
+(assert (and (= s1 1) (= s2 1) (= s3 0)))
+(assert (and (distinct es1 es2) (distinct ml1 ml2)))
+(check-sat)

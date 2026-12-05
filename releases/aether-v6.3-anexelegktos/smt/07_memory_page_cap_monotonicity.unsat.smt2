@@ -1,0 +1,10 @@
+(set-logic QF_LIA)
+(declare-const p_init Int) (declare-const p_cur Int) (declare-const p_max Int)
+(declare-const b_pages Int) (declare-const delta Int) (declare-const p_next Int)
+(assert (and (>= p_init 0) (<= p_init p_cur) (<= p_cur p_max) (<= p_max b_pages) (<= b_pages 65536)))
+(assert (>= delta 0))
+; W3C memory.grow transition (returns -1 & preserves p_cur if p_cur + delta > p_max)
+(assert (= p_next (ite (<= (+ p_cur delta) p_max) (+ p_cur delta) p_cur)))
+; Negated safety goal: memory escapes budget or drops below current pages
+(assert (or (> p_next b_pages) (< p_next p_cur)))
+(check-sat)

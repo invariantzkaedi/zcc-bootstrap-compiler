@@ -1,0 +1,195 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_3_ANEXELEGKTOS_PREREGISTERED_THRESHOLDS",
+  "version": "v6.3.0",
+  "codename": "ANEXELEGKTOS",
+  "branch": "aether/v6.3.0-anexelegktos",
+  "parent_commit": "b6c8fc5c9b4d089c27e8f539ccc1b1dc8d9cac94",
+  "governing_rules": ["ZCC-EF-0", "ZCC-EF-7", "ZCC-EF-8"],
+  "total_gates": 20,
+  "evidence_tiers": {
+    "E1": "Executed targeted check or unit control",
+    "E2": "Engineering qualification milestone closure",
+    "E3": "Independent release / external third-party certification"
+  },
+  "gates": [
+    {
+      "id": "G01",
+      "authority": "ATHANASIA_CORE",
+      "name": "Baseline and Prior Closure Integrity",
+      "required_tier": "E2",
+      "criteria": "8/8 protected compiler .c hashes + BOOTSTRAP_BASELINES.tsv match; 7/7 prior SHA256SUMS (v3.0..v6.2.0) pass; 0 AST assert statements in verifiers."
+    },
+    {
+      "id": "G02",
+      "authority": "SPHRAGIS_VI",
+      "name": "Canonical Encoding and Decoded Identity",
+      "required_tier": "E2",
+      "criteria": "Strict canonical Base64URL round-trip, strict lowercase fixed-length hex, SEC1 65-byte uncompressed P-256 curve membership (y^2 = x^3 - 3x + b mod p), and independent decoded ES256 & ML-DSA-65 quorum uniqueness (|R| >= q, |K_ES256| >= q, |K_MLDSA65| >= q)."
+    },
+    {
+      "id": "G03",
+      "authority": "ERGASTERION_IV",
+      "name": "Exact Signed Manifest Binding",
+      "required_tier": "E2",
+      "criteria": "Exact canonical equality: z_sig['payload_sha256'] == sha256(canon_bytes(z_man)), canon_bytes(c_env['payload']) == canon_bytes(z_man), exact authority_id/schema/context binding, and exact wasm_sha256/simd_wasm_sha256/vectors_sha256 binding."
+    },
+    {
+      "id": "G04",
+      "authority": "ISOMORPHIA_II",
+      "name": "WASM Structural, Export-Bounds and Cross-Language Differential Parity",
+      "required_tier": "E2",
+      "criteria": "WASM export index bounds validated across all 4 export kinds (func, table, memory, global); zero trailing bytes in every section; 1,200/1,200 Py vs JS differential parser cases match; host WebAssembly.validate & wabt wasm-validate pass on positive fixtures and reject structural mutations."
+    },
+    {
+      "id": "G05",
+      "authority": "METRON_VII",
+      "name": "Pre-Resume Containment and Worker Process Binding",
+      "required_tier": "E2",
+      "criteria": "Win32 CreateProcessW(CREATE_SUSPENDED) -> CreateJobObjectW -> SetInformationJobObject(PROCESS_MEMORY + ACTIVE_PROCESS=1 + KILL_ON_JOB_CLOSE) -> checked AssignProcessToJobObject -> ResumeThread; POSIX setsid + RLIMIT_CPU + RLIMIT_AS + RLIMIT_FSIZE + os.killpg; capped 1 MiB stdout/stderr; isolated --wasmtime-worker and Node --worker-stdin with request_sha256 binding and zero file re-reads."
+    },
+    {
+      "id": "G06",
+      "authority": "EXELENCHOS",
+      "name": "Fail-Closed Containment Negative Controls",
+      "required_tier": "E2",
+      "criteria": "10/10 containment failure and escape negative controls pass across Windows and WSL unshare -r -n: job_create_fault, job_limit_fault, job_assign_fault, resume_thread_fault, descendant_process_escape_blocked, parent_death_kills_worker, wasm_start_infinite_loop_timeout, excessive_stdout_stderr_capped, worker_input_digest_substitution_rejected, excessive_memory_alloc_and_bounded_grow_minus1."
+    },
+    {
+      "id": "G07",
+      "authority": "APODEIXIS_VII",
+      "name": "Z3 SMT-LIB Bounded Formal Proofs and Positive Controls",
+      "required_tier": "E2",
+      "criteria": "8/8 standalone .smt2 UNSAT obligations proved unsat by /usr/bin/z3 (5.4.1) and 8/8 matching SAT positive controls proved sat, plus finite differential consistency bridge between SMT models and Python/JS policy checks."
+    },
+    {
+      "id": "G08",
+      "authority": "NEMESIS_VIII_POLYMORPHIA_OMEGA",
+      "name": "1,000,000-Input Generative Structure-Aware Falsification",
+      "required_tier": "E2",
+      "criteria": "Exact 1,000,000 distinct inputs generated across 8 preregistered categories (200k binary_instruction, 100k crypto_encoding_identity, 150k manifest_policy, 100k wasm_export_abi, 150k section_structural, 100k zip_manipulation, 100k json_numerical, 100k compound_multi_layer); 0 skipped cases; 0 false accepts; >=99.9% unique serialized SHA-256 hashes; 100% operator coverage."
+    },
+    {
+      "id": "G09",
+      "authority": "DIAKRISIS_ANTIPARADEIGMA",
+      "name": "Positive Calibration, Reject-All Falsification, Blind Holdout and Minimizer",
+      "required_tier": "E2",
+      "criteria": "2,000/2,000 valid positive controls accepted (100% acceptance); synthetic reject-all verifier stub explicitly fails DIAKRISIS; 10,000/10,000 blind holdout adversarial inputs rejected; delta-debugging minimizer isolates minimal failing counterexample across each mutation class; trace coverage recorded over ANEXELEGKTOS_INDEPENDENT_VERIFIER.py."
+    },
+    {
+      "id": "G10",
+      "authority": "DUAL_ENGINE_PARITY",
+      "name": "Wasmtime and Node Contained Cartridge Vector Parity",
+      "required_tier": "E2",
+      "criteria": "Both shipped .zcar cartridges execute via isolated --wasmtime-worker and Node --worker-stdin with scalar+SIMD outputs matching reference golden vectors within deterministic tolerances."
+    },
+    {
+      "id": "G11",
+      "authority": "ANASTASIS_VI",
+      "name": "Offline Clean-Room Unshare Reconstruction",
+      "required_tier": "E2",
+      "criteria": "Inside WSL unshare -r -n (with explicit network-denial check), ZCC compiles from clean tracked sources, passes Gate 1 byte-identical self-host cmp and Gate 2 GCC/ZCC bidirectional inter-op."
+    },
+    {
+      "id": "G12",
+      "authority": "DIAPHANEIA_V",
+      "name": "3-Python and CRLF Canonical ZIP Parity",
+      "required_tier": "E2",
+      "criteria": "Canonical ZIP bytes identical across Windows Python 3.12, Windows Python 3.15 (zlib-ng), WSL Python 3.14, and fresh core.autocrlf=true clone; ZIP_STORED only; 0 uncovered entries; nested SHA256SUMS match 100%."
+    },
+    {
+      "id": "G13",
+      "authority": "STANDALONE_VERIFIER",
+      "name": "ANEXELEGKTOS Independent Verifier Self-Test Matrix",
+      "required_tier": "E2",
+      "criteria": "ANEXELEGKTOS_INDEPENDENT_VERIFIER.py --self-test --strict passes 23/23 adversarial & positive controls under Windows -O -B, Windows -B, and WSL unshare -r -n -O -B with zero AST assert statements."
+    },
+    {
+      "id": "G14",
+      "authority": "CRYPTO_CROSS_CHECK",
+      "name": "OpenSSL 3.5.5 and Node 26 ML-DSA-65 Startup KAT & Envelope Cross-Check",
+      "required_tier": "E2",
+      "criteria": "OpenSSL 3.5.5 pkeyutl and Node.js 26.13.1 crypto independently verify mldsa65_startup_kat.json and hybrid envelope signatures with strict context binding."
+    },
+    {
+      "id": "G15",
+      "authority": "EXARTESIS_HYGIENE",
+      "name": "Trust Boundary, Unproved Obligations, SBOM, Docs & Allowlist Hygiene",
+      "required_tier": "E2",
+      "criteria": "EXARTESIS_TRUST_BOUNDARY_INVENTORY.json, APORIA_VI_UNPROVED_OBLIGATIONS.json, POLYGLOTTA_V_CONTAINMENT_MATRIX.json, SBOM.json, SECURITY_MODEL.md, MIGRATION_GUIDE.md, README_REPRODUCE.md, and EXTERNAL_OPERATOR_REPRO_KIT.md complete; clean secret scan and publication allowlist."
+    },
+    {
+      "id": "G16",
+      "authority": "HOSTED_CI",
+      "name": "Hosted Multi-OS GitHub Actions Matrix",
+      "required_tier": "E2",
+      "criteria": "6/6 jobs PASS across aether_v6_3_anexelegktos_ci.yml and zkaedi-compiler-ci (Ubuntu, Windows, macOS ARM64; Node 24 SHA-pinned actions; Z3 + wabt installed), 0 CI workflow warnings/annotations."
+    },
+    {
+      "id": "G17",
+      "authority": "PROVENANCE",
+      "name": "GitHub Build Provenance Attestation",
+      "required_tier": "E2",
+      "criteria": "actions/attest-build-provenance generates valid bundle verified by gh attestation verify --signer-workflow against the exact CI-built canonical ZIP."
+    },
+    {
+      "id": "G18",
+      "authority": "ATHANASIA_VI",
+      "name": "Detached Post-CI Canonical Qualification Receipt",
+      "required_tier": "E2",
+      "criteria": "ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.post_ci_receipt.json and .hybrid_sig.json emitted strictly after G16/G17 verification, binding exact commit, canonical ZIP SHA-256, CI run IDs, and verifier SHA-256."
+    },
+    {
+      "id": "G19",
+      "authority": "EXTERNAL_REPRO",
+      "name": "Independent Non-Author Cold-Start Reproduction",
+      "required_tier": "E3",
+      "criteria": "Independent third party reproduces canonical ZIP and verifier verdict on clean machine from EXTERNAL_OPERATOR_REPRO_KIT.md. Author-only run cannot satisfy G19 -> status NOT_EXECUTED_AWAITING_THIRD_PARTY."
+    },
+    {
+      "id": "G20",
+      "authority": "RELEASE_PROMOTION",
+      "name": "Production Promotion and Physical HSM Release Authority",
+      "required_tier": "E3",
+      "criteria": "Explicit production authorization, physical split-custody HSM signing ceremony (non-DPAPI), merge to main, Cloudflare Worker deployment, and immutable GitHub release creation -> status BLOCKED_WITHHELD_RELEASE_AUTHORIZATION."
+    }
+  ],
+  "nemesis_viii_1m_budget": {
+    "total_inputs": 1000000,
+    "categories": {
+      "binary_instruction": 200000,
+      "crypto_encoding_identity": 100000,
+      "manifest_policy": 150000,
+      "wasm_export_abi": 100000,
+      "section_structural": 150000,
+      "zip_manipulation": 100000,
+      "json_numerical": 100000,
+      "compound_multi_layer": 100000
+    },
+    "diakrisis_positive_controls": 2000,
+    "blind_holdout_corpus": 10000,
+    "max_false_accepts": 0,
+    "max_skips": 0
+  },
+  "exelenchos_controls": [
+    "job_create_fault",
+    "job_limit_fault",
+    "job_assign_fault",
+    "resume_thread_fault",
+    "descendant_process_escape_blocked",
+    "parent_death_kills_worker",
+    "wasm_start_infinite_loop_timeout",
+    "excessive_stdout_stderr_capped",
+    "worker_input_digest_substitution_rejected",
+    "excessive_memory_alloc_and_bounded_grow_minus1"
+  ],
+  "apodeixis_vii_obligations": [
+    "quorum_distinct_decoded_identities",
+    "manifest_digest_and_canonical_equality",
+    "export_index_bounds_all_four_kinds",
+    "section_trailing_bytes_rejected",
+    "canonical_b64u_and_hex_bijection",
+    "pre_resume_fail_closed_job_assignment",
+    "memory_page_cap_monotonicity",
+    "revoked_root_cannot_satisfy_quorum"
+  ]
+}

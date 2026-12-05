@@ -1,0 +1,49 @@
+{
+  "schema": "ZKAEDI_EXARTESIS_TRUST_BOUNDARY_INVENTORY_V1",
+  "version": "v6.3.0",
+  "codename": "ANEXELEGKTOS",
+  "boundaries": [
+    {
+      "id": "TB-01",
+      "name": "Qualification Root Key Custody (DPAPI Local Vault)",
+      "trust_model": "Developer workstation Windows DPAPI protects qualification shares (root-01, root-02) against offline disk read, NOT against a compromised interactive user session.",
+      "mitigation": "Strictly separated from v5.1 production vault; never used for G20 production release; explicit E2 vs E3 classification."
+    },
+    {
+      "id": "TB-02",
+      "name": "Standalone External Verifier Process Boundary",
+      "trust_model": "ANEXELEGKTOS_INDEPENDENT_VERIFIER.py runs stdlib-only without importing sdk/zcar_sdk.py and treats ZCAR JSON/ZIP/WASM bytes as untrusted.",
+      "mitigation": "0 AST asserts; canonical Base64URL/hex decoders; SEC1 P-256 curve validation; dual WebAssembly.validate + wabt wasm-validate oracle."
+    },
+    {
+      "id": "TB-03",
+      "name": "Win32 Pre-Resume Job Object & POSIX Resource Containment",
+      "trust_model": "Prevents untrusted child execution before OS limits attach, prevents descendant escape on Windows (ActiveProcessLimit=1), and prevents pipe/stdout flooding (>1 MiB).",
+      "mitigation": "CreateProcessW(CREATE_SUSPENDED) -> CreateJobObjectW -> AssignProcessToJobObject -> ResumeThread; POSIX setsid/killpg/RLIMITs; capped 1 MiB streams."
+    },
+    {
+      "id": "TB-04",
+      "name": "Wasmtime & Node Worker IPC Boundary",
+      "trust_model": "Eliminates TOCTOU file re-reads by passing canonical JSON + wasm_b64 + request_sha256 over immutable stdin pipe to isolated worker subprocess.",
+      "mitigation": "Worker recomputes SHA-256 before WebAssembly.validate / Wasmtime compilation and aborts fail-closed on mismatch."
+    },
+    {
+      "id": "TB-05",
+      "name": "WASM Host Oracle & Runtime Memory Containment",
+      "trust_model": "Custom Python structural parser does not verify full W3C WebAssembly type/stack semantics alone.",
+      "mitigation": "Mandatory host WebAssembly.validate (Node) + wabt wasm-validate cross-check; Store.set_limits + Node --max-old-space-size=128 + W3C memory.grow bounded -1 check."
+    },
+    {
+      "id": "TB-06",
+      "name": "Formal Bounded Models (APODEIXIS VII) vs Runtime Fidelity",
+      "trust_model": "Z3 SMT-LIB proofs verify abstract mathematical properties of policy/bounds equations.",
+      "mitigation": "APORIA_VI explicitly records gap between abstract SMT models and concrete CPython/V8/Wasmtime implementations, bridged by ISOMORPHIA II & EXELENCHOS tests."
+    },
+    {
+      "id": "TB-07",
+      "name": "GitHub Actions CI & Ephemeral Sigstore Provenance",
+      "trust_model": "Relies on GitHub-hosted ephemeral runners, SHA-pinned Node 24 actions, and OIDC Sigstore Rekor log.",
+      "mitigation": "actions/attest-build-provenance verified via gh attestation verify --signer-workflow; post-CI receipt binds CI run IDs and canonical archive digest."
+    }
+  ]
+}

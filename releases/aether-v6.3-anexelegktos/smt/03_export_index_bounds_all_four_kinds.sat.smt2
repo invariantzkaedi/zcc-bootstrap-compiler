@@ -1,0 +1,6 @@
+(set-logic QF_LIA)
+(declare-const ekind Int) (declare-const eidx Int)
+(declare-const nf Int) (declare-const nt Int) (declare-const nm Int) (declare-const ng Int)
+(assert (and (= nf 1) (= nt 1) (= nm 1) (= ng 1) (= ekind 3) (= eidx 0)))
+(assert (and (>= ekind 0) (<= ekind 3) (=> (= ekind 3) (< eidx ng))))
+(check-sat)

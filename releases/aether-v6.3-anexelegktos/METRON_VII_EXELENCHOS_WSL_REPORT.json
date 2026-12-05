@@ -1,0 +1,103 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_3_METRON_VII_EXELENCHOS_V1",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "python_version": "3.14.4",
+  "has_wasmtime": true,
+  "exelenchos_controls_passed": 10,
+  "exelenchos_controls_total": 10,
+  "exelenchos_controls": [
+    {
+      "id": "job_create_fault",
+      "passed": true,
+      "detail": "posix_low_rlimit_as_blocked_exec=True"
+    },
+    {
+      "id": "job_limit_fault",
+      "passed": true,
+      "detail": "posix_low_rlimit_as_blocked_exec=True"
+    },
+    {
+      "id": "job_assign_fault",
+      "passed": true,
+      "detail": "posix_low_rlimit_as_blocked_exec=True"
+    },
+    {
+      "id": "resume_thread_fault",
+      "passed": true,
+      "detail": "posix_low_rlimit_as_blocked_exec=True"
+    },
+    {
+      "id": "descendant_process_escape_blocked",
+      "passed": true,
+      "detail": "posix_killpg_reaped_descendant=True"
+    },
+    {
+      "id": "parent_death_kills_worker",
+      "passed": true,
+      "detail": "posix_pg_worker_dead=True"
+    },
+    {
+      "id": "wasm_start_infinite_loop_timeout",
+      "passed": true,
+      "detail": "trapped in 0.29s (runtime_timeout=True): Wasmtime contained worker trap (posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184, exit 1): Wasmtime worker error: Wasmtime containm"
+    },
+    {
+      "id": "excessive_stdout_stderr_capped",
+      "passed": true,
+      "detail": "Contained child output exceeded 1048576 byte cap"
+    },
+    {
+      "id": "worker_input_digest_substitution_rejected",
+      "passed": true,
+      "detail": "js_rejected=True, wasmtime_rejected=True"
+    },
+    {
+      "id": "excessive_memory_alloc_and_bounded_grow_minus1",
+      "passed": true,
+      "detail": "grow2=1 grow10=-1 static_over_blocked=True"
+    }
+  ],
+  "isomorphia_ii_differential": {
+    "total_cases": 1200,
+    "mismatches": 0,
+    "mismatch_samples": [],
+    "parity_ok": true
+  },
+  "cartridge_execution": [
+    {
+      "cartridge": "aether_vec_fma_v1.zcar",
+      "scalar": {
+        "backend": "wasmtime_contained_scalar",
+        "kind": "vec_fma",
+        "checks": 64,
+        "verdict": "PASS",
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+      },
+      "simd": {
+        "backend": "node_simd",
+        "kind": "vec_fma",
+        "checks": 64,
+        "verdict": "PASS",
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+      }
+    },
+    {
+      "cartridge": "aether_fft1d_v1.zcar",
+      "scalar": {
+        "backend": "wasmtime_contained_scalar",
+        "kind": "fft_1d",
+        "checks": 496,
+        "verdict": "PASS",
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+      },
+      "simd": {
+        "backend": "node_simd",
+        "kind": "fft_1d",
+        "checks": 496,
+        "verdict": "PASS",
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+      }
+    }
+  ],
+  "all_passed": true
+}

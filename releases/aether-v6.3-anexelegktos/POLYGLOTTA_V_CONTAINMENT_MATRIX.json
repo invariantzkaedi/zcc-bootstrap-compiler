@@ -1,0 +1,44 @@
+{
+  "schema": "ZKAEDI_POLYGLOTTA_V_CONTAINMENT_MATRIX_V1",
+  "version": "6.3.0",
+  "codename": "ANEXELEGKTOS",
+  "targets": [
+    {
+      "os": "Ubuntu Linux",
+      "arch": "x86_64",
+      "runtimes": [
+        "Python 3.12/3.14",
+        "Node >= 24.8.0",
+        "OpenSSL 3.5+ libcrypto",
+        "Wasmtime 51.0.0",
+        "Z3 4.13+",
+        "wabt wasm-validate",
+        "GCC + Clang + ZCC"
+      ],
+      "process_containment": "POSIX start_new_session(setsid) + setrlimit(RLIMIT_CPU, RLIMIT_FSIZE, RLIMIT_DATA=512MiB, RLIMIT_AS=16GiB virtual cage) + killpg + 1MiB stream cap + isolated worker stdin SHA-256",
+      "status": "QUALIFIED_CI_TARGET"
+    },
+    {
+      "os": "Windows",
+      "arch": "x86_64",
+      "runtimes": [
+        "Python 3.12/3.15 (zlib/zlib-ng)",
+        "Node >= 24.8.0",
+        "Wasmtime 51.0.0"
+      ],
+      "process_containment": "Win32 CreateProcessW(CREATE_SUSPENDED) -> CreateJobObjectW(PROCESS_MEMORY=512MiB, ACTIVE_PROCESS=1, KILL_ON_JOB_CLOSE) -> AssignProcessToJobObject -> ResumeThread + 1MiB pipe cap",
+      "status": "QUALIFIED_CI_TARGET"
+    },
+    {
+      "os": "macOS Apple Silicon",
+      "arch": "arm64",
+      "runtimes": [
+        "Python 3.12",
+        "Node >= 24.8.0",
+        "Wasmtime 51.0.0"
+      ],
+      "process_containment": "POSIX start_new_session(setsid) + setrlimit(RLIMIT_CPU, RLIMIT_FSIZE) + killpg + 1MiB stream cap",
+      "status": "QUALIFIED_CI_TARGET"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+(set-logic QF_LIA)
+(declare-const sec_pos Int) (declare-const sec_end Int) (declare-const trailing Int)
+(assert (= sec_pos 19)) (assert (= sec_end 20)) (assert (= trailing (- sec_end sec_pos)))
+(assert (> trailing 0))
+(check-sat)

@@ -1,0 +1,43 @@
+{
+  "schema": "ZKAEDI_APORIA_UNPROVED_OBLIGATIONS_V1",
+  "version": "v6.3.0",
+  "codename": "ANEXELEGKTOS",
+  "unproved_or_excluded_obligations": [
+    {
+      "id": "APORIA-01",
+      "title": "Physical Air-Gapped HSM Ceremony & Non-Developer Key Custody",
+      "status": "WITHHELD_IN_QUALIFICATION",
+      "reason": "G20 production promotion requires physical split-custody hardware ceremony outside workstation DPAPI."
+    },
+    {
+      "id": "APORIA-02",
+      "title": "Independent Non-Author Third-Party Cold-Start Execution",
+      "status": "NOT_EXECUTED_AWAITING_THIRD_PARTY",
+      "reason": "G19 requires a third-party operator outside author machines/credentials."
+    },
+    {
+      "id": "APORIA-03",
+      "title": "Full Mechanized Machine-Code / JIT Proof of Wasmtime Cranelift & V8 TurboFan",
+      "status": "OUT_OF_SCOPE_RELIANCE_ON_UPSTREAM_RUNTIME",
+      "reason": "Cranelift and V8 JIT compiler soundness are not formally proved by Z3 in APODEIXIS VII; mitigated by dual-engine differential execution and OS process containment."
+    },
+    {
+      "id": "APORIA-04",
+      "title": "POSIX Linux RLIMIT_AS vs Physical RSS Equivalence and V8 Virtual Guard Cages",
+      "status": "EXPLICIT_OS_SEMANTIC_DISTINCTION",
+      "reason": "Linux RLIMIT_AS caps virtual address space rather than physical RSS directly (cgroup memory.max requires root/systemd delegation unavailable in unprivileged unshare -r -n). Because V8 reserves multi-GiB PROT_NONE guard regions for WebAssembly trap handlers, Linux RLIMIT_AS defaults to 16 GiB while RLIMIT_DATA (512 MiB) and Node --max-old-space-size=128 constrain heap allocations."
+    },
+    {
+      "id": "APORIA-05",
+      "title": "POSIX Unprivileged Descendant Escape vs Windows ActiveProcessLimit=1",
+      "status": "EXPLICIT_OS_SEMANTIC_DISTINCTION",
+      "reason": "POSIX without cgroup pids.max relies on killpg(-pgid, SIGKILL) and setsid() to reap process groups on timeout/exit rather than pre-preventing fork() when RLIMIT_NPROC is shared by UID; Windows Job Object ActiveProcessLimit=1 hard-blocks grandchild creation pre-fork."
+    },
+    {
+      "id": "APORIA-06",
+      "title": "Semantic Coverage of Finite SMT Models and 1,000,000 Generative Mutations",
+      "status": "BOUNDED_FALSIFICATION_NOT_EXHAUSTIVE_PROOF",
+      "reason": "1,000,000 generative inputs falsify implementation defects across 8 domains without proving absence of all bugs across infinite input space."
+    }
+  ]
+}

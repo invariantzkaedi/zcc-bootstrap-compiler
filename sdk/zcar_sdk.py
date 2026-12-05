@@ -13,8 +13,8 @@ Zero Python assert statements per ZCC-EF-0.
 
 from __future__ import annotations
 
+import base64
 import ctypes
-import ctypes.wintypes as wt
 import hashlib
 import io
 import json
@@ -22,9 +22,11 @@ import math
 import os
 import re
 import shutil
+import signal
 import stat
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -32,6 +34,10 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+if os.name == "nt":
+    import ctypes.wintypes as wt
+    import msvcrt
 
 SDK_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SDK_DIR.parent
@@ -55,7 +61,9 @@ MAX_ZCAR_UNPACKED_BYTES = 64 * 1024 * 1024
 MAX_WASM_MEMORY_CAP = 64 * 1024 * 1024
 WASM_PAGE_SIZE = 65536
 CANONICAL_DT = (2026, 12, 5, 0, 0, 0)
-DEFAULT_PROC_MEM_LIMIT_BYTES = 512 * 1024 * 1024  # OS process containment limit (distinct from WASM linear mem)
+DEFAULT_PROC_MEM_LIMIT_BYTES = 512 * 1024 * 1024  # Win32 private commit limit / POSIX RLIMIT_DATA
+POSIX_DEFAULT_RLIMIT_AS_BYTES = 16 * 1024 * 1024 * 1024  # POSIX virtual address space cap (allows V8 WebAssembly trap-handler guard cages)
+MAX_WORKER_OUTPUT_BYTES = 1024 * 1024  # 1 MiB stdout/stderr cap per METRON VII
 
 _INT64_MIN = -(1 << 63)
 _UINT64_MAX = (1 << 64) - 1
@@ -143,6 +151,8 @@ def _read_uleb128(buf: bytes, offset: int, max_bits: int = 32) -> tuple[int, int
         pos += 1
         result |= (b & 0x7F) << shift
         if (b & 0x80) == 0:
+            if pos - offset > 1 and b == 0:
+                raise WasmContainmentError("Overlong non-canonical ULEB128 encoding")
             if result >= (1 << max_bits):
                 raise WasmContainmentError("ULEB128 integer overflow")
             return result, pos
@@ -162,6 +172,38 @@ def _read_name(buf: bytes, offset: int) -> tuple[str, int]:
     except UnicodeDecodeError as exc:
         raise WasmContainmentError("Invalid UTF-8 export/import name in WASM") from exc
     return name, end
+
+
+def _skip_wasm_init_expr(sec: bytes, p: int) -> int:
+    if p >= len(sec):
+        raise WasmContainmentError("Truncated WASM init_expr")
+    op = sec[p]
+    p += 1
+    if op in (0x41, 0x42):
+        cnt = 0
+        while True:
+            if p >= len(sec):
+                raise WasmContainmentError("Truncated const init_expr")
+            b = sec[p]
+            p += 1
+            cnt += 1
+            if (b & 0x80) == 0:
+                break
+            if cnt > 10:
+                raise WasmContainmentError("Overlong signed LEB128 in init_expr")
+    elif op == 0x43:
+        p += 4
+    elif op == 0x44:
+        p += 8
+    elif op == 0x23:
+        _, p = _read_uleb128(sec, p)
+    elif op in (0xD0, 0xD2):
+        _, p = _read_uleb128(sec, p)
+    else:
+        raise WasmContainmentError(f"Unsupported WASM init_expr opcode: 0x{op:02x}")
+    if p >= len(sec) or sec[p] != 0x0B:
+        raise WasmContainmentError("WASM init_expr missing 0x0b terminator")
+    return p + 1
 
 
 def parse_wasm_sections(
@@ -184,8 +226,13 @@ def parse_wasm_sections(
     prev_rank = 0
     types: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
     func_type_indices: list[int] = []
+    num_tables = 0
     memories: list[tuple[int, int]] = []
+    num_globals = 0
     exports: dict[str, tuple[int, int]] = {}
+    code_bodies: int | None = None
+    data_count_declared: int | None = None
+    data_segments: int | None = None
 
     while pos < len(wasm_bytes):
         sec_id = wasm_bytes[pos]
@@ -206,7 +253,11 @@ def parse_wasm_sections(
         section_ids.append(sec_id)
         sec = wasm_bytes[payload_start:payload_end]
 
-        if sec_id == 2:
+        if sec_id == 0:
+            _, p = _read_name(sec, 0)
+            if p > len(sec):
+                raise WasmContainmentError("Custom section name overruns bounds")
+        elif sec_id == 2:
             if len(sec) == 0:
                 raise WasmContainmentError("Empty WASM import section payload rejected")
             if not allow_imports:
@@ -251,6 +302,25 @@ def parse_wasm_sections(
                 func_type_indices.append(tidx)
             if p != len(sec):
                 raise WasmContainmentError("Trailing unparsed bytes in WASM Function section")
+        elif sec_id == 4:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM table section")
+            cnt, p = _read_uleb128(sec, 0)
+            for _ in range(cnt):
+                if p >= len(sec) or sec[p] not in (0x70, 0x6F):
+                    raise WasmContainmentError("Invalid WASM table reftype")
+                p += 1
+                fl, p = _read_uleb128(sec, p)
+                if fl not in (0, 1):
+                    raise WasmContainmentError("Invalid WASM table limits flag")
+                lo, p = _read_uleb128(sec, p)
+                if fl == 1:
+                    hi, p = _read_uleb128(sec, p)
+                    if lo > hi:
+                        raise WasmContainmentError("WASM table limits min > max")
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Table section")
+            num_tables = cnt
         elif sec_id == 5:
             if len(sec) == 0:
                 raise WasmContainmentError("Empty WASM memory section")
@@ -271,28 +341,100 @@ def parse_wasm_sections(
                     f"WASM memory ({init_pages}..{max_pages} pages) exceeds budget ({max_allowed_pages} pages)"
                 )
             memories.append((init_pages, max_pages))
+        elif sec_id == 6:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM global section")
+            cnt, p = _read_uleb128(sec, 0)
+            for _ in range(cnt):
+                if p + 2 > len(sec) or sec[p] not in _WASM_VALTYPES or sec[p + 1] not in (0, 1):
+                    raise WasmContainmentError("Invalid WASM global header")
+                p = _skip_wasm_init_expr(sec, p + 2)
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Global section")
+            num_globals = cnt
         elif sec_id == 7:
             if len(sec) == 0:
                 raise WasmContainmentError("Empty WASM export section")
             cnt, p = _read_uleb128(sec, 0)
             for _ in range(cnt):
                 ename, p = _read_name(sec, p)
+                if not ename:
+                    raise WasmContainmentError("Empty WASM export name rejected")
                 if p >= len(sec):
                     raise WasmContainmentError("Truncated WASM export descriptor")
                 ekind = sec[p]
                 eidx, p = _read_uleb128(sec, p + 1)
                 if ename in exports:
                     raise WasmContainmentError(f"Duplicate WASM export: {ename}")
-                if ekind == 0 and eidx >= len(func_type_indices):
-                    raise WasmContainmentError(f"Exported function index out of bounds: {ename}")
+                if ekind == 0:
+                    if eidx >= len(func_type_indices):
+                        raise WasmContainmentError(f"Exported function index out of bounds: {ename}")
+                elif ekind == 1:
+                    if eidx >= num_tables:
+                        raise WasmContainmentError(f"Exported table index out of bounds: {ename}")
+                elif ekind == 2:
+                    if eidx >= len(memories):
+                        raise WasmContainmentError(f"Exported memory index out of bounds: {ename}")
+                elif ekind == 3:
+                    if eidx >= num_globals:
+                        raise WasmContainmentError(f"Exported global index out of bounds: {ename}")
+                else:
+                    raise WasmContainmentError(f"Unknown WASM export kind {ekind} for {ename}")
                 exports[ename] = (ekind, eidx)
             if p != len(sec):
                 raise WasmContainmentError("Trailing unparsed bytes in WASM Export section")
+        elif sec_id == 8:
+            sidx, p = _read_uleb128(sec, 0)
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Start section")
+            if sidx >= len(func_type_indices):
+                raise WasmContainmentError(f"Start function index out of bounds: {sidx}")
+        elif sec_id == 12:
+            dcnt, p = _read_uleb128(sec, 0)
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM DataCount section")
+            data_count_declared = dcnt
+        elif sec_id == 10:
+            code_bodies, p = _read_uleb128(sec, 0)
+            if code_bodies != len(func_type_indices):
+                raise WasmContainmentError("WASM code body count != function count")
+            for _ in range(code_bodies):
+                blen, p = _read_uleb128(sec, p)
+                if blen == 0 or p + blen > len(sec) or sec[p + blen - 1] != 0x0B:
+                    raise WasmContainmentError("Invalid or unterminated WASM code body")
+                p += blen
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Code section")
+        elif sec_id == 11:
+            data_segments, p = _read_uleb128(sec, 0)
+            for _ in range(data_segments):
+                mode, p = _read_uleb128(sec, p)
+                if mode == 0:
+                    p = _skip_wasm_init_expr(sec, p)
+                elif mode == 1:
+                    pass
+                elif mode == 2:
+                    memidx, p = _read_uleb128(sec, p)
+                    if memidx >= len(memories):
+                        raise WasmContainmentError("WASM data segment memory index OOB")
+                    p = _skip_wasm_init_expr(sec, p)
+                else:
+                    raise WasmContainmentError(f"Invalid WASM data mode: {mode}")
+                dlen, p = _read_uleb128(sec, p)
+                if p + dlen > len(sec):
+                    raise WasmContainmentError("Truncated WASM data payload")
+                p += dlen
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Data section")
 
         pos = payload_end
 
     if not memories:
         raise WasmContainmentError("WASM module missing Section 5 Memory")
+    if func_type_indices and (code_bodies is None or code_bodies != len(func_type_indices)):
+        raise WasmContainmentError("WASM missing matching Code section")
+    if data_count_declared is not None and data_segments is not None and data_count_declared != data_segments:
+        raise WasmContainmentError("WASM DataCount != Data segment count")
 
     export_abis: dict[str, tuple[int, tuple[tuple[str, ...], tuple[str, ...]] | None]] = {}
     for nm, (ekind, eidx) in exports.items():
@@ -526,19 +668,77 @@ def has_wasmtime() -> bool:
         return False
 
 
+def _bounded_pipe_reader(stream: Any, chunks: list[bytes], limit: int, over_evt: threading.Event, on_exceed: Any) -> None:
+    total = 0
+    while True:
+        chunk = stream.read(8192)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            chunks.append(chunk[: max(0, limit - (total - len(chunk)))])
+            over_evt.set()
+            on_exceed()
+            break
+        chunks.append(chunk)
+
+
 def _run_process_contained(
     cmd: list[str],
     *,
     timeout_s: float,
     process_memory_bytes: int = DEFAULT_PROC_MEM_LIMIT_BYTES,
     cpu_seconds: int = 10,
+    input_bytes: bytes | None = None,
+    max_output_bytes: int = MAX_WORKER_OUTPUT_BYTES,
+    _fault_stage: str | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], str]:
     """
-    Executes child process under OS-level resource containment:
-      - Windows: Win32 Job Object (`JOB_OBJECT_LIMIT_PROCESS_MEMORY` + `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`)
-      - POSIX/Linux: `resource.setrlimit(RLIMIT_CPU)` and `resource.setrlimit(RLIMIT_AS)`
+    Executes child process under strict pre-execution OS containment (METRON VII):
+      - Windows: CreateProcessW(CREATE_SUSPENDED) -> CreateJobObjectW ->
+        SetInformationJobObject(KILL_ON_JOB_CLOSE | PROCESS_MEMORY | ACTIVE_PROCESS=1)
+        -> AssignProcessToJobObject (fail-closed) -> ResumeThread -> 1 MiB stream caps.
+      - POSIX/Linux: start_new_session (setsid) + setrlimit(CPU, AS[Linux], FSIZE)
+        + os.killpg(-pid, SIGKILL) on exit/timeout/oversize + 1 MiB stream caps.
     """
     if os.name == "nt":
+        class _SECURITY_ATTRIBUTES(ctypes.Structure):
+            _fields_ = [
+                ("nLength", wt.DWORD),
+                ("lpSecurityDescriptor", wt.LPVOID),
+                ("bInheritHandle", wt.BOOL),
+            ]
+
+        class _STARTUPINFOW(ctypes.Structure):
+            _fields_ = [
+                ("cb", wt.DWORD),
+                ("lpReserved", wt.LPWSTR),
+                ("lpDesktop", wt.LPWSTR),
+                ("lpTitle", wt.LPWSTR),
+                ("dwX", wt.DWORD),
+                ("dwY", wt.DWORD),
+                ("dwXSize", wt.DWORD),
+                ("dwYSize", wt.DWORD),
+                ("dwXCountChars", wt.DWORD),
+                ("dwYCountChars", wt.DWORD),
+                ("dwFillAttribute", wt.DWORD),
+                ("dwFlags", wt.DWORD),
+                ("wShowWindow", wt.WORD),
+                ("cbReserved2", wt.WORD),
+                ("lpReserved2", ctypes.POINTER(ctypes.c_byte)),
+                ("hStdInput", wt.HANDLE),
+                ("hStdOutput", wt.HANDLE),
+                ("hStdError", wt.HANDLE),
+            ]
+
+        class _PROCESS_INFORMATION(ctypes.Structure):
+            _fields_ = [
+                ("hProcess", wt.HANDLE),
+                ("hThread", wt.HANDLE),
+                ("dwProcessId", wt.DWORD),
+                ("dwThreadId", wt.DWORD),
+            ]
+
         class _IO_COUNTERS(ctypes.Structure):
             _fields_ = [
                 ("ReadOperationCount", ctypes.c_uint64), ("WriteOperationCount", ctypes.c_uint64),
@@ -561,48 +761,410 @@ def _run_process_contained(
                 ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t),
             ]
 
-        k32 = ctypes.windll.kernel32
-        job = k32.CreateJobObjectW(None, None)
-        if not job:
-            raise WasmContainmentError("Failed to create Win32 Job Object")
-        info = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
-        info.BasicLimitInformation.LimitFlags = 0x2000 | 0x0100  # KILL_ON_JOB_CLOSE | PROCESS_MEMORY
-        info.ProcessMemoryLimit = int(process_memory_bytes)
-        if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
-            err = k32.GetLastError()
-            k32.CloseHandle(job)
-            raise WasmContainmentError(f"SetInformationJobObject failed: {err}")
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreatePipe.argtypes = [ctypes.POINTER(wt.HANDLE), ctypes.POINTER(wt.HANDLE), ctypes.POINTER(_SECURITY_ATTRIBUTES), wt.DWORD]
+        k32.CreatePipe.restype = wt.BOOL
+        k32.SetHandleInformation.argtypes = [wt.HANDLE, wt.DWORD, wt.DWORD]
+        k32.SetHandleInformation.restype = wt.BOOL
+        k32.CreateProcessW.argtypes = [
+            wt.LPCWSTR, wt.LPWSTR, wt.LPVOID, wt.LPVOID, wt.BOOL, wt.DWORD, wt.LPVOID, wt.LPCWSTR,
+            ctypes.POINTER(_STARTUPINFOW), ctypes.POINTER(_PROCESS_INFORMATION),
+        ]
+        k32.CreateProcessW.restype = wt.BOOL
+        k32.CreateJobObjectW.argtypes = [wt.LPVOID, wt.LPCWSTR]
+        k32.CreateJobObjectW.restype = wt.HANDLE
+        k32.SetInformationJobObject.argtypes = [wt.HANDLE, ctypes.c_int, wt.LPVOID, wt.DWORD]
+        k32.SetInformationJobObject.restype = wt.BOOL
+        k32.AssignProcessToJobObject.argtypes = [wt.HANDLE, wt.HANDLE]
+        k32.AssignProcessToJobObject.restype = wt.BOOL
+        k32.ResumeThread.argtypes = [wt.HANDLE]
+        k32.ResumeThread.restype = wt.DWORD
+        k32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
+        k32.WaitForSingleObject.restype = wt.DWORD
+        k32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
+        k32.GetExitCodeProcess.restype = wt.BOOL
+        k32.TerminateJobObject.argtypes = [wt.HANDLE, wt.UINT]
+        k32.TerminateJobObject.restype = wt.BOOL
+        k32.TerminateProcess.argtypes = [wt.HANDLE, wt.UINT]
+        k32.TerminateProcess.restype = wt.BOOL
+        k32.ReadFile.argtypes = [wt.HANDLE, wt.LPVOID, wt.DWORD, ctypes.POINTER(wt.DWORD), wt.LPVOID]
+        k32.ReadFile.restype = wt.BOOL
+        k32.WriteFile.argtypes = [wt.HANDLE, wt.LPCVOID, wt.DWORD, ctypes.POINTER(wt.DWORD), wt.LPVOID]
+        k32.WriteFile.restype = wt.BOOL
+        k32.CloseHandle.argtypes = [wt.HANDLE]
+        k32.CloseHandle.restype = wt.BOOL
 
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        sa = _SECURITY_ATTRIBUTES(ctypes.sizeof(_SECURITY_ATTRIBUTES), None, True)
+        stdin_r, stdin_w = wt.HANDLE(), wt.HANDLE()
+        stdout_r, stdout_w = wt.HANDLE(), wt.HANDLE()
+        stderr_r, stderr_w = wt.HANDLE(), wt.HANDLE()
+        handles_to_close: list[wt.HANDLE] = []
+
+        def _mk_pipe(r_h: wt.HANDLE, w_h: wt.HANDLE, keep_parent_read: bool) -> None:
+            if not k32.CreatePipe(ctypes.byref(r_h), ctypes.byref(w_h), ctypes.byref(sa), 0):
+                raise WasmContainmentError(f"CreatePipe failed: {ctypes.get_last_error()}")
+            handles_to_close.extend([r_h, w_h])
+            parent_h = r_h if keep_parent_read else w_h
+            if not k32.SetHandleInformation(parent_h, 0x00000001, 0):  # clear HANDLE_FLAG_INHERIT
+                raise WasmContainmentError(f"SetHandleInformation failed: {ctypes.get_last_error()}")
+
+        job = wt.HANDLE()
+        pi = _PROCESS_INFORMATION()
         try:
-            k32.AssignProcessToJobObject(job, int(proc._handle))
-            stdout, stderr = proc.communicate(timeout=timeout_s)
-            return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr), f"win32_job_object_mem_{process_memory_bytes}"
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.communicate()
-            raise
+            _mk_pipe(stdin_r, stdin_w, False)
+            _mk_pipe(stdout_r, stdout_w, True)
+            _mk_pipe(stderr_r, stderr_w, True)
+
+            si = _STARTUPINFOW()
+            si.cb = ctypes.sizeof(_STARTUPINFOW)
+            si.dwFlags = 0x00000100 | 0x00000001  # STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW
+            si.wShowWindow = 0
+            si.hStdInput = stdin_r
+            si.hStdOutput = stdout_w
+            si.hStdError = stderr_w
+
+            cmdline = subprocess.list2cmdline(cmd)
+            cmd_buf = ctypes.create_unicode_buffer(cmdline)
+            create_flags = 0x00000004 | 0x08000000  # CREATE_SUSPENDED | CREATE_NO_WINDOW
+            ok = k32.CreateProcessW(None, cmd_buf, None, None, True, create_flags, None, None, ctypes.byref(si), ctypes.byref(pi))
+            if not ok:
+                raise WasmContainmentError(f"CreateProcessW(CREATE_SUSPENDED) failed: {ctypes.get_last_error()}")
+
+            # Parent must close child pipe ends immediately so EOF detection works
+            for child_h in (stdin_r, stdout_w, stderr_w):
+                k32.CloseHandle(child_h)
+                if child_h in handles_to_close:
+                    handles_to_close.remove(child_h)
+
+            if _fault_stage == "job_create":
+                raise WasmContainmentError("Injected fault: CreateJobObjectW failed (process never resumed)")
+            job = k32.CreateJobObjectW(None, None)
+            if not job:
+                raise WasmContainmentError(f"CreateJobObjectW failed: {ctypes.get_last_error()}")
+
+            if _fault_stage == "job_limit":
+                raise WasmContainmentError("Injected fault: SetInformationJobObject failed (process never resumed)")
+            info = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+            # KILL_ON_JOB_CLOSE (0x2000) | PROCESS_MEMORY (0x0100) | ACTIVE_PROCESS (0x0008)
+            info.BasicLimitInformation.LimitFlags = 0x2000 | 0x0100 | 0x0008
+            info.BasicLimitInformation.ActiveProcessLimit = 1
+            info.ProcessMemoryLimit = int(process_memory_bytes)
+            if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+                raise WasmContainmentError(f"SetInformationJobObject failed: {ctypes.get_last_error()}")
+
+            if _fault_stage == "job_assign" or not k32.AssignProcessToJobObject(job, pi.hProcess):
+                raise WasmContainmentError("AssignProcessToJobObject failed before ResumeThread (fail-closed)")
+
+            if _fault_stage == "resume_thread":
+                raise WasmContainmentError("Injected fault: ResumeThread failed (process aborted before execution)")
+            prev_suspend = k32.ResumeThread(pi.hThread)
+            if prev_suspend == 0xFFFFFFFF:
+                raise WasmContainmentError(f"ResumeThread failed: {ctypes.get_last_error()}")
+
+            over_evt = threading.Event()
+            kill_lock = threading.Lock()
+
+            def _kill_job() -> None:
+                with kill_lock:
+                    if job:
+                        k32.TerminateJobObject(job, 1)
+
+            def _write_stdin() -> None:
+                try:
+                    data = input_bytes or b""
+                    off = 0
+                    while off < len(data):
+                        chunk = data[off : off + 65536]
+                        written = wt.DWORD(0)
+                        if not k32.WriteFile(stdin_w, chunk, len(chunk), ctypes.byref(written), None) or written.value == 0:
+                            break
+                        off += written.value
+                finally:
+                    if stdin_w in handles_to_close:
+                        handles_to_close.remove(stdin_w)
+                        k32.CloseHandle(stdin_w)
+
+            out_chunks: list[bytes] = []
+            err_chunks: list[bytes] = []
+
+            def _read_win_pipe(pipe_h: wt.HANDLE, dest: list[bytes]) -> None:
+                buf = ctypes.create_string_buffer(8192)
+                total = 0
+                nread = wt.DWORD(0)
+                while True:
+                    ok_r = k32.ReadFile(pipe_h, buf, 8192, ctypes.byref(nread), None)
+                    n = nread.value
+                    if not ok_r or n == 0:
+                        break
+                    total += n
+                    if total > max_output_bytes:
+                        keep = max(0, max_output_bytes - (total - n))
+                        if keep > 0:
+                            dest.append(buf.raw[:keep])
+                        over_evt.set()
+                        _kill_job()
+                        break
+                    dest.append(buf.raw[:n])
+
+            t_in = threading.Thread(target=_write_stdin, daemon=True)
+            t_out = threading.Thread(target=_read_win_pipe, args=(stdout_r, out_chunks), daemon=True)
+            t_err = threading.Thread(target=_read_win_pipe, args=(stderr_r, err_chunks), daemon=True)
+            t_in.start()
+            t_out.start()
+            t_err.start()
+
+            wait_ms = max(1, int(timeout_s * 1000))
+            wres = k32.WaitForSingleObject(pi.hProcess, wait_ms)
+            if wres == 0x00000102:  # WAIT_TIMEOUT
+                _kill_job()
+                t_out.join(timeout=1.0)
+                t_err.join(timeout=1.0)
+                raise subprocess.TimeoutExpired(cmd, timeout_s)
+
+            t_in.join(timeout=1.0)
+            t_out.join(timeout=2.0)
+            t_err.join(timeout=2.0)
+
+            if over_evt.is_set():
+                raise WasmContainmentError(f"Contained child output exceeded {max_output_bytes} byte cap")
+
+            ec = wt.DWORD(1)
+            k32.GetExitCodeProcess(pi.hProcess, ctypes.byref(ec))
+            stdout_txt = b"".join(out_chunks).decode("utf-8", "replace")
+            stderr_txt = b"".join(err_chunks).decode("utf-8", "replace")
+            return subprocess.CompletedProcess(cmd, int(ec.value), stdout_txt, stderr_txt), f"win32_suspended_job_mem_{process_memory_bytes}"
         finally:
-            k32.CloseHandle(job)
+            if pi.hProcess:
+                k32.TerminateProcess(pi.hProcess, 1)
+            if job:
+                k32.TerminateJobObject(job, 1)
+                k32.CloseHandle(job)
+            if pi.hThread:
+                k32.CloseHandle(pi.hThread)
+            if pi.hProcess:
+                k32.CloseHandle(pi.hProcess)
+            for h in handles_to_close:
+                k32.CloseHandle(h)
     else:
         import resource
 
         def _preexec() -> None:
             resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
+            resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024 * 1024, 16 * 1024 * 1024))
             if os.uname().sysname.lower() == "linux" and process_memory_bytes > 0:
-                resource.setrlimit(resource.RLIMIT_AS, (process_memory_bytes, process_memory_bytes))
+                resource.setrlimit(resource.RLIMIT_DATA, (process_memory_bytes, process_memory_bytes))
+                va_cap = (
+                    process_memory_bytes
+                    if process_memory_bytes < 64 * 1024 * 1024
+                    else max(process_memory_bytes, POSIX_DEFAULT_RLIMIT_AS_BYTES)
+                )
+                resource.setrlimit(resource.RLIMIT_AS, (va_cap, va_cap))
 
-        proc_res = subprocess.run(
+        proc = subprocess.Popen(
             cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=True,
             preexec_fn=_preexec,
         )
-        mech = f"posix_rlimit_cpu_{cpu_seconds}s"
+        over_evt = threading.Event()
+
+        def _kill_pg() -> None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+        out_chunks: list[bytes] = []
+        err_chunks: list[bytes] = []
+
+        def _write_posix_in() -> None:
+            try:
+                if proc.stdin is not None:
+                    if input_bytes:
+                        proc.stdin.write(input_bytes)
+                    proc.stdin.close()
+            except OSError:
+                pass
+
+        t_in = threading.Thread(target=_write_posix_in, daemon=True)
+        t_out = threading.Thread(target=_bounded_pipe_reader, args=(proc.stdout, out_chunks, max_output_bytes, over_evt, _kill_pg), daemon=True)
+        t_err = threading.Thread(target=_bounded_pipe_reader, args=(proc.stderr, err_chunks, max_output_bytes, over_evt, _kill_pg), daemon=True)
+        t_in.start()
+        t_out.start()
+        t_err.start()
+        try:
+            rc = proc.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            _kill_pg()
+            t_out.join(timeout=1.0)
+            t_err.join(timeout=1.0)
+            raise
+        finally:
+            if proc.poll() is None:
+                _kill_pg()
+            t_in.join(timeout=0.5)
+            t_out.join(timeout=1.0)
+            t_err.join(timeout=1.0)
+            for s in (proc.stdin, proc.stdout, proc.stderr):
+                if s is not None:
+                    try:
+                        s.close()
+                    except OSError:
+                        pass
+
+        if over_evt.is_set():
+            raise WasmContainmentError(f"Contained child output exceeded {max_output_bytes} byte cap")
+        mech = f"posix_setsid_rlimit_cpu_{cpu_seconds}s"
         if os.uname().sysname.lower() == "linux":
-            mech += f"_as_{process_memory_bytes}"
-        return proc_res, mech
+            va_cap = (
+                process_memory_bytes
+                if process_memory_bytes < 64 * 1024 * 1024
+                else max(process_memory_bytes, POSIX_DEFAULT_RLIMIT_AS_BYTES)
+            )
+            mech += f"_data_{process_memory_bytes}_as_{va_cap}"
+        return subprocess.CompletedProcess(
+            cmd,
+            rc,
+            b"".join(out_chunks).decode("utf-8", "replace"),
+            b"".join(err_chunks).decode("utf-8", "replace"),
+        ), mech
+
+
+def _run_wasmtime_worker_request(req: dict[str, Any]) -> dict[str, Any]:
+    """Execute authenticated WASM/ZCAR workload inside isolated Wasmtime worker process."""
+    import wasmtime
+
+    expected_sha = req.get("request_sha256")
+    check_obj = {k: v for k, v in req.items() if k != "request_sha256"}
+    canon_req = json.dumps(check_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if _sha256_hex(canon_req) != expected_sha:
+        raise WasmContainmentError("Wasmtime worker request_sha256 substitution/tamper rejected")
+
+    mode = req.get("mode")
+    if mode == "raw_wasm":
+        wasm_bytes = base64.b64decode(req["wasm_b64"])
+        export_name = str(req["export_name"])
+        max_mem = int(req["max_memory_bytes"])
+        max_ms = int(req["max_runtime_ms"])
+        fuel_limit = int(req.get("fuel_limit", 2_000_000))
+        call_args = list(req.get("args", []))
+        insp = parse_wasm_sections(wasm_bytes, max_memory_bytes=max_mem, allow_imports=False, required_exports=(export_name,))
+
+        cfg = wasmtime.Config()
+        cfg.consume_fuel = True
+        cfg.epoch_interruption = True
+        engine = wasmtime.Engine(cfg)
+        store = wasmtime.Store(engine)
+        store.set_fuel(fuel_limit)
+        store.set_limits(memory_size=max_mem)
+        store.set_epoch_deadline(1)
+        stop_evt = threading.Event()
+
+        def _watchdog() -> None:
+            if not stop_evt.wait(max_ms / 1000.0):
+                engine.increment_epoch()
+
+        timer = threading.Thread(target=_watchdog, daemon=True)
+        timer.start()
+        try:
+            mod = wasmtime.Module(engine, wasm_bytes)
+            inst = wasmtime.Instance(store, mod, [])
+            fn = inst.exports(store).get(export_name)
+            if fn is None:
+                raise WasmContainmentError(f"Missing export: {export_name}")
+            ret = fn(store, *call_args)
+            mem_exp = inst.exports(store).get("memory")
+            mem_bytes = mem_exp.data_len(store) if mem_exp is not None else 0
+            if mem_bytes > max_mem:
+                raise WasmContainmentError(f"Linear memory cap exceeded: {mem_bytes} > {max_mem}")
+            return {
+                "backend": "wasmtime_contained",
+                "return_value": ret,
+                "fuel_remaining": store.get_fuel(),
+                "memory_bytes": mem_bytes,
+                "sections": list(insp.section_ids),
+            }
+        except Exception as exc:
+            raise WasmContainmentError(f"Wasmtime containment trap: {exc}") from exc
+        finally:
+            stop_evt.set()
+            timer.join(timeout=0.2)
+
+    if mode == "zcar_vectors":
+        zcar_bytes = base64.b64decode(req["zcar_b64"])
+        anchor = req["anchor"]
+        use_simd = bool(req.get("use_simd", False))
+        work = Path(tempfile.mkdtemp(prefix="wt_zcar_"))
+        try:
+            zp = work / "cart.zcar"
+            zp.write_bytes(zcar_bytes)
+            verified = verify_zcar_bundle(zp, anchor)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        manifest = verified["manifest"]
+        vectors = verified["vectors"]
+        entries = verified["entries"]
+        max_mem = int(manifest["execution"]["max_memory_bytes"])
+        wasm_bytes = entries["kernel.simd.wasm" if use_simd else "kernel.wasm"]
+        kind = vectors["kind"]
+
+        cfg = wasmtime.Config()
+        cfg.consume_fuel = True
+        engine = wasmtime.Engine(cfg)
+        mod = wasmtime.Module(engine, wasm_bytes)
+
+        if kind == "vec_fma":
+            a_bits, b_bits, c_bits = vectors["a_bits"], vectors["b_bits"], vectors["c_bits"]
+            store = wasmtime.Store(engine)
+            store.set_fuel(2_000_000)
+            store.set_limits(memory_size=max_mem)
+            inst = wasmtime.Instance(store, mod, [])
+            ex = inst.exports(store)
+            mem = ex["memory"]
+            ex["aether_init_fixtures"](store, 1337)
+            n = len(a_bits)
+            pa, pb, pc, po = ex["aether_buf_a"](store), ex["aether_buf_b"](store), ex["aether_buf_c"](store), ex["aether_buf_out"](store)
+            mem.write(store, struct.pack(f"<{n}I", *a_bits), pa)
+            mem.write(store, struct.pack(f"<{n}I", *b_bits), pb)
+            mem.write(store, struct.pack(f"<{n}I", *c_bits), pc)
+            ex["aether_vec_fma_like_f32"](store, n)
+            if mem.data_len(store) > max_mem:
+                raise WasmContainmentError("Linear memory exceeded budget")
+            raw_out = mem.read(store, po, po + n * 4)
+            got = list(struct.unpack(f"<{n}I", raw_out))
+            if got != vectors["expected_out_bits"]:
+                raise WasmContainmentError("Wasmtime vec_fma parity mismatch")
+            return {"backend": "wasmtime_contained_scalar", "kind": kind, "checks": len(got), "verdict": "PASS"}
+
+        if kind == "fft_1d":
+            checks = 0
+            tol = float(vectors["max_abs_err"])
+            for case in vectors["cases"]:
+                store = wasmtime.Store(engine)
+                store.set_fuel(20_000_000)
+                store.set_limits(memory_size=max_mem)
+                inst = wasmtime.Instance(store, mod, [])
+                ex = inst.exports(store)
+                mem = ex["memory"]
+                ex["aether_init_fixtures"](store, 1337)
+                n = len(case["re_in"])
+                pr, pi_ptr, po = ex["aether_buf_fft_re"](store), ex["aether_buf_fft_im"](store), ex["aether_buf_out"](store)
+                mem.write(store, struct.pack(f"<{n}f", *case["re_in"]), pr)
+                mem.write(store, struct.pack(f"<{n}f", *case["im_in"]), pi_ptr)
+                ex["aether_fft_1d"](store, n, 0)
+                if mem.data_len(store) > max_mem:
+                    raise WasmContainmentError("Linear memory exceeded budget")
+                raw_out = mem.read(store, po, po + n * 8)
+                floats = struct.unpack(f"<{n * 2}f", raw_out)
+                for i in range(case["n"]):
+                    if abs(floats[i] - case["expected_re"][i]) > tol or abs(floats[n + i] - case["expected_im"][i]) > tol:
+                        raise WasmContainmentError(f"Wasmtime fft_1d N={case['n']} error > {tol}")
+                    checks += 1
+            return {"backend": "wasmtime_contained_scalar", "kind": kind, "checks": checks, "verdict": "PASS"}
+        raise ZcarError(f"Unsupported kernel kind: {kind}")
+    raise WasmContainmentError(f"Unknown wasmtime worker mode: {mode!r}")
 
 
 def execute_contained_wasm(
@@ -615,6 +1177,7 @@ def execute_contained_wasm(
     fuel_limit: int = 2_000_000,
     process_memory_bytes: int = DEFAULT_PROC_MEM_LIMIT_BYTES,
     backend: str = "auto",
+    isolate_subprocess: bool = True,
 ) -> dict[str, Any]:
     insp = parse_wasm_sections(
         wasm_bytes,
@@ -624,6 +1187,35 @@ def execute_contained_wasm(
     )
     call_args = args or []
     use_wt = (backend == "wasmtime") or (backend == "auto" and has_wasmtime())
+
+    if use_wt and isolate_subprocess:
+        req_base = {
+            "mode": "raw_wasm",
+            "wasm_b64": base64.b64encode(wasm_bytes).decode("ascii"),
+            "export_name": export_name,
+            "max_memory_bytes": max_memory_bytes,
+            "max_runtime_ms": max_runtime_ms,
+            "fuel_limit": fuel_limit,
+            "args": call_args,
+        }
+        canon_req = json.dumps(req_base, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        req_payload = json.dumps({**req_base, "request_sha256": _sha256_hex(canon_req)}).encode("utf-8")
+        t0 = time.perf_counter()
+        res, os_mech = _run_process_contained(
+            [sys.executable, str(Path(__file__).resolve()), "--wasmtime-worker"],
+            timeout_s=max(2.0, (max_runtime_ms / 1000.0) + 2.0),
+            process_memory_bytes=process_memory_bytes,
+            input_bytes=req_payload,
+        )
+        if res.returncode != 0:
+            raise WasmContainmentError(
+                f"Wasmtime contained worker trap ({os_mech}, exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
+            )
+        out = _strict_json_loads(res.stdout)
+        out["sections"] = insp.section_ids
+        out["os_process_containment"] = os_mech
+        out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+        return out
 
     if use_wt:
         import wasmtime
@@ -676,37 +1268,32 @@ def execute_contained_wasm(
     node_bin = _find_node_bin()
     if node_bin is None:
         raise WasmContainmentError("Neither wasmtime nor Node.js runtime available")
-    work = Path(tempfile.mkdtemp(prefix="zcar_py_node_"))
-    try:
-        wpath = work / "mod.wasm"
-        wpath.write_bytes(wasm_bytes)
-        t0 = time.perf_counter()
-        res, os_mech = _run_process_contained(
-            [
-                node_bin,
-                str(DEFAULT_ZCAR_MJS),
-                "--raw-wasm",
-                str(wpath),
-                export_name,
-                str(max_memory_bytes),
-                str(max_runtime_ms),
-                json.dumps(call_args),
-            ],
-            timeout_s=max(2.0, (max_runtime_ms / 1000.0) + 2.0),
-            process_memory_bytes=process_memory_bytes,
+    req_base = {
+        "mode": "raw_wasm",
+        "wasm_b64": base64.b64encode(wasm_bytes).decode("ascii"),
+        "export_name": export_name,
+        "max_memory_bytes": max_memory_bytes,
+        "max_runtime_ms": max_runtime_ms,
+        "args": call_args,
+    }
+    canon_req = json.dumps(req_base, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    req_payload = json.dumps({**req_base, "request_sha256": _sha256_hex(canon_req)}).encode("utf-8")
+    t0 = time.perf_counter()
+    res, os_mech = _run_process_contained(
+        [node_bin, "--max-old-space-size=128", str(DEFAULT_ZCAR_MJS), "--worker-stdin"],
+        timeout_s=max(2.0, (max_runtime_ms / 1000.0) + 2.0),
+        process_memory_bytes=process_memory_bytes,
+        input_bytes=req_payload,
+    )
+    if res.returncode != 0:
+        raise WasmContainmentError(
+            f"Node containment trap ({os_mech}, exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
         )
-        if res.returncode != 0:
-            raise WasmContainmentError(
-                f"Node containment trap ({os_mech}, exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
-            )
-        out = _strict_json_loads(res.stdout)
-        out["os_process_containment"] = os_mech
-        out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
-        return out
-    except subprocess.TimeoutExpired as exc:
-        raise WasmContainmentError(f"Node hard timeout trap after {max_runtime_ms}ms") from exc
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    out = _strict_json_loads(res.stdout)
+    out["sections"] = insp.section_ids
+    out["os_process_containment"] = os_mech
+    out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+    return out
 
 
 def execute_zcar_vectors(
@@ -717,99 +1304,64 @@ def execute_zcar_vectors(
 ) -> dict[str, Any]:
     verified = verify_zcar_bundle(zcar_path, external_anchor)
     manifest = verified["manifest"]
-    vectors = verified["vectors"]
-    entries = verified["entries"]
     exe = manifest["execution"]
-    max_mem = int(exe["max_memory_bytes"])
     max_ms = int(exe["max_runtime_ms"])
-    wasm_bytes = entries["kernel.simd.wasm" if use_simd else "kernel.wasm"]
-    kind = vectors["kind"]
 
     if has_wasmtime() and not use_simd:
-        import wasmtime
-
-        cfg = wasmtime.Config()
-        cfg.consume_fuel = True
-        engine = wasmtime.Engine(cfg)
-        mod = wasmtime.Module(engine, wasm_bytes)
-
-        def _wt_call_vec_fma(a_bits: list[int], b_bits: list[int], c_bits: list[int]) -> list[int]:
-            store = wasmtime.Store(engine)
-            store.set_fuel(2_000_000)
-            store.set_limits(memory_size=max_mem)
-            inst = wasmtime.Instance(store, mod, [])
-            ex = inst.exports(store)
-            mem = ex["memory"]
-            ex["aether_init_fixtures"](store, 1337)
-            n = len(a_bits)
-            pa, pb, pc, po = ex["aether_buf_a"](store), ex["aether_buf_b"](store), ex["aether_buf_c"](store), ex["aether_buf_out"](store)
-            mem.write(store, struct.pack(f"<{n}I", *a_bits), pa)
-            mem.write(store, struct.pack(f"<{n}I", *b_bits), pb)
-            mem.write(store, struct.pack(f"<{n}I", *c_bits), pc)
-            ex["aether_vec_fma_like_f32"](store, n)
-            if mem.data_len(store) > max_mem:
-                raise WasmContainmentError("Linear memory exceeded budget")
-            raw_out = mem.read(store, po, po + n * 4)
-            return list(struct.unpack(f"<{n}I", raw_out))
-
-        def _wt_call_fft(re_in: list[float], im_in: list[float]) -> tuple[list[float], list[float]]:
-            store = wasmtime.Store(engine)
-            store.set_fuel(20_000_000)
-            store.set_limits(memory_size=max_mem)
-            inst = wasmtime.Instance(store, mod, [])
-            ex = inst.exports(store)
-            mem = ex["memory"]
-            ex["aether_init_fixtures"](store, 1337)
-            n = len(re_in)
-            pr, pi, po = ex["aether_buf_fft_re"](store), ex["aether_buf_fft_im"](store), ex["aether_buf_out"](store)
-            mem.write(store, struct.pack(f"<{n}f", *re_in), pr)
-            mem.write(store, struct.pack(f"<{n}f", *im_in), pi)
-            ex["aether_fft_1d"](store, n, 0)
-            if mem.data_len(store) > max_mem:
-                raise WasmContainmentError("Linear memory exceeded budget")
-            raw_out = mem.read(store, po, po + n * 8)
-            floats = struct.unpack(f"<{n * 2}f", raw_out)
-            return list(floats[:n]), list(floats[n:])
-
-        if kind == "vec_fma":
-            got = _wt_call_vec_fma(vectors["a_bits"], vectors["b_bits"], vectors["c_bits"])
-            if got != vectors["expected_out_bits"]:
-                raise WasmContainmentError("Wasmtime vec_fma parity mismatch")
-            return {"backend": "wasmtime_scalar", "kind": kind, "checks": len(got), "verdict": "PASS"}
-        if kind == "fft_1d":
-            checks = 0
-            tol = float(vectors["max_abs_err"])
-            for case in vectors["cases"]:
-                got_re, got_im = _wt_call_fft(case["re_in"], case["im_in"])
-                for i in range(case["n"]):
-                    if abs(got_re[i] - case["expected_re"][i]) > tol or abs(got_im[i] - case["expected_im"][i]) > tol:
-                        raise WasmContainmentError(f"Wasmtime fft_1d N={case['n']} error > {tol}")
-                    checks += 1
-            return {"backend": "wasmtime_scalar", "kind": kind, "checks": checks, "verdict": "PASS"}
-        raise ZcarError(f"Unsupported kernel kind: {kind}")
+        req_base = {
+            "mode": "zcar_vectors",
+            "zcar_b64": base64.b64encode(zcar_path.read_bytes()).decode("ascii"),
+            "anchor": external_anchor,
+            "use_simd": False,
+        }
+        canon_req = json.dumps(req_base, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        req_payload = json.dumps({**req_base, "request_sha256": _sha256_hex(canon_req)}).encode("utf-8")
+        res, os_mech = _run_process_contained(
+            [sys.executable, str(Path(__file__).resolve()), "--wasmtime-worker"],
+            timeout_s=max(5.0, (max_ms / 1000.0) * 5.0 + 5.0),
+            input_bytes=req_payload,
+        )
+        if res.returncode != 0:
+            raise WasmContainmentError(
+                f"Wasmtime .zcar execution failed ({os_mech}, exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
+            )
+        out = _strict_json_loads(res.stdout)
+        out["os_process_containment"] = os_mech
+        return out
 
     node_bin = _find_node_bin()
     if node_bin is None:
         raise WasmContainmentError("Node.js binary not found for .zcar execution")
-    work = Path(tempfile.mkdtemp(prefix="zcar_py_exec_"))
-    try:
-        z_anchor = work / "anchor.json"
-        z_anchor.write_text(json.dumps(external_anchor), encoding="utf-8")
-        res, _ = _run_process_contained(
-            [
-                node_bin,
-                str(DEFAULT_ZCAR_MJS),
-                "--verify-and-run-vectors",
-                str(zcar_path),
-                str(z_anchor),
-                "simd" if use_simd else "scalar",
-            ],
-            timeout_s=max(5.0, (max_ms / 1000.0) * 5.0 + 5.0),
+    req_base = {
+        "mode": "zcar_vectors",
+        "zcar_b64": base64.b64encode(zcar_path.read_bytes()).decode("ascii"),
+        "anchor": external_anchor,
+        "variant": "simd" if use_simd else "scalar",
+    }
+    canon_req = json.dumps(req_base, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    req_payload = json.dumps({**req_base, "request_sha256": _sha256_hex(canon_req)}).encode("utf-8")
+    res, os_mech = _run_process_contained(
+        [node_bin, "--max-old-space-size=128", str(DEFAULT_ZCAR_MJS), "--worker-stdin"],
+        timeout_s=max(5.0, (max_ms / 1000.0) * 5.0 + 5.0),
+        input_bytes=req_payload,
+    )
+    if res.returncode != 0:
+        raise WasmContainmentError(
+            f"Node .zcar execution failed ({os_mech}, exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
         )
-        if res.returncode != 0:
-            raise WasmContainmentError(
-                f"Node .zcar execution failed ({res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
-            )
-        return _strict_json_loads(res.stdout)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    out = _strict_json_loads(res.stdout)
+    out["os_process_containment"] = os_mech
+    return out
+
+
+if __name__ == "__main__" and "--wasmtime-worker" in sys.argv:
+    try:
+        raw_in = sys.stdin.buffer.read(32 * 1024 * 1024 + 1)
+        if len(raw_in) > 32 * 1024 * 1024:
+            raise WasmContainmentError("Worker stdin payload exceeded 32 MiB")
+        req_obj = _strict_json_loads(raw_in.decode("utf-8"))
+        out_obj = _run_wasmtime_worker_request(req_obj)
+        sys.stdout.write(json.dumps(out_obj))
+    except Exception as exc:
+        sys.stderr.write(f"Wasmtime worker error: {exc}\n")
+        raise SystemExit(1)

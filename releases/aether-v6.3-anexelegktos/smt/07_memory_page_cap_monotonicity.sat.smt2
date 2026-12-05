@@ -1,0 +1,6 @@
+(set-logic QF_LIA)
+(declare-const p_cur Int) (declare-const p_max Int) (declare-const delta Int) (declare-const p_next Int)
+(assert (and (= p_cur 1) (= p_max 4) (= delta 10)))
+(assert (= p_next (ite (<= (+ p_cur delta) p_max) (+ p_cur delta) p_cur)))
+(assert (= p_next 1))
+(check-sat)

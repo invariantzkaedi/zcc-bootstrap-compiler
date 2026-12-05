@@ -1,0 +1,6 @@
+(set-logic QF_LIA)
+(declare-const created_susp Bool) (declare-const job_created Bool)
+(declare-const limits_set Bool) (declare-const assigned Bool)
+(declare-const faulted Bool) (declare-const resumed Bool)
+(assert (and created_susp job_created limits_set assigned (not faulted) resumed))
+(check-sat)

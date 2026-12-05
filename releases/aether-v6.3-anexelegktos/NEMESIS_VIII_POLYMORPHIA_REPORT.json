@@ -1,0 +1,176 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_3_NEMESIS_VIII_POLYMORPHIA_V1",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python_version": "3.12.10",
+  "total_inputs": 1000000,
+  "unique_serialized_hashes": 1000000,
+  "uniqueness_ratio": 1.0,
+  "semantic_failure_buckets": 36,
+  "operators_invoked": 34,
+  "operator_counts": {
+    "bin_magic_version": 40000,
+    "bin_bad_section_id": 40000,
+    "bin_truncated_stream": 40000,
+    "bin_code_body_no_0x0b": 40000,
+    "bin_overlong_leb128": 40000,
+    "crypto_b64u_pad_bits": 20000,
+    "crypto_noncanonical_hex": 20000,
+    "crypto_off_curve_p256": 20000,
+    "crypto_dup_decoded_key": 20000,
+    "crypto_revoked_root_quorum": 20000,
+    "man_bad_memory_budget": 37500,
+    "man_digest_mismatch": 37500,
+    "man_context_authority_mismatch": 37500,
+    "man_forbidden_wasm_imports": 37500,
+    "exp_func_oob": 16667,
+    "exp_table_oob": 16667,
+    "exp_memory_oob": 16667,
+    "exp_global_oob": 16667,
+    "exp_invalid_kind": 16666,
+    "exp_invalid_utf8_name": 16666,
+    "sec_trailing_bytes": 37500,
+    "sec_out_of_order": 37500,
+    "sec_duplicate": 37500,
+    "sec_count_mismatch": 37500,
+    "zip_digest_mismatch": 25000,
+    "zip_noncanonical_meta": 25000,
+    "zip_unsafe_path": 25000,
+    "zip_symlink_or_dup": 25000,
+    "json_duplicate_key": 20000,
+    "json_nonfinite_const": 20000,
+    "json_float_overflow": 20000,
+    "json_oversized_int": 20000,
+    "json_bom_or_nul": 20000,
+    "compound_multi_layer": 100000
+  },
+  "skipped": 0,
+  "false_accepts": 0,
+  "elapsed_s": 35.99,
+  "categories": {
+    "binary_instruction": {
+      "count": 200000,
+      "unique_serialized_hashes": 200000,
+      "false_accepts": 0,
+      "elapsed_s": 1.19
+    },
+    "crypto_encoding_identity": {
+      "count": 100000,
+      "unique_serialized_hashes": 100000,
+      "false_accepts": 0,
+      "elapsed_s": 6.38
+    },
+    "manifest_policy": {
+      "count": 150000,
+      "unique_serialized_hashes": 150000,
+      "false_accepts": 0,
+      "elapsed_s": 10.03
+    },
+    "wasm_export_abi": {
+      "count": 100000,
+      "unique_serialized_hashes": 100000,
+      "false_accepts": 0,
+      "elapsed_s": 2.05
+    },
+    "section_structural": {
+      "count": 150000,
+      "unique_serialized_hashes": 150000,
+      "false_accepts": 0,
+      "elapsed_s": 2.46
+    },
+    "zip_manipulation": {
+      "count": 100000,
+      "unique_serialized_hashes": 100000,
+      "false_accepts": 0,
+      "elapsed_s": 4.72
+    },
+    "json_numerical": {
+      "count": 100000,
+      "unique_serialized_hashes": 100000,
+      "false_accepts": 0,
+      "elapsed_s": 0.73
+    },
+    "compound_multi_layer": {
+      "count": 100000,
+      "unique_serialized_hashes": 100000,
+      "false_accepts": 0,
+      "elapsed_s": 7.02
+    }
+  },
+  "diakrisis": {
+    "positive_controls_total": 2000,
+    "positive_controls_passed": 2000,
+    "acceptance_rate": 1.0,
+    "reject_all_stub_passed": 0,
+    "reject_all_stub_failed_calibration": true,
+    "diakrisis_ok": true
+  },
+  "blind_holdout": {
+    "total": 10000,
+    "false_accepts": 0,
+    "passed": true
+  },
+  "antiparadeigma_minimizer": [
+    {
+      "class": "binary_instruction",
+      "original_bytes": 102,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.99,
+      "minimized_ok": true
+    },
+    {
+      "class": "crypto_encoding_identity",
+      "original_bytes": 35,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.971,
+      "minimized_ok": true
+    },
+    {
+      "class": "manifest_policy",
+      "original_bytes": 59,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.983,
+      "minimized_ok": true
+    },
+    {
+      "class": "wasm_export_abi",
+      "original_bytes": 82,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.988,
+      "minimized_ok": true
+    },
+    {
+      "class": "section_structural",
+      "original_bytes": 67,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.985,
+      "minimized_ok": true
+    },
+    {
+      "class": "zip_manipulation",
+      "original_bytes": 606,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.998,
+      "minimized_ok": true
+    },
+    {
+      "class": "json_numerical",
+      "original_bytes": 43,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.977,
+      "minimized_ok": true
+    },
+    {
+      "class": "compound_multi_layer",
+      "original_bytes": 44,
+      "minimized_bytes": 1,
+      "reduction_ratio": 0.977,
+      "minimized_ok": true
+    }
+  ],
+  "trace_coverage": {
+    "file": "releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_INDEPENDENT_VERIFIER.py",
+    "executed_unique_lines_during_self_test": 506,
+    "coverage_recorded": true
+  },
+  "all_passed": true
+}

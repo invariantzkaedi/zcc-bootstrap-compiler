@@ -1,0 +1,187 @@
+name: ZKAEDI AETHER v6.3.0 Reusable Multi-OS Build & Qualification
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-anastasis-ubuntu:
+    name: offline-anastasis-ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (>= 24.8.0 for ML-DSA context, SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Assert Node >= 24.8.0 & Provision Multi-Platform Wasmtime + Compilers + Z3
+        run: |
+          node -e "const v=process.versions.node.split('.').map(Number); if (v[0]<24 || (v[0]===24 && v[1]<8)) throw new Error('Node >= 24.8.0 required: ' + process.versions.node); console.log('PINNED_NODE=' + process.versions.node);"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc clang wabt z3
+          python3 -m pip install --require-hashes --only-binary=:all: -r releases/aether-v6.3-anexelegktos/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: Network-Isolated Reconstruction, METRON VII, APODEIXIS VII (Z3), Canonical ZIP & ANEXELEGKTOS Verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          if unshare -r -n true 2>/dev/null; then
+            NS_CMD=(unshare -r -n)
+          elif sudo -n unshare -n true 2>/dev/null; then
+            NS_CMD=(sudo -n -E env "PATH=$PATH" unshare -n)
+          else
+            echo "FATAL: Network namespace isolation unavailable" >&2
+            exit 1
+          fi
+          echo "ENFORCED_ISOLATION_CMD=${NS_CMD[*]}"
+
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_metron_exelenchos.py --out "${{ runner.temp }}/metron_exelenchos_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_apodeixis_vii.py --output "${{ runner.temp }}/apodeixis_vii_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_anastasis_vi.py --verify-network-denied --output "${{ runner.temp }}/anastasis6_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_seal_and_zip.py --rebuild-only-zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --verify-against releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.sha256 | tee "${{ runner.temp }}/linux_zip_parity.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_INDEPENDENT_VERIFIER.py --zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.hybrid_sig.json --trust-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "${{ runner.temp }}/anexelegktos_ubuntu.json"
+
+      - name: SDK Syntax, Compilation & Clean Workspace Audit
+        run: |
+          node --check sdk/zcar_sdk.mjs
+          node --check sdk/aether_v6_client.mjs
+          python3 -O -B -W error::SyntaxWarning -m py_compile sdk/zcar_sdk.py sdk/aether_v6_client.py tools/aether_v6_3_metron_exelenchos.py tools/aether_v6_3_apodeixis_vii.py tools/aether_v6_3_nemesis_polymorphia.py tools/aether_v6_3_anastasis_vi.py tools/aether_v6_3_seal_and_zip.py releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_INDEPENDENT_VERIFIER.py
+          git diff --exit-code releases/ cartridges/ sdk/ tools/ docs/ .github/ BOOTSTRAP_BASELINES.tsv
+
+      - name: Upload Hosted Offline Linux Reports & Rebuilt Canonical Bundle (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v6-3-ci-linux-offline
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metron_exelenchos_ubuntu.json
+            ${{ runner.temp }}/apodeixis_vii_ubuntu.json
+            ${{ runner.temp }}/anastasis6_ubuntu.json
+            ${{ runner.temp }}/linux_zip_parity.json
+            ${{ runner.temp }}/anexelegktos_ubuntu.json
+            ${{ runner.temp }}/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip
+
+      - name: Attest CI-Rebuilt Bundle Provenance (SHA-pinned v4.2.2)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip
+
+  windows-verification:
+    name: windows-verification
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Assert Node >= 24.8.0 & Provision Wasmtime (Windows win_amd64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node -e "const v=process.versions.node.split('.').map(Number); if (v[0]<24 || (v[0]===24 && v[1]<8)) throw new Error('Node >= 24.8.0 required'); console.log('PINNED_NODE=' + process.versions.node);"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --require-hashes --only-binary=:all: -r releases/aether-v6.3-anexelegktos/requirements-wasmtime-multiplatform-lock.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Windows Dual-Flag ANEXELEGKTOS, METRON VII, EXELENCHOS, ISOMORPHIA II & Canonical ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_metron_exelenchos.py --out "$env:RUNNER_TEMP\metron_exelenchos_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_seal_and_zip.py --rebuild-only-zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --verify-against releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.sha256 | Tee-Object -FilePath "$env:RUNNER_TEMP\win_zip_parity.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning -W error::SyntaxWarning releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.hybrid_sig.json --trust-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "$env:RUNNER_TEMP\anexelegktos_win_O.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -W error::ResourceWarning -W error::SyntaxWarning releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.hybrid_sig.json --trust-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "$env:RUNNER_TEMP\anexelegktos_win_noO.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check sdk/zcar_sdk.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Hosted Windows Reports (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v6-3-ci-windows
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metron_exelenchos_win.json
+            ${{ runner.temp }}/win_zip_parity.json
+            ${{ runner.temp }}/anexelegktos_win_O.json
+            ${{ runner.temp }}/anexelegktos_win_noO.json
+
+  macos-arm64-polyglotta:
+    name: macos-arm64-polyglotta
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Assert Node >= 24.8.0 & Provision Multi-Platform Wasmtime for macOS ARM64
+        run: |
+          uname -m
+          node -e "const v=process.versions.node.split('.').map(Number); if (v[0]<24 || (v[0]===24 && v[1]<8)) throw new Error('Node >= 24.8.0 required'); console.log('PINNED_NODE=' + process.versions.node);"
+          python3 -m pip install --require-hashes --only-binary=:all: -r releases/aether-v6.3-anexelegktos/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: macOS ARM64 METRON VII, EXELENCHOS, ISOMORPHIA II, Canonical ZIP & ANEXELEGKTOS
+        run: |
+          python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_metron_exelenchos.py --out "${{ runner.temp }}/metron_exelenchos_macos.json"
+          python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning tools/aether_v6_3_seal_and_zip.py --rebuild-only-zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --verify-against releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.sha256 | tee "${{ runner.temp }}/macos_zip_parity.json"
+          python3 -O -B -W error::ResourceWarning -W error::SyntaxWarning releases/aether-v6.3-anexelegktos/ANEXELEGKTOS_INDEPENDENT_VERIFIER.py --zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip.hybrid_sig.json --trust-anchor releases/aether-v6.3-anexelegktos/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "${{ runner.temp }}/anexelegktos_macos.json"
+          node --check sdk/zcar_sdk.mjs
+
+      - name: Upload Hosted macOS ARM64 Reports (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v6-3-ci-macos-arm64
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/metron_exelenchos_macos.json
+            ${{ runner.temp }}/macos_zip_parity.json
+            ${{ runner.temp }}/anexelegktos_macos.json

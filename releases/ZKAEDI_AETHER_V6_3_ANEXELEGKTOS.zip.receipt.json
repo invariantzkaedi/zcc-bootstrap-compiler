@@ -1,0 +1,15 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_3_ARCHIVE_RECEIPT",
+  "version": "6.3.0",
+  "codename": "ANEXELEGKTOS-OMEGA",
+  "compression": "ZIP_STORED_CANONICAL_ATHANASIA_VI",
+  "unsigned_payload_deterministic": true,
+  "detached_signatures_separated": true,
+  "archive_name": "ZKAEDI_AETHER_V6_3_ANEXELEGKTOS.zip",
+  "archive_sha256": "821c1d6f5280a8133cb3e7c2423f36db5adad29235fc11713e6227f17dd8c2d0",
+  "archive_bytes": 7209667,
+  "entry_count": 413,
+  "root_sha256sums_count": 412,
+  "compiler_source_files": 196,
+  "compiler_closure_sha256": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db"
+}

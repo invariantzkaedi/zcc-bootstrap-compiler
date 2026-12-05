@@ -1,0 +1,159 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_3_APODEIXIS_VII_SMT_PROOFS_V1",
+  "z3_version": "Z3 version 4.13.3 - 64 bit",
+  "z3_binary": "/usr/bin/z3",
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "obligations_total": 8,
+  "obligations_unsat_proved": 8,
+  "positive_controls_sat": 8,
+  "differential_bridge_consistent": 8,
+  "all_passed": true,
+  "proofs": [
+    {
+      "obligation": "01_quorum_distinct_decoded_identities",
+      "assumptions": "Bounded 3-root quorum (r1,r2,r3); threshold q=2; distinct decoded ES256 and ML-DSA-65 key IDs represented as integers.",
+      "unsat_file": "01_quorum_distinct_decoded_identities.unsat.smt2",
+      "unsat_sha256": "4257edc65236adc869368c893f7efd4544179d2d119c19ced1e50a4ba6da4a93",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 22.04,
+      "sat_control_file": "01_quorum_distinct_decoded_identities.sat.smt2",
+      "sat_control_sha256": "05f4661c8259a05efc76bac2e0f20f3fbc8b8a81c4165b24d3459d1dc30725fe",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 28.72,
+      "passed": true
+    },
+    {
+      "obligation": "02_manifest_digest_and_canonical_equality",
+      "assumptions": "Collision-resistant digest axiom over finite serialized payloads: H(x) = H(y) => x = y.",
+      "unsat_file": "02_manifest_digest_and_canonical_equality.unsat.smt2",
+      "unsat_sha256": "f9b2fc5a6c47abf196e65aba5341bc2838cacb78d938063b0385589f7c1d29f1",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 24.65,
+      "sat_control_file": "02_manifest_digest_and_canonical_equality.sat.smt2",
+      "sat_control_sha256": "78a92380a842df9606c60460e97bf48a9903ac8fb3a6581b71f9849d547346a2",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 25.57,
+      "passed": true
+    },
+    {
+      "obligation": "03_export_index_bounds_all_four_kinds",
+      "assumptions": "Export descriptor (ekind, eidx) checked across all 4 W3C export kinds (0=func,1=table,2=mem,3=global).",
+      "unsat_file": "03_export_index_bounds_all_four_kinds.unsat.smt2",
+      "unsat_sha256": "3a04a1ccefff1f6f3dfe3dc178f8b381ddb44fc8fbe15e9862e31598c10d09bd",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 23.0,
+      "sat_control_file": "03_export_index_bounds_all_four_kinds.sat.smt2",
+      "sat_control_sha256": "bc67d29927958593e60b841bd277e6e4af90f3dd3457cf767700016095ad2ab4",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 22.73,
+      "passed": true
+    },
+    {
+      "obligation": "04_section_trailing_bytes_rejected",
+      "assumptions": "Section offsets satisfy 0 <= sec_start <= sec_pos <= sec_end <= file_len.",
+      "unsat_file": "04_section_trailing_bytes_rejected.unsat.smt2",
+      "unsat_sha256": "74fbc100f447ef0c6e1b3dc078727faa2e32e2845fc1bc085bc18332f3152897",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 23.97,
+      "sat_control_file": "04_section_trailing_bytes_rejected.sat.smt2",
+      "sat_control_sha256": "596bd2d76576b211b626cbce571e34e3856a755686b108c73cabbff8894c3507",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 25.94,
+      "passed": true
+    },
+    {
+      "obligation": "05_canonical_b64u_and_hex_bijection",
+      "assumptions": "Non-canonical Base64URL encodings differ strictly by unused trailing bits pad != 0 when mod != 0.",
+      "unsat_file": "05_canonical_b64u_and_hex_bijection.unsat.smt2",
+      "unsat_sha256": "3a8702b1bf82ca7b7a3bf6bd02ee27b0d1d01599e90d2b02473f867b6d7a889c",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 25.72,
+      "sat_control_file": "05_canonical_b64u_and_hex_bijection.sat.smt2",
+      "sat_control_sha256": "f0e3e03bec67bcfffa4d15b9a1500ce828b7fa23035f2d7e06956dae9d4a0e90",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 31.65,
+      "passed": true
+    },
+    {
+      "obligation": "06_pre_resume_fail_closed_job_assignment",
+      "assumptions": "Win32 suspended-creation state machine transitions: created_suspended -> job_created -> limits_set -> assigned -> resumed.",
+      "unsat_file": "06_pre_resume_fail_closed_job_assignment.unsat.smt2",
+      "unsat_sha256": "ea42e74f482069c014ed948887adf60f1bba401a283cb36dcda227c9b7bd0107",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 30.38,
+      "sat_control_file": "06_pre_resume_fail_closed_job_assignment.sat.smt2",
+      "sat_control_sha256": "c0c41d8f9f6602e40f60349737b34a91368f64da8e944f020cc5f78d35fc7b73",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 25.84,
+      "passed": true
+    },
+    {
+      "obligation": "07_memory_page_cap_monotonicity",
+      "assumptions": "W3C memory.grow(delta) semantics with static max_pages <= budget_pages <= 65536.",
+      "unsat_file": "07_memory_page_cap_monotonicity.unsat.smt2",
+      "unsat_sha256": "d2a16b043ab26b022581274b29d650d1b0b8661986caa209fd2bce3752531de2",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 23.79,
+      "sat_control_file": "07_memory_page_cap_monotonicity.sat.smt2",
+      "sat_control_sha256": "1952103e1bed5d762a6d236df08a69a6e2dd5ca93028a877b971a6792264b291",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 31.54,
+      "passed": true
+    },
+    {
+      "obligation": "08_revoked_root_cannot_satisfy_quorum",
+      "assumptions": "3-root quorum q=2; root 3 is revoked or expired; signers s_i in {0,1} restricted to active non-revoked roots.",
+      "unsat_file": "08_revoked_root_cannot_satisfy_quorum.unsat.smt2",
+      "unsat_sha256": "d087310947bb1c818061abc92443b7e509edd57925d0453ff09b07f2ac22f2d0",
+      "unsat_result": "unsat",
+      "unsat_elapsed_ms": 34.2,
+      "sat_control_file": "08_revoked_root_cannot_satisfy_quorum.sat.smt2",
+      "sat_control_sha256": "9a52acd2e13a9885a3707b571d186ac383bb8668002755cf787ea708c6c27b54",
+      "sat_control_result": "sat",
+      "sat_control_elapsed_ms": 25.39,
+      "passed": true
+    }
+  ],
+  "differential_bridge": [
+    {
+      "obligation": "01_quorum_distinct_decoded_identities",
+      "consistent": true,
+      "detail": "duplicate ES256 decoded key rejected"
+    },
+    {
+      "obligation": "02_manifest_digest_and_canonical_equality",
+      "consistent": true,
+      "detail": "canonical ordering deterministic and digest injective on concrete inputs"
+    },
+    {
+      "obligation": "03_export_index_bounds_all_four_kinds",
+      "consistent": true,
+      "detail": "kind=3 OOB rejected"
+    },
+    {
+      "obligation": "04_section_trailing_bytes_rejected",
+      "consistent": true,
+      "detail": "trailing byte rejected"
+    },
+    {
+      "obligation": "05_canonical_b64u_and_hex_bijection",
+      "consistent": true,
+      "detail": "non-canonical b64u padding bits rejected"
+    },
+    {
+      "obligation": "06_pre_resume_fail_closed_job_assignment",
+      "consistent": true,
+      "detail": "state machine transition bypassed rejected fail-closed"
+    },
+    {
+      "obligation": "07_memory_page_cap_monotonicity",
+      "consistent": true,
+      "detail": "memory pages exceeding budget rejected"
+    },
+    {
+      "obligation": "08_revoked_root_cannot_satisfy_quorum",
+      "consistent": true,
+      "detail": "revoked root excluded from quorum"
+    }
+  ]
+}

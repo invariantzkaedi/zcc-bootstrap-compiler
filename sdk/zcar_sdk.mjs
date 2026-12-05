@@ -34,6 +34,61 @@ const WASM_ORDER_RANK = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 
 const WASM_VALTYPES = { 0x7f: "i32", 0x7e: "i64", 0x7d: "f32", 0x7c: "f64", 0x7b: "v128", 0x70: "funcref", 0x6f: "externref" };
 const INT64_MIN = -(1n << 63n);
 const UINT64_MAX = (1n << 64n) - 1n;
+const P256_P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
+const P256_B = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
+
+export function b64uDecCanonical(val, expectedLen = null) {
+  if (typeof val !== "string" || val.length === 0) throw new Error("Base64URL value must be non-empty string");
+  if (val.includes("=") || !/^[A-Za-z0-9_-]+$/.test(val) || val.length % 4 === 1) {
+    throw new Error("Non-canonical Base64URL syntax");
+  }
+  const raw = Buffer.from(val, "base64url");
+  const reenc = raw.toString("base64url");
+  if (reenc !== val) throw new Error("Non-canonical Base64URL trailing padding bits");
+  if (expectedLen !== null && raw.length !== expectedLen) {
+    throw new Error(`Decoded Base64URL length ${raw.length} !== expected ${expectedLen}`);
+  }
+  return raw;
+}
+
+export function hexDecCanonical(val, expectedLen = null) {
+  if (typeof val !== "string" || val.length === 0 || val.length % 2 !== 0 || !/^[0-9a-f]+$/.test(val)) {
+    throw new Error("Non-canonical lowercase hex value");
+  }
+  const raw = Buffer.from(val, "hex");
+  if (raw.toString("hex") !== val) throw new Error("Hex canonical round-trip mismatch");
+  if (expectedLen !== null && raw.length !== expectedLen) {
+    throw new Error(`Decoded hex byte length ${raw.length} !== expected ${expectedLen}`);
+  }
+  return raw;
+}
+
+function modPow(base, exp, mod) {
+  let r = 1n;
+  let b = ((base % mod) + mod) % mod;
+  let e = exp;
+  while (e > 0n) {
+    if (e & 1n) r = (r * b) % mod;
+    e >>= 1n;
+    b = (b * b) % mod;
+  }
+  return r;
+}
+
+export function validateP256PointBytes(sec1Buf) {
+  if (!Buffer.isBuffer(sec1Buf) || sec1Buf.length !== 65 || sec1Buf[0] !== 0x04) {
+    throw new Error("Invalid SEC1 P-256 uncompressed point");
+  }
+  const x = BigInt("0x" + sec1Buf.subarray(1, 33).toString("hex"));
+  const y = BigInt("0x" + sec1Buf.subarray(33, 65).toString("hex"));
+  if (x <= 0n || x >= P256_P || y <= 0n || y >= P256_P) {
+    throw new Error("P-256 coordinate out of field range");
+  }
+  const lhs = (y * y) % P256_P;
+  const rhs = (((modPow(x, 3n, P256_P) - 3n * x + P256_B) % P256_P) + P256_P) % P256_P;
+  if (lhs !== rhs) throw new Error("Point does not satisfy NIST P-256 curve equation");
+  return sec1Buf;
+}
 
 function sha256Hex(buf) {
   return crypto.createHash("sha256").update(buf).digest("hex");
@@ -192,12 +247,38 @@ function readUleb128(buf, offset) {
     const b = buf[pos++];
     result |= (b & 0x7f) << shift;
     if ((b & 0x80) === 0) {
+      if (pos - offset > 1 && b === 0) throw new Error("Overlong non-canonical ULEB128");
       return [result >>> 0, pos];
     }
     shift += 7;
     if (shift > 35) throw new Error("Overlong ULEB128 integer");
   }
   throw new Error("Truncated ULEB128 integer");
+}
+
+function skipInitExpr(sec, p) {
+  if (p >= sec.length) throw new Error("Truncated WASM init_expr");
+  const op = sec[p++];
+  if (op === 0x41 || op === 0x42) {
+    let cnt = 0;
+    while (true) {
+      if (p >= sec.length) throw new Error("Truncated const init_expr");
+      const b = sec[p++];
+      cnt++;
+      if ((b & 0x80) === 0) break;
+      if (cnt > 10) throw new Error("Overlong signed LEB128 in init_expr");
+    }
+  } else if (op === 0x43) {
+    p += 4;
+  } else if (op === 0x44) {
+    p += 8;
+  } else if (op === 0x23 || op === 0xd0 || op === 0xd2) {
+    [, p] = readUleb128(sec, p);
+  } else {
+    throw new Error(`Unsupported WASM init_expr opcode: 0x${op.toString(16)}`);
+  }
+  if (p >= sec.length || sec[p] !== 0x0b) throw new Error("WASM init_expr missing 0x0b terminator");
+  return p + 1;
 }
 
 function readWasmName(buf, offset) {
@@ -212,7 +293,7 @@ function readWasmName(buf, offset) {
 
 export function parseWasmSections(
   wasmBytes,
-  { maxMemoryBytes = 16 * 1024 * 1024, allowImports = false, requiredExports = [], requiredExportAbis = null } = {}
+  { maxMemoryBytes = 16 * 1024 * 1024, allowImports = false, requiredExports = [], requiredExportAbis = null, hostOracle = true } = {}
 ) {
   const buf = Buffer.isBuffer(wasmBytes) ? wasmBytes : Buffer.from(wasmBytes);
   if (
@@ -232,7 +313,12 @@ export function parseWasmSections(
   let prevRank = 0;
   const types = [];
   const funcTypeIndices = [];
+  let numTables = 0;
   const memories = [];
+  let numGlobals = 0;
+  let codeBodies = null;
+  let dataCountDeclared = null;
+  let dataSegments = null;
   const exportsMap = {};
   const sectionIds = [];
 
@@ -252,7 +338,10 @@ export function parseWasmSections(
     sectionIds.push(secId);
     const sec = buf.subarray(payloadStart, payloadEnd);
 
-    if (secId === 2) {
+    if (secId === 0) {
+      const [, p] = readWasmName(sec, 0);
+      if (p > sec.length) throw new Error("Custom section name overruns bounds");
+    } else if (secId === 2) {
       if (sec.length === 0) throw new Error("Empty WASM import section payload rejected");
       if (!allowImports) throw new Error("Forbidden WASM import section rejected");
     } else if (secId === 1) {
@@ -293,6 +382,23 @@ export function parseWasmSections(
         funcTypeIndices.push(tidx);
       }
       if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Function section");
+    } else if (secId === 4) {
+      if (sec.length === 0) throw new Error("Empty WASM table section");
+      let [cnt, p] = readUleb128(sec, 0);
+      for (let i = 0; i < cnt; i++) {
+        if (p >= sec.length || (sec[p] !== 0x70 && sec[p] !== 0x6f)) throw new Error("Invalid WASM table reftype");
+        p++;
+        let fl, lo, hi;
+        [fl, p] = readUleb128(sec, p);
+        if (fl !== 0 && fl !== 1) throw new Error("Invalid WASM table limits flag");
+        [lo, p] = readUleb128(sec, p);
+        if (fl === 1) {
+          [hi, p] = readUleb128(sec, p);
+          if (lo > hi) throw new Error("WASM table limits min > max");
+        }
+      }
+      if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Table section");
+      numTables = cnt;
     } else if (secId === 5) {
       if (sec.length === 0) throw new Error("Empty WASM memory section");
       let [cnt, p] = readUleb128(sec, 0);
@@ -310,25 +416,96 @@ export function parseWasmSections(
         throw new Error(`WASM memory (${initPages}..${maxPages} pages) exceeds budget (${maxPagesAllowed})`);
       }
       memories.push({ initPages, maxPages });
+    } else if (secId === 6) {
+      if (sec.length === 0) throw new Error("Empty WASM global section");
+      let [cnt, p] = readUleb128(sec, 0);
+      for (let i = 0; i < cnt; i++) {
+        if (p + 2 > sec.length || !WASM_VALTYPES[sec[p]] || (sec[p + 1] !== 0 && sec[p + 1] !== 1)) {
+          throw new Error("Invalid WASM global header");
+        }
+        p = skipInitExpr(sec, p + 2);
+      }
+      if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Global section");
+      numGlobals = cnt;
     } else if (secId === 7) {
       if (sec.length === 0) throw new Error("Empty WASM export section");
       let [cnt, p] = readUleb128(sec, 0);
       for (let i = 0; i < cnt; i++) {
         let ename, eidx;
         [ename, p] = readWasmName(sec, p);
+        if (!ename) throw new Error("Empty WASM export name rejected");
         if (p >= sec.length) throw new Error("Truncated WASM export descriptor");
         const ekind = sec[p++];
         [eidx, p] = readUleb128(sec, p);
         if (Object.hasOwn(exportsMap, ename)) throw new Error(`Duplicate WASM export: ${ename}`);
-        if (ekind === 0 && eidx >= funcTypeIndices.length) throw new Error(`Exported function index out of bounds: ${ename}`);
+        if (ekind === 0) {
+          if (eidx >= funcTypeIndices.length) throw new Error(`Exported function index out of bounds: ${ename}`);
+        } else if (ekind === 1) {
+          if (eidx >= numTables) throw new Error(`Exported table index out of bounds: ${ename}`);
+        } else if (ekind === 2) {
+          if (eidx >= memories.length) throw new Error(`Exported memory index out of bounds: ${ename}`);
+        } else if (ekind === 3) {
+          if (eidx >= numGlobals) throw new Error(`Exported global index out of bounds: ${ename}`);
+        } else {
+          throw new Error(`Unknown WASM export kind ${ekind} for ${ename}`);
+        }
         exportsMap[ename] = { kind: ekind, index: eidx };
       }
       if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Export section");
+    } else if (secId === 8) {
+      let [sidx, p] = readUleb128(sec, 0);
+      if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Start section");
+      if (sidx >= funcTypeIndices.length) throw new Error(`Start function index out of bounds: ${sidx}`);
+    } else if (secId === 12) {
+      let [dcnt, p] = readUleb128(sec, 0);
+      if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM DataCount section");
+      dataCountDeclared = dcnt;
+    } else if (secId === 10) {
+      let [cnt, p] = readUleb128(sec, 0);
+      if (cnt !== funcTypeIndices.length) throw new Error("WASM code body count != function count");
+      for (let i = 0; i < cnt; i++) {
+        let blen;
+        [blen, p] = readUleb128(sec, p);
+        if (blen === 0 || p + blen > sec.length || sec[p + blen - 1] !== 0x0b) {
+          throw new Error("Invalid or unterminated WASM code body");
+        }
+        p += blen;
+      }
+      if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Code section");
+      codeBodies = cnt;
+    } else if (secId === 11) {
+      let [cnt, p] = readUleb128(sec, 0);
+      for (let i = 0; i < cnt; i++) {
+        let mode, dlen;
+        [mode, p] = readUleb128(sec, p);
+        if (mode === 0) {
+          p = skipInitExpr(sec, p);
+        } else if (mode === 1) {
+          // passive
+        } else if (mode === 2) {
+          let memidx;
+          [memidx, p] = readUleb128(sec, p);
+          if (memidx >= memories.length) throw new Error("WASM data segment memory index OOB");
+          p = skipInitExpr(sec, p);
+        } else {
+          throw new Error(`Invalid WASM data mode: ${mode}`);
+        }
+        [dlen, p] = readUleb128(sec, p);
+        if (p + dlen > sec.length) throw new Error("Truncated WASM data payload");
+        p += dlen;
+      }
+      if (p !== sec.length) throw new Error("Trailing unparsed bytes in WASM Data section");
+      dataSegments = cnt;
     }
     pos = payloadEnd;
   }
 
   if (memories.length === 0) throw new Error("WASM module missing Section 5 Memory");
+  if (funcTypeIndices.length > 0 && codeBodies !== funcTypeIndices.length) throw new Error("WASM missing matching Code section");
+  if (dataCountDeclared !== null && dataSegments !== null && dataCountDeclared !== dataSegments) {
+    throw new Error("WASM DataCount != Data segment count");
+  }
+  if (hostOracle && !WebAssembly.validate(buf)) throw new Error("Host WebAssembly.validate rejected module");
 
   for (const req of requiredExports) {
     if (!Object.hasOwn(exportsMap, req)) throw new Error(`Missing required WASM export: ${req}`);
@@ -434,8 +611,7 @@ export function parseZipStored(rawBuf, { enforceCanonicalMeta = true } = {}) {
   return entries;
 }
 
-export function loadZcarBundle(zcarPath) {
-  const rawZip = fs.readFileSync(zcarPath);
+export function loadZcarBundleFromBytes(rawZip) {
   const entries = parseZipStored(rawZip, { enforceCanonicalMeta: true });
   for (const req of REQUIRED_ZCAR_ENTRIES) {
     if (!Object.hasOwn(entries, req)) throw new Error(`Missing required .zcar entry: ${req}`);
@@ -463,6 +639,10 @@ export function loadZcarBundle(zcarPath) {
   const vectors = strictJsonParse(entries["vectors.json"].toString("utf8"));
   const hybridSig = strictJsonParse(entries["hybrid_sig.json"].toString("utf8"));
   return { zipSha256: sha256Hex(rawZip), entries, manifest, vectors, hybridSig };
+}
+
+export function loadZcarBundle(zcarPath) {
+  return loadZcarBundleFromBytes(fs.readFileSync(zcarPath));
 }
 
 export function verifyZcarManifestAndPolicy(bundle, externalAnchor) {
@@ -503,33 +683,51 @@ export function verifyZcarManifestAndPolicy(bundle, externalAnchor) {
   const rawRoots = externalAnchor.roots || {};
   const roots = Array.isArray(rawRoots) ? Object.fromEntries(rawRoots.map((r) => [r.root_id, r])) : rawRoots;
 
-  // Enforce SPHRAGIS V 3-way key uniqueness independently: |R|>=q, |K_ES256|>=q, |K_MLDSA65|>=q
+  // Enforce SPHRAGIS VI decoded key uniqueness across ALL registry roots and quorum
+  const regEsKeys = new Set();
+  const regMlKeys = new Set();
+  const activeRoots = {};
+  for (const [rid, rec] of Object.entries(roots)) {
+    if (!rec || typeof rec !== "object") throw new Error(`Invalid trust root record: ${rid}`);
+    const jwk = rec.es256_public_jwk || rec.es256_jwk;
+    if (!jwk || jwk.kty !== "EC" || jwk.crv !== "P-256") throw new Error(`Invalid ES256 JWK for ${rid}`);
+    const sec1 = Buffer.concat([Buffer.from([0x04]), b64uDecCanonical(jwk.x, 32), b64uDecCanonical(jwk.y, 32)]);
+    validateP256PointBytes(sec1);
+    const mlRaw = hexDecCanonical(rec.mldsa65_pk_hex, 1952);
+    const esFp = sha256Hex(sec1);
+    const mlFp = sha256Hex(mlRaw);
+    if (regEsKeys.has(esFp)) throw new Error(`Duplicate decoded ES256 key in trust registry: ${rid}`);
+    if (regMlKeys.has(mlFp)) throw new Error(`Duplicate decoded ML-DSA-65 key in trust registry: ${rid}`);
+    regEsKeys.add(esFp);
+    regMlKeys.add(mlFp);
+    if (rec.status === "ACTIVE") {
+      activeRoots[rid] = { jwk, esFp, mlFp };
+    }
+  }
+
   const validRoots = new Set();
   const validEsKeys = new Set();
   const validMlKeys = new Set();
   const sigList = Array.isArray(hybridSig.signatures) ? hybridSig.signatures : [];
   for (const entry of sigList) {
-    const rec = roots[entry.root_id];
-    if (!rec || rec.status !== "ACTIVE" || validRoots.has(entry.root_id)) continue;
-    const jwk = rec.es256_public_jwk || rec.es256_jwk;
-    const esKeyId = sha256Hex(Buffer.from(canonicalJson({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y }), "utf8")).slice(0, 32);
-    const pubKey = crypto.createPublicKey({ key: jwk, format: "jwk" });
-    const sigRaw = Buffer.from(entry.es256_sig_b64u, "base64url");
-    if (sigRaw.length !== 64) throw new Error("Invalid ES256 signature length");
+    const rec = activeRoots[entry.root_id];
+    if (!rec) continue;
+    if (validRoots.has(entry.root_id) || validEsKeys.has(rec.esFp) || validMlKeys.has(rec.mlFp)) {
+      throw new Error(`Duplicate identity in quorum for ${entry.root_id}`);
+    }
+    const pubKey = crypto.createPublicKey({ key: rec.jwk, format: "jwk" });
+    const sigRaw = b64uDecCanonical(entry.es256_sig_b64u, 64);
     if (!crypto.verify("sha256", msgBytes, { key: pubKey, dsaEncoding: "ieee-p1363" }, sigRaw)) {
       throw new Error(`ES256 signature invalid for ${entry.root_id}`);
     }
-    if (typeof entry.mldsa65_sig_hex !== "string" || entry.mldsa65_sig_hex.length !== 6618) {
-      throw new Error(`Invalid ML-DSA-65 signature hex length for ${entry.root_id}`);
-    }
-    const mlPkSha = sha256Hex(Buffer.from(rec.mldsa65_pk_hex, "hex"));
+    hexDecCanonical(entry.mldsa65_sig_hex, 3309);
     validRoots.add(entry.root_id);
-    validEsKeys.add(esKeyId);
-    validMlKeys.add(mlPkSha);
+    validEsKeys.add(rec.esFp);
+    validMlKeys.add(rec.mlFp);
   }
   const quorum = Number(externalAnchor.quorum_threshold || 2);
   if (validRoots.size < quorum || validEsKeys.size < quorum || validMlKeys.size < quorum) {
-    throw new Error(`SPHRAGIS V 3-way quorum not met (${validRoots.size}/${validEsKeys.size}/${validMlKeys.size} < ${quorum})`);
+    throw new Error(`SPHRAGIS VI 3-way quorum not met (${validRoots.size}/${validEsKeys.size}/${validMlKeys.size} < ${quorum})`);
   }
 
   const reqAbis = {
@@ -560,18 +758,38 @@ export function executeContainedWasm(wasmPath, exportName, { maxMemoryBytes = 16
     requiredExports: [exportName],
   });
   const selfFile = fileURLToPath(import.meta.url);
+  const reqBase = {
+    mode: "raw_wasm",
+    wasm_b64: wasmBytes.toString("base64"),
+    export_name: exportName,
+    max_memory_bytes: maxMemoryBytes,
+    max_runtime_ms: maxRuntimeMs,
+    args,
+  };
+  const requestSha = sha256Hex(Buffer.from(canonicalJson(reqBase), "utf8"));
+  const reqPayload = JSON.stringify({ ...reqBase, request_sha256: requestSha });
   const childOut = execFileSync(
     process.execPath,
-    [selfFile, "--worker-exec", path.resolve(wasmPath), exportName, String(maxMemoryBytes), JSON.stringify(args)],
-    { encoding: "utf8", timeout: maxRuntimeMs, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"] }
+    ["--max-old-space-size=128", selfFile, "--worker-stdin"],
+    {
+      input: reqPayload,
+      encoding: "utf8",
+      timeout: maxRuntimeMs,
+      maxBuffer: 1024 * 1024,
+      killSignal: "SIGKILL",
+      stdio: ["pipe", "pipe", "pipe"],
+    }
   );
   const parsed = strictJsonParse(childOut);
   return { ...parsed, sections: insp.sectionIds };
 }
 
-function runRawWasmWorker(wasmPath, exportName, maxMemoryBytes, argsJson) {
-  const wasmBytes = fs.readFileSync(wasmPath);
-  const args = strictJsonParse(argsJson);
+function runRawWasmBytes(wasmBytes, exportName, maxMemoryBytes, args) {
+  parseWasmSections(wasmBytes, {
+    maxMemoryBytes,
+    allowImports: false,
+    requiredExports: [exportName],
+  });
   const mod = new WebAssembly.Module(wasmBytes);
   if (WebAssembly.Module.imports(mod).length !== 0) throw new Error("Forbidden WASM host imports");
   const inst = new WebAssembly.Instance(mod, {}).exports;
@@ -583,9 +801,11 @@ function runRawWasmWorker(wasmPath, exportName, maxMemoryBytes, argsJson) {
   return { backend: "node_isolated", return_value: ret ?? null, memory_bytes: memBytes };
 }
 
-function runZcarVectors(zcarPath, anchorPath, variant) {
-  const bundle = loadZcarBundle(zcarPath);
-  const anchor = strictJsonParse(fs.readFileSync(anchorPath, "utf8"));
+function runRawWasmWorker(wasmPath, exportName, maxMemoryBytes, argsJson) {
+  return runRawWasmBytes(fs.readFileSync(wasmPath), exportName, maxMemoryBytes, strictJsonParse(argsJson));
+}
+
+function runZcarVectorsFromBundle(bundle, anchor, variant) {
   verifyZcarManifestAndPolicy(bundle, anchor);
   const { manifest, vectors, entries } = bundle;
   const wasmBuf = variant === "simd" ? entries["kernel.simd.wasm"] : entries["kernel.wasm"];
@@ -634,10 +854,41 @@ function runZcarVectors(zcarPath, anchorPath, variant) {
   throw new Error(`Unsupported vectors.kind: ${vectors.kind}`);
 }
 
+function runZcarVectors(zcarPath, anchorPath, variant) {
+  return runZcarVectorsFromBundle(loadZcarBundle(zcarPath), strictJsonParse(fs.readFileSync(anchorPath, "utf8")), variant);
+}
+
+function handleWorkerStdin() {
+  const raw = fs.readFileSync(0, "utf8");
+  if (raw.length > 32 * 1024 * 1024) throw new Error("Worker stdin exceeded 32 MiB cap");
+  const req = strictJsonParse(raw);
+  if (!req || typeof req !== "object") throw new Error("Worker stdin must decode to object");
+  const reqSha = req.request_sha256;
+  const base = {};
+  for (const k of Object.keys(req)) {
+    if (k !== "request_sha256") base[k] = req[k];
+  }
+  const actualSha = sha256Hex(Buffer.from(canonicalJson(base), "utf8"));
+  if (actualSha !== reqSha) throw new Error("Worker stdin request_sha256 substitution/tamper rejected");
+
+  if (req.mode === "raw_wasm") {
+    const wasmBytes = Buffer.from(req.wasm_b64, "base64");
+    return runRawWasmBytes(wasmBytes, String(req.export_name), Number(req.max_memory_bytes), Array.isArray(req.args) ? req.args : []);
+  }
+  if (req.mode === "zcar_vectors") {
+    const zcarBytes = Buffer.from(req.zcar_b64, "base64");
+    const bundle = loadZcarBundleFromBytes(zcarBytes);
+    return runZcarVectorsFromBundle(bundle, req.anchor, String(req.variant || "scalar"));
+  }
+  throw new Error(`Unknown worker stdin mode: ${req.mode}`);
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   const flag = process.argv[2];
-  if (flag === "--worker-exec") {
+  if (flag === "--worker-stdin") {
+    process.stdout.write(JSON.stringify(handleWorkerStdin()));
+  } else if (flag === "--worker-exec") {
     process.stdout.write(JSON.stringify(runRawWasmWorker(process.argv[3], process.argv[4], Number(process.argv[5]), process.argv[6] || "[]")));
   } else if (flag === "--raw-wasm") {
     process.stdout.write(JSON.stringify(executeContainedWasm(process.argv[3], process.argv[4], {
@@ -648,7 +899,7 @@ if (isMain) {
   } else if (flag === "--verify-and-run-vectors") {
     process.stdout.write(JSON.stringify(runZcarVectors(process.argv[3], process.argv[4], process.argv[5] || "scalar")));
   } else {
-    console.error("Usage: zcar_sdk.mjs [--raw-wasm | --verify-and-run-vectors] ...");
+    console.error("Usage: zcar_sdk.mjs [--worker-stdin | --raw-wasm | --verify-and-run-vectors] ...");
     process.exit(2);
   }
 }
