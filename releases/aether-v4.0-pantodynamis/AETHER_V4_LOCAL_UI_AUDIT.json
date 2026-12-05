@@ -1,0 +1,37 @@
+{
+  "local_panoptikon_ui": {
+    "errors": [],
+    "uiErrorText": "Console Errors: 0",
+    "parityText": "17-Kernel Duel: 17/17 MATCH",
+    "table_rows": 17,
+    "dag_template_options": 3,
+    "verifiedStatus": "VERIFIED ES256+MERKLE",
+    "tamperedStatus": "FAILED",
+    "canvasNonZero": {
+      "speedupCanvas": {
+        "width": 460,
+        "height": 360,
+        "non_zero_pixels": 26159
+      },
+      "mandelCanvas": {
+        "width": 400,
+        "height": 220,
+        "non_zero_pixels": 88000
+      },
+      "physisCanvas": {
+        "width": 400,
+        "height": 220,
+        "non_zero_pixels": 28062
+      },
+      "precisionCanvas": {
+        "width": 400,
+        "height": 220,
+        "non_zero_pixels": 1501
+      }
+    }
+  },
+  "frozen_v3_live_health": {
+    "error": "HTTP Error 403: Forbidden"
+  },
+  "timestamp_utc": "2026-12-05T03:50:01Z"
+}

@@ -2467,6 +2467,14 @@ int zcc_main(int argc, char **argv) {
             fprintf(stderr, "zcc: link command too long\n");
             return 1;
         }
+        const char *hc_pol0 = getenv("ZCC_HOST_COMPILER_POLICY");
+        if (hc_pol0 && strcmp(hc_pol0, "DENY") == 0) {
+            fprintf(stderr, "[ZCC-ANANKE] DENY: external host compiler invocation blocked\n");
+            return 77;
+        }
+        if (hc_pol0 && strcmp(hc_pol0, "AUDIT") == 0) {
+            fprintf(stderr, "[ZCC-ANANKE] AUDIT: host_cmd=%s\n", cmd);
+        }
         return system(cmd);
     }
     printf("Usage: zcc <input.{c|rs}> [-o output] [options]\n");
@@ -3450,6 +3458,17 @@ link_phase:
       free(cc);
       ir_telem_shutdown();
       return 1;
+    }
+    const char *hc_pol = getenv("ZCC_HOST_COMPILER_POLICY");
+    if (hc_pol && strcmp(hc_pol, "DENY") == 0) {
+      fprintf(stderr, "[ZCC-ANANKE] DENY: external host compiler invocation blocked\n");
+      free(source);
+      free(cc);
+      ir_telem_shutdown();
+      return 77;
+    }
+    if (hc_pol && strcmp(hc_pol, "AUDIT") == 0) {
+      fprintf(stderr, "[ZCC-ANANKE] AUDIT: host_cmd=%s\n", cmd);
     }
     fflush(stdout);
     fflush(stderr);

@@ -148,10 +148,17 @@ Type *type_ptr(Compiler *cc, Type *base) {
 
 Type *type_array(Compiler *cc, Type *base, int len) {
     Type *t;
+    long long bsz;
     t = type_new(cc, TY_ARRAY);
     t->base = base;
     t->array_len = len;
-    t->size = type_size(base) * len;
+    bsz = type_size(base);
+    if (len < 0 || (bsz > 0 && (long long)len > (9223372036854775807LL / bsz))) {
+        error(cc, "type_array: aggregate size overflow");
+        t->size = 0;
+    } else {
+        t->size = bsz * (long long)len;
+    }
     t->align = type_align(base);
     return t;
 }
@@ -167,8 +174,8 @@ Type *type_func(Compiler *cc, Type *ret) {
 
 #define TYPE_GET_PROP(t, field) ((t) ? (t)->field : 8)
 
-int type_size(Type *t) {
-    return TYPE_GET_PROP(t, size);
+long long type_size(Type *t) {
+    return (t) ? t->size : 8LL;
 }
 
 int type_align(Type *t) {

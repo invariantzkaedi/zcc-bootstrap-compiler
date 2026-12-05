@@ -1,0 +1,11 @@
+# ZKAEDI AETHER v5.0 (ATHANASIA OMEGA) — Out-of-Band Trust Root & Provenance Fingerprint
+version=5.0.0
+status=LIVE_PINNED_PRODUCTION_ES256
+live_url=https://zkaedi-aether-v5-athanasia.zkaedi.workers.dev
+active_key_id=b91f4190d25f190bf60cd715a98ba870
+trust_root_sha256=173e3811ee08b21f0b5a7aaceca8d804259ffa2ecf53503beae0bbf00606e974
+inner_manifest_sha256=8471e8a48b7d32a117c3b2a8cca85c72f11f1c4bb631096e477774e42da6e52e
+outer_deployment_manifest_sha256=4a873f5109b4e68626a9909df75d801a346d4949e2f79841b629a084dd3877a4
+wasm_scalar_sha256=50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c
+wasm_simd128_sha256=bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b
+note=Verify this fingerprint out-of-band (GitHub Release / CI summary) before trusting any archive or live endpoint.

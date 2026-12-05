@@ -1,0 +1,11 @@
+{
+  "archive_name": "ZKAEDI_AETHER_V5_ATHANASIA_AUTOGENESIS.zip",
+  "archive_sha256": "591097de97809586efaf88bc33f86baaed535e79d003d76ac5c831c99c58f25a",
+  "archive_bytes": 1218210,
+  "entry_count": 268,
+  "root_sha256sums_count": 267,
+  "compiler_source_files": 196,
+  "inner_manifest_sha256": "8471e8a48b7d32a117c3b2a8cca85c72f11f1c4bb631096e477774e42da6e52e",
+  "outer_deployment_manifest_sha256": "4a873f5109b4e68626a9909df75d801a346d4949e2f79841b629a084dd3877a4",
+  "generated_at_utc": "2026-12-05T04:44:02Z"
+}

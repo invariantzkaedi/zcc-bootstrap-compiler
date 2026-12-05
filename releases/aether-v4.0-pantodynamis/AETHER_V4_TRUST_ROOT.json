@@ -1,0 +1,29 @@
+{
+  "version": "4.0.0",
+  "scheme": "AETHER_SPHRAGIS_V4_TRUST_ROOT",
+  "status": "PRE_DEPLOY_PENDING_CLOUDFLARE_AUTH",
+  "algorithm": "ECDSA_P256_SHA256",
+  "active_key_id": null,
+  "predecessor_key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+  "predecessor_manifest_sha256": "4989c0e31d3a9bda9d69981fb58b9b4e66d48c68819cd8100652b8ba21325b86",
+  "deployment_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+  "wasm_scalar_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+  "wasm_simd128_sha256": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+  "revoked_key_ids": [],
+  "trusted_keys": [
+    {
+      "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+      "version": "3.0.0",
+      "status": "retired_predecessor",
+      "jwk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "oNx5mdmcsyUH5yiGr2nvB65N18Bh2Jenvf8asvPZGPQ",
+        "y": "fZR_UjelQrmI3W13_Jvd4MTZVr-2LxY9Tfy3AM9pYgU",
+        "ext": true,
+        "key_ops": ["verify"]
+      }
+    }
+  ],
+  "notes": "Live v4.0 ECDSA P-256 signing public key will be pinned upon Cloudflare authentication reconnect and deployment of zkaedi-aether-v4-pantodynamis."
+}

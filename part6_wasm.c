@@ -278,9 +278,9 @@ static int wasm_register_global(WasmGlobalMap *gmap, uint32_t *static_off, Node 
             Node *elem = gvar->initializer->args[i];
             int foff = f->offset;
             if (elem && elem->member_name[0]) {
-                int dummy_off = 0;
+                long long dummy_off = 0;
                 StructField *sf = find_struct_member(gvar->type, elem->member_name, &dummy_off);
-                if (sf) { f = sf; foff = dummy_off; }
+                if (sf) { f = sf; foff = (int)dummy_off; }
             }
             if (f->type && f->type->kind == TY_ARRAY && f->type->array_len <= 0 && f->type->base) {
                 int esz = (f->type->base->kind == TY_PTR) ? 4 : type_size(f->type->base);
@@ -5241,11 +5241,11 @@ static void wasm_fill_ginit(Compiler *cc, const WasmModule *mod, WasmGlobalMap *
                 Node *elem = init->args[i];
                 int foff = f->offset;
                 if (elem && elem->member_name[0]) {
-                    int dummy_off = 0;
+                    long long dummy_off = 0;
                     StructField *sf = find_struct_member(t, elem->member_name, &dummy_off);
                     if (sf) {
                         f = sf;
-                        foff = dummy_off;
+                        foff = (int)dummy_off;
                     }
                 }
                 if (f->is_bitfield) {
@@ -5517,6 +5517,23 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
     WasmLocalMap *active_lmap = NULL;
     memset(wasm_string_offsets, 0, sizeof(wasm_string_offsets));
     wasm_cur_prog = prog;
+
+    /* Reject >2 GiB aggregate structs/globals before 32-bit WASM linear memory layout */
+    for (int st_i = 0; st_i < cc->num_structs; st_i++) {
+        if (cc->structs[st_i] && cc->structs[st_i]->size > 2147483647LL) {
+            fprintf(stderr, "zcc: wasm32 error: aggregate '%s' size %lld exceeds 32-bit WASM linear memory limit\n",
+                    cc->structs[st_i]->tag[0] ? cc->structs[st_i]->tag : "<anon>",
+                    cc->structs[st_i]->size);
+            goto fail_cleanup;
+        }
+    }
+    for (int g_i = 0; g_i < cc->num_globals; g_i++) {
+        if (cc->globals[g_i] && cc->globals[g_i]->type && cc->globals[g_i]->type->size > 2147483647LL) {
+            fprintf(stderr, "zcc: wasm32 error: global '%s' size %lld exceeds 32-bit WASM linear memory limit\n",
+                    cc->globals[g_i]->name, cc->globals[g_i]->type->size);
+            goto fail_cleanup;
+        }
+    }
 
     /* 0. Place String Literals and Global Variables into Data Segments */
     uint32_t global_static_offset = 1024;

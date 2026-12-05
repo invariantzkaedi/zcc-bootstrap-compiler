@@ -1,0 +1,2001 @@
+{
+  "version": "4.0.0",
+  "codename": "PANTODYNAMIS-OMEGA",
+  "generated_at_utc": "2026-12-05T03:49:42Z",
+  "evidence_class": "OBSERVED",
+  "evidence_tier": "E2",
+  "baseline_integrity": {
+    "protected_hashes": {
+      "part0_pp.c": "5bfb912ae7ab5c875513e0bafe375efd3a4064f02991b249fa9a6346de7924ac",
+      "part1.c": "47f2cefc28a65d94fd1f539a007462f95d9b3cbf89e422336c83e53cca06f800",
+      "part2.c": "7a06464bd10584eb3c6aa4bc5e7b9880f6fce8166cac4f0702e9226e52fa3dc7",
+      "part3.c": "3fc41e5c1d4af40b185b877262272aff1081e2bf4a6301595567bcc65fdd74c1",
+      "part4.c": "3f20b400953ecb1e97d35aed0caac31b28dcb2366afbcd2b89942ba525d08eeb",
+      "part5.c": "f77b73eb74a7b45b03bd819e5815095a143567ce7cca4308f7f3d1d909a9a9c5",
+      "part6_wasm.c": "13b7db5f3aa384f43d78b699c3b3e7c21c13088e1225f1db4bd6963de62c6092",
+      "src/wasm_emit.c": "e8f94b80d9c8a0b5211ae689c03c5e9a46b760002da405d772d22dc0326f9236",
+      "BOOTSTRAP_BASELINES.tsv": "01eb459fd12b66fbd12e4879993677ef3453a4b46e6137325143293c1250575d"
+    },
+    "gate1": "CMP_ZCC2_ZCC3_IDENTICAL",
+    "v3_frozen_files_verified": 5
+  },
+  "wasm_audit": {
+    "scalar_bytes": 17599,
+    "simd128_bytes": 20394,
+    "scalar_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+    "simd128_sha256": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+    "scalar_simd_insns": 0,
+    "simd128_simd_insns": 116,
+    "external_imports": 0,
+    "node_module_audit": [
+      {
+        "file": "H:\\__DOWNLOADS\\zcc_github_upload\\workers\\aether-v4-pantodynamis\\src\\wasm\\aether_v4_scalar.wasm",
+        "bytes": 17599,
+        "exports": 49,
+        "pages": 4,
+        "simd": 0
+      },
+      {
+        "file": "H:\\__DOWNLOADS\\zcc_github_upload\\workers\\aether-v4-pantodynamis\\src\\wasm\\aether_v4_simd128.wasm",
+        "bytes": 20394,
+        "exports": 49,
+        "pages": 4,
+        "simd": 1
+      }
+    ]
+  },
+  "bundle_manifest": {
+    "version": "4.0.0",
+    "predecessor_manifest_sha256": "4989c0e31d3a9bda9d69981fb58b9b4e66d48c68819cd8100652b8ba21325b86",
+    "wasm_scalar_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+    "wasm_simd128_sha256": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+    "modules": {
+      "wasm/aether_v4_scalar.wasm": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+      "wasm/aether_v4_simd128.wasm": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+      "genomes_v4.js": "a67b409ca73782fddf4f24d614f9ef2a86fa6d481f6f9fe92de2e3e7cc669ac4",
+      "aegis_v4.js": "15423e14f1301a995ed387713e85a46cecfe341ff77f20c5b7c2dc41cc2a21a7",
+      "kernel_runner.js": "f815cda0eee6b2cb48377302f121e200d7d4ba5350f766832fa3734628b85810",
+      "dag_engine.js": "926cc30723002fa5837aea8f9380cf675ac023539f2a323cf4c4f3192d487d27",
+      "panoptikon_html.js": "d23bc94b510bf99c951326bbfbc3bab2f14013c547ed7349681b4870bf25cc69",
+      "index.js": "394522fbaf86fa2c849e4dd0c5adebb6746c41d2ecb214c8e7324720c826b65e"
+    },
+    "deployment_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd"
+  },
+  "kairos_policy": {
+    "vec_fma_like_f32": {
+      "recommended_mode": "simd128",
+      "workerd_scalar_ms": 2.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 2.0
+    },
+    "dot_i16_s": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 1.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 1.0
+    },
+    "fnv1a_hash32": {
+      "recommended_mode": "simd128",
+      "workerd_scalar_ms": 2.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 2.0
+    },
+    "mandelbrot_tile": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 2.0,
+      "workerd_simd128_ms": 2.0,
+      "measured_simd_ratio": 1.0
+    },
+    "hamiltonian_step": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 3.0,
+      "workerd_simd128_ms": 4.0,
+      "measured_simd_ratio": 0.75
+    },
+    "anima_micro_step": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 2.0,
+      "workerd_simd128_ms": 2.0,
+      "measured_simd_ratio": 1.0
+    },
+    "sha256_bytes": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 1.0,
+      "workerd_simd128_ms": 2.0,
+      "measured_simd_ratio": 0.5
+    },
+    "julia_tile": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 5.0,
+      "workerd_simd128_ms": 6.0,
+      "measured_simd_ratio": 0.833
+    },
+    "wave_1d_step": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 3.0,
+      "workerd_simd128_ms": 6.0,
+      "measured_simd_ratio": 0.5
+    },
+    "nbody_2d_step": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 7.0,
+      "workerd_simd128_ms": 8.0,
+      "measured_simd_ratio": 0.875
+    },
+    "voronoi_field": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 3.0,
+      "workerd_simd128_ms": 3.0,
+      "measured_simd_ratio": 1.0
+    },
+    "fft_1d": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 1.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 1.0
+    },
+    "matmul_tiled_f32": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 1.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 1.0
+    },
+    "gemm_i8": {
+      "recommended_mode": "simd128",
+      "workerd_scalar_ms": 2.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 2.0
+    },
+    "interval_poly_f32": {
+      "recommended_mode": "scalar",
+      "workerd_scalar_ms": 6.0,
+      "workerd_simd128_ms": 6.0,
+      "measured_simd_ratio": 1.0
+    },
+    "quat_julia_tile": {
+      "recommended_mode": "simd128",
+      "workerd_scalar_ms": 8.0,
+      "workerd_simd128_ms": 7.0,
+      "measured_simd_ratio": 1.143
+    },
+    "monte_carlo_sim": {
+      "recommended_mode": "simd128",
+      "workerd_scalar_ms": 2.0,
+      "workerd_simd128_ms": 1.0,
+      "measured_simd_ratio": 2.0
+    }
+  },
+  "kernel_parity_summary": {
+    "total_kernels": 17,
+    "exact_8way_matches": 17,
+    "all_match": true
+  },
+  "parity_table": {
+    "vec_fma_like_f32": {
+      "canonical_sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "simd128",
+        "workerd_scalar_ms": 2.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 2.0
+      }
+    },
+    "dot_i16_s": {
+      "canonical_sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 1.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "fnv1a_hash32": {
+      "canonical_sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "simd128",
+        "workerd_scalar_ms": 2.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 2.0
+      }
+    },
+    "mandelbrot_tile": {
+      "canonical_sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 2.0,
+        "workerd_simd128_ms": 2.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "hamiltonian_step": {
+      "canonical_sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 3.0,
+        "workerd_simd128_ms": 4.0,
+        "measured_simd_ratio": 0.75
+      }
+    },
+    "anima_micro_step": {
+      "canonical_sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 2.0,
+        "workerd_simd128_ms": 2.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "sha256_bytes": {
+      "canonical_sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 1.0,
+        "workerd_simd128_ms": 2.0,
+        "measured_simd_ratio": 0.5
+      }
+    },
+    "julia_tile": {
+      "canonical_sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 5.0,
+        "workerd_simd128_ms": 6.0,
+        "measured_simd_ratio": 0.833
+      }
+    },
+    "wave_1d_step": {
+      "canonical_sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 3.0,
+        "workerd_simd128_ms": 6.0,
+        "measured_simd_ratio": 0.5
+      }
+    },
+    "nbody_2d_step": {
+      "canonical_sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 7.0,
+        "workerd_simd128_ms": 8.0,
+        "measured_simd_ratio": 0.875
+      }
+    },
+    "voronoi_field": {
+      "canonical_sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 3.0,
+        "workerd_simd128_ms": 3.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "fft_1d": {
+      "canonical_sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 1.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "matmul_tiled_f32": {
+      "canonical_sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 1.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "gemm_i8": {
+      "canonical_sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "simd128",
+        "workerd_scalar_ms": 2.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 2.0
+      }
+    },
+    "interval_poly_f32": {
+      "canonical_sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "scalar",
+        "workerd_scalar_ms": 6.0,
+        "workerd_simd128_ms": 6.0,
+        "measured_simd_ratio": 1.0
+      }
+    },
+    "quat_julia_tile": {
+      "canonical_sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "simd128",
+        "workerd_scalar_ms": 8.0,
+        "workerd_simd128_ms": 7.0,
+        "measured_simd_ratio": 1.143
+      }
+    },
+    "monte_carlo_sim": {
+      "canonical_sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+      "all_8_lanes_match": true,
+      "kairos": {
+        "recommended_mode": "simd128",
+        "workerd_scalar_ms": 2.0,
+        "workerd_simd128_ms": 1.0,
+        "measured_simd_ratio": 2.0
+      }
+    }
+  },
+  "runtimes": {
+    "zcc_native": {
+      "compiler": "native",
+      "seed": 1337,
+      "peak_rss_kib": 2120,
+      "sink": 3560752393,
+      "kernels": {
+        "vec_fma_like_f32": {
+          "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+          "scalar_val": 1024,
+          "iterations": 1500,
+          "cpu_ms_total": 4.995514,
+          "wall_ms_total": 4.986097,
+          "p50_ms_per_call": 0.00325135,
+          "p95_ms_per_call": 0.0043269,
+          "p99_ms_per_call": 0.004505733,
+          "calls_per_sec": 300836.51
+        },
+        "dot_i16_s": {
+          "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+          "scalar_val": 4294690816,
+          "iterations": 1500,
+          "cpu_ms_total": 1.714017,
+          "wall_ms_total": 1.713016,
+          "p50_ms_per_call": 0.00111845,
+          "p95_ms_per_call": 0.001119967,
+          "p99_ms_per_call": 0.001337717,
+          "calls_per_sec": 875648.56
+        },
+        "fnv1a_hash32": {
+          "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+          "scalar_val": 720762498,
+          "iterations": 1500,
+          "cpu_ms_total": 1.946389,
+          "wall_ms_total": 1.942683,
+          "p50_ms_per_call": 0.001258067,
+          "p95_ms_per_call": 0.0014738,
+          "p99_ms_per_call": 0.001489667,
+          "calls_per_sec": 772128.03
+        },
+        "mandelbrot_tile": {
+          "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+          "scalar_val": 19567,
+          "iterations": 150,
+          "cpu_ms_total": 22.968271,
+          "wall_ms_total": 22.963926,
+          "p50_ms_per_call": 0.151599834,
+          "p95_ms_per_call": 0.164302333,
+          "p99_ms_per_call": 0.165547834,
+          "calls_per_sec": 6531.98
+        },
+        "hamiltonian_step": {
+          "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+          "scalar_val": 256,
+          "iterations": 300,
+          "cpu_ms_total": 42.024648,
+          "wall_ms_total": 42.036145,
+          "p50_ms_per_call": 0.13728175,
+          "p95_ms_per_call": 0.14773575,
+          "p99_ms_per_call": 0.15235875,
+          "calls_per_sec": 7136.72
+        },
+        "anima_micro_step": {
+          "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+          "scalar_val": 171435816,
+          "iterations": 25000,
+          "cpu_ms_total": 0.091865,
+          "wall_ms_total": 0.091303,
+          "p50_ms_per_call": 3.607e-06,
+          "p95_ms_per_call": 3.617e-06,
+          "p99_ms_per_call": 3.617e-06,
+          "calls_per_sec": 273813560.78
+        },
+        "sha256_bytes": {
+          "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+          "scalar_val": 1024,
+          "iterations": 300,
+          "cpu_ms_total": 7.178372,
+          "wall_ms_total": 7.175698,
+          "p50_ms_per_call": 0.02373675,
+          "p95_ms_per_call": 0.025311417,
+          "p99_ms_per_call": 0.026325833,
+          "calls_per_sec": 41807.78
+        },
+        "julia_tile": {
+          "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+          "scalar_val": 17324,
+          "iterations": 150,
+          "cpu_ms_total": 53.945203,
+          "wall_ms_total": 53.950159,
+          "p50_ms_per_call": 0.358554834,
+          "p95_ms_per_call": 0.363639333,
+          "p99_ms_per_call": 0.366062333,
+          "calls_per_sec": 2780.34
+        },
+        "wave_1d_step": {
+          "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+          "scalar_val": 256,
+          "iterations": 300,
+          "cpu_ms_total": 22.898048,
+          "wall_ms_total": 22.891258,
+          "p50_ms_per_call": 0.072523667,
+          "p95_ms_per_call": 0.091532333,
+          "p99_ms_per_call": 0.09732675,
+          "calls_per_sec": 13105.44
+        },
+        "nbody_2d_step": {
+          "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+          "scalar_val": 16,
+          "iterations": 300,
+          "cpu_ms_total": 65.336632,
+          "wall_ms_total": 65.331481,
+          "p50_ms_per_call": 0.209676833,
+          "p95_ms_per_call": 0.2513895,
+          "p99_ms_per_call": 0.25337575,
+          "calls_per_sec": 4591.97
+        },
+        "voronoi_field": {
+          "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+          "scalar_val": 5381,
+          "iterations": 150,
+          "cpu_ms_total": 15.275722,
+          "wall_ms_total": 15.288648,
+          "p50_ms_per_call": 0.092232,
+          "p95_ms_per_call": 0.140829334,
+          "p99_ms_per_call": 0.142026667,
+          "calls_per_sec": 9811.2
+        },
+        "fft_1d": {
+          "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+          "scalar_val": 64,
+          "iterations": 300,
+          "cpu_ms_total": 1.265675,
+          "wall_ms_total": 1.264363,
+          "p50_ms_per_call": 0.0040335,
+          "p95_ms_per_call": 0.005078833,
+          "p99_ms_per_call": 0.0051515,
+          "calls_per_sec": 237273.63
+        },
+        "matmul_tiled_f32": {
+          "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+          "scalar_val": 256,
+          "iterations": 300,
+          "cpu_ms_total": 3.92021,
+          "wall_ms_total": 3.918578,
+          "p50_ms_per_call": 0.012799333,
+          "p95_ms_per_call": 0.014055917,
+          "p99_ms_per_call": 0.014068417,
+          "calls_per_sec": 76558.38
+        },
+        "gemm_i8": {
+          "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+          "scalar_val": 4294957309,
+          "iterations": 300,
+          "cpu_ms_total": 2.429427,
+          "wall_ms_total": 2.428035,
+          "p50_ms_per_call": 0.007987667,
+          "p95_ms_per_call": 0.008044417,
+          "p99_ms_per_call": 0.0090155,
+          "calls_per_sec": 123556.7
+        },
+        "interval_poly_f32": {
+          "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+          "scalar_val": 128,
+          "iterations": 300,
+          "cpu_ms_total": 16.212472,
+          "wall_ms_total": 16.209408,
+          "p50_ms_per_call": 0.054011,
+          "p95_ms_per_call": 0.055138083,
+          "p99_ms_per_call": 0.055148167,
+          "calls_per_sec": 18507.77
+        },
+        "quat_julia_tile": {
+          "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+          "scalar_val": 14544,
+          "iterations": 150,
+          "cpu_ms_total": 66.837816,
+          "wall_ms_total": 66.830671,
+          "p50_ms_per_call": 0.438530167,
+          "p95_ms_per_call": 0.458745333,
+          "p99_ms_per_call": 0.486372667,
+          "calls_per_sec": 2244.48
+        },
+        "monte_carlo_sim": {
+          "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+          "scalar_val": 3062500,
+          "iterations": 150,
+          "cpu_ms_total": 3.312867,
+          "wall_ms_total": 3.308949,
+          "p50_ms_per_call": 0.021662833,
+          "p95_ms_per_call": 0.023528,
+          "p99_ms_per_call": 0.024895667,
+          "calls_per_sec": 45331.61
+        }
+      }
+    },
+    "gcc_ref": {
+      "compiler": "native",
+      "seed": 1337,
+      "peak_rss_kib": 2064,
+      "sink": 3560752393,
+      "kernels": {
+        "vec_fma_like_f32": {
+          "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+          "scalar_val": 1024,
+          "iterations": 1500,
+          "cpu_ms_total": 0.14216,
+          "wall_ms_total": 0.138182,
+          "p50_ms_per_call": 9.1667e-05,
+          "p95_ms_per_call": 9.1833e-05,
+          "p99_ms_per_call": 9.1833e-05,
+          "calls_per_sec": 10855248.86
+        },
+        "dot_i16_s": {
+          "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+          "scalar_val": 4294690816,
+          "iterations": 1500,
+          "cpu_ms_total": 0.164252,
+          "wall_ms_total": 0.163481,
+          "p50_ms_per_call": 0.0001007,
+          "p95_ms_per_call": 0.000101033,
+          "p99_ms_per_call": 0.0001012,
+          "calls_per_sec": 9175378.2
+        },
+        "fnv1a_hash32": {
+          "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+          "scalar_val": 720762498,
+          "iterations": 1500,
+          "cpu_ms_total": 1.277898,
+          "wall_ms_total": 1.276005,
+          "p50_ms_per_call": 0.0008224,
+          "p95_ms_per_call": 0.000852617,
+          "p99_ms_per_call": 0.0008593,
+          "calls_per_sec": 1175543.98
+        },
+        "mandelbrot_tile": {
+          "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+          "scalar_val": 19567,
+          "iterations": 150,
+          "cpu_ms_total": 1.655206,
+          "wall_ms_total": 1.652631,
+          "p50_ms_per_call": 0.011141166,
+          "p95_ms_per_call": 0.011588667,
+          "p99_ms_per_call": 0.011590333,
+          "calls_per_sec": 90764.36
+        },
+        "hamiltonian_step": {
+          "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+          "scalar_val": 256,
+          "iterations": 300,
+          "cpu_ms_total": 0.565405,
+          "wall_ms_total": 0.564553,
+          "p50_ms_per_call": 0.001832666,
+          "p95_ms_per_call": 0.001834333,
+          "p99_ms_per_call": 0.001834333,
+          "calls_per_sec": 531393.86
+        },
+        "anima_micro_step": {
+          "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+          "scalar_val": 171435816,
+          "iterations": 25000,
+          "cpu_ms_total": 0.046378,
+          "wall_ms_total": 0.045867,
+          "p50_ms_per_call": 1.813e-06,
+          "p95_ms_per_call": 1.814e-06,
+          "p99_ms_per_call": 1.814e-06,
+          "calls_per_sec": 545054176.56
+        },
+        "sha256_bytes": {
+          "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+          "scalar_val": 1024,
+          "iterations": 300,
+          "cpu_ms_total": 0.869312,
+          "wall_ms_total": 0.86829,
+          "p50_ms_per_call": 0.002741917,
+          "p95_ms_per_call": 0.0033455,
+          "p99_ms_per_call": 0.003803,
+          "calls_per_sec": 345506.69
+        },
+        "julia_tile": {
+          "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+          "scalar_val": 17324,
+          "iterations": 150,
+          "cpu_ms_total": 5.170396,
+          "wall_ms_total": 5.168854,
+          "p50_ms_per_call": 0.033886166,
+          "p95_ms_per_call": 0.035963333,
+          "p99_ms_per_call": 0.036120333,
+          "calls_per_sec": 29019.97
+        },
+        "wave_1d_step": {
+          "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+          "scalar_val": 256,
+          "iterations": 300,
+          "cpu_ms_total": 0.63654,
+          "wall_ms_total": 0.635709,
+          "p50_ms_per_call": 0.002090667,
+          "p95_ms_per_call": 0.002093167,
+          "p99_ms_per_call": 0.002093167,
+          "calls_per_sec": 471914.04
+        },
+        "nbody_2d_step": {
+          "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+          "scalar_val": 16,
+          "iterations": 300,
+          "cpu_ms_total": 5.742404,
+          "wall_ms_total": 5.7401,
+          "p50_ms_per_call": 0.018479333,
+          "p95_ms_per_call": 0.020408833,
+          "p99_ms_per_call": 0.020835417,
+          "calls_per_sec": 52263.9
+        },
+        "voronoi_field": {
+          "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+          "scalar_val": 5381,
+          "iterations": 150,
+          "cpu_ms_total": 0.521822,
+          "wall_ms_total": 0.52099,
+          "p50_ms_per_call": 0.0034115,
+          "p95_ms_per_call": 0.0034165,
+          "p99_ms_per_call": 0.0034165,
+          "calls_per_sec": 287913.4
+        },
+        "fft_1d": {
+          "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+          "scalar_val": 64,
+          "iterations": 300,
+          "cpu_ms_total": 0.112053,
+          "wall_ms_total": 0.111532,
+          "p50_ms_per_call": 0.000369084,
+          "p95_ms_per_call": 0.000369917,
+          "p99_ms_per_call": 0.000369917,
+          "calls_per_sec": 2689810.97
+        },
+        "matmul_tiled_f32": {
+          "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+          "scalar_val": 256,
+          "iterations": 300,
+          "cpu_ms_total": 0.253041,
+          "wall_ms_total": 0.25263,
+          "p50_ms_per_call": 0.000839917,
+          "p95_ms_per_call": 0.000841667,
+          "p99_ms_per_call": 0.000842416,
+          "calls_per_sec": 1187507.42
+        },
+        "gemm_i8": {
+          "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+          "scalar_val": 4294957309,
+          "iterations": 300,
+          "cpu_ms_total": 0.12066,
+          "wall_ms_total": 0.120248,
+          "p50_ms_per_call": 0.000399083,
+          "p95_ms_per_call": 0.0004,
+          "p99_ms_per_call": 0.00040075,
+          "calls_per_sec": 2494843.96
+        },
+        "interval_poly_f32": {
+          "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+          "scalar_val": 128,
+          "iterations": 300,
+          "cpu_ms_total": 1.633845,
+          "wall_ms_total": 1.631962,
+          "p50_ms_per_call": 0.005250833,
+          "p95_ms_per_call": 0.00592125,
+          "p99_ms_per_call": 0.006025583,
+          "calls_per_sec": 183827.81
+        },
+        "quat_julia_tile": {
+          "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+          "scalar_val": 14544,
+          "iterations": 150,
+          "cpu_ms_total": 7.26673,
+          "wall_ms_total": 7.259928,
+          "p50_ms_per_call": 0.0471295,
+          "p95_ms_per_call": 0.051870333,
+          "p99_ms_per_call": 0.0522175,
+          "calls_per_sec": 20661.36
+        },
+        "monte_carlo_sim": {
+          "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+          "scalar_val": 3062500,
+          "iterations": 150,
+          "cpu_ms_total": 0.434546,
+          "wall_ms_total": 0.433995,
+          "p50_ms_per_call": 0.002888833,
+          "p95_ms_per_call": 0.0028905,
+          "p99_ms_per_call": 0.002892166,
+          "calls_per_sec": 345626.1
+        }
+      }
+    },
+    "node_wasm": {
+      "runtime": "nodejs-v26.13.1",
+      "seed": 1337,
+      "process_rss_bytes": 63770624,
+      "heap_used_bytes": 6391992,
+      "scalar": {
+        "wasm_bytes": 17599,
+        "simd_compiled": 0,
+        "wasm_memory_bytes": 262144,
+        "wasm_memory_pages": 4,
+        "sink": 1040789603,
+        "kernels": {
+          "vec_fma_like_f32": {
+            "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+            "scalar_val": 1024,
+            "iterations": 1500,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.1763000000000012,
+            "p50_ms_per_call": 0.0003733333333333514,
+            "p95_ms_per_call": 0.0017250000000000063,
+            "p99_ms_per_call": 0.0019016666666666756,
+            "calls_per_sec": 1275184.9018107613
+          },
+          "dot_i16_s": {
+            "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+            "scalar_val": 4294690816,
+            "iterations": 1500,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.8927000000000014,
+            "p50_ms_per_call": 0.0004566666666666682,
+            "p95_ms_per_call": 0.0010249999999999797,
+            "p99_ms_per_call": 0.0010600000000000164,
+            "calls_per_sec": 1680295.732048838
+          },
+          "fnv1a_hash32": {
+            "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+            "scalar_val": 720762498,
+            "iterations": 1500,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.2957,
+            "p50_ms_per_call": 0.0008449999999999847,
+            "p95_ms_per_call": 0.0008716666666666484,
+            "p99_ms_per_call": 0.0008733333333333112,
+            "calls_per_sec": 1157675.3878212548
+          },
+          "mandelbrot_tile": {
+            "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+            "scalar_val": 19567,
+            "iterations": 150,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.894000000000002,
+            "p50_ms_per_call": 0.010650000000000048,
+            "p95_ms_per_call": 0.013700000000000045,
+            "p99_ms_per_call": 0.028650000000000137,
+            "calls_per_sec": 79197.46568109813
+          },
+          "hamiltonian_step": {
+            "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+            "scalar_val": 256,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.7199999999999989,
+            "p50_ms_per_call": 0.005183333333333391,
+            "p95_ms_per_call": 0.005241666666666885,
+            "p99_ms_per_call": 0.005641666666666545,
+            "calls_per_sec": 174418.6046511629
+          },
+          "anima_micro_step": {
+            "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+            "scalar_val": 171435816,
+            "iterations": 25000,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.9374000000000002,
+            "p50_ms_per_call": 2.7300000000000325e-05,
+            "p95_ms_per_call": 4.810000000000159e-05,
+            "p99_ms_per_call": 5.139999999999745e-05,
+            "calls_per_sec": 26669511.414550878
+          },
+          "sha256_bytes": {
+            "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+            "scalar_val": 1024,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.7285000000000004,
+            "p50_ms_per_call": 0.0035000000000001328,
+            "p95_ms_per_call": 0.01546666666666674,
+            "p99_ms_per_call": 0.022733333333333345,
+            "calls_per_sec": 173560.8909459068
+          },
+          "julia_tile": {
+            "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+            "scalar_val": 17324,
+            "iterations": 150,
+            "cpu_ms_total": 15,
+            "wall_ms_total": 4.845200000000002,
+            "p50_ms_per_call": 0.03201666666666606,
+            "p95_ms_per_call": 0.033016666666666694,
+            "p99_ms_per_call": 0.03361666666666648,
+            "calls_per_sec": 30958.474366383212
+          },
+          "wave_1d_step": {
+            "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+            "scalar_val": 256,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 2.339199999999998,
+            "p50_ms_per_call": 0.006233333333333609,
+            "p95_ms_per_call": 0.008966666666666493,
+            "p99_ms_per_call": 0.009641666666666401,
+            "calls_per_sec": 128248.97400820802
+          },
+          "nbody_2d_step": {
+            "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+            "scalar_val": 16,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 6.0760000000000005,
+            "p50_ms_per_call": 0.019449999999999672,
+            "p95_ms_per_call": 0.020916666666666472,
+            "p99_ms_per_call": 0.023008333333333297,
+            "calls_per_sec": 49374.58854509545
+          },
+          "voronoi_field": {
+            "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+            "scalar_val": 5381,
+            "iterations": 150,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 2.059899999999999,
+            "p50_ms_per_call": 0.006500000000000246,
+            "p95_ms_per_call": 0.023766666666666936,
+            "p99_ms_per_call": 0.024916666666667215,
+            "calls_per_sec": 72819.0688868392
+          },
+          "fft_1d": {
+            "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+            "scalar_val": 64,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.42839999999999634,
+            "p50_ms_per_call": 0.0013666666666670342,
+            "p95_ms_per_call": 0.0014333333333335456,
+            "p99_ms_per_call": 0.0019249999999999545,
+            "calls_per_sec": 700280.1120448239
+          },
+          "matmul_tiled_f32": {
+            "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+            "scalar_val": 256,
+            "iterations": 300,
+            "cpu_ms_total": 31,
+            "wall_ms_total": 0.9756,
+            "p50_ms_per_call": 0.0019083333333333268,
+            "p95_ms_per_call": 0.007741666666666684,
+            "p99_ms_per_call": 0.008483333333333102,
+            "calls_per_sec": 307503.0750307503
+          },
+          "gemm_i8": {
+            "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+            "scalar_val": 4294957309,
+            "iterations": 300,
+            "cpu_ms_total": 16,
+            "wall_ms_total": 1.0058000000000007,
+            "p50_ms_per_call": 0.002541666666666368,
+            "p95_ms_per_call": 0.005658333333333469,
+            "p99_ms_per_call": 0.007833333333333433,
+            "calls_per_sec": 298270.03380393697
+          },
+          "interval_poly_f32": {
+            "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+            "scalar_val": 128,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 4.9482,
+            "p50_ms_per_call": 0.010775000000000054,
+            "p95_ms_per_call": 0.029808333333333437,
+            "p99_ms_per_call": 0.053641666666666886,
+            "calls_per_sec": 60628.107190493516
+          },
+          "quat_julia_tile": {
+            "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+            "scalar_val": 14544,
+            "iterations": 150,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 6.778899999999993,
+            "p50_ms_per_call": 0.04433333333333304,
+            "p95_ms_per_call": 0.04460000000000027,
+            "p99_ms_per_call": 0.044816666666667025,
+            "calls_per_sec": 22127.4838100577
+          },
+          "monte_carlo_sim": {
+            "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+            "scalar_val": 3062500,
+            "iterations": 150,
+            "cpu_ms_total": 16,
+            "wall_ms_total": 1.5644000000000062,
+            "p50_ms_per_call": 0.008533333333334761,
+            "p95_ms_per_call": 0.01916666666666818,
+            "p99_ms_per_call": 0.019750000000001933,
+            "calls_per_sec": 95883.40577857288
+          }
+        }
+      },
+      "simd128": {
+        "wasm_bytes": 20394,
+        "simd_compiled": 1,
+        "wasm_memory_bytes": 262144,
+        "wasm_memory_pages": 4,
+        "sink": 1040789603,
+        "kernels": {
+          "vec_fma_like_f32": {
+            "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+            "scalar_val": 1024,
+            "iterations": 1500,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.796999999999997,
+            "p50_ms_per_call": 0.0005833333333332765,
+            "p95_ms_per_call": 0.0007500000000000284,
+            "p99_ms_per_call": 0.0009183333333335023,
+            "calls_per_sec": 1882057.7164366443
+          },
+          "dot_i16_s": {
+            "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+            "scalar_val": 4294690816,
+            "iterations": 1500,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.4753000000000043,
+            "p50_ms_per_call": 0.0003083333333333845,
+            "p95_ms_per_call": 0.00032833333333333786,
+            "p99_ms_per_call": 0.00035666666666666437,
+            "calls_per_sec": 3155901.5358720524
+          },
+          "fnv1a_hash32": {
+            "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+            "scalar_val": 720762498,
+            "iterations": 1500,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.2928999999999888,
+            "p50_ms_per_call": 0.0008433333333333811,
+            "p95_ms_per_call": 0.0009450000000001069,
+            "p99_ms_per_call": 0.000948333333333314,
+            "calls_per_sec": 1160182.5353855775
+          },
+          "mandelbrot_tile": {
+            "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+            "scalar_val": 19567,
+            "iterations": 150,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.832400000000007,
+            "p50_ms_per_call": 0.010683333333332712,
+            "p95_ms_per_call": 0.013500000000000512,
+            "p99_ms_per_call": 0.02455000000000022,
+            "calls_per_sec": 81859.85592665327
+          },
+          "hamiltonian_step": {
+            "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+            "scalar_val": 256,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 2.377299999999991,
+            "p50_ms_per_call": 0.004225000000000516,
+            "p95_ms_per_call": 0.01726666666666669,
+            "p99_ms_per_call": 0.017525000000000308,
+            "calls_per_sec": 126193.58095318265
+          },
+          "anima_micro_step": {
+            "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+            "scalar_val": 171435816,
+            "iterations": 25000,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.7057999999999964,
+            "p50_ms_per_call": 2.0700000000005047e-05,
+            "p95_ms_per_call": 4.2999999999992155e-05,
+            "p99_ms_per_call": 4.7300000000007004e-05,
+            "calls_per_sec": 35420799.09322772
+          },
+          "sha256_bytes": {
+            "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+            "scalar_val": 1024,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.5245000000000033,
+            "p50_ms_per_call": 0.003475000000000487,
+            "p95_ms_per_call": 0.0045000000000001705,
+            "p99_ms_per_call": 0.020233333333333547,
+            "calls_per_sec": 196785.8314201373
+          },
+          "julia_tile": {
+            "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+            "scalar_val": 17324,
+            "iterations": 150,
+            "cpu_ms_total": 15,
+            "wall_ms_total": 4.81880000000001,
+            "p50_ms_per_call": 0.031949999999999555,
+            "p95_ms_per_call": 0.0325333333333333,
+            "p99_ms_per_call": 0.03348333333333405,
+            "calls_per_sec": 31128.081680086263
+          },
+          "wave_1d_step": {
+            "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+            "scalar_val": 256,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 3.5271999999999935,
+            "p50_ms_per_call": 0.006483333333333026,
+            "p95_ms_per_call": 0.03600000000000018,
+            "p99_ms_per_call": 0.037866666666667236,
+            "calls_per_sec": 85053.3000680428
+          },
+          "nbody_2d_step": {
+            "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+            "scalar_val": 16,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 6.5685,
+            "p50_ms_per_call": 0.019375000000000142,
+            "p95_ms_per_call": 0.03202499999999967,
+            "p99_ms_per_call": 0.033791666666665776,
+            "calls_per_sec": 45672.52797442338
+          },
+          "voronoi_field": {
+            "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+            "scalar_val": 5381,
+            "iterations": 150,
+            "cpu_ms_total": 32,
+            "wall_ms_total": 1.2556000000000012,
+            "p50_ms_per_call": 0.006500000000000246,
+            "p95_ms_per_call": 0.009199999999999875,
+            "p99_ms_per_call": 0.01839999999999975,
+            "calls_per_sec": 119464.79770627577
+          },
+          "fft_1d": {
+            "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+            "scalar_val": 64,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 0.4277000000000015,
+            "p50_ms_per_call": 0.0013833333333342541,
+            "p95_ms_per_call": 0.0014249999999999356,
+            "p99_ms_per_call": 0.0014416666666659712,
+            "calls_per_sec": 701426.2333411245
+          },
+          "matmul_tiled_f32": {
+            "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+            "scalar_val": 256,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.017799999999994,
+            "p50_ms_per_call": 0.0019083333333339187,
+            "p95_ms_per_call": 0.008424999999999017,
+            "p99_ms_per_call": 0.008483333333333102,
+            "calls_per_sec": 294753.38966398285
+          },
+          "gemm_i8": {
+            "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+            "scalar_val": 4294957309,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.36460000000001,
+            "p50_ms_per_call": 0.003433333333332437,
+            "p95_ms_per_call": 0.007475000000000638,
+            "p99_ms_per_call": 0.009716666666667114,
+            "calls_per_sec": 219844.64311886104
+          },
+          "interval_poly_f32": {
+            "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+            "scalar_val": 128,
+            "iterations": 300,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 4.724199999999996,
+            "p50_ms_per_call": 0.010033333333333635,
+            "p95_ms_per_call": 0.02541666666666605,
+            "p99_ms_per_call": 0.054833333333333435,
+            "calls_per_sec": 63502.81529147797
+          },
+          "quat_julia_tile": {
+            "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+            "scalar_val": 14544,
+            "iterations": 150,
+            "cpu_ms_total": 15,
+            "wall_ms_total": 6.789299999999997,
+            "p50_ms_per_call": 0.04411666666666747,
+            "p95_ms_per_call": 0.04513333333333236,
+            "p99_ms_per_call": 0.04636666666666637,
+            "calls_per_sec": 22093.588440634536
+          },
+          "monte_carlo_sim": {
+            "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+            "scalar_val": 3062500,
+            "iterations": 150,
+            "cpu_ms_total": 0,
+            "wall_ms_total": 1.2467999999999932,
+            "p50_ms_per_call": 0.006850000000000023,
+            "p95_ms_per_call": 0.019783333333331637,
+            "p99_ms_per_call": 0.023233333333332478,
+            "calls_per_sec": 120307.98845043377
+          }
+        }
+      }
+    },
+    "browser_v8": {
+      "status": "PASS",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "seed": 1337,
+      "used_js_heap_bytes": 2771164,
+      "scalar": {
+        "wasm_bytes": 17599,
+        "simd_compiled": 0,
+        "wasm_memory_bytes": 262144,
+        "wasm_memory_pages": 4,
+        "sink": 1040789603,
+        "kernels": {
+          "vec_fma_like_f32": {
+            "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+            "scalar_val": 1024,
+            "iterations": 1500,
+            "wall_ms_total": 1.5,
+            "p50_ms_per_call": 0.0016666665673255921,
+            "p95_ms_per_call": 0.0016666670640309651,
+            "p99_ms_per_call": 0.0033333331346511843,
+            "calls_per_sec": 1000000
+          },
+          "dot_i16_s": {
+            "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+            "scalar_val": 4294690816,
+            "iterations": 1500,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.0016666665673255921,
+            "p99_ms_per_call": 0.0016666670640309651,
+            "calls_per_sec": 1500000
+          },
+          "fnv1a_hash32": {
+            "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+            "scalar_val": 720762498,
+            "iterations": 1500,
+            "wall_ms_total": 1.5,
+            "p50_ms_per_call": 0.0016666665673255921,
+            "p95_ms_per_call": 0.0016666670640309651,
+            "p99_ms_per_call": 0.0016666670640309651,
+            "calls_per_sec": 1000000
+          },
+          "mandelbrot_tile": {
+            "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+            "scalar_val": 19567,
+            "iterations": 150,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0.01666666567325592,
+            "p95_ms_per_call": 0.033333336313565574,
+            "p99_ms_per_call": 0.033333336313565574,
+            "calls_per_sec": 75000
+          },
+          "hamiltonian_step": {
+            "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 2.899999976158142,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.01666666567325592,
+            "p99_ms_per_call": 0.02499999850988388,
+            "calls_per_sec": 103448.27671255142
+          },
+          "anima_micro_step": {
+            "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+            "scalar_val": 171435816,
+            "iterations": 25000,
+            "wall_ms_total": 1.2999999821186066,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.00010000002384185791,
+            "p99_ms_per_call": 0.00019999998807907106,
+            "calls_per_sec": 19230769.49528689
+          },
+          "sha256_bytes": {
+            "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+            "scalar_val": 1024,
+            "iterations": 300,
+            "wall_ms_total": 1.9000000059604645,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.02499999850988388,
+            "p99_ms_per_call": 0.025000000993410747,
+            "calls_per_sec": 157894.7363467758
+          },
+          "julia_tile": {
+            "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+            "scalar_val": 17324,
+            "iterations": 150,
+            "wall_ms_total": 6,
+            "p50_ms_per_call": 0.033333336313565574,
+            "p95_ms_per_call": 0.050000001986821495,
+            "p99_ms_per_call": 0.06666666269302368,
+            "calls_per_sec": 25000
+          },
+          "wave_1d_step": {
+            "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 2.9000000059604645,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.02499999850988388,
+            "p99_ms_per_call": 0.033333333830038704,
+            "calls_per_sec": 103448.27564944835
+          },
+          "nbody_2d_step": {
+            "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+            "scalar_val": 16,
+            "iterations": 300,
+            "wall_ms_total": 7,
+            "p50_ms_per_call": 0.02499999850988388,
+            "p95_ms_per_call": 0.025000000993410747,
+            "p99_ms_per_call": 0.033333333830038704,
+            "calls_per_sec": 42857.142857142855
+          },
+          "voronoi_field": {
+            "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+            "scalar_val": 5381,
+            "iterations": 150,
+            "wall_ms_total": 1.5999999940395355,
+            "p50_ms_per_call": 0.01666666567325592,
+            "p95_ms_per_call": 0.03333333134651184,
+            "p99_ms_per_call": 0.03333333134651184,
+            "calls_per_sec": 93750.00034924597
+          },
+          "fft_1d": {
+            "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+            "scalar_val": 64,
+            "iterations": 300,
+            "wall_ms_total": 0.5,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.00833333283662796,
+            "p99_ms_per_call": 0.00833333283662796,
+            "calls_per_sec": 600000
+          },
+          "matmul_tiled_f32": {
+            "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.008333335320154825,
+            "p99_ms_per_call": 0.008333335320154825,
+            "calls_per_sec": 300000
+          },
+          "gemm_i8": {
+            "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+            "scalar_val": 4294957309,
+            "iterations": 300,
+            "wall_ms_total": 1.0999999940395355,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.00833333283662796,
+            "p99_ms_per_call": 0.008333335320154825,
+            "calls_per_sec": 272727.27420507383
+          },
+          "interval_poly_f32": {
+            "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+            "scalar_val": 128,
+            "iterations": 300,
+            "wall_ms_total": 5,
+            "p50_ms_per_call": 0.008333335320154825,
+            "p95_ms_per_call": 0.025000000993410747,
+            "p99_ms_per_call": 0.058333332339922585,
+            "calls_per_sec": 60000
+          },
+          "quat_julia_tile": {
+            "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+            "scalar_val": 14544,
+            "iterations": 150,
+            "wall_ms_total": 7.799999982118607,
+            "p50_ms_per_call": 0.050000001986821495,
+            "p95_ms_per_call": 0.06666666766007741,
+            "p99_ms_per_call": 0.06666666766007741,
+            "calls_per_sec": 19230.76927485551
+          },
+          "monte_carlo_sim": {
+            "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+            "scalar_val": 3062500,
+            "iterations": 150,
+            "wall_ms_total": 1.600000023841858,
+            "p50_ms_per_call": 0.01666666567325592,
+            "p95_ms_per_call": 0.01666667064030965,
+            "p99_ms_per_call": 0.03333333134651184,
+            "calls_per_sec": 93749.99860301617
+          }
+        }
+      },
+      "simd128": {
+        "wasm_bytes": 20394,
+        "simd_compiled": 1,
+        "wasm_memory_bytes": 262144,
+        "wasm_memory_pages": 4,
+        "sink": 1040789603,
+        "kernels": {
+          "vec_fma_like_f32": {
+            "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+            "scalar_val": 1024,
+            "iterations": 1500,
+            "wall_ms_total": 0.699999988079071,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.0016666665673255921,
+            "p99_ms_per_call": 0.0016666665673255921,
+            "calls_per_sec": 2142857.1793497833
+          },
+          "dot_i16_s": {
+            "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+            "scalar_val": 4294690816,
+            "iterations": 1500,
+            "wall_ms_total": 0.5,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.0016666665673255921,
+            "p99_ms_per_call": 0.0016666665673255921,
+            "calls_per_sec": 3000000
+          },
+          "fnv1a_hash32": {
+            "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+            "scalar_val": 720762498,
+            "iterations": 1500,
+            "wall_ms_total": 1.5,
+            "p50_ms_per_call": 0.0016666665673255921,
+            "p95_ms_per_call": 0.0016666670640309651,
+            "p99_ms_per_call": 0.0016666670640309651,
+            "calls_per_sec": 1000000
+          },
+          "mandelbrot_tile": {
+            "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+            "scalar_val": 19567,
+            "iterations": 150,
+            "wall_ms_total": 2.0999999940395355,
+            "p50_ms_per_call": 0.01666666567325592,
+            "p95_ms_per_call": 0.033333336313565574,
+            "p99_ms_per_call": 0.033333336313565574,
+            "calls_per_sec": 71428.57163130831
+          },
+          "hamiltonian_step": {
+            "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 2.5,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.016666668156782787,
+            "p99_ms_per_call": 0.016666668156782787,
+            "calls_per_sec": 120000
+          },
+          "anima_micro_step": {
+            "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+            "scalar_val": 171435816,
+            "iterations": 25000,
+            "wall_ms_total": 0.9000000059604645,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 9.999999403953553e-05,
+            "p99_ms_per_call": 0.00010000002384185791,
+            "calls_per_sec": 27777777.593812823
+          },
+          "sha256_bytes": {
+            "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+            "scalar_val": 1024,
+            "iterations": 300,
+            "wall_ms_total": 1.7999999821186066,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.008333335320154825,
+            "p99_ms_per_call": 0.01666666567325592,
+            "calls_per_sec": 166666.66832235127
+          },
+          "julia_tile": {
+            "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+            "scalar_val": 17324,
+            "iterations": 150,
+            "wall_ms_total": 5.5,
+            "p50_ms_per_call": 0.033333336313565574,
+            "p95_ms_per_call": 0.050000001986821495,
+            "p99_ms_per_call": 0.050000001986821495,
+            "calls_per_sec": 27272.727272727276
+          },
+          "wave_1d_step": {
+            "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 3,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.02499999850988388,
+            "p99_ms_per_call": 0.025000000993410747,
+            "calls_per_sec": 100000
+          },
+          "nbody_2d_step": {
+            "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+            "scalar_val": 16,
+            "iterations": 300,
+            "wall_ms_total": 6.800000011920929,
+            "p50_ms_per_call": 0.02499999850988388,
+            "p95_ms_per_call": 0.025000000993410747,
+            "p99_ms_per_call": 0.033333333830038704,
+            "calls_per_sec": 44117.64698148186
+          },
+          "voronoi_field": {
+            "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+            "scalar_val": 5381,
+            "iterations": 150,
+            "wall_ms_total": 1.5,
+            "p50_ms_per_call": 0.01666666567325592,
+            "p95_ms_per_call": 0.01666667064030965,
+            "p99_ms_per_call": 0.03333333134651184,
+            "calls_per_sec": 100000
+          },
+          "fft_1d": {
+            "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+            "scalar_val": 64,
+            "iterations": 300,
+            "wall_ms_total": 0.4000000059604645,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.00833333283662796,
+            "p99_ms_per_call": 0.00833333283662796,
+            "calls_per_sec": 749999.9888241293
+          },
+          "matmul_tiled_f32": {
+            "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.00833333283662796,
+            "p99_ms_per_call": 0.008333335320154825,
+            "calls_per_sec": 300000
+          },
+          "gemm_i8": {
+            "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+            "scalar_val": 4294957309,
+            "iterations": 300,
+            "wall_ms_total": 1.5,
+            "p50_ms_per_call": 0.00833333283662796,
+            "p95_ms_per_call": 0.008333335320154825,
+            "p99_ms_per_call": 0.01666666567325592,
+            "calls_per_sec": 200000
+          },
+          "interval_poly_f32": {
+            "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+            "scalar_val": 128,
+            "iterations": 300,
+            "wall_ms_total": 5.100000023841858,
+            "p50_ms_per_call": 0.008333335320154825,
+            "p95_ms_per_call": 0.025000000993410747,
+            "p99_ms_per_call": 0.06666666766007741,
+            "calls_per_sec": 58823.529136772115
+          },
+          "quat_julia_tile": {
+            "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+            "scalar_val": 14544,
+            "iterations": 150,
+            "wall_ms_total": 7.4000000059604645,
+            "p50_ms_per_call": 0.050000001986821495,
+            "p95_ms_per_call": 0.050000001986821495,
+            "p99_ms_per_call": 0.06666666269302368,
+            "calls_per_sec": 20270.270253943214
+          },
+          "monte_carlo_sim": {
+            "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+            "scalar_val": 3062500,
+            "iterations": 150,
+            "wall_ms_total": 1.5999999940395355,
+            "p50_ms_per_call": 0.01666666567325592,
+            "p95_ms_per_call": 0.01666667064030965,
+            "p99_ms_per_call": 0.01666667064030965,
+            "calls_per_sec": 93750.00034924597
+          }
+        }
+      }
+    },
+    "local_workerd": {
+      "version": "4.0.0",
+      "cf_colo": "SJC",
+      "country": "US",
+      "total_kernels": 17,
+      "parity_matches": 17,
+      "all_parity_match": true,
+      "scalar": {
+        "simd_compiled": 0,
+        "wasm_memory_bytes": 262144,
+        "wasm_memory_pages": 4,
+        "sink": 3560752393,
+        "kernels": {
+          "vec_fma_like_f32": {
+            "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+            "scalar_val": 1024,
+            "iterations": 1500,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.016666666666666666,
+            "calls_per_sec": 750000
+          },
+          "dot_i16_s": {
+            "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+            "scalar_val": 4294690816,
+            "iterations": 1500,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 1500000
+          },
+          "fnv1a_hash32": {
+            "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+            "scalar_val": 720762498,
+            "iterations": 1500,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.016666666666666666,
+            "calls_per_sec": 750000
+          },
+          "mandelbrot_tile": {
+            "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+            "scalar_val": 19567,
+            "iterations": 150,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 75000
+          },
+          "hamiltonian_step": {
+            "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 3,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 100000
+          },
+          "anima_micro_step": {
+            "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+            "scalar_val": 171435816,
+            "iterations": 25000,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.001,
+            "calls_per_sec": 12500000
+          },
+          "sha256_bytes": {
+            "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+            "scalar_val": 1024,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 300000
+          },
+          "julia_tile": {
+            "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+            "scalar_val": 17324,
+            "iterations": 150,
+            "wall_ms_total": 5,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.16666666666666666,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 30000
+          },
+          "wave_1d_step": {
+            "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 3,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 100000
+          },
+          "nbody_2d_step": {
+            "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+            "scalar_val": 16,
+            "iterations": 300,
+            "wall_ms_total": 7,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 42857.142857142855
+          },
+          "voronoi_field": {
+            "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+            "scalar_val": 5381,
+            "iterations": 150,
+            "wall_ms_total": 3,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.16666666666666666,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 50000
+          },
+          "fft_1d": {
+            "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+            "scalar_val": 64,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 300000
+          },
+          "matmul_tiled_f32": {
+            "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 300000
+          },
+          "gemm_i8": {
+            "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+            "scalar_val": 4294957309,
+            "iterations": 300,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 150000
+          },
+          "interval_poly_f32": {
+            "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+            "scalar_val": 128,
+            "iterations": 300,
+            "wall_ms_total": 6,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 50000
+          },
+          "quat_julia_tile": {
+            "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+            "scalar_val": 14544,
+            "iterations": 150,
+            "wall_ms_total": 8,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.16666666666666666,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 18750
+          },
+          "monte_carlo_sim": {
+            "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+            "scalar_val": 3062500,
+            "iterations": 150,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 75000
+          }
+        }
+      },
+      "simd128": {
+        "simd_compiled": 1,
+        "wasm_memory_bytes": 262144,
+        "wasm_memory_pages": 4,
+        "sink": 3560752393,
+        "kernels": {
+          "vec_fma_like_f32": {
+            "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+            "scalar_val": 1024,
+            "iterations": 1500,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 1500000
+          },
+          "dot_i16_s": {
+            "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+            "scalar_val": 4294690816,
+            "iterations": 1500,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 1500000
+          },
+          "fnv1a_hash32": {
+            "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+            "scalar_val": 720762498,
+            "iterations": 1500,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 1500000
+          },
+          "mandelbrot_tile": {
+            "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+            "scalar_val": 19567,
+            "iterations": 150,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 75000
+          },
+          "hamiltonian_step": {
+            "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 4,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 75000
+          },
+          "anima_micro_step": {
+            "sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+            "scalar_val": 171435816,
+            "iterations": 25000,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.001,
+            "calls_per_sec": 12500000
+          },
+          "sha256_bytes": {
+            "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+            "scalar_val": 1024,
+            "iterations": 300,
+            "wall_ms_total": 2,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 150000
+          },
+          "julia_tile": {
+            "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+            "scalar_val": 17324,
+            "iterations": 150,
+            "wall_ms_total": 6,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.16666666666666666,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 25000
+          },
+          "wave_1d_step": {
+            "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 6,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 50000
+          },
+          "nbody_2d_step": {
+            "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+            "scalar_val": 16,
+            "iterations": 300,
+            "wall_ms_total": 8,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 37500
+          },
+          "voronoi_field": {
+            "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+            "scalar_val": 5381,
+            "iterations": 150,
+            "wall_ms_total": 3,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.16666666666666666,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 50000
+          },
+          "fft_1d": {
+            "sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+            "scalar_val": 64,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 300000
+          },
+          "matmul_tiled_f32": {
+            "sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+            "scalar_val": 256,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 300000
+          },
+          "gemm_i8": {
+            "sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+            "scalar_val": 4294957309,
+            "iterations": 300,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 300000
+          },
+          "interval_poly_f32": {
+            "sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+            "scalar_val": 128,
+            "iterations": 300,
+            "wall_ms_total": 6,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.08333333333333333,
+            "p99_ms_per_call": 0.08333333333333333,
+            "calls_per_sec": 50000
+          },
+          "quat_julia_tile": {
+            "sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+            "scalar_val": 14544,
+            "iterations": 150,
+            "wall_ms_total": 7,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0.16666666666666666,
+            "p99_ms_per_call": 0.16666666666666666,
+            "calls_per_sec": 21428.571428571428
+          },
+          "monte_carlo_sim": {
+            "sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+            "scalar_val": 3062500,
+            "iterations": 150,
+            "wall_ms_total": 1,
+            "p50_ms_per_call": 0,
+            "p95_ms_per_call": 0,
+            "p99_ms_per_call": 0,
+            "calls_per_sec": 150000
+          }
+        }
+      },
+      "comparison": {
+        "vec_fma_like_f32": {
+          "sha256_match": true,
+          "scalar_sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+          "simd128_sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+          "scalar_wall_ms": 2,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 2
+        },
+        "dot_i16_s": {
+          "sha256_match": true,
+          "scalar_sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+          "simd128_sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+          "scalar_wall_ms": 1,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 1
+        },
+        "fnv1a_hash32": {
+          "sha256_match": true,
+          "scalar_sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+          "simd128_sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+          "scalar_wall_ms": 2,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 2
+        },
+        "mandelbrot_tile": {
+          "sha256_match": true,
+          "scalar_sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+          "simd128_sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+          "scalar_wall_ms": 2,
+          "simd128_wall_ms": 2,
+          "speedup_simd_over_scalar": 1
+        },
+        "hamiltonian_step": {
+          "sha256_match": true,
+          "scalar_sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+          "simd128_sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+          "scalar_wall_ms": 3,
+          "simd128_wall_ms": 4,
+          "speedup_simd_over_scalar": 0.75
+        },
+        "anima_micro_step": {
+          "sha256_match": true,
+          "scalar_sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+          "simd128_sha256": "6fa9223daffaa8e6aa62e9d5d7f4219529c5c93f7776bb6f5583755c396a06a5",
+          "scalar_wall_ms": 2,
+          "simd128_wall_ms": 2,
+          "speedup_simd_over_scalar": 1
+        },
+        "sha256_bytes": {
+          "sha256_match": true,
+          "scalar_sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+          "simd128_sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+          "scalar_wall_ms": 1,
+          "simd128_wall_ms": 2,
+          "speedup_simd_over_scalar": 0.5
+        },
+        "julia_tile": {
+          "sha256_match": true,
+          "scalar_sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+          "simd128_sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+          "scalar_wall_ms": 5,
+          "simd128_wall_ms": 6,
+          "speedup_simd_over_scalar": 0.833
+        },
+        "wave_1d_step": {
+          "sha256_match": true,
+          "scalar_sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+          "simd128_sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+          "scalar_wall_ms": 3,
+          "simd128_wall_ms": 6,
+          "speedup_simd_over_scalar": 0.5
+        },
+        "nbody_2d_step": {
+          "sha256_match": true,
+          "scalar_sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+          "simd128_sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+          "scalar_wall_ms": 7,
+          "simd128_wall_ms": 8,
+          "speedup_simd_over_scalar": 0.875
+        },
+        "voronoi_field": {
+          "sha256_match": true,
+          "scalar_sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+          "simd128_sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+          "scalar_wall_ms": 3,
+          "simd128_wall_ms": 3,
+          "speedup_simd_over_scalar": 1
+        },
+        "fft_1d": {
+          "sha256_match": true,
+          "scalar_sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+          "simd128_sha256": "9a1e014e44a5434cbe607f846098be3dc8e351895b87f91ac5f4c9a52fc6aff3",
+          "scalar_wall_ms": 1,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 1
+        },
+        "matmul_tiled_f32": {
+          "sha256_match": true,
+          "scalar_sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+          "simd128_sha256": "bf93ce4b70c75fc945431470e908f52f0816499ef3e55f85be569ed8ab78105a",
+          "scalar_wall_ms": 1,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 1
+        },
+        "gemm_i8": {
+          "sha256_match": true,
+          "scalar_sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+          "simd128_sha256": "af6ba2f51a00f7ffb344d4d014c14fcbf7f1a7dddde4a367adad6f28ce014f2c",
+          "scalar_wall_ms": 2,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 2
+        },
+        "interval_poly_f32": {
+          "sha256_match": true,
+          "scalar_sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+          "simd128_sha256": "d643944664fb6e70eae003cefe42bdf8202438eaf1472e870cbb27bf0b89f16c",
+          "scalar_wall_ms": 6,
+          "simd128_wall_ms": 6,
+          "speedup_simd_over_scalar": 1
+        },
+        "quat_julia_tile": {
+          "sha256_match": true,
+          "scalar_sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+          "simd128_sha256": "e7f31241e42091c7a266e5711d174098de922cf2c88d87cd698dc9513b52d03e",
+          "scalar_wall_ms": 8,
+          "simd128_wall_ms": 7,
+          "speedup_simd_over_scalar": 1.143
+        },
+        "monte_carlo_sim": {
+          "sha256_match": true,
+          "scalar_sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+          "simd128_sha256": "f86a50135901ed548e068116db0770ba7184a35b19c63ad340d4c0b1e71edf79",
+          "scalar_wall_ms": 2,
+          "simd128_wall_ms": 1,
+          "speedup_simd_over_scalar": 2
+        }
+      }
+    }
+  }
+}

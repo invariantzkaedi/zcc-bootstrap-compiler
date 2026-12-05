@@ -821,13 +821,12 @@ struct StructField {
     /* 8-byte aligned fields */
     Type *type;
     StructField *next;
+    long long offset;
     /* 4-byte aligned fields */
-    int offset;
     int requested_align; /* _Alignas override for member */
     int is_bitfield;
     int bit_offset;
     int bit_size;
-    int _pad;            /* explicit alignment padding to 8-byte boundary */
     /* 8-byte aligned character array */
     char name[MAX_IDENT];
 };
@@ -840,9 +839,9 @@ struct Type {
     Type *ret;         /* function return type */
     Type **params;     /* function parameter types */
     StructField *fields; /* struct/union fields */
+    long long size;
     /* 4-byte aligned fields (integers & flags) */
     int kind;
-    int size;
     int align;
     int array_len;
     int num_params;
@@ -970,6 +969,7 @@ struct Node {
     AsmOperand *asm_operands;
     char **asm_clobbers;
     Node *next;             /* linked list for top-level */
+    long long member_offset; /* ND_MEMBER (supports > 2 GiB aggregate layouts) */
 
     /* 4-byte aligned fields (integers & flags) */
     int str_id;             /* ND_STR */
@@ -977,7 +977,6 @@ struct Node {
     int num_stmts;
     int num_params;
     int stack_size;
-    int member_offset;      /* ND_MEMBER */
     int member_size;
     int num_cases;
     int compound_op;        /* ND_COMPOUND_ASSIGN */
@@ -1009,7 +1008,7 @@ char *zcc_preprocess(const char *source, int source_len, const char *filename, c
 
 /* Bridge accessors: Node* → IR bridge (Option A copy boundary). */
 int is_pointer(Type *t);
-int type_size(Type *t);
+long long type_size(Type *t);
 void validate_node(Compiler *cc, Node *node, const char *where, int line);
 void validate_type(Compiler *cc, Type *type, const char *where, int line);
 int setenv(const char *name, const char *value, int overwrite);
@@ -1094,8 +1093,13 @@ int node_num_cases(struct Node *n) { return n ? n->num_cases : 0; }
 struct Node *node_default_case(struct Node *n) { return n ? n->default_case : NULL; }
 long long node_case_val(struct Node *n) { return n ? (long long)n->case_val : 0; }
 struct Node *node_case_body(struct Node *n) { return n ? n->case_body : NULL; }
-int node_member_offset(struct Node *n) { return n ? n->member_offset : 0; }
+int node_member_offset(struct Node *n) { return n ? (int)n->member_offset : 0; }
 int node_member_size(struct Node *n) { return (n && n->type) ? (int)n->type->size : 8; }
+long long node_member_offset_i64(struct Node *n) { return n ? n->member_offset : 0LL; }
+int node_member_offset_overflows_i32(struct Node *n) {
+    if (!n) return 0;
+    return (n->member_offset > 2147483647LL || n->member_offset < -2147483648LL) ? 1 : 0;
+}
 int node_line_no(struct Node *n) { return n ? n->line : 0; }
 int node_is_char_or_void_ptr_cast(struct Node *n) {
     if (!n || n->kind != ND_CAST || !n->cast_type) return 0;
@@ -1152,6 +1156,10 @@ int node_type_size(struct Node *n) {
      * Returns 8 (safe default) when type is unknown or absent. */
     if (!n || !n->type) return 8;
     return (n->type->size > 0) ? (int)n->type->size : 8;
+}
+long long node_type_size_i64(struct Node *n) {
+    if (!n || !n->type) return 8LL;
+    return (n->type->size > 0) ? n->type->size : 8LL;
 }
 int node_type_unsigned(struct Node *n) {
     /* Returns 1 if the node's result type is an unsigned integer kind. */
@@ -1251,6 +1259,7 @@ struct Compiler {
     int local_offset;
 
     int current_is_static;
+    int current_is_extern;
     int current_is_tls;
     int current_requested_align; /* _Alignas override for active declaration */
 
@@ -1465,7 +1474,7 @@ Type *type_complex(Compiler *cc, int real_kind);
 int is_complex_type(Type *t);
 Type *get_complex_real_type(Compiler *cc, Type *t);
 int is_compatible_type(Compiler *cc, Type *t1, Type *t2);
-int type_size(Type *t);
+long long type_size(Type *t);
 int type_align(Type *t);
 int is_integer(Type *t);
 int is_pointer(Type *t);

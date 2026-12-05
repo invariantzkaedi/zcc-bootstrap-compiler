@@ -201,7 +201,7 @@ static long long parse_const_expr_mul(Compiler *cc) {
     }
     return val;
 }
-static StructField *find_struct_member(Type *type, const char *name, int *out_offset);
+static StructField *find_struct_member(Type *type, const char *name, long long *out_offset);
 static long long parse_const_expr_unary(Compiler *cc) {
     if (cc->tk == TK_IDENT && strcmp(cc->tk_text, "__builtin_offsetof") == 0) {
         next_token(cc);
@@ -210,13 +210,13 @@ static long long parse_const_expr_unary(Compiler *cc) {
         char dummy[128];
         st = parse_declarator(cc, st, dummy);
         expect(cc, TK_COMMA);
-        int offset = 0;
+        long long offset = 0;
         while (cc->tk == TK_IDENT) {
             char member[128];
             strncpy(member, cc->tk_text, 127);
             member[127] = 0;
             next_token(cc);
-            int sub_off = 0;
+            long long sub_off = 0;
             StructField *f = find_struct_member(st, member, &sub_off);
             offset += sub_off;
             if (f) st = f->type;
@@ -294,7 +294,7 @@ static long long parse_const_expr_unary(Compiler *cc) {
                             t = t->base;
                         }
                         if (cc->tk == TK_IDENT && t) {
-                            int offset = 0;
+                            long long offset = 0;
                             StructField *f = find_struct_member(t, cc->tk_text, &offset);
                             if (f) t = f->type;
                             next_token(cc);
@@ -302,7 +302,7 @@ static long long parse_const_expr_unary(Compiler *cc) {
                     } else if (cc->tk == TK_DOT) {
                         next_token(cc); /* consume . */
                         if (cc->tk == TK_IDENT && t) {
-                            int offset = 0;
+                            long long offset = 0;
                             StructField *f = find_struct_member(t, cc->tk_text, &offset);
                             if (f) t = f->type;
                             next_token(cc);
@@ -524,13 +524,13 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
 
     {
         StructField *last_field;
-        int offset;
-        int max_size;
+        long long offset;
+        long long max_size;
         int max_align;
         int bf_active;
         int bf_unit_size;
         int bf_current_bit;
-        int bf_unit_offset;
+        long long bf_unit_offset;
 
         last_field = 0;
         offset = 0;
@@ -725,14 +725,14 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
                         field->bit_size = bf_size;
                         bf_current_bit += bf_size;
                         if (packing_active) {
-                            offset = bf_unit_offset + (bf_current_bit + 7) / 8;
+                            offset = bf_unit_offset + (long long)((bf_current_bit + 7) / 8);
                         }
                     } else {
                         bf_active = 1;
                         bf_unit_size = fsize;
                         bf_current_bit = 0;
                         if (falign > 1) {
-                            offset = (offset + falign - 1) & ~(falign - 1);
+                            offset = (offset + (long long)(falign - 1)) & ~((long long)(falign - 1));
                         }
                         bf_unit_offset = offset;
                         if (bf_size > 0) {
@@ -742,9 +742,9 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
                             field->bit_size = bf_size;
                             bf_current_bit = bf_size;
                             if (packing_active) {
-                                offset = bf_unit_offset + (bf_current_bit + 7) / 8;
+                                offset = bf_unit_offset + (long long)((bf_current_bit + 7) / 8);
                             } else {
-                                offset += fsize;
+                                offset += (long long)fsize;
                             }
                         } else {
                             bf_active = 0;
@@ -755,7 +755,7 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
                 } else {
                     bf_active = 0;
                     if (falign > 1) {
-                        offset = (offset + falign - 1) & ~(falign - 1);
+                        offset = (offset + (long long)(falign - 1)) & ~((long long)(falign - 1));
                     }
                     field->offset = offset;
                     offset = offset + type_size(ftype);
@@ -823,14 +823,14 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
                             field2->bit_size = bf_size2;
                             bf_current_bit += bf_size2;
                             if (packing_active2) {
-                                offset = bf_unit_offset + (bf_current_bit + 7) / 8;
+                                offset = bf_unit_offset + (long long)((bf_current_bit + 7) / 8);
                             }
                         } else {
                             bf_active = 1;
                             bf_unit_size = fsize2;
                             bf_current_bit = 0;
                             if (falign2 > 1) {
-                                offset = (offset + falign2 - 1) & ~(falign2 - 1);
+                                offset = (offset + (long long)(falign2 - 1)) & ~((long long)(falign2 - 1));
                             }
                             bf_unit_offset = offset;
                             if (bf_size2 > 0) {
@@ -840,9 +840,9 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
                                 field2->bit_size = bf_size2;
                                 bf_current_bit = bf_size2;
                                 if (packing_active2) {
-                                    offset = bf_unit_offset + (bf_current_bit + 7) / 8;
+                                    offset = bf_unit_offset + (long long)((bf_current_bit + 7) / 8);
                                 } else {
-                                    offset += fsize2;
+                                    offset += (long long)fsize2;
                                 }
                             } else {
                                 bf_active = 0;
@@ -853,7 +853,7 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
                     } else {
                         bf_active = 0;
                         if (falign2 > 1) {
-                            offset = (offset + falign2 - 1) & ~(falign2 - 1);
+                            offset = (offset + (long long)(falign2 - 1)) & ~((long long)(falign2 - 1));
                         }
                         field2->offset = offset;
                         offset = offset + type_size(ftype2);
@@ -882,7 +882,7 @@ static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union)
         
         /* align total size */
         if (final_align > 1) {
-            stype->size = (stype->size + final_align - 1) & ~(final_align - 1);
+            stype->size = (stype->size + (long long)(final_align - 1)) & ~((long long)(final_align - 1));
         }
         stype->align = final_align;
         stype->is_complete = 1;
@@ -1154,6 +1154,7 @@ Type *parse_type(Compiler *cc) {
     }
     cc->current_requested_align = requested_align;
     cc->current_is_static = is_static;
+    cc->current_is_extern = is_extern;
     cc->current_is_tls = is_tls;
     return type;
 }
@@ -1511,13 +1512,13 @@ static void recompute_struct_layout(Type *stype) {
     if (!stype || (stype->kind != TY_STRUCT && stype->kind != TY_UNION) || !stype->is_complete) return;
     
     int is_union = (stype->kind == TY_UNION);
-    int offset = 0;
-    int max_size = 0;
+    long long offset = 0;
+    long long max_size = 0;
     int max_align = 1;
     int bf_active = 0;
     int bf_unit_size = 0;
     int bf_current_bit = 0;
-    int bf_unit_offset = 0;
+    long long bf_unit_offset = 0;
     
     StructField *field = stype->fields;
     while (field) {
@@ -1543,14 +1544,14 @@ static void recompute_struct_layout(Type *stype) {
                     field->bit_offset = bf_current_bit;
                     bf_current_bit += bf_size;
                     if (packing_active) {
-                        offset = bf_unit_offset + (bf_current_bit + 7) / 8;
+                        offset = bf_unit_offset + (long long)((bf_current_bit + 7) / 8);
                     }
                 } else {
                     bf_active = 1;
                     bf_unit_size = fsize;
                     bf_current_bit = 0;
                     if (falign > 1) {
-                        offset = (offset + falign - 1) & ~(falign - 1);
+                        offset = (offset + (long long)(falign - 1)) & ~((long long)(falign - 1));
                     }
                     bf_unit_offset = offset;
                     if (bf_size > 0) {
@@ -1558,9 +1559,9 @@ static void recompute_struct_layout(Type *stype) {
                         field->bit_offset = 0;
                         bf_current_bit = bf_size;
                         if (packing_active) {
-                            offset = bf_unit_offset + (bf_current_bit + 7) / 8;
+                            offset = bf_unit_offset + (long long)((bf_current_bit + 7) / 8);
                         } else {
-                            offset += fsize;
+                            offset += (long long)fsize;
                         }
                     } else {
                         bf_active = 0;
@@ -1571,7 +1572,7 @@ static void recompute_struct_layout(Type *stype) {
             } else {
                 bf_active = 0;
                 if (falign > 1) {
-                    offset = (offset + falign - 1) & ~(falign - 1);
+                    offset = (offset + (long long)(falign - 1)) & ~((long long)(falign - 1));
                 }
                 field->offset = offset;
                 offset = offset + type_size(ftype);
@@ -1594,7 +1595,7 @@ static void recompute_struct_layout(Type *stype) {
     }
     
     if (final_align > 1) {
-        stype->size = (stype->size + final_align - 1) & ~(final_align - 1);
+        stype->size = (stype->size + (long long)(final_align - 1)) & ~((long long)(final_align - 1));
     }
     stype->align = final_align;
 }
@@ -2261,7 +2262,7 @@ Node *parse_primary(Compiler *cc) {
 /* --- postfix: [], ., ->, (), ++, -- --- */
 /* Bug fix: call handler inlined, && replaced with nested if */
 
-static StructField *find_struct_member(Type *type, const char *name, int *out_offset) {
+static StructField *find_struct_member(Type *type, const char *name, long long *out_offset) {
     StructField *f;
     if (!type) {
         return 0;
@@ -2274,7 +2275,7 @@ static StructField *find_struct_member(Type *type, const char *name, int *out_of
                 return f;
             }
         } else if (f->type && (f->type->kind == TY_STRUCT || f->type->kind == TY_UNION)) {
-            int sub_offset = 0;
+            long long sub_offset = 0;
             StructField *sub = find_struct_member(f->type, name, &sub_offset);
             if (sub) {
                 *out_offset = f->offset + sub_offset;
@@ -2344,7 +2345,7 @@ Node *parse_postfix(Compiler *cc) {
 
         /* struct member access */
         if (cc->tk == TK_DOT) {
-            int accumulated_offset = 0;
+            long long accumulated_offset = 0;
             StructField *f;
             Node *member;
             next_token(cc);
@@ -2361,7 +2362,7 @@ Node *parse_postfix(Compiler *cc) {
                 if (f) {
                     member->member_offset = accumulated_offset;
                     member->type = f->type;
-                    member->member_size = type_size(f->type);
+                    member->member_size = (int)type_size(f->type);
                     member->is_bitfield = f->is_bitfield;
                     member->bit_offset = f->bit_offset;
                     member->bit_size = f->bit_size;
@@ -2381,7 +2382,7 @@ Node *parse_postfix(Compiler *cc) {
 
         /* arrow member access */
         if (cc->tk == TK_ARROW) {
-            int accumulated_offset = 0;
+            long long accumulated_offset = 0;
             StructField *f;
             Node *deref;
             next_token(cc);
@@ -2409,7 +2410,7 @@ Node *parse_postfix(Compiler *cc) {
                 if (f) {
                     n->member_offset = accumulated_offset;
                     n->type = f->type;
-                    n->member_size = type_size(f->type);
+                    n->member_size = (int)type_size(f->type);
                     n->is_bitfield = f->is_bitfield;
                     n->bit_offset = f->bit_offset;
                     n->bit_size = f->bit_size;
@@ -2651,13 +2652,13 @@ Node *parse_unary(Compiler *cc) {
         char dummy[128];
         st = parse_declarator(cc, st, dummy);
         expect(cc, TK_COMMA);
-        int offset = 0;
+        long long offset = 0;
         while (cc->tk == TK_IDENT) {
             char member[128];
             strncpy(member, cc->tk_text, 127);
             member[127] = 0;
             next_token(cc);
-            int sub_off = 0;
+            long long sub_off = 0;
             StructField *f = find_struct_member(st, member, &sub_off);
             offset += sub_off;
             if (f) st = f->type;
@@ -2666,14 +2667,14 @@ Node *parse_unary(Compiler *cc) {
         }
         expect(cc, TK_RPAREN);
         n = node_new(cc, ND_NUM, line);
-        n->type = cc->ty_int; // size_t is unsigned long, but ty_int is fine for offset
+        n->type = cc->ty_ulong;
         n->int_val = offset;
         return n;
     }
 
     if (cc->tk == TK_SIZEOF) {
         Type *t = 0;
-        int sz = 0;
+        long long sz = 0;
         int is_type = 0;
         next_token(cc);
         if (cc->tk == TK_LPAREN) {
@@ -2787,14 +2788,14 @@ Node *parse_unary(Compiler *cc) {
                     StructField *sf = cast_type->fields;
                     while (cc->tk != TK_RBRACE && cc->tk != TK_EOF && sf) {
                         StructField *root_sf = sf;
-                        int member_off = sf->offset;
+                        long long member_off = sf->offset;
                         if (cc->tk == TK_DOT) {
                             Type *curr_t = cast_type;
                             member_off = 0;
                             while (cc->tk == TK_DOT) {
                                 next_token(cc); /* consume '.' */
                                 if (cc->tk == TK_IDENT) {
-                                    int sub_off = 0;
+                                    long long sub_off = 0;
                                     StructField *matched = find_struct_member(curr_t, cc->tk_text, &sub_off);
                                     if (matched) {
                                         sf = matched;
@@ -4140,6 +4141,7 @@ Node *parse_stmt_internal(Compiler *cc) {
         if (cc->tk == TK_TYPEDEF) is_typedef = 1;
         base = parse_type(cc);
         int is_static_local = cc->current_is_static;
+        int is_extern_local = cc->current_is_extern;
 
         /* handle multiple declarators: int a, b, c; */
         {
@@ -4206,6 +4208,12 @@ Node *parse_stmt_internal(Compiler *cc) {
                         }
 
                         if (cc->num_globals < MAX_GLOBALS) cc->globals[cc->num_globals++] = gvar;
+                    } else if (is_extern_local) {
+                        sym = scope_add_local(cc, vname, vtype);
+                        sym->is_local = 0;
+                        sym->is_global = 1;
+                        strncpy(sym->asm_name, vname, MAX_IDENT - 1);
+                        sym->asm_name[MAX_IDENT - 1] = 0;
                     } else {
                         sym = scope_add_local(cc, vname, vtype);
 

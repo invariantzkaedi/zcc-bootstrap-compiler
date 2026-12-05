@@ -1,0 +1,50 @@
+{
+  "version": "5.0.0",
+  "scheme": "AETHER_SPHRAGIS_II_TRUST_ROOT",
+  "status": "LIVE_PINNED_PRODUCTION_ES256",
+  "algorithm": "ECDSA_P256_SHA256",
+  "live_url": "https://zkaedi-aether-v5-athanasia.zkaedi.workers.dev",
+  "worker_version_id": "87e200b8-d1b0-458f-ba1e-20de260d2330",
+  "active_key_id": "b91f4190d25f190bf60cd715a98ba870",
+  "v3_predecessor_manifest_sha256": "4989c0e31d3a9bda9d69981fb58b9b4e66d48c68819cd8100652b8ba21325b86",
+  "predecessor_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+  "deployment_manifest_sha256": "8471e8a48b7d32a117c3b2a8cca85c72f11f1c4bb631096e477774e42da6e52e",
+  "outer_deployment_manifest_sha256": "4a873f5109b4e68626a9909df75d801a346d4949e2f79841b629a084dd3877a4",
+  "wasm_scalar_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+  "wasm_simd128_sha256": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+  "revoked_key_ids": [],
+  "trusted_keys": [
+    {
+      "key_id": "b91f4190d25f190bf60cd715a98ba870",
+      "version": "5.0.0",
+      "status": "active",
+      "trust_mode": "pinned_es256",
+      "jwk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "wNXnOV7F7uWnywrH5DgpVhW30Jpb03BUCtXt9tpeGBU",
+        "y": "2aGWmdIStps5mCtyFJeucwJlmW3cVNNJicNX3_i04Ow",
+        "ext": true,
+        "key_ops": [
+          "verify"
+        ]
+      }
+    },
+    {
+      "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+      "version": "3.0.0",
+      "status": "retired_predecessor",
+      "jwk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "oNx5mdmcsyUH5yiGr2nvB65N18Bh2Jenvf8asvPZGPQ",
+        "y": "fZR_UjelQrmI3W13_Jvd4MTZVr-2LxY9Tfy3AM9pYgU",
+        "ext": true,
+        "key_ops": [
+          "verify"
+        ]
+      }
+    }
+  ],
+  "notes": "SPHRAGIS II strict clients require explicit external trust_root with status='active' key."
+}

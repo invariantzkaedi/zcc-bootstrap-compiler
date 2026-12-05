@@ -1,0 +1,85 @@
+{
+  "preregistered_thresholds": {
+    "fma_ieee754_u32_exact_match": true,
+    "interval_dense_19pt_containment": true,
+    "fft_direct_dft_max_abs_err": 0.02,
+    "fft_parseval_max_rel_err": 0.001,
+    "matmul_vs_f64_max_abs_err": 0.001,
+    "gemm_i8_exact_integer_match": true,
+    "sha256_openssl_exact_match": true
+  },
+  "observed_bounds": {
+    "fft_max_dft_abs_err": 0.01030768573371077,
+    "matmul_max_f64_abs_err": 0,
+    "fma_signed_zero_distinguished": true
+  },
+  "total_checks": 107534,
+  "passed_checks": 107534,
+  "failed_checks": 0,
+  "suite_counts": {
+    "fma_raw_ieee754_bits": 30720,
+    "interval_dense_19pt_enclosure": 19200,
+    "fft_vs_independent_f64_dft": 12160,
+    "gemm_i8_oob_guard": 1,
+    "gemm_i8_multidim_extremal": 24800,
+    "matmul_multidim_vs_f64": 18640,
+    "sha256_boundary_vs_openssl": 2000,
+    "sphragis_ii_positive_baseline": 1,
+    "sphragis_ii_negative_controls": 12
+  },
+  "negative_controls": [
+    {
+      "control": "nc_bad_wasm_magic",
+      "rejected": true
+    },
+    {
+      "control": "nc_missing_trust_root",
+      "rejected": true
+    },
+    {
+      "control": "nc_retired_substituted_key",
+      "rejected": true
+    },
+    {
+      "control": "nc_revoked_key",
+      "rejected": true
+    },
+    {
+      "control": "nc_expired_key",
+      "rejected": true
+    },
+    {
+      "control": "nc_unknown_key",
+      "rejected": true
+    },
+    {
+      "control": "nc_tampered_output",
+      "rejected": true
+    },
+    {
+      "control": "nc_tampered_sig",
+      "rejected": true
+    },
+    {
+      "control": "nc_inner_manifest_mismatch",
+      "rejected": true
+    },
+    {
+      "control": "nc_outer_manifest_mismatch",
+      "rejected": true
+    },
+    {
+      "control": "nc_wasm_sha_mismatch",
+      "rejected": true
+    },
+    {
+      "control": "nc_broken_merkle",
+      "rejected": true
+    }
+  ],
+  "failures": [],
+  "elapsed_sec": 0.204,
+  "version": "5.0.0",
+  "evidence_class": "OBSERVED",
+  "note": "Element/bin check counts are distinguished cleanly from independent workload counts (see ANAGNORISIS_BLIND_HOLDOUT_REPORT.json); interval checks verify dense 19-point sampled containment rather than symbolic continuous proof."
+}

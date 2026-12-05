@@ -1,0 +1,36 @@
+{
+  "version": "5.0.0",
+  "mode": "unshare -r -n (network-disabled Linux user+net namespace)",
+  "netns_interfaces": "1: lo: <LOOPBACK> mtu 65536 qdisc noop state DOWN mode DEFAULT group default qlen 1000\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00",
+  "evidence_class": "OBSERVED",
+  "autogenesis_rebuild": {
+    "stage2_stage3_sha256": "5489e5e852178cda3826295260fae0bb36b94c07eb80f229333284a30e52fee2",
+    "clang_ddc_checked": true,
+    "rebuilt_wasm": {
+      "gcc_selfhost_zcc2": {
+        "scalar": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+        "simd128": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b"
+      },
+      "clang_zcc": {
+        "scalar": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+        "simd128": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b"
+      }
+    },
+    "native_gcc_17_parity": true
+  },
+  "anastasis_recovery": {
+    "deleted_wasms": [
+      "aether_v5_scalar.wasm",
+      "aether_v5_simd128.wasm"
+    ],
+    "reconstructed_wasms": [
+      "aether_v5_scalar.wasm",
+      "aether_v5_simd128.wasm"
+    ],
+    "recovered_node_17_parity": 17,
+    "VERDICT": "PASS"
+  },
+  "self_test_controls_passed": 10,
+  "self_test_controls_total": 10,
+  "VERDICT": "PASS"
+}

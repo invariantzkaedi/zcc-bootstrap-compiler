@@ -1,0 +1,32 @@
+{
+  "independent_workloads": 10000,
+  "passed_workloads": 10000,
+  "failed_workloads": 0,
+  "by_family": {
+    "blind_vec_fma": 1250,
+    "blind_dot_i16": 1250,
+    "blind_sha256": 1250,
+    "blind_fft_roundtrip": 1250,
+    "blind_gemm_i8": 1250,
+    "blind_interval_poly": 1250,
+    "blind_monte_carlo": 1250,
+    "blind_fnv1a": 1250
+  },
+  "failures": [],
+  "version": "5.0.0",
+  "preregistered_seed_commitment_sha256": "7c717b5c3f82b398d7a34751639a779f9fd7e9a0a86fce738eb6a08285d900e0",
+  "seed_separation": {
+    "dev_seed_range": [
+      1000,
+      1999
+    ],
+    "validation_seed_range": [
+      2000,
+      9999
+    ],
+    "blind_holdout_seed_base": 90000001,
+    "workload_count": 10000
+  },
+  "elapsed_sec": 0.28,
+  "evidence_class": "OBSERVED"
+}

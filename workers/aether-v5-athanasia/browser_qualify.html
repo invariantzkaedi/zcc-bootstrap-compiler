@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="icon" href="data:," />
+  <title>ZKAEDI AETHER v4.0 — Browser WebAssembly Qualification</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #0d0e12; color: #f3efe6; font-family: ui-monospace, Menlo, Consolas, monospace; }
+    h1 { color: #d4af37; font-size: 18px; margin: 0 0 12px 0; }
+    pre { background: #161821; border: 1px solid #2a2e3f; padding: 16px; border-radius: 6px; overflow-x: auto; font-size: 12px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <h1>ZKAEDI AETHER v4.0 — 17-Kernel Browser WebAssembly V8 Qualification</h1>
+  <pre id="status">Initializing WebAssembly qualification...</pre>
+  <script>
+    (function () {
+      const statusEl = document.getElementById("status");
+      const params = new URLSearchParams(window.location.search);
+      const iterations = Math.max(25, Number(params.get("iterations") || 1000) | 0);
+      const fastIterations = Math.max(25, Number(params.get("fast_iterations") || 20000) | 0);
+      const hamilIterations = Math.max(25, Number(params.get("hamil_iterations") || 2000) | 0);
+      const microIterations = Math.max(25, Number(params.get("micro_iterations") || 500000) | 0);
+      const warmup = Math.max(0, Number(params.get("warmup") || 100) | 0);
+      const seed = Number(params.get("seed") || 1337) | 0;
+
+      async function sha256Hex(bytes) {
+        const digest = await crypto.subtle.digest("SHA-256", bytes);
+        const view = new Uint8Array(digest);
+        let hex = "";
+        for (let i = 0; i < view.length; i++) hex += view[i].toString(16).padStart(2, "0");
+        return hex;
+      }
+
+      function u32ToLeBytes(v) {
+        const b = new Uint8Array(4);
+        const u = v >>> 0;
+        b[0] = u & 0xff; b[1] = (u >>> 8) & 0xff; b[2] = (u >>> 16) & 0xff; b[3] = (u >>> 24) & 0xff;
+        return b;
+      }
+
+      function percentileSorted(sorted, p) {
+        if (!sorted.length) return 0;
+        return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * p))];
+      }
+
+      function runKernel(exp, kname, iters) {
+        const mem = exp.memory;
+        const nBatches = 25;
+        const batchIters = Math.max(1, Math.floor(iters / nBatches));
+        const actualIters = batchIters * nBatches;
+        const samples = [];
+        let scalarVal = 0;
+        let sink = 0;
+
+        function execOnce(idx) {
+          if (kname === "vec_fma_like_f32") return exp.aether_vec_fma_like_f32(1024) | 0;
+          if (kname === "dot_i16_s") return exp.aether_dot_i16_s(1024) | 0;
+          if (kname === "fnv1a_hash32") return exp.aether_fnv1a_hash32(1024) >>> 0;
+          if (kname === "mandelbrot_tile") return exp.aether_mandelbrot_tile(32, 32, 64) | 0;
+          if (kname === "hamiltonian_step") return exp.aether_hamiltonian_step(256, 32) | 0;
+          if (kname === "anima_micro_step") { scalarVal = exp.aether_anima_micro_step(scalarVal >>> 0, idx >>> 0) >>> 0; return scalarVal; }
+          if (kname === "sha256_bytes") return exp.aether_sha256_bytes(1024) | 0;
+          if (kname === "julia_tile") return exp.aether_julia_tile(32, 32, 64) | 0;
+          if (kname === "wave_1d_step") return exp.aether_wave_1d_step(256, 32) | 0;
+          if (kname === "nbody_2d_step") return exp.aether_nbody_2d_step(16, 16) | 0;
+          if (kname === "voronoi_field") return exp.aether_voronoi_field(32, 32, 12, seed | 0) | 0;
+          if (kname === "fft_1d") { exp.aether_fft_preset(64, 0); return exp.aether_fft_1d(64, 0) | 0; }
+          if (kname === "matmul_tiled_f32") return exp.aether_matmul_tiled_f32(16) | 0;
+          if (kname === "gemm_i8") return exp.aether_gemm_i8(16) | 0;
+          if (kname === "interval_poly_f32") return exp.aether_interval_poly_f32(128, 4) | 0;
+          if (kname === "quat_julia_tile") return exp.aether_quat_julia_tile(32, 32, 48) | 0;
+          if (kname === "monte_carlo_sim") return exp.aether_monte_carlo_sim(256, seed | 0) | 0;
+          throw new Error("Unknown kernel: " + kname);
+        }
+
+        if (kname === "anima_micro_step") {
+          scalarVal = seed >>> 0;
+          for (let i = 0; i < warmup; i++) execOnce(i);
+          sink ^= scalarVal;
+          scalarVal = seed >>> 0;
+        } else {
+          for (let i = 0; i < warmup; i++) sink ^= execOnce(i);
+        }
+
+        const t0 = performance.now();
+        for (let b = 0; b < nBatches; b++) {
+          const bt0 = performance.now();
+          for (let i = 0; i < batchIters; i++) {
+            scalarVal = execOnce(b * batchIters + i);
+            sink ^= scalarVal;
+          }
+          samples.push(performance.now() - bt0);
+        }
+        const wallMs = performance.now() - t0;
+
+        let outBytes;
+        if (kname === "vec_fma_like_f32") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_out() >>> 0, 1024 * 4).slice();
+        else if (kname === "mandelbrot_tile" || kname === "julia_tile" || kname === "voronoi_field" || kname === "quat_julia_tile") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_mandel() >>> 0, 1024 * 4).slice();
+        else if (kname === "hamiltonian_step" || kname === "wave_1d_step" || kname === "interval_poly_f32") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_out() >>> 0, 256 * 4).slice();
+        else if (kname === "fft_1d") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_out() >>> 0, 128 * 4).slice();
+        else if (kname === "nbody_2d_step") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_out() >>> 0, 64 * 4).slice();
+        else if (kname === "matmul_tiled_f32") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_mat_c() >>> 0, 256 * 4).slice();
+        else if (kname === "gemm_i8") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_i32_c() >>> 0, 256 * 4).slice();
+        else if (kname === "monte_carlo_sim") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_mc_out() >>> 0, 8 * 4).slice();
+        else if (kname === "sha256_bytes") outBytes = new Uint8Array(mem.buffer, exp.aether_buf_sha256() >>> 0, 32).slice();
+        else outBytes = u32ToLeBytes(scalarVal);
+
+        const sorted = samples.slice().sort(function (a, b) { return a - b; });
+        return {
+          outBytes,
+          scalar_val: scalarVal >>> 0,
+          iterations: actualIters,
+          wall_ms_total: wallMs,
+          p50_ms_per_call: percentileSorted(sorted, 0.5) / batchIters,
+          p95_ms_per_call: percentileSorted(sorted, 0.95) / batchIters,
+          p99_ms_per_call: percentileSorted(sorted, 0.99) / batchIters,
+          calls_per_sec: wallMs > 0 ? actualIters / (wallMs / 1000.0) : 0,
+          sink: sink >>> 0,
+        };
+      }
+
+      async function benchUrl(url) {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error("Failed to fetch " + url + ": " + resp.status);
+        const raw = await resp.arrayBuffer();
+        const mod = await WebAssembly.compile(raw);
+        if (WebAssembly.Module.imports(mod).length !== 0) throw new Error("Non-zero WASM imports");
+        const inst = await WebAssembly.instantiate(mod, {});
+        const exp = inst.exports;
+        exp.aether_init_fixtures(seed);
+
+        const specs = [
+          ["vec_fma_like_f32", fastIterations],
+          ["dot_i16_s", fastIterations],
+          ["fnv1a_hash32", fastIterations],
+          ["mandelbrot_tile", iterations],
+          ["hamiltonian_step", hamilIterations],
+          ["anima_micro_step", microIterations],
+          ["sha256_bytes", hamilIterations],
+          ["julia_tile", iterations],
+          ["wave_1d_step", hamilIterations],
+          ["nbody_2d_step", hamilIterations],
+          ["voronoi_field", iterations],
+          ["fft_1d", hamilIterations],
+          ["matmul_tiled_f32", hamilIterations],
+          ["gemm_i8", hamilIterations],
+          ["interval_poly_f32", hamilIterations],
+          ["quat_julia_tile", iterations],
+          ["monte_carlo_sim", iterations],
+        ];
+        const kernels = {};
+        let sink = 0;
+        for (let i = 0; i < specs.length; i++) {
+          const r = runKernel(exp, specs[i][0], specs[i][1]);
+          sink ^= r.sink;
+          kernels[specs[i][0]] = {
+            sha256: await sha256Hex(r.outBytes),
+            scalar_val: r.scalar_val,
+            iterations: r.iterations,
+            wall_ms_total: r.wall_ms_total,
+            p50_ms_per_call: r.p50_ms_per_call,
+            p95_ms_per_call: r.p95_ms_per_call,
+            p99_ms_per_call: r.p99_ms_per_call,
+            calls_per_sec: r.calls_per_sec,
+          };
+        }
+        return {
+          wasm_bytes: raw.byteLength,
+          simd_compiled: exp.aether_simd_compiled() | 0,
+          wasm_memory_bytes: exp.memory.buffer.byteLength,
+          wasm_memory_pages: Math.floor(exp.memory.buffer.byteLength / 65536),
+          sink: sink >>> 0,
+          kernels,
+        };
+      }
+
+      async function main() {
+        const scalar = await benchUrl("/wasm/aether_v5_scalar.wasm");
+        const simd128 = await benchUrl("/wasm/aether_v5_simd128.wasm");
+        const usedJsHeap = (performance && performance.memory) ? performance.memory.usedJSHeapSize : null;
+        const result = { status: "PASS", user_agent: navigator.userAgent, seed, used_js_heap_bytes: usedJsHeap, scalar, simd128 };
+        window.__AETHER_RESULT__ = result;
+        statusEl.textContent = JSON.stringify(result, null, 2);
+      }
+
+      main().catch(function (err) {
+        const failObj = { status: "FAIL", error: String(err && err.message ? err.message : err) };
+        window.__AETHER_RESULT__ = failObj;
+        statusEl.textContent = JSON.stringify(failObj, null, 2);
+      });
+    })();
+  </script>
+</body>
+</html>

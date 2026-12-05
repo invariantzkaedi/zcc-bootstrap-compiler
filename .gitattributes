@@ -35,3 +35,9 @@ Makefile  text eol=lf
 *.gguf    binary
 *.pt      binary
 *.npz     binary
+
+# Sealed AETHER v3/v4/v5 release bundles & WASM worker modules — preserve exact byte-for-byte representation
+*.wasm    binary
+*.mjs     text eol=lf
+releases/** -text
+workers/aether-v5-athanasia/** -text

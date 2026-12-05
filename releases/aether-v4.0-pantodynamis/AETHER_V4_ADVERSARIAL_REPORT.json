@@ -1,0 +1,57 @@
+{
+  "total_cases": 104850,
+  "passed_cases": 104850,
+  "failed_cases": 0,
+  "suite_counts": {
+    "fma_fp32_subnormal_cancellation": 30720,
+    "interval_poly_containment": 25600,
+    "gemm_i8_exact_oracle": 20480,
+    "matmul_f32_vs_f64": 12800,
+    "fft_parseval_and_roundtrip": 10240,
+    "sha256_differential_crypto": 5000,
+    "negative_mutation_controls": 9,
+    "positive_receipt_baseline": 1
+  },
+  "mutation_controls": [
+    {
+      "control": "nc_bad_wasm_magic",
+      "rejected": true
+    },
+    {
+      "control": "nc_tampered_output_sha256",
+      "rejected": true
+    },
+    {
+      "control": "nc_tampered_signature_byte",
+      "rejected": true
+    },
+    {
+      "control": "nc_revoked_key_id",
+      "rejected": true
+    },
+    {
+      "control": "nc_expired_key",
+      "rejected": true
+    },
+    {
+      "control": "nc_unknown_key_id",
+      "rejected": true
+    },
+    {
+      "control": "nc_manifest_sha_mismatch",
+      "rejected": true
+    },
+    {
+      "control": "nc_wasm_module_sha_mismatch",
+      "rejected": true
+    },
+    {
+      "control": "nc_broken_merkle_bundle",
+      "rejected": true
+    }
+  ],
+  "failures": [],
+  "elapsed_sec": 0.154,
+  "evidence_class": "OBSERVED",
+  "generated_at_utc": "2026-12-05T03:49:43Z"
+}

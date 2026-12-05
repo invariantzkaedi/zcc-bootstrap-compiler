@@ -1,0 +1,255 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:7f6c9e40-4a80-4000-8000-aether400000",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-05T03:50:22Z",
+    "component": {
+      "type": "application",
+      "name": "zkaedi-aether-v4-pantodynamis",
+      "version": "4.0.0"
+    },
+    "tools": [
+      {
+        "vendor": "ZKAEDI",
+        "name": "zcc-bootstrap-compiler",
+        "version": "4.0.0-WIN64-NATIVE"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "application",
+      "name": "aether-v4-scalar-wasm",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/wasm/aether_v4_scalar.wasm"
+        },
+        {
+          "name": "bytes",
+          "value": "17599"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "aether-v4-simd128-wasm",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/wasm/aether_v4_simd128.wasm"
+        },
+        {
+          "name": "bytes",
+          "value": "20394"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-worker-index",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "394522fbaf86fa2c849e4dd0c5adebb6746c41d2ecb214c8e7324720c826b65e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/index.js"
+        },
+        {
+          "name": "bytes",
+          "value": "22702"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-genomes",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a67b409ca73782fddf4f24d614f9ef2a86fa6d481f6f9fe92de2e3e7cc669ac4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/genomes_v4.js"
+        },
+        {
+          "name": "bytes",
+          "value": "12449"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-aegis",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "15423e14f1301a995ed387713e85a46cecfe341ff77f20c5b7c2dc41cc2a21a7"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/aegis_v4.js"
+        },
+        {
+          "name": "bytes",
+          "value": "17609"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-kernel-runner",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f815cda0eee6b2cb48377302f121e200d7d4ba5350f766832fa3734628b85810"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/kernel_runner.js"
+        },
+        {
+          "name": "bytes",
+          "value": "27334"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-dag-engine",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "926cc30723002fa5837aea8f9380cf675ac023539f2a323cf4c4f3192d487d27"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/dag_engine.js"
+        },
+        {
+          "name": "bytes",
+          "value": "16357"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-panoptikon-html",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d23bc94b510bf99c951326bbfbc3bab2f14013c547ed7349681b4870bf25cc69"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/panoptikon_html.js"
+        },
+        {
+          "name": "bytes",
+          "value": "29146"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-wasm-assets",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "268dbee535fcfd35cfb5694f54972beb02112fb2b3d7f445f4307441219e0432"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v4-pantodynamis/src/wasm_assets.js"
+        },
+        {
+          "name": "bytes",
+          "value": "21886"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-sdk-js",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e35dd461d3475f326f694ed714397c9cf7b8a9874488c58f4ec225edbfb74bda"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "sdk/aether_v4_client.mjs"
+        },
+        {
+          "name": "bytes",
+          "value": "10192"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v4-sdk-py",
+      "version": "4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18eeca6d5dccf2b03f041fe454d5085221ff70cb6e9d1ce917c7f86f3bdab13d"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "sdk/aether_v4_client.py"
+        },
+        {
+          "name": "bytes",
+          "value": "12228"
+        }
+      ]
+    }
+  ],
+  "dependencies": []
+}

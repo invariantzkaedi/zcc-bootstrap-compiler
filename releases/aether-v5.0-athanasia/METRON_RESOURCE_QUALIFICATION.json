@@ -1,0 +1,24 @@
+{
+  "version": "5.0.0",
+  "evidence_class": "OBSERVED",
+  "checks": [
+    {
+      "check": "sha256_bytes_hex_scaling",
+      "ops_1024B": 15232,
+      "ops_4096B_hex": 58240,
+      "wasm_linear_memory_bytes": 262144,
+      "working_set_4096B": 4384
+    },
+    {
+      "check": "linear_memory_cap_enforced_422",
+      "status": 422,
+      "error": "METRON II linear memory exceeded: 262144 > max_wasm_linear_memory_bytes 65536"
+    },
+    {
+      "check": "post_binding_dag_budget_trap_422",
+      "status": 422,
+      "failed_at_stage": "hash",
+      "phase": "post_binding_metron_ii_gate"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": "5.0.0",
+  "audited_at_utc": "2026-12-05T04:44:54.619Z",
+  "url_scheme": "http://127.0.0.1:<ephemeral>",
+  "console_errors": 0,
+  "page_errors": 0,
+  "console_error_messages": [],
+  "page_error_messages": [],
+  "title": "ZKAEDI AETHER v5.0 — ATHANASIA Ω Observatory",
+  "parity_pill": "17-Kernel Duel: 17/17 MATCH",
+  "genealogy_pill": "v3->v4->v5 (authenti)",
+  "trust_pill": "Trust: ephemeral_dev_es256 (128e561b1e)",
+  "dag_templates_count": 3,
+  "dag_templates": [
+    "wave-to-fft-spectral",
+    "fma-to-hash-attest",
+    "fractal-to-interval-audit"
+  ],
+  "download_btn_present": true,
+  "canvases": {
+    "speedupCanvas": {
+      "width": 460,
+      "height": 340,
+      "non_blank_pixels": 27010
+    },
+    "mandelCanvas": {
+      "width": 400,
+      "height": 220,
+      "non_blank_pixels": 88000
+    },
+    "physisCanvas": {
+      "width": 400,
+      "height": 220,
+      "non_blank_pixels": 28062
+    },
+    "precisionCanvas": {
+      "width": 400,
+      "height": 220,
+      "non_blank_pixels": 1489
+    }
+  },
+  "downloaded_receipt_filename": "aether_v5_receipt.json",
+  "dag_verify_status": "VERIFIED ES256+MERKLE",
+  "metron_pill": "WorkSet: 1024 B | LinearMem: 256 KiB",
+  "replay_http_200": true,
+  "replay_match": true,
+  "tamper_verify_status": "FAILED",
+  "all_canvases_non_blank": true,
+  "all_passed": true
+}

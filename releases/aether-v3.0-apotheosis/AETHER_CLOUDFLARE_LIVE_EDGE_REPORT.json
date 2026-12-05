@@ -1,0 +1,580 @@
+{
+  "target_url": "https://zkaedi-aether-wasm-bench.zkaedi.workers.dev",
+  "verified_at_utc": "2026-12-05T03:08:56Z",
+  "cf_ray_health": "a64fd93cad4832b8-SMF",
+  "cf_pop_code": "SMF",
+  "health": {
+    "status": "ok",
+    "version": "3.0.0",
+    "runtime": "cloudflare-workers-workerd",
+    "cf_colo": "SMF",
+    "cf_country": "US",
+    "scalar_simd_flag": 0,
+    "simd_simd_flag": 1,
+    "scalar_mem_bytes": 262144,
+    "simd_mem_bytes": 262144,
+    "wasm_meta": {
+      "scalar": {
+        "bytes": 10166,
+        "sha256": "9987396b9d69b7965becd318897c0b7122dc052d7eb7265790cfe17354bebfc6",
+        "simd128_total_ops": 0
+      },
+      "simd128": {
+        "bytes": 12465,
+        "sha256": "6d3acb152e4a707c9e73478ee96b374e3a3aaedf59004bb71e53f517ccbb6dd8",
+        "simd128_total_ops": 94,
+        "simd128_opcode_counts": {
+          "f32x4.add": 6,
+          "f32x4.mul": 9,
+          "f32x4.splat": 8,
+          "f32x4.sub": 4,
+          "i32x4.add": 1,
+          "i32x4.dot_i16x8_s": 1,
+          "i32x4.extract_lane": 4,
+          "i32x4.splat": 1,
+          "v128.load": 38,
+          "v128.store": 22
+        }
+      }
+    },
+    "build_provenance": {
+      "git_commit": "775f5dadb",
+      "zcc_exe_sha256": "26ce516c703b6734b0d0e762c9f29f3fc338806be85a80ffa85460b5e1a45246",
+      "built_at_utc": "2026-12-05T02:48:24Z"
+    },
+    "kairos_policy": {
+      "vec_fma_like_f32": {
+        "recommended_backend": "simd128",
+        "workerd_speedup": 2.1667,
+        "scalar_cpu_ms_per_call": 0.00065,
+        "simd128_cpu_ms_per_call": 0.0003
+      },
+      "dot_i16_s": {
+        "recommended_backend": "simd128",
+        "workerd_speedup": 2.1429,
+        "scalar_cpu_ms_per_call": 0.00075,
+        "simd128_cpu_ms_per_call": 0.00035
+      },
+      "fnv1a_hash32": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 1.05,
+        "scalar_cpu_ms_per_call": 0.00105,
+        "simd128_cpu_ms_per_call": 0.001
+      },
+      "mandelbrot_tile": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 1,
+        "scalar_cpu_ms_per_call": 0.014,
+        "simd128_cpu_ms_per_call": 0.014
+      },
+      "hamiltonian_step": {
+        "recommended_backend": "simd128",
+        "workerd_speedup": 1.1176,
+        "scalar_cpu_ms_per_call": 0.0095,
+        "simd128_cpu_ms_per_call": 0.0085
+      },
+      "anima_micro_step": {
+        "recommended_backend": "simd128",
+        "workerd_speedup": 1.0909,
+        "scalar_cpu_ms_per_call": 0.000024,
+        "simd128_cpu_ms_per_call": 0.000022
+      },
+      "sha256_bytes": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 0.9167,
+        "scalar_cpu_ms_per_call": 0.0055,
+        "simd128_cpu_ms_per_call": 0.006
+      },
+      "julia_tile": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 0.9744,
+        "scalar_cpu_ms_per_call": 0.038,
+        "simd128_cpu_ms_per_call": 0.039
+      },
+      "wave_1d_step": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 0.9259,
+        "scalar_cpu_ms_per_call": 0.0125,
+        "simd128_cpu_ms_per_call": 0.0135
+      },
+      "nbody_2d_step": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 0.8644,
+        "scalar_cpu_ms_per_call": 0.0255,
+        "simd128_cpu_ms_per_call": 0.0295
+      },
+      "voronoi_field": {
+        "recommended_backend": "scalar",
+        "workerd_speedup": 1,
+        "scalar_cpu_ms_per_call": 0.01,
+        "simd128_cpu_ms_per_call": 0.01
+      }
+    },
+    "mnemosyne_cache_entries": 1,
+    "signing_key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+    "signing_mode": "cloudflare-secret-es256",
+    "scalar_exports": [
+      "aether_simd_compiled",
+      "aether_buf_a",
+      "aether_buf_b",
+      "aether_buf_c",
+      "aether_buf_out",
+      "aether_buf_i16_a",
+      "aether_buf_i16_b",
+      "aether_buf_hash",
+      "aether_buf_sha256",
+      "aether_buf_mandel",
+      "aether_init_fixtures",
+      "aether_vec_fma_like_f32",
+      "aether_dot_i16_s",
+      "aether_fnv1a_hash32",
+      "aether_mandelbrot_viewport",
+      "aether_mandelbrot_tile",
+      "aether_hamiltonian_step",
+      "aether_anima_micro_step",
+      "aether_sha256_bytes",
+      "aether_julia_viewport",
+      "aether_julia_tile",
+      "aether_wave_1d_step",
+      "aether_wave_energy_x1000",
+      "aether_nbody_2d_step",
+      "aether_nbody_energy_x1000",
+      "aether_voronoi_field",
+      "memory"
+    ],
+    "simd_exports": [
+      "aether_simd_compiled",
+      "aether_buf_a",
+      "aether_buf_b",
+      "aether_buf_c",
+      "aether_buf_out",
+      "aether_buf_i16_a",
+      "aether_buf_i16_b",
+      "aether_buf_hash",
+      "aether_buf_sha256",
+      "aether_buf_mandel",
+      "aether_init_fixtures",
+      "aether_vec_fma_like_f32",
+      "aether_dot_i16_s",
+      "aether_fnv1a_hash32",
+      "aether_mandelbrot_viewport",
+      "aether_mandelbrot_tile",
+      "aether_hamiltonian_step",
+      "aether_anima_micro_step",
+      "aether_sha256_bytes",
+      "aether_julia_viewport",
+      "aether_julia_tile",
+      "aether_wave_1d_step",
+      "aether_wave_energy_x1000",
+      "aether_nbody_2d_step",
+      "aether_nbody_energy_x1000",
+      "aether_voronoi_field",
+      "memory"
+    ]
+  },
+  "keys": {
+    "status": "ok",
+    "signing_mode": "cloudflare-secret-es256",
+    "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+    "algorithm": "ECDSA-P256-SHA256",
+    "public_jwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "oNx5mdmcsyUH5yiGr2nvB65N18Bh2Jenvf8asvPZGPQ",
+      "y": "fZR_UjelQrmI3W13_Jvd4MTZVr-2LxY9Tfy3AM9pYgU",
+      "ext": true,
+      "key_ops": [
+        "verify"
+      ]
+    }
+  },
+  "genomes_count": 11,
+  "svg_voronoi_ok": true,
+  "wasm_downloads": {
+    "/wasm/aether_scalar.wasm": {
+      "status": 200,
+      "bytes": 10166,
+      "sha256": "9987396b9d69b7965becd318897c0b7122dc052d7eb7265790cfe17354bebfc6",
+      "rtt_ms": 99.58,
+      "cf_ray": "a64fd941dbdd6e7e-SMF"
+    },
+    "/wasm/aether_simd128.wasm": {
+      "status": 200,
+      "bytes": 12465,
+      "sha256": "6d3acb152e4a707c9e73478ee96b374e3a3aaedf59004bb71e53f517ccbb6dd8",
+      "rtt_ms": 87.84,
+      "cf_ray": "a64fd9426f8e3520-SMF"
+    }
+  },
+  "compute_parity_total": "22/22",
+  "compute_parity": {
+    "vec_fma_like_f32": {
+      "expected_sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+      "iterations": 5000,
+      "modes": {
+        "scalar": {
+          "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 99.42,
+          "cf_ray": "a64fd942f97932b8-SMF"
+        },
+        "simd128": {
+          "sha256": "127b0bcb07a3b570da3642bc97f292e5957bf79a4815f218071db76f5e75f916",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 129.43,
+          "cf_ray": "a64fd943ae7932b9-SMF"
+        }
+      }
+    },
+    "dot_i16_s": {
+      "expected_sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+      "iterations": 5000,
+      "modes": {
+        "scalar": {
+          "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 108.28,
+          "cf_ray": "a64fd9447c49351c-SMF"
+        },
+        "simd128": {
+          "sha256": "a8df35faa670975997fb71e1bfe7ece6c7417cc0f94f18ad28c969ca5a1c8e01",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 106.79,
+          "cf_ray": "a64fd9452b2c6a04-SMF"
+        }
+      }
+    },
+    "fnv1a_hash32": {
+      "expected_sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+      "iterations": 4000,
+      "modes": {
+        "scalar": {
+          "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 118.13,
+          "cf_ray": "a64fd945daf332b8-SMF"
+        },
+        "simd128": {
+          "sha256": "6e30f37c402e9f9f62f482be659b4c1e2b4c1e239b7a802bfbe5a9b8a50d2775",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 93.09,
+          "cf_ray": "a64fd94678626e7e-SMF"
+        }
+      }
+    },
+    "mandelbrot_tile": {
+      "expected_sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+      "iterations": 200,
+      "modes": {
+        "scalar": {
+          "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 97.33,
+          "cf_ray": "a64fd94718e36e7e-SMF"
+        },
+        "simd128": {
+          "sha256": "ff41f3111b80a0512e2edd8a10e67acc5162ab3cb775f938e03a2df9af7d6890",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 110.83,
+          "cf_ray": "a64fd947c8a23525-SMF"
+        }
+      }
+    },
+    "hamiltonian_step": {
+      "expected_sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+      "iterations": 400,
+      "modes": {
+        "scalar": {
+          "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 114.42,
+          "cf_ray": "a64fd948782632b6-SMF"
+        },
+        "simd128": {
+          "sha256": "c9824fc1c95fa970e1ebbe28d5bb1223b146abfc81e58286a459cd84f8898212",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 108.63,
+          "cf_ray": "a64fd9492db732b7-SMF"
+        }
+      }
+    },
+    "anima_micro_step": {
+      "expected_sha256": "6146fa7d991c916928774f8cf6f9837484dbe4ac7c9e2b255f7a82bb7d7227cd",
+      "iterations": 500000,
+      "modes": {
+        "scalar": {
+          "sha256": "6146fa7d991c916928774f8cf6f9837484dbe4ac7c9e2b255f7a82bb7d7227cd",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 127.55,
+          "cf_ray": "a64fd949c9a73403-SMF"
+        },
+        "simd128": {
+          "sha256": "6146fa7d991c916928774f8cf6f9837484dbe4ac7c9e2b255f7a82bb7d7227cd",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 131,
+          "cf_ray": "a64fd94a9a673403-SMF"
+        }
+      }
+    },
+    "sha256_bytes": {
+      "expected_sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+      "iterations": 400,
+      "modes": {
+        "scalar": {
+          "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 97.62,
+          "cf_ray": "a64fd94b6e4432bf-SMF"
+        },
+        "simd128": {
+          "sha256": "abe63b1275dd23e7dd1ba1291003ad97f1ac8e0292982b29fb0a728078955504",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 109.43,
+          "cf_ray": "a64fd94c0e9b32bf-SMF"
+        }
+      }
+    },
+    "julia_tile": {
+      "expected_sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+      "iterations": 100,
+      "modes": {
+        "scalar": {
+          "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 103.44,
+          "cf_ray": "a64fd94cbd326e7e-SMF"
+        },
+        "simd128": {
+          "sha256": "07465b2aebd87be77c5ad95858933cdfff080eb06689e7c37bb1180be1b67912",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 105.66,
+          "cf_ray": "a64fd94d5bca3525-SMF"
+        }
+      }
+    },
+    "wave_1d_step": {
+      "expected_sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+      "iterations": 300,
+      "modes": {
+        "scalar": {
+          "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 119.96,
+          "cf_ray": "a64fd94e0e696a01-SMF"
+        },
+        "simd128": {
+          "sha256": "7856b0046c24554979abf730763cd2603d144be7f70f33c2e54560588dbd4545",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 103.32,
+          "cf_ray": "a64fd94ec8216a04-SMF"
+        }
+      }
+    },
+    "nbody_2d_step": {
+      "expected_sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+      "iterations": 100,
+      "modes": {
+        "scalar": {
+          "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 148.43,
+          "cf_ray": "a64fd94f7a02351f-SMF"
+        },
+        "simd128": {
+          "sha256": "56b2bd1c83a92d6bf63f74cac83937e6c7e96768f66522728894cf084681eec4",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 120.56,
+          "cf_ray": "a64fd9507a2c32b4-SMF"
+        }
+      }
+    },
+    "voronoi_field": {
+      "expected_sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+      "iterations": 200,
+      "modes": {
+        "scalar": {
+          "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 104.13,
+          "cf_ray": "a64fd951295b6e7e-SMF"
+        },
+        "simd128": {
+          "sha256": "19149ad923d1ba55aa99ebc4cb4f17fdc100f0b6ffc49ca8d674d2b4f3510943",
+          "match": true,
+          "wall_ms_total": 0,
+          "rtt_ms": 105.84,
+          "cf_ray": "a64fd951c9f36e7e-SMF"
+        }
+      }
+    }
+  },
+  "execute_kairos_crosscheck": {
+    "dispatch": {
+      "policy": "KAIROS-v1",
+      "backend_requested": "auto",
+      "backend_selected": "simd128",
+      "workerd_speedup": 2.1667
+    },
+    "cross_check": {
+      "checked": true,
+      "scalar_sha256": "c8d667689fade53802ad40479571da228413db15feb687ffe100fea1f93c0cbc",
+      "matched": true
+    },
+    "receipt_key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+    "remote_verify": {
+      "status": "ok",
+      "valid": true,
+      "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+      "reason": "ECDSA P-256 SHA-256 signature valid"
+    }
+  },
+  "sample_live_receipt": {
+    "schema_version": "zkaedi.aether.receipt.v1",
+    "algorithm": "vec.fma",
+    "kernel": "vec_fma_like_f32",
+    "genome_id": "ZKAEDI-AETHER-000001",
+    "backend_selected": "simd128",
+    "wasm_module_sha256": "6d3acb152e4a707c9e73478ee96b374e3a3aaedf59004bb71e53f517ccbb6dd8",
+    "input_sha256": "280c40a76f136ea89a9c88a65490f68e624ad5d0764585fdd021464e1a17d746",
+    "output_sha256": "c8d667689fade53802ad40479571da228413db15feb687ffe100fea1f93c0cbc",
+    "compiler_git_commit": "775f5dadb",
+    "execution_environment": "cloudflare-workers-workerd",
+    "cf_colo": "SMF",
+    "issued_at_utc": "2026-12-05T03:08:53.701Z",
+    "signature_alg": "ECDSA-P256-SHA256",
+    "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+    "signature_b64url": "QaWLOpS1sjkIoYRcJ4FYYxUNkqEs8FMUpTGsvhe7y_tUGTE5VBOOghGHEhzrA2H8lhhejn4Xk7mb4il5Nx_LYQ"
+  },
+  "mnemosyne_cache_trace": [
+    {
+      "attempt": 1,
+      "cache_status": "MISS",
+      "cache_key": "27f19f10b7eb6271a55d17857edbf62ace33159556e856e9092303ce666cf394",
+      "backend_selected": "simd128"
+    },
+    {
+      "attempt": 2,
+      "cache_status": "HIT",
+      "cache_key": "27f19f10b7eb6271a55d17857edbf62ace33159556e856e9092303ce666cf394",
+      "backend_selected": "simd128"
+    }
+  ],
+  "python_sdk_verified": true,
+  "negative_controls": {
+    "tampered_receipt_verify": {
+      "status": "ok",
+      "valid": false,
+      "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+      "reason": "Signature verification failed"
+    },
+    "budget_exceeded_422": {
+      "status": 422,
+      "body": {
+        "error": "Estimated CPU (0.0140 ms) exceeds allowed budget (0.0001 ms)"
+      }
+    },
+    "invalid_algorithm_400": {
+      "status": 400,
+      "body": {
+        "error": "Unknown algorithm: bogus_algo"
+      }
+    },
+    "unknown_route_404": 404,
+    "wrong_method_405": 405
+  },
+  "node_sdk_offline_verify": {
+    "valid_receipt": {
+      "valid": true,
+      "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+      "reason": "ECDSA P-256 SHA-256 signature valid"
+    },
+    "tampered_receipt": {
+      "valid": false,
+      "key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+      "reason": "Signature verification failed"
+    }
+  },
+  "live_browser_cockpit": {
+    "url": "https://zkaedi-aether-wasm-bench.zkaedi.workers.dev/",
+    "console_errors": 0,
+    "page_errors": 0,
+    "failed_requests": 0,
+    "init_state": {
+      "title": "ZKAEDI AETHER v3.0 — APOTHEOSIS Ω Edge WASM32 + SIMD128 Observatory",
+      "badgePop": "PoP: SMF (US)",
+      "badgeWasm": "WASM: 12465B / 94 SIMD ops / 256 KiB",
+      "badgeParity": "Parity: ready",
+      "genomeCountBadge": "11 Genomes",
+      "genomeRows": 11,
+      "canvases": [
+        {
+          "id": "speedupCanvas",
+          "exists": true,
+          "width": 560,
+          "height": 220
+        },
+        {
+          "id": "mandelCanvas",
+          "exists": true,
+          "width": 320,
+          "height": 320
+        },
+        {
+          "id": "hamilCanvas",
+          "exists": true,
+          "width": 560,
+          "height": 220
+        }
+      ],
+      "selects": [
+        {
+          "id": "duelMode",
+          "options": 2
+        },
+        {
+          "id": "fractalKind",
+          "options": 2
+        },
+        {
+          "id": "mandelMode",
+          "options": 2
+        },
+        {
+          "id": "physisKind",
+          "options": 4
+        },
+        {
+          "id": "execAlg",
+          "options": 8
+        }
+      ]
+    },
+    "badge_parity_after_duel": "Parity: 11/11 MATCH",
+    "duel_summary": "11/11 MATCH (simd128)",
+    "duel_rows": 11,
+    "receipt_verify_badge": "SIGNATURE VERIFIED (ES256)",
+    "hash_parity_badge": "SHA-256 PARITY: MATCH",
+    "verdict": "PASS"
+  }
+}

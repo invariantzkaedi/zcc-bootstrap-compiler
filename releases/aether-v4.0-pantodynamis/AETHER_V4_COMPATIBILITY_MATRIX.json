@@ -1,0 +1,78 @@
+{
+  "version": "4.0.0",
+  "codename": "PANTODYNAMIS-OMEGA",
+  "generated_at_utc": "2026-12-05T03:49:43Z",
+  "deployment_manifest_sha256": "ca63aa09c324388da254a8057fc8b0a5196971cca775820cb17484568b254cbd",
+  "backends": [
+    {
+      "backend": "ZCC Native CPU (Linux x86-64)",
+      "status": "VERIFIED",
+      "parity_kernels": "17/17",
+      "evidence_class": "OBSERVED",
+      "notes": "Compiled by ./zcc -S and linked cleanly; identical SHA-256 to GCC Reference & WASM32"
+    },
+    {
+      "backend": "GCC Reference (-O2 -ffp-contract=off -std=c99)",
+      "status": "VERIFIED",
+      "parity_kernels": "17/17",
+      "evidence_class": "OBSERVED",
+      "notes": "Independent C99 compiler reference; 17/17 bit-identical SHA-256"
+    },
+    {
+      "backend": "Node.js WASM32 + SIMD128",
+      "status": "VERIFIED",
+      "parity_kernels": "17/17 (34/34 scalar+simd128)",
+      "evidence_class": "OBSERVED",
+      "notes": "Runtime nodejs-v26.13.1, 0 external imports"
+    },
+    {
+      "backend": "Chrome Browser V8 WASM32 + SIMD128",
+      "status": "VERIFIED",
+      "parity_kernels": "17/17 (34/34 scalar+simd128)",
+      "evidence_class": "OBSERVED",
+      "notes": "Headless Chrome playwright-core WebAssembly.instantiate + SHA-256 parity"
+    },
+    {
+      "backend": "Cloudflare workerd Local (wrangler dev)",
+      "status": "VERIFIED",
+      "parity_kernels": "17/17 (34/34 scalar+simd128)",
+      "evidence_class": "OBSERVED",
+      "notes": "KAIROS policy calibrated across all 17 kernels"
+    },
+    {
+      "backend": "Cloudflare Workers Remote Edge",
+      "status": "PENDING_DEPLOYMENT",
+      "parity_kernels": "pending",
+      "evidence_class": "DEFERRED",
+      "notes": "Run Step 5 Cloudflare deployment to record live Workers edge parity"
+    },
+    {
+      "backend": "ZCC GPU / Vulkan Compute (sdk/zcc_vulkan_compute.py)",
+      "present_on_disk": true,
+      "hw_report_exists": true,
+      "sdk_import": {
+        "imports_ok": true,
+        "exports_count": 56,
+        "exports_sample": [
+          "ABI_V2_VERSION",
+          "ACCUM_FP32_FMA",
+          "ACCUM_FP64_REF",
+          "ACCUM_STRICT_FP32",
+          "Any",
+          "BACKEND_AUTO",
+          "BACKEND_AVX2_FMA",
+          "BACKEND_PTX_SM120",
+          "BACKEND_SCALAR_C99",
+          "BACKEND_VULKAN_GPU",
+          "BACKEND_VULKAN_SPV",
+          "DET_FIXED_REDUCTION"
+        ]
+      },
+      "historical_hw_report_device": "present",
+      "host_gpu": "NVIDIA GeForce RTX 5070 Laptop GPU, 576.76",
+      "status": "NOT_SUPPORTED",
+      "parity_executed": "0/17",
+      "reason": "sdk/zcc_vulkan_compute.py implements standalone compute shader / runtime bindings, not the 17 AETHER C99->WASM32 kernel ABI; reported honestly as NOT_SUPPORTED rather than fabricated."
+    }
+  ]
+}

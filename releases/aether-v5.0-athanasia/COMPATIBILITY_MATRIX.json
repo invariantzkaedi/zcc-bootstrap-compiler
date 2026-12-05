@@ -1,0 +1,83 @@
+{
+  "version": "5.0.0",
+  "codename": "ATHANASIA-OMEGA",
+  "generated_at_utc": "2026-12-05T04:44:02Z",
+  "inner_manifest_sha256": "8471e8a48b7d32a117c3b2a8cca85c72f11f1c4bb631096e477774e42da6e52e",
+  "outer_deployment_manifest_sha256": "4a873f5109b4e68626a9909df75d801a346d4949e2f79841b629a084dd3877a4",
+  "backends": [
+    {
+      "backend": "ZCC Self-Hosted Stage2 Native (Linux x86-64)",
+      "status": "VERIFIED",
+      "parity": "17/17",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "backend": "GCC -O2 -ffp-contract=off Native Reference",
+      "status": "VERIFIED",
+      "parity": "17/17",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "backend": "Clang -O2 -ffp-contract=off Native Reference (DDC)",
+      "status": "VERIFIED",
+      "parity": "17/17",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "backend": "Node.js V8 WASM32 + SIMD128",
+      "status": "VERIFIED",
+      "parity": "17/17 (34/34)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "backend": "Headless Chrome V8 WASM32 + SIMD128",
+      "status": "VERIFIED",
+      "parity": "17/17 (34/34)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "backend": "Cloudflare workerd Local (wrangler dev)",
+      "status": "VERIFIED",
+      "parity": "17/17 (34/34)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "backend": "Wasmtime Standalone Cranelift Runtime (51.0.0)",
+      "status": "VERIFIED",
+      "parity": "17/17 (34/34)",
+      "evidence_class": "OBSERVED",
+      "notes": "Verified scalar + SIMD128 via WSL Python wasmtime 51.0.0 + bad-magic negative control"
+    },
+    {
+      "backend": "Wasmer Standalone Runtime",
+      "status": "NOT_INSTALLED",
+      "parity": "0/17",
+      "evidence_class": "OBSERVED",
+      "notes": "wasmer not installed in local Win/WSL PATH"
+    },
+    {
+      "backend": "ZCC GPU / Vulkan Compute (sdk/zcc_vulkan_compute.py)",
+      "status": "NOT_SUPPORTED",
+      "parity": "0/17",
+      "evidence_class": "OBSERVED",
+      "host_gpu": "NVIDIA GeForce RTX 5070 Laptop GPU, 576.76",
+      "notes": "Standalone Vulkan compute SDK does not implement the 17 AETHER C99->WASM32 kernel ABI"
+    },
+    {
+      "backend": "Cloudflare Workers Remote Edge (v5)",
+      "status": "VERIFIED",
+      "parity": "17/17 (34/34)",
+      "evidence_class": "OBSERVED",
+      "live_url": "https://zkaedi-aether-v5-athanasia.zkaedi.workers.dev",
+      "cf_colo": "SMF",
+      "notes": "Verified pinned_es256 (b91f4190d25f190bf60cd715a98ba870) + 17/17 parity + CHRONOS III replay at https://zkaedi-aether-v5-athanasia.zkaedi.workers.dev"
+    },
+    {
+      "backend": "GitHub Actions Hosted Runners (Linux + Windows)",
+      "status": "DEFERRED_PENDING_PUSH",
+      "parity": "0/17",
+      "evidence_class": "DEFERRED",
+      "workflow": ".github/workflows/aether_v5_athanasia_ci.yml"
+    }
+  ]
+}

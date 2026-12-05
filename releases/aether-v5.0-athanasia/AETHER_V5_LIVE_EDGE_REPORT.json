@@ -1,0 +1,55 @@
+{
+  "version": "5.0.0",
+  "live_url": "https://zkaedi-aether-v5-athanasia.zkaedi.workers.dev",
+  "qualified_at_utc": "2026-12-05T06:26:14Z",
+  "evidence_class": "OBSERVED",
+  "challenge_seed": 1337,
+  "cf_colo": "SMF",
+  "cf_ray": "a650fa33df1832b4-SMF",
+  "trust_mode": "pinned_es256",
+  "active_key_id": "b91f4190d25f190bf60cd715a98ba870",
+  "live_edge_kernels_matched": 17,
+  "live_edge_runs_verified": 34,
+  "live_dag_verified_py_cli_and_node": true,
+  "live_chronos_iii_replay_match": true,
+  "live_post_binding_dag_422_phase": "post_binding_metron_ii_gate",
+  "live_tampered_dag_rejected_by_cli": true,
+  "VERDICT": "PASS",
+  "live_chrome_ui_audit": {
+    "console_errors": 0,
+    "page_errors": 0,
+    "title": "ZKAEDI AETHER v5.0 \u2014 ATHANASIA \u03a9 Observatory",
+    "parity_pill": "17-Kernel Duel: 17/17 MATCH",
+    "trust_pill": "Trust: pinned_es256 (b91f4190d2)",
+    "dag_templates_count": 3,
+    "canvases": {
+      "speedupCanvas": {
+        "width": 460,
+        "height": 340,
+        "non_blank_pixels": 26582
+      },
+      "mandelCanvas": {
+        "width": 400,
+        "height": 220,
+        "non_blank_pixels": 88000
+      },
+      "physisCanvas": {
+        "width": 400,
+        "height": 220,
+        "non_blank_pixels": 28062
+      },
+      "precisionCanvas": {
+        "width": 400,
+        "height": 220,
+        "non_blank_pixels": 1489
+      }
+    },
+    "dag_verify_status": "VERIFIED ES256+MERKLE",
+    "downloaded_receipt_filename": "aether_v5_receipt.json",
+    "replay_http_200": true,
+    "replay_match": true,
+    "tamper_verify_status": "FAILED",
+    "all_canvases_non_blank": true,
+    "all_passed": true
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "version": "5.0.0",
+  "scheme": "AETHER_AUTARKEIA_INVENTORY",
+  "generated_at_utc": "2026-12-05T04:44:02Z",
+  "bundled_self_rebuilding_closure": {
+    "compiler_source_files": 196,
+    "closure_sha256": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db",
+    "self_host_converged_stage2_stage3": true,
+    "ddc_compilers": [
+      "gcc",
+      "clang"
+    ]
+  },
+  "trust_chain_prerequisites": [
+    {
+      "layer": "host_os_kernel",
+      "dependency": "Linux x86-64 / Windows 11",
+      "replaceable": true,
+      "notes": "Verified across both OSes; offline Linux rebuild isolated via unshare -r -n"
+    },
+    {
+      "layer": "initial_c_compiler",
+      "dependency": "GCC or Clang (diverse double-compiled)",
+      "replaceable": true,
+      "notes": "Any ISO C99 compiler that produces identical Stage-2 ZCC assembly verifies bootstrap invariance"
+    },
+    {
+      "layer": "wasm_runtime",
+      "dependency": "V8 (Node.js / Chrome / workerd) OR Wasmtime Cranelift",
+      "replaceable": true,
+      "notes": "34/34 bit-identical across V8 and Wasmtime; 0 host imports required"
+    },
+    {
+      "layer": "distribution_trust_anchor",
+      "dependency": "Out-of-band SHA-256 digest / GitHub Release Attestation",
+      "replaceable": true,
+      "notes": "Required to bind external identity to the sealed archive"
+    }
+  ]
+}

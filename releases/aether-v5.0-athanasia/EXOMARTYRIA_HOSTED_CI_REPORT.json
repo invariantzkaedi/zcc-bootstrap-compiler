@@ -1,0 +1,17 @@
+{
+  "version": "5.0.0",
+  "workflow": ".github/workflows/aether_v5_athanasia_ci.yml",
+  "hosted_execution_status": "PENDING_PUSH",
+  "local_pre_flight_runs": {
+    "linux_wsl_autogenesis_ddc_9lane": "VERIFIED",
+    "linux_wsl_polyglotta_wasmtime_34": "VERIFIED",
+    "linux_wsl_anastasis_airgap_unshare": "VERIFIED",
+    "cloudflare_workers_live_edge_v5": "VERIFIED",
+    "win11_aletheia_zero_assert_ast": "VERIFIED",
+    "win11_apodeixis_107k": "VERIFIED",
+    "win11_anagnorisis_10k_blind": "VERIFIED",
+    "win11_metron_unittest": "VERIFIED",
+    "win11_chrome_ui_audit": "VERIFIED"
+  },
+  "note": "Hosted GitHub Actions runners have not executed because no git push has occurred yet; reported honestly as PENDING_PUSH."
+}

@@ -1,0 +1,17 @@
+{
+  "version": "5.0.0",
+  "scheme": "AETHER_SPHRAGIS_II_PINNED_PUBLIC_KEY",
+  "live_url": "https://zkaedi-aether-v5-athanasia.zkaedi.workers.dev",
+  "worker_version_id": "87e200b8-d1b0-458f-ba1e-20de260d2330",
+  "key_id": "b91f4190d25f190bf60cd715a98ba870",
+  "public_jwk": {
+    "kty": "EC",
+    "crv": "P-256",
+    "x": "wNXnOV7F7uWnywrH5DgpVhW30Jpb03BUCtXt9tpeGBU",
+    "y": "2aGWmdIStps5mCtyFJeucwJlmW3cVNNJicNX3_i04Ow",
+    "ext": true,
+    "key_ops": [
+      "verify"
+    ]
+  }
+}

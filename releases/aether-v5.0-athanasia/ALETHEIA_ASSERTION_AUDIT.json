@@ -1,0 +1,23 @@
+{
+  "version": "5.0.0",
+  "audit": "ALETHEIA_AST_ASSERTION_AUDIT",
+  "audited_at_utc": "2026-12-05T07:00:30Z",
+  "files_scanned": 11,
+  "total_assert_nodes": 0,
+  "file_assert_counts": {
+    "releases/aether-v5.0-athanasia/ATHANASIA_INDEPENDENT_VERIFIER.py": 0,
+    "tools/aether_v5_autogenesis.py": 0,
+    "tools/aether_v5_apodeixis_oracle.py": 0,
+    "tools/aether_v5_anagnorisis.py": 0,
+    "tools/aether_v5_seal_and_zip.py": 0,
+    "tools/aether_v5_polyglotta_wasmtime.py": 0,
+    "tools/aether_v5_live_edge_qualify.py": 0,
+    "tools/aether_v5_aletheia_audit.py": 0,
+    "tools/aether_verify_receipt.py": 0,
+    "sdk/aether_v5_client.py": 0,
+    "tests/test_aether_v5_athanasia.py": 0
+  },
+  "findings": [],
+  "evidence_class": "OBSERVED",
+  "VERDICT": "PASS"
+}

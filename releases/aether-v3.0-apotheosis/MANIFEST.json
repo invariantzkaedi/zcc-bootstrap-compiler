@@ -1,0 +1,83 @@
+{
+  "schema_version": "zkaedi.aether.release_manifest.v1",
+  "release_version": "3.0.0",
+  "codename": "APOTHEOSIS_OMEGA",
+  "frozen_at_utc": "2026-12-05T03:06:49.850088Z",
+  "cloudflare_worker": {
+    "script_id": "zkaedi-aether-wasm-bench",
+    "url": "https://zkaedi-aether-wasm-bench.zkaedi.workers.dev",
+    "etag": "aa9349da7add1c30ed3fc256c233866d8df9e925493b26a7cab7123b7f57b1a0",
+    "signing_mode": "cloudflare-secret-es256",
+    "signing_key_id": "a4ddebf34271adc2233ade9fa43c94e5",
+    "public_jwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "oNx5mdmcsyUH5yiGr2nvB65N18Bh2Jenvf8asvPZGPQ",
+      "y": "fZR_UjelQrmI3W13_Jvd4MTZVr-2LxY9Tfy3AM9pYgU",
+      "ext": true,
+      "key_ops": [
+        "verify"
+      ]
+    }
+  },
+  "worker_modules": {
+    "index.js": {
+      "bytes": 59876,
+      "sha256": "e6088b70c61317ca3b4c552da0f445441f9eb24b45bd2d2c70001be8a08cc5a1"
+    },
+    "cockpit_html.js": {
+      "bytes": 35486,
+      "sha256": "2e9d38050697bb36290be576f7d7a82a503e85d03cf5e7f9fe70fb8d1dc6d64d"
+    },
+    "wasm_assets.js": {
+      "bytes": 13641,
+      "sha256": "fdf69c5b5603f25382fe83c9281b21accb260b721ea96e3ecaee86cc4c688e7d"
+    },
+    "genomes.js": {
+      "bytes": 6729,
+      "sha256": "877866490620a06cec1f7526e4401d27c2377f2e22097a66e4ec5c2f338837c2"
+    },
+    "sphragis.js": {
+      "bytes": 10142,
+      "sha256": "b212155554adf6e7245f37cda13e888094d7f42b89bf891b9927387c57b8b5df"
+    },
+    "wasm/aether_scalar.wasm": {
+      "bytes": 10166,
+      "sha256": "9987396b9d69b7965becd318897c0b7122dc052d7eb7265790cfe17354bebfc6"
+    },
+    "wasm/aether_simd128.wasm": {
+      "bytes": 12465,
+      "sha256": "6d3acb152e4a707c9e73478ee96b374e3a3aaedf59004bb71e53f517ccbb6dd8"
+    }
+  },
+  "snapshot_artifacts": {
+    "aether_scalar.wasm": {
+      "bytes": 10166,
+      "sha256": "9987396b9d69b7965becd318897c0b7122dc052d7eb7265790cfe17354bebfc6"
+    },
+    "aether_simd128.wasm": {
+      "bytes": 12465,
+      "sha256": "6d3acb152e4a707c9e73478ee96b374e3a3aaedf59004bb71e53f517ccbb6dd8"
+    },
+    "AETHER_EDGE_QUALIFICATION_REPORT.json": {
+      "bytes": 65395,
+      "sha256": "cdcda4b6198c38d11d34d6b3ba9689e4375faafffb4f5c47c26fab5b9e71d3cc"
+    },
+    "AETHER_CLOUDFLARE_LIVE_EDGE_REPORT.json": {
+      "bytes": 17880,
+      "sha256": "7b63e183e09ef06c9769d882e0f51ec55272ea045a8b1ba0b0e08433a55141a7"
+    }
+  },
+  "protected_compiler_files_sha256": {
+    "part0_pp.c": "5bfb912ae7ab5c875513e0bafe375efd3a4064f02991b249fa9a6346de7924ac",
+    "part1.c": "47f2cefc28a65d94fd1f539a007462f95d9b3cbf89e422336c83e53cca06f800",
+    "part2.c": "7a06464bd10584eb3c6aa4bc5e7b9880f6fce8166cac4f0702e9226e52fa3dc7",
+    "part3.c": "3fc41e5c1d4af40b185b877262272aff1081e2bf4a6301595567bcc65fdd74c1",
+    "part4.c": "3f20b400953ecb1e97d35aed0caac31b28dcb2366afbcd2b89942ba525d08eeb",
+    "part5.c": "f77b73eb74a7b45b03bd819e5815095a143567ce7cca4308f7f3d1d909a9a9c5",
+    "part6_wasm.c": "13b7db5f3aa384f43d78b699c3b3e7c21c13088e1225f1db4bd6963de62c6092",
+    "src/wasm_emit.c": "e8f94b80d9c8a0b5211ae689c03c5e9a46b760002da405d772d22dc0326f9236",
+    "BOOTSTRAP_BASELINES.tsv": "01eb459fd12b66fbd12e4879993677ef3453a4b46e6137325143293c1250575d"
+  },
+  "gate1_status": "CMP_ZCC2_ZCC3_IDENTICAL"
+}

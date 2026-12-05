@@ -1,0 +1,94 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ZKAEDI AETHER v5.0 (ATHANASIA OMEGA) API",
+    "version": "5.0.0",
+    "description": "Self-rebuilding verifiable WASM32 + SIMD128 scientific compute API governed by METRON II, SPHRAGIS II, DIAPHANEIA, and CHRONOS III."
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Service health & build fingerprints",
+        "responses": { "200": { "description": "Healthy" } }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "summary": "Versioned health & build fingerprints",
+        "responses": { "200": { "description": "Healthy" } }
+      }
+    },
+    "/v1/capabilities": {
+      "get": {
+        "summary": "Machine-readable capabilities, kernels & provenance",
+        "responses": { "200": { "description": "Capabilities JSON" } }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "OpenAPI 3.1.0 specification",
+        "responses": { "200": { "description": "OpenAPI document" } }
+      }
+    },
+    "/v1/trust-root": {
+      "get": {
+        "summary": "SPHRAGIS II trust root & active ES256 JWK",
+        "responses": { "200": { "description": "Trust root" } }
+      }
+    },
+    "/v1/genomes": {
+      "get": {
+        "summary": "List 17 promoted compute kernels",
+        "responses": { "200": { "description": "Kernel registry" } }
+      }
+    },
+    "/v1/execute": {
+      "post": {
+        "summary": "Execute a single kernel with METRON II budget & ES256 receipt",
+        "responses": {
+          "200": { "description": "Verified result" },
+          "400": { "description": "Invalid input" },
+          "422": { "description": "Budget exceeded" },
+          "429": { "description": "Rate limited" }
+        }
+      }
+    },
+    "/v1/dag": {
+      "post": {
+        "summary": "Execute multi-stage DAG with post-binding budget & Merkle receipt chain",
+        "responses": {
+          "200": { "description": "DAG bundle" },
+          "400": { "description": "Invalid/cyclic DAG" },
+          "422": { "description": "Post-binding budget exceeded" }
+        }
+      }
+    },
+    "/v1/dag/replay": {
+      "post": {
+        "summary": "CHRONOS III deterministic replay verification",
+        "responses": {
+          "200": { "description": "Exact deterministic replay match" },
+          "409": { "description": "Replay mismatch" }
+        }
+      }
+    },
+    "/v1/dag/verify": {
+      "post": {
+        "summary": "Verify a DAG bundle & Merkle proofs",
+        "responses": { "200": { "description": "Valid" }, "400": { "description": "Invalid" } }
+      }
+    },
+    "/v1/receipts/verify": {
+      "post": {
+        "summary": "Verify a single ES256 receipt",
+        "responses": { "200": { "description": "Valid" }, "400": { "description": "Invalid" } }
+      }
+    },
+    "/qualify": {
+      "get": {
+        "summary": "Live workerd scalar vs SIMD128 17-kernel parity suite",
+        "responses": { "200": { "description": "Parity report" } }
+      }
+    }
+  }
+}

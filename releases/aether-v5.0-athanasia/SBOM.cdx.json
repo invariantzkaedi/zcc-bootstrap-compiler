@@ -1,0 +1,238 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:5e7b98c0-5000-4000-9000-athanasia0005",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-05T04:44:02Z",
+    "component": {
+      "type": "application",
+      "name": "zkaedi-aether-v5-athanasia",
+      "version": "5.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "name": "aether-v5-scalar-wasm",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/wasm/aether_v5_scalar.wasm"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "aether-v5-simd128-wasm",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/wasm/aether_v5_simd128.wasm"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-worker-index",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "45be0e8a0d238fb6d7654d2c6ece32ccb5fa21781c7c53d00be9f30391c948fc"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/index.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-genomes-metron-ii",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "227e3f085f845b6a04ce8c8e414c01eb40ab7fd92f0964ee539c28a7f37836a4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/genomes_v5.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-aegis-sphragis-ii",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "43c6b7769cace021866b8dd9206769a127368d3e67f4cab97f0960e5138b104b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/aegis_v5.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-kernel-runner",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6af1c0e9afb6b91eb30b31caad766f89c21d86c6f302e1b3742e8b60ccb764a2"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/kernel_runner_v5.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-dag-engine",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "93b22caae3e1fad9ab20c7f51fafe4bc81ebcbb84d546ec7a9d71b8c7156ce70"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/dag_engine_v5.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-athanasia-html",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "56540a2a4ef1ded225131106c6771c91cb18cf0e3e2dc6e826dae907f3770108"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/athanasia_html.js"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-wasm-assets",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f9c3a0a42a9efb48d439354cec12193b8b7818521753dd08a42a4aa279434e25"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/src/wasm_assets.js"
+        }
+      ]
+    },
+    {
+      "type": "data",
+      "name": "aether-v5-wrangler-config",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c8b1fe992e02213ab49eeb0eabc065be3fd0eaa8872be6e23d093e80f9be3919"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "workers/aether-v5-athanasia/wrangler.toml"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-sdk-mjs",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d36a7e32f0584e14e422068a0a66050b7ebee1e751ad027ea0566c12dce8fe62"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "sdk/aether_v5_client.mjs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "aether-v5-sdk-py",
+      "version": "5.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "08b57c20fc1790f178af25309e9ed2887f5728156d2ec39b3197a9addd5eda61"
+        }
+      ],
+      "properties": [
+        {
+          "name": "path",
+          "value": "sdk/aether_v5_client.py"
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "name": "zcc-bootstrap-compiler-closure",
+      "version": "4.0.0-WIN64-NATIVE",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db"
+        }
+      ],
+      "properties": [
+        {
+          "name": "file_count",
+          "value": "196"
+        }
+      ]
+    }
+  ],
+  "dependencies": []
+}

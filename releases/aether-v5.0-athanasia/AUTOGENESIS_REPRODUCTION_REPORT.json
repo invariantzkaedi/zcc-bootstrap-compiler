@@ -1,0 +1,25 @@
+{
+  "version": "5.0.0",
+  "generated_at_utc": "2026-12-05T04:44:02Z",
+  "evidence_class": "OBSERVED",
+  "compiler_source_files": 196,
+  "compiler_closure_sha256": "750b05b43cb0623e2eca0e7e13d45e5d50196e445df5f9766a77ed8a69adc1db",
+  "ddc_assembly_sha256": "5489e5e852178cda3826295260fae0bb36b94c07eb80f229333284a30e52fee2",
+  "ddc_gcc_clang_identical": true,
+  "selfhost_stage2_stage3_identical": true,
+  "wasm_reconstruction_3way_identical": {
+    "scalar_sha256": "50e02d045247a7a20bb47d3a869928848f797e800d8c8f141b09e513ca0b462c",
+    "simd128_sha256": "bebcbf668202cdb345122d7e431818e49acb90663d0e529b0179c9d3bfa0f78b",
+    "sources": [
+      "win64_zcc_exe",
+      "linux_selfhost_zcc2_via_gcc",
+      "linux_zcc_via_clang"
+    ]
+  },
+  "native_9_lane_parity": {
+    "kernels": 17,
+    "matches": 17,
+    "all_9_lanes_match": true
+  },
+  "outer_deployment_manifest_sha256": "4a873f5109b4e68626a9909df75d801a346d4949e2f79841b629a084dd3877a4"
+}
