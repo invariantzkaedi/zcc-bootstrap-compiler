@@ -73,10 +73,16 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           python -O -B -W error::ResourceWarning tools/aether_v5_apodeixis_oracle.py --output "$env:RUNNER_TEMP\apodeixis_ci.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -O -B -W error::ResourceWarning tools/aether_v5_seal_and_zip.py --rebuild-only-zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V5_ATHANASIA_AUTOGENESIS.zip" --verify-against releases/ZKAEDI_AETHER_V5_ATHANASIA_AUTOGENESIS.zip.sha256 | Tee-Object -FilePath "$env:RUNNER_TEMP\win_reproducible_zip_check.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -O -B -W error::ResourceWarning releases/aether-v5.0-athanasia/ATHANASIA_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V5_ATHANASIA_AUTOGENESIS.zip" --self-test | Tee-Object -FilePath "$env:RUNNER_TEMP\win_strict_zip_O.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B -W error::ResourceWarning releases/aether-v5.0-athanasia/ATHANASIA_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V5_ATHANASIA_AUTOGENESIS.zip" --self-test | Tee-Object -FilePath "$env:RUNNER_TEMP\win_strict_zip_noO.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: SDK Syntax & Compilation Audit
         run: |

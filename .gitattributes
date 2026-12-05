@@ -41,3 +41,5 @@ Makefile  text eol=lf
 *.mjs     text eol=lf
 releases/** -text
 workers/aether-v5-athanasia/** -text
+*.tsv     text eol=lf
+*.inc     text eol=lf
