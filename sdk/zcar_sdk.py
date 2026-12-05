@@ -62,7 +62,7 @@ MAX_WASM_MEMORY_CAP = 64 * 1024 * 1024
 WASM_PAGE_SIZE = 65536
 CANONICAL_DT = (2026, 12, 5, 0, 0, 0)
 DEFAULT_PROC_MEM_LIMIT_BYTES = 512 * 1024 * 1024  # Win32 private commit limit / POSIX RLIMIT_DATA
-POSIX_DEFAULT_RLIMIT_AS_BYTES = 16 * 1024 * 1024 * 1024  # POSIX virtual address space cap (allows V8 WebAssembly trap-handler guard cages)
+POSIX_DEFAULT_RLIMIT_AS_BYTES = 64 * 1024 * 1024 * 1024  # POSIX virtual address space cap (allows Node 24/V8 13.x + Wasm guard cages)
 MAX_WORKER_OUTPUT_BYTES = 1024 * 1024  # 1 MiB stdout/stderr cap per METRON VII
 
 _INT64_MIN = -(1 << 63)
@@ -949,6 +949,8 @@ def _run_process_contained(
         import resource
 
         def _preexec() -> None:
+            if _fault_stage is not None:
+                raise WasmContainmentError(f"Injected POSIX pre-exec containment fault ({_fault_stage}); child never exec'd")
             resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
             resource.setrlimit(resource.RLIMIT_FSIZE, (16 * 1024 * 1024, 16 * 1024 * 1024))
             if os.uname().sysname.lower() == "linux" and process_memory_bytes > 0:
@@ -960,14 +962,19 @@ def _run_process_contained(
                 )
                 resource.setrlimit(resource.RLIMIT_AS, (va_cap, va_cap))
 
-        proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-            preexec_fn=_preexec,
-        )
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+                preexec_fn=_preexec,
+            )
+        except WasmContainmentError:
+            raise
+        except subprocess.SubprocessError as exc:
+            raise WasmContainmentError(f"POSIX pre-exec containment failure: {exc}") from exc
         over_evt = threading.Event()
 
         def _kill_pg() -> None:
@@ -1093,21 +1100,11 @@ def _run_wasmtime_worker_request(req: dict[str, Any]) -> dict[str, Any]:
             timer.join(timeout=0.2)
 
     if mode == "zcar_vectors":
-        zcar_bytes = base64.b64decode(req["zcar_b64"])
-        anchor = req["anchor"]
-        use_simd = bool(req.get("use_simd", False))
-        work = Path(tempfile.mkdtemp(prefix="wt_zcar_"))
-        try:
-            zp = work / "cart.zcar"
-            zp.write_bytes(zcar_bytes)
-            verified = verify_zcar_bundle(zp, anchor)
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
-        manifest = verified["manifest"]
-        vectors = verified["vectors"]
-        entries = verified["entries"]
-        max_mem = int(manifest["execution"]["max_memory_bytes"])
-        wasm_bytes = entries["kernel.simd.wasm" if use_simd else "kernel.wasm"]
+        # Parent already authenticated .zcar hybrid signatures; contained worker never spawns grandchild processes
+        wasm_bytes = base64.b64decode(req["wasm_b64"])
+        vectors = req["vectors"]
+        max_mem = int(req["max_memory_bytes"])
+        parse_wasm_sections(wasm_bytes, max_memory_bytes=max_mem, allow_imports=False)
         kind = vectors["kind"]
 
         cfg = wasmtime.Config()
@@ -1310,9 +1307,9 @@ def execute_zcar_vectors(
     if has_wasmtime() and not use_simd:
         req_base = {
             "mode": "zcar_vectors",
-            "zcar_b64": base64.b64encode(zcar_path.read_bytes()).decode("ascii"),
-            "anchor": external_anchor,
-            "use_simd": False,
+            "wasm_b64": base64.b64encode(verified["entries"]["kernel.wasm"]).decode("ascii"),
+            "vectors": verified["vectors"],
+            "max_memory_bytes": int(exe["max_memory_bytes"]),
         }
         canon_req = json.dumps(req_base, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         req_payload = json.dumps({**req_base, "request_sha256": _sha256_hex(canon_req)}).encode("utf-8")

@@ -162,7 +162,7 @@ def write_v63_docs_and_metadata(closure: dict) -> None:
                 "os": "Ubuntu Linux",
                 "arch": "x86_64",
                 "runtimes": ["Python 3.12/3.14", "Node >= 24.8.0", "OpenSSL 3.5+ libcrypto", "Wasmtime 51.0.0", "Z3 4.13+", "wabt wasm-validate", "GCC + Clang + ZCC"],
-                "process_containment": "POSIX start_new_session(setsid) + setrlimit(RLIMIT_CPU, RLIMIT_FSIZE, RLIMIT_DATA=512MiB, RLIMIT_AS=16GiB virtual cage) + killpg + 1MiB stream cap + isolated worker stdin SHA-256",
+                "process_containment": "POSIX start_new_session(setsid) + setrlimit(RLIMIT_CPU, RLIMIT_FSIZE, RLIMIT_DATA=512MiB, RLIMIT_AS=64GiB virtual cage) + killpg + 1MiB stream cap + isolated worker stdin SHA-256",
                 "status": "QUALIFIED_CI_TARGET",
             },
             {

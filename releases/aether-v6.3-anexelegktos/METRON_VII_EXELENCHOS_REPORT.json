@@ -9,22 +9,22 @@
     {
       "id": "job_create_fault",
       "passed": true,
-      "detail": "rejected_pre_resume=True; err=Injected fault: CreateJobObjectW failed (process never resumed)"
+      "detail": "rejected_pre_exec=True; err=Injected fault: CreateJobObjectW failed (process never resumed)"
     },
     {
       "id": "job_limit_fault",
       "passed": true,
-      "detail": "rejected_pre_resume=True; err=Injected fault: SetInformationJobObject failed (process never resumed)"
+      "detail": "rejected_pre_exec=True; err=Injected fault: SetInformationJobObject failed (process never resumed)"
     },
     {
       "id": "job_assign_fault",
       "passed": true,
-      "detail": "rejected_pre_resume=True; err=AssignProcessToJobObject failed before ResumeThread (fail-closed)"
+      "detail": "rejected_pre_exec=True; err=AssignProcessToJobObject failed before ResumeThread (fail-closed)"
     },
     {
       "id": "resume_thread_fault",
       "passed": true,
-      "detail": "rejected_pre_resume=True; err=Injected fault: ResumeThread failed (process aborted before execution)"
+      "detail": "rejected_pre_exec=True; err=Injected fault: ResumeThread failed (process aborted before execution)"
     },
     {
       "id": "descendant_process_escape_blocked",

@@ -65,23 +65,12 @@ def run_exelenchos_controls() -> list[dict[str, Any]]:
         with tempfile.TemporaryDirectory(prefix=f"exel_{stage}_") as td:
             marker = Path(td) / "executed.flag"
             probe_cmd = [sys.executable, "-c", f"open({str(marker)!r}, 'w').write('ran')"]
-            if os.name == "nt":
-                try:
-                    z._run_process_contained(probe_cmd, timeout_s=3.0, _fault_stage=stage)
-                    _rec(f"{stage}_fault", False, "unexpectedly succeeded despite injected fault")
-                except z.WasmContainmentError as exc:
-                    never_ran = not marker.exists()
-                    _rec(f"{stage}_fault", never_ran, f"rejected_pre_resume={never_ran}; err={exc}")
-            else:
-                # POSIX equivalent: preexec failure before exec prevents process from ever running target code
-                bad_flag_worked = False
-                try:
-                    z._run_process_contained(probe_cmd, timeout_s=3.0, process_memory_bytes=4096)
-                    never_ran = not marker.exists()
-                    _rec(f"{stage}_fault", never_ran, f"posix_low_rlimit_as_blocked_exec={never_ran}")
-                except Exception as exc:
-                    bad_flag_worked = not marker.exists()
-                    _rec(f"{stage}_fault", bad_flag_worked, f"posix_containment_blocked={bad_flag_worked}; err={exc}")
+            try:
+                z._run_process_contained(probe_cmd, timeout_s=3.0, _fault_stage=stage)
+                _rec(f"{stage}_fault", False, "unexpectedly succeeded despite injected fault")
+            except z.WasmContainmentError as exc:
+                never_ran = not marker.exists()
+                _rec(f"{stage}_fault", never_ran, f"rejected_pre_exec={never_ran}; err={exc}")
 
     # 5: Descendant process escape blocked (Win32 ActiveProcessLimit=1 hard-blocks grandchild) / POSIX pg kill
     child_spawn_code = (

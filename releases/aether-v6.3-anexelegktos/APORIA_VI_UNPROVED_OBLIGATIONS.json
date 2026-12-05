@@ -25,7 +25,7 @@
       "id": "APORIA-04",
       "title": "POSIX Linux RLIMIT_AS vs Physical RSS Equivalence and V8 Virtual Guard Cages",
       "status": "EXPLICIT_OS_SEMANTIC_DISTINCTION",
-      "reason": "Linux RLIMIT_AS caps virtual address space rather than physical RSS directly (cgroup memory.max requires root/systemd delegation unavailable in unprivileged unshare -r -n). Because V8 reserves multi-GiB PROT_NONE guard regions for WebAssembly trap handlers, Linux RLIMIT_AS defaults to 16 GiB while RLIMIT_DATA (512 MiB) and Node --max-old-space-size=128 constrain heap allocations."
+      "reason": "Linux RLIMIT_AS caps virtual address space rather than physical RSS directly (cgroup memory.max requires root/systemd delegation unavailable in unprivileged unshare -r -n). Because Node 24/V8 13.x reserves multi-GiB PROT_NONE pointer-compression and WebAssembly trap-handler virtual regions, Linux RLIMIT_AS defaults to 64 GiB while RLIMIT_DATA (512 MiB) and Node --max-old-space-size=128 constrain heap allocations."
     },
     {
       "id": "APORIA-05",

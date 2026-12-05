@@ -9,22 +9,22 @@
     {
       "id": "job_create_fault",
       "passed": true,
-      "detail": "posix_low_rlimit_as_blocked_exec=True"
+      "detail": "rejected_pre_exec=True; err=POSIX pre-exec containment failure: Exception occurred in preexec_fn."
     },
     {
       "id": "job_limit_fault",
       "passed": true,
-      "detail": "posix_low_rlimit_as_blocked_exec=True"
+      "detail": "rejected_pre_exec=True; err=POSIX pre-exec containment failure: Exception occurred in preexec_fn."
     },
     {
       "id": "job_assign_fault",
       "passed": true,
-      "detail": "posix_low_rlimit_as_blocked_exec=True"
+      "detail": "rejected_pre_exec=True; err=POSIX pre-exec containment failure: Exception occurred in preexec_fn."
     },
     {
       "id": "resume_thread_fault",
       "passed": true,
-      "detail": "posix_low_rlimit_as_blocked_exec=True"
+      "detail": "rejected_pre_exec=True; err=POSIX pre-exec containment failure: Exception occurred in preexec_fn."
     },
     {
       "id": "descendant_process_escape_blocked",
@@ -39,7 +39,7 @@
     {
       "id": "wasm_start_infinite_loop_timeout",
       "passed": true,
-      "detail": "trapped in 0.29s (runtime_timeout=True): Wasmtime contained worker trap (posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184, exit 1): Wasmtime worker error: Wasmtime containm"
+      "detail": "trapped in 0.37s (runtime_timeout=True): Wasmtime contained worker trap (posix_setsid_rlimit_cpu_10s_data_536870912_as_68719476736, exit 1): Wasmtime worker error: Wasmtime containm"
     },
     {
       "id": "excessive_stdout_stderr_capped",
@@ -71,14 +71,14 @@
         "kind": "vec_fma",
         "checks": 64,
         "verdict": "PASS",
-        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_68719476736"
       },
       "simd": {
         "backend": "node_simd",
         "kind": "vec_fma",
         "checks": 64,
         "verdict": "PASS",
-        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_68719476736"
       }
     },
     {
@@ -88,14 +88,14 @@
         "kind": "fft_1d",
         "checks": 496,
         "verdict": "PASS",
-        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_68719476736"
       },
       "simd": {
         "backend": "node_simd",
         "kind": "fft_1d",
         "checks": 496,
         "verdict": "PASS",
-        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_17179869184"
+        "os_process_containment": "posix_setsid_rlimit_cpu_10s_data_536870912_as_68719476736"
       }
     }
   ],
