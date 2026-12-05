@@ -1,0 +1,68 @@
+{
+  "schema": "ZKAEDI_AXIOKRATOR_PREREGISTERED_THRESHOLDS_V1",
+  "version": "6.1.0",
+  "codename": "AXIOKRATOR-OMEGA",
+  "governing_protocol": "ZCC-EF-8",
+  "written_before_phase3_execution": true,
+  "recorded_utc": "2026-12-05T10:15:00Z",
+  "prerequisites_observed": {
+    "phase1_exomartyria_iv": "PASS (v6.0.0 detached hybrid receipt, 18/20 gates, zip sha256 f4e9348e24273b12bb51b6612261e248ab1223b930f8f38c8f2f650e459841c8 preserved)",
+    "phase2_orthotes_iv": "PASS (BOOTSTRAP_BASELINES.tsv repaired append-only, log_bootstrap_hash.sh --check exit 0)"
+  },
+  "thresholds": {
+    "ERGASTERION_II_METRON_V": {
+      "zcar_spec_present_in_docs_and_release": true,
+      "zcar_cartridges_verified": ["aether_vec_fma_v1.zcar", "aether_fft1d_v1.zcar"],
+      "vec_fma_bit_exact_vectors": 64,
+      "fft1d_max_abs_err": 0.02,
+      "fft1d_sizes": [16, 32, 64, 128, 256],
+      "raw_wasm_parser_rejects_imports_and_excess_memory": true,
+      "containment_traps_required": [
+        "infinite_loop_fuel_or_deadline_trap",
+        "memory_grow_over_budget_trap",
+        "forbidden_host_import_trap"
+      ]
+    },
+    "MNEMOSYNE_V": {
+      "threads": 8,
+      "ops_per_thread": 500,
+      "min_total_ops": 4000,
+      "max_stale_or_torn_reads": 0,
+      "max_revoked_cache_hits": 0,
+      "max_expired_cache_hits": 0,
+      "snapshot_isolation_mutated_leaks": 0
+    },
+    "NEMESIS_V": {
+      "ecdsa_p256_valid_kats": 50,
+      "ecdsa_p256_one_bit_flipped_rejects": 50,
+      "ecdsa_p256_boundary_offcurve_checks_min": 6,
+      "mldsa65_seeded_kats": 5,
+      "malformed_zcar_negative_controls": 8,
+      "adversarial_seeded_mutations": 100000,
+      "max_bypasses": 0,
+      "max_skipped_mutations": 0
+    },
+    "AUTOGENESIS_IV": {
+      "compiler_c_baselines_preserved": 8,
+      "frozen_release_manifests_preserved": 5,
+      "v6_0_archive_sha256": "f4e9348e24273b12bb51b6612261e248ab1223b930f8f38c8f2f650e459841c8",
+      "cleanroom_unshare_rn": true,
+      "ddc_gcc_clang_stage2_eq_stage3": true,
+      "native_kernels_min_count": 17,
+      "min_total_numerical_and_adversarial_checks": 100000
+    },
+    "ATHANASIA_IV_AND_ALETHEIA_IV": {
+      "zero_assert_in_v6_1_python": true,
+      "zero_shared_imports_in_independent_verifier": true,
+      "canonical_zip_stored_3_python_byte_identical": true,
+      "multi_os_ci_jobs_required": 3,
+      "compiler_ci_jobs_required": 3,
+      "ci_annotations_max": 0,
+      "slsa_provenance_verified": true
+    }
+  },
+  "withheld_by_policy": [
+    "G17: Physical multi-device 2-of-3 root custody & HSM ceremony",
+    "G20: Production merge to main, worker deploy, live root rotation, and immutable release publication"
+  ]
+}

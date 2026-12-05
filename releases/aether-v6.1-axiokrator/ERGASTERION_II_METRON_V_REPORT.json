@@ -1,0 +1,162 @@
+{
+  "schema": "ZKAEDI_ERGASTERION_II_METRON_V_REPORT_V1",
+  "version": "6.1.0",
+  "authorities": [
+    "ERGASTERION_II",
+    "METRON_V"
+  ],
+  "spec_sha256": "4b6cfde2e0e926bdf338511c52754c788341386c28162548b6bcbc77e8fbe7b7",
+  "platform_runs": {
+    "windows_py312": {
+      "platform": "Windows-11-10.0.26300-SP0",
+      "os_name": "nt",
+      "python": "3.12.10",
+      "wasmtime_available": false,
+      "cartridges": {
+        "aether_vec_fma_v1": {
+          "python_sdk": {
+            "backend": "node_scalar",
+            "kind": "vec_fma",
+            "checks": 64,
+            "verdict": "PASS"
+          },
+          "node_scalar": {
+            "backend": "node_scalar",
+            "kind": "vec_fma",
+            "checks": 64,
+            "verdict": "PASS"
+          },
+          "node_simd128": {
+            "backend": "node_simd",
+            "kind": "vec_fma",
+            "checks": 64,
+            "verdict": "PASS"
+          }
+        },
+        "aether_fft1d_v1": {
+          "python_sdk": {
+            "backend": "node_scalar",
+            "kind": "fft_1d",
+            "checks": 496,
+            "verdict": "PASS"
+          },
+          "node_scalar": {
+            "backend": "node_scalar",
+            "kind": "fft_1d",
+            "checks": 496,
+            "verdict": "PASS"
+          },
+          "node_simd128": {
+            "backend": "node_simd",
+            "kind": "fft_1d",
+            "checks": 496,
+            "verdict": "PASS"
+          }
+        }
+      },
+      "containment_traps": {
+        "infinite_loop_fuel_or_deadline_trap": {
+          "python_trapped": true,
+          "python_reason": "Node containment trap (exit 1): node:internal/child_process:1175\n    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);\n                   ^\n\n<ref *1> Error: spawnSync C:\\Program Files\\nodejs\\node.EXE ETIMEDOUT\n    at Object.spawnSync (node:internal/child_process:1175:20)\n    at spawnSync (node:child_process:976:24)\n    at execFileSync (node:child_process:1019:15)\n    at executeContainedWasm (file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:391:20)\n    at file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:493:17\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n    at async node:internal/modules/esm/loader:650:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\n  errno: -4039,\n  code: 'ETIMEDOUT',\n  syscall: 'spawnSync C:\\\\Program Files\\\\nodejs\\\\node.EXE',\n  path: 'C:\\\\Program Files\\\\nodejs\\\\node.EXE',\n  spawnargs: [\n    'H:\\\\__DOWNLOADS\\\\zcc_github_upload\\\\sdk\\\\zcar_sdk.mjs',\n    '--worker-exec',\n    'C:\\\\Users\\\\zkaed\\\\AppData\\\\Local\\\\Temp\\\\zcar_py_node_ipssd0gz\\\\mod.wasm',\n    'spin',\n    '1048576',\n    '[]'\n  ],\n  error: [Circular *1],\n  status: null,\n  signal: 'SIGKILL',\n  output: [ null, '', '' ],\n  pid: 5672,\n  stdout: '',\n  stderr: ''\n}\n\nNode.js v26.13.1",
+          "node_trapped": true,
+          "node_reason": "node:internal/child_process:1175\n    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);\n                   ^\n\n<ref *1> Error: spawnSync C:\\Program Files\\nodejs\\node.EXE ETIMEDOUT\n    at Object.spawnSync (node:inte"
+        },
+        "memory_grow_over_budget_trap": {
+          "python_trapped": true,
+          "python_reason": "Node containment trap (exit 1): node:internal/errors:999\n  const err = new Error(message);\n              ^\n\nError: Command failed: C:\\Program Files\\nodejs\\node.EXE H:\\__DOWNLOADS\\zcc_github_upload\\sdk\\zcar_sdk.mjs --worker-exec C:\\Users\\zkaed\\AppData\\Local\\Temp\\zcar_py_node_68y4k0le\\mod.wasm blow_mem 1048576 []\nfile:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:421\n\n    throw new Error(`Runtime memory growth exceeded budget: ${memBytes} > ${maxMemoryBytes}`);\n\n          ^\n\n\n\nError: Runtime memory growth exceeded budget: 33619968 > 1048576\n\n    at runRawWasmWorker (file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:421:11)\n\n    at file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:490:17\n\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n\n    at async node:internal/modules/esm/loader:650:26\n\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)\n\n\n\nNode.js v26.13.1\n\n\n    at genericNodeError (node:internal/errors:999:15)\n    at wrappedFn (node:internal/errors:544:14)\n    at checkExecSyncError (node:child_process:990:11)\n    at execFileSync (node:child_process:1026:15)\n    at executeContainedWasm (file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:391:20)\n    at file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:493:17\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n    at async node:internal/modules/esm/loader:650:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {\n  status: 1,\n  signal: null,\n  output: [\n    null,\n    '',\n    'file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:421\\r\\n' +\n      '    throw new Error(`Runtime memory growth exceeded budget: ${memBytes} > ${maxMemoryBytes}`);\\r\\n' +\n      '          ^\\r\\n' +\n      '\\r\\n' +\n      'Error: Runtime memory growth exceeded budget: 33619968 > 1048576\\r\\n' +\n      '    at runRawWasmWorker (file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:421:11)\\r\\n' +\n      '    at file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:490:17\\r\\n' +\n      '    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\\r\\n' +\n      '    at async node:internal/modules/esm/loader:650:26\\r\\n' +\n      '    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)\\r\\n' +\n      '\\r\\n' +\n      'Node.js v26.13.1\\r\\n'\n  ],\n  pid: 20184,\n  stdout: '',\n  stderr: 'file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:421\\r\\n' +\n    '    throw new Error(`Runtime memory growth exceeded budget: ${memBytes} > ${maxMemoryBytes}`);\\r\\n' +\n    '          ^\\r\\n' +\n    '\\r\\n' +\n    'Error: Runtime memory growth exceeded budget: 33619968 > 1048576\\r\\n' +\n    '    at runRawWasmWorker (file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:421:11)\\r\\n' +\n    '    at file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:490:17\\r\\n' +\n    '    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\\r\\n' +\n    '    at async node:internal/modules/esm/loader:650:26\\r\\n' +\n    '    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)\\r\\n' +\n    '\\r\\n' +\n    'Node.js v26.13.1\\r\\n'\n}\n\nNode.js v26.13.1",
+          "node_trapped": true,
+          "node_reason": "node:internal/errors:999\n  const err = new Error(message);\n              ^\n\nError: Command failed: C:\\Program Files\\nodejs\\node.EXE H:\\__DOWNLOADS\\zcc_github_upload\\sdk\\zcar_sdk.mjs --worker-exec C:\\Users\\zkaed\\AppData\\Local\\Temp\\ergasterio"
+        },
+        "declared_over_memory_trap": {
+          "python_trapped": true,
+          "python_reason": "WASM initial memory pages (512) exceed budget (16 pages)",
+          "node_trapped": true,
+          "node_reason": "file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:180\n      throw new Error(`WASM initial memory pages (${mem.initPages}) exceed budget (${maxPagesAllowed})`);\n            ^\n\nError: WASM initial memory pages (512) exceed budget (16)"
+        },
+        "forbidden_host_import_trap": {
+          "python_trapped": true,
+          "python_reason": "Forbidden WASM host import rejected: env.host_leak",
+          "node_trapped": true,
+          "node_reason": "file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:172\n    throw new Error(`Forbidden WASM host import rejected: ${imports[0].module}.${imports[0].field}`);\n          ^\n\nError: Forbidden WASM host import rejected: env.host_leak\n    a"
+        }
+      },
+      "verdict": "PASS"
+    },
+    "linux_py314": {
+      "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "os_name": "posix",
+      "python": "3.14.4",
+      "wasmtime_available": true,
+      "cartridges": {
+        "aether_vec_fma_v1": {
+          "python_sdk": {
+            "backend": "wasmtime_scalar",
+            "kind": "vec_fma",
+            "checks": 64,
+            "verdict": "PASS"
+          },
+          "node_scalar": {
+            "backend": "node_scalar",
+            "kind": "vec_fma",
+            "checks": 64,
+            "verdict": "PASS"
+          },
+          "node_simd128": {
+            "backend": "node_simd",
+            "kind": "vec_fma",
+            "checks": 64,
+            "verdict": "PASS"
+          }
+        },
+        "aether_fft1d_v1": {
+          "python_sdk": {
+            "backend": "wasmtime_scalar",
+            "kind": "fft_1d",
+            "checks": 496,
+            "verdict": "PASS"
+          },
+          "node_scalar": {
+            "backend": "node_scalar",
+            "kind": "fft_1d",
+            "checks": 496,
+            "verdict": "PASS"
+          },
+          "node_simd128": {
+            "backend": "node_simd",
+            "kind": "fft_1d",
+            "checks": 496,
+            "verdict": "PASS"
+          }
+        }
+      },
+      "containment_traps": {
+        "infinite_loop_fuel_or_deadline_trap": {
+          "python_trapped": true,
+          "python_reason": "Wasmtime containment trap: error while executing at wasm backtrace:\n    0:     0x21 - <unknown>!<wasm function 0>\n\nCaused by:\n    wasm trap: all fuel consumed by WebAssembly\n",
+          "node_trapped": true,
+          "node_reason": "node:internal/child_process:1120\n    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);\n                   ^\n\n<ref *1> Error: spawnSync /home/ZKAEDI/.local/node/bin/node ETIMEDOUT\n    at Object.spawnSync (node:int"
+        },
+        "memory_grow_over_budget_trap": {
+          "python_trapped": true,
+          "python_reason": "Wasmtime containment trap: error while executing at wasm backtrace:\n    0:     0x3e - <unknown>!<wasm function 0>\n\nCaused by:\n    wasm trap: wasm `unreachable` instruction executed\n",
+          "node_trapped": true,
+          "node_reason": "node:internal/errors:983\n  const err = new Error(message);\n              ^\n\nError: Command failed: /home/ZKAEDI/.local/node/bin/node /mnt/h/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs --worker-exec /tmp/ergasterion_metron_6bisfom2/memory"
+        },
+        "declared_over_memory_trap": {
+          "python_trapped": true,
+          "python_reason": "WASM initial memory pages (512) exceed budget (16 pages)",
+          "node_trapped": true,
+          "node_reason": "file:///mnt/h/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:180\n      throw new Error(`WASM initial memory pages (${mem.initPages}) exceed budget (${maxPagesAllowed})`);\n            ^\n\nError: WASM initial memory pages (512) exceed budget ("
+        },
+        "forbidden_host_import_trap": {
+          "python_trapped": true,
+          "python_reason": "Forbidden WASM host import rejected: env.host_leak",
+          "node_trapped": true,
+          "node_reason": "file:///mnt/h/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:172\n    throw new Error(`Forbidden WASM host import rejected: ${imports[0].module}.${imports[0].field}`);\n          ^\n\nError: Forbidden WASM host import rejected: env.host_leak\n  "
+        }
+      },
+      "verdict": "PASS"
+    }
+  },
+  "verdict": "PASS"
+}

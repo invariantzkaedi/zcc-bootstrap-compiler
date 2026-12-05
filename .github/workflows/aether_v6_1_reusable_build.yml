@@ -1,0 +1,197 @@
+name: ZKAEDI AETHER v6.1.0 Reusable Multi-OS Build & Qualification
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-autogenesis-ubuntu:
+    name: offline-autogenesis-ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Provision Multi-Platform Wasmtime & Compilers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc clang wabt
+          python3 -m pip install --require-hashes --only-binary=:all: -r releases/aether-v6.1-axiokrator/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: Network-Isolated Reconstruction, Containment, KATs, Canonical ZIP & ALETHEIA IV
+        shell: bash
+        run: |
+          set -euo pipefail
+          if unshare -r -n true 2>/dev/null; then
+            NS_CMD=(unshare -r -n)
+          elif sudo -n unshare -n true 2>/dev/null; then
+            NS_CMD=(sudo -n -E env "PATH=$PATH" unshare -n)
+          else
+            echo "FATAL: Network namespace isolation unavailable" >&2
+            exit 1
+          fi
+          echo "ENFORCED_ISOLATION_CMD=${NS_CMD[*]}"
+
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v6_1_ergasterion_metron.py --output "${{ runner.temp }}/ergasterion_metron_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v6_1_mnemosyne_v.py --output "${{ runner.temp }}/mnemosyne_v_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v6_1_nemesis_v.py --output "${{ runner.temp }}/nemesis_v_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v6_1_autogenesis_iv.py --verify-network-denied --output "${{ runner.temp }}/autogenesis4_ubuntu.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning tools/aether_v6_1_seal_and_zip.py --rebuild-only-zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --verify-against releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.sha256 | tee "${{ runner.temp }}/linux_zip_parity.json"
+          "${NS_CMD[@]}" python3 -O -B -W error::ResourceWarning releases/aether-v6.1-axiokrator/AXIOKRATOR_INDEPENDENT_VERIFIER.py --zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.hybrid_sig.json --trust-anchor releases/aether-v6.1-axiokrator/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "${{ runner.temp }}/aletheia4_ubuntu.json"
+
+      - name: SDK Syntax & Compilation Audit
+        run: |
+          node --check sdk/zcar_sdk.mjs
+          node --check sdk/aether_v6_client.mjs
+          python3 -O -B -m py_compile sdk/zcar_sdk.py sdk/aether_v6_client.py tools/aether_v6_1_post_ci_receipt.py tools/aether_v6_1_orthotes_iv.py tools/aether_v6_1_ergasterion_metron.py tools/aether_v6_1_mnemosyne_v.py tools/aether_v6_1_nemesis_v.py tools/aether_v6_1_autogenesis_iv.py tools/aether_v6_1_seal_and_zip.py releases/aether-v6.1-axiokrator/AXIOKRATOR_INDEPENDENT_VERIFIER.py
+
+      - name: Verify Clean Tracked Workspace Before Attestation
+        run: git diff --exit-code releases/ cartridges/ sdk/ tools/ docs/ .github/ BOOTSTRAP_BASELINES.tsv
+
+      - name: Upload Hosted Offline Linux Reports & Rebuilt Canonical Bundle (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v6-1-ci-linux-offline
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/ergasterion_metron_ubuntu.json
+            ${{ runner.temp }}/mnemosyne_v_ubuntu.json
+            ${{ runner.temp }}/nemesis_v_ubuntu.json
+            ${{ runner.temp }}/autogenesis4_ubuntu.json
+            ${{ runner.temp }}/linux_zip_parity.json
+            ${{ runner.temp }}/aletheia4_ubuntu.json
+            ${{ runner.temp }}/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip
+
+      - name: Attest CI-Rebuilt Bundle Provenance (EXOMARTYRIA IV, SHA-pinned v4.2.2)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip
+
+  windows-verification:
+    name: windows-verification
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Provision Multi-Platform Wasmtime (Windows win_amd64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --require-hashes --only-binary=:all: -r releases/aether-v6.1-axiokrator/requirements-wasmtime-multiplatform-lock.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Windows Dual-Flag ALETHEIA IV, ERGASTERION II, MNEMOSYNE V, NEMESIS V & Canonical ZIP Parity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -O -B -W error::ResourceWarning tools/aether_v6_1_ergasterion_metron.py --output "$env:RUNNER_TEMP\ergasterion_metron_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning tools/aether_v6_1_mnemosyne_v.py --output "$env:RUNNER_TEMP\mnemosyne_v_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning tools/aether_v6_1_nemesis_v.py --output "$env:RUNNER_TEMP\nemesis_v_win.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning tools/aether_v6_1_seal_and_zip.py --rebuild-only-zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --verify-against releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.sha256 | Tee-Object -FilePath "$env:RUNNER_TEMP\win_zip_parity.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -O -B -W error::ResourceWarning releases/aether-v6.1-axiokrator/AXIOKRATOR_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.hybrid_sig.json --trust-anchor releases/aether-v6.1-axiokrator/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "$env:RUNNER_TEMP\aletheia4_win_O.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -W error::ResourceWarning releases/aether-v6.1-axiokrator/AXIOKRATOR_INDEPENDENT_VERIFIER.py --zip "$env:RUNNER_TEMP\ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.hybrid_sig.json --trust-anchor releases/aether-v6.1-axiokrator/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "$env:RUNNER_TEMP\aletheia4_win_noO.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check sdk/zcar_sdk.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload Hosted Windows Reports (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v6-1-ci-windows
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/ergasterion_metron_win.json
+            ${{ runner.temp }}/mnemosyne_v_win.json
+            ${{ runner.temp }}/nemesis_v_win.json
+            ${{ runner.temp }}/win_zip_parity.json
+            ${{ runner.temp }}/aletheia4_win_O.json
+            ${{ runner.temp }}/aletheia4_win_noO.json
+
+  macos-arm64-polyglotta:
+    name: macos-arm64-polyglotta
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout isolated revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 (SHA-pinned Node 24)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Setup Python 3.12 (SHA-pinned Node 24)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Provision Multi-Platform Wasmtime for macOS ARM64
+        run: |
+          uname -m
+          python3 -m pip install --require-hashes --only-binary=:all: -r releases/aether-v6.1-axiokrator/requirements-wasmtime-multiplatform-lock.txt
+
+      - name: macOS ARM64 Polyglotta Verification, Containment, Canonical ZIP & ALETHEIA IV
+        run: |
+          python3 -O -B -W error::ResourceWarning tools/aether_v6_1_ergasterion_metron.py --output "${{ runner.temp }}/ergasterion_metron_macos.json"
+          python3 -O -B -W error::ResourceWarning tools/aether_v6_1_mnemosyne_v.py --output "${{ runner.temp }}/mnemosyne_v_macos.json"
+          python3 -O -B -W error::ResourceWarning tools/aether_v6_1_nemesis_v.py --output "${{ runner.temp }}/nemesis_v_macos.json"
+          python3 -O -B -W error::ResourceWarning tools/aether_v6_1_seal_and_zip.py --rebuild-only-zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --verify-against releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.sha256 | tee "${{ runner.temp }}/macos_zip_parity.json"
+          python3 -O -B -W error::ResourceWarning releases/aether-v6.1-axiokrator/AXIOKRATOR_INDEPENDENT_VERIFIER.py --zip "${{ runner.temp }}/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip" --hybrid-sig releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip.hybrid_sig.json --trust-anchor releases/aether-v6.1-axiokrator/QUALIFICATION_ROOT_ANCHOR.json --self-test --strict --output "${{ runner.temp }}/aletheia4_macos.json"
+          node --check sdk/zcar_sdk.mjs
+
+      - name: Upload Hosted macOS ARM64 Reports (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aether-v6-1-ci-macos-arm64
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/ergasterion_metron_macos.json
+            ${{ runner.temp }}/mnemosyne_v_macos.json
+            ${{ runner.temp }}/nemesis_v_macos.json
+            ${{ runner.temp }}/macos_zip_parity.json
+            ${{ runner.temp }}/aletheia4_macos.json

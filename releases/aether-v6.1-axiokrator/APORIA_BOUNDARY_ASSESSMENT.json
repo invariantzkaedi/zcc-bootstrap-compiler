@@ -1,0 +1,58 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_1_APORIA_BOUNDARY_ASSESSMENT",
+  "version": "6.1.0",
+  "codename": "AXIOKRATOR-OMEGA",
+  "governing_protocol": "ZCC-EF-8",
+  "established_capabilities": [
+    {
+      "authority": "EXOMARTYRIA IV",
+      "claim": "Detached hybrid-signed post-CI qualification receipt for v6.0.0 reconciling CI Run #47503339322 + SLSA provenance while keeping v6.0.0 ZIP bit-identical",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ORTHOTES IV",
+      "claim": "Forensic diagnosis & append-only repair of BOOTSTRAP_BASELINES.tsv restoring zkaedi-compiler-ci (bootstrap-hash) green without mutating scripts/log_bootstrap_hash.sh",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ERGASTERION II + METRON V",
+      "claim": "Public ZCAR_SPEC_V1 + sdk/zcar_sdk.py + sdk/zcar_sdk.mjs with raw WASM binary section validator and hard fuel/memory/timeout containment verified on Windows and WSL unshare -r -n",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "MNEMOSYNE V",
+      "claim": "Thread-safe epoch-fenced CRL-enforced HardenedMnemosyneCache with snapshot isolation stress-tested across 8 threads (4,800 concurrent ops, 0 leaks/stale/revoked hits)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "NEMESIS V",
+      "claim": "ECDSA P-256 KATs (50+50+9 boundary), FIPS 204 ML-DSA-65 bidirectional interop KATs (5 seeded rounds), 8 malformed .zcar controls, and 100,000 seeded mutations rejected",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "AUTOGENESIS IV + ATHANASIA IV + ALETHEIA IV",
+      "claim": "Offline clean-room GCC/Clang DDC reconstruction, canonical ZIP_STORED 3-Python parity, zero-shared-code verifier, and 0 Python asserts",
+      "evidence_class": "OBSERVED"
+    }
+  ],
+  "blocked_or_deferred_boundaries": [
+    {
+      "id": "APORIA-V6-01",
+      "topic": "Physical 3-device HSM root key separation",
+      "status": "BLOCKED_EXTERNAL_HARDWARE",
+      "detail": "Physical hardware tokens on 3 separate operator machines remain an external ceremony requirement."
+    },
+    {
+      "id": "APORIA-V6-02",
+      "topic": "Production root-key rotation, Cloudflare deploy, merge to main & immutable release publication",
+      "status": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION",
+      "detail": "Qualification bundles use QUALIFICATION_ROOT_ANCHOR.json outside production v5.1 custody; production actions explicitly withheld."
+    },
+    {
+      "id": "APORIA-V6-03",
+      "topic": "External non-author third-party operator reproduction execution",
+      "status": "PREPARED_EXTERNAL_OPERATOR_KIT",
+      "detail": "EXTERNAL_OPERATOR_REPRO_KIT.md documents exact cold-start clean-machine commands; third-party run outside GitHub Actions awaits external operator execution."
+    }
+  ]
+}

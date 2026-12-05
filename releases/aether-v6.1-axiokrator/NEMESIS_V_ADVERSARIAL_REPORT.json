@@ -1,0 +1,67 @@
+{
+  "schema": "ZKAEDI_NEMESIS_V_ADVERSARIAL_REPORT_V1",
+  "version": "6.1.0",
+  "authority": "NEMESIS_V",
+  "ecdsa_p256_kats": {
+    "valid_kats": 50,
+    "one_bit_flipped_rejected": 50,
+    "boundary_and_offcurve_rejected": 9,
+    "cross_verified_node_crypto": true,
+    "verdict": "PASS"
+  },
+  "mldsa65_kats": {
+    "seeded_rounds": 5,
+    "python_keygen_to_wasm_sign_to_node_verify": "5/5 PASS",
+    "node_keygen_sign_to_wasm_verify": "5/5 PASS",
+    "bitflip_and_wrong_context_rejected": "10/10 PASS",
+    "verdict": "PASS"
+  },
+  "malformed_zcar_controls": {
+    "count": 8,
+    "controls": {
+      "nc1_path_traversal": {
+        "rejected": true,
+        "reason": "Path traversal in .zcar entry rejected: '../evil.txt'"
+      },
+      "nc2_symlink_entry": {
+        "rejected": true,
+        "reason": "Symlink entry rejected in .zcar: vectors.json"
+      },
+      "nc3_missing_required": {
+        "rejected": true,
+        "reason": "Missing required .zcar entries: ['vectors.json']"
+      },
+      "nc4_sha256_mismatch": {
+        "rejected": true,
+        "reason": "SHA256SUMS mismatch on vectors.json"
+      },
+      "nc5_duplicate_entry": {
+        "rejected": true,
+        "reason": "Duplicate .zcar entry rejected: manifest.json"
+      },
+      "nc6_capability_widening": {
+        "rejected": true,
+        "reason": "Deny-by-default capability policy violated in manifest.execution"
+      },
+      "nc7_hybrid_sig_tamper": {
+        "rejected": true,
+        "reason": "Hybrid signature payload_sha256 != canonical manifest.json"
+      },
+      "nc8_wasm_import_and_deflated": {
+        "rejected": true,
+        "reason": "Non-ZIP_STORED entry rejected: SHA256SUMS"
+      }
+    },
+    "verdict": "PASS"
+  },
+  "seeded_mutations": {
+    "total_mutations": 100000,
+    "rejected": 100000,
+    "bypasses": 0,
+    "skipped": 0,
+    "elapsed_ms": 260.21,
+    "verdict": "PASS"
+  },
+  "total_elapsed_ms": 5854.62,
+  "verdict": "PASS"
+}

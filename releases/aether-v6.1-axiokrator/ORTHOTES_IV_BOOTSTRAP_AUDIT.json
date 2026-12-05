@@ -1,0 +1,38 @@
+{
+  "schema": "ZKAEDI_ORTHOTES_IV_BOOTSTRAP_AUDIT_V1",
+  "authority": "ORTHOTES_IV",
+  "ledger_path": "BOOTSTRAP_BASELINES.tsv",
+  "log_script_modified": false,
+  "log_script_sha256": "c1d6e82ac64ded60b17436a4806aa3228d44a7c4ed2dec8cb279c2ed59c98cbe",
+  "forensic_root_cause": {
+    "introducing_commit": "e91454a66",
+    "failed_ci_run_id": "47503339085",
+    "failed_ci_job_id": "145622035545",
+    "ci_commit": "1178b9252c7a4e626ca8d8da9fba2a3c1ecd7fe5",
+    "reason": "v5.0.1 commit e91454a66 upgraded part0_pp.c..part6_wasm.c (64-bit type_size/offset/WASM32), shifting self-host zcc2.s while BOOTSTRAP_BASELINES.tsv remained frozen at 2026-11-25 (902a6e83038dc4eceeb3c4eea0d3f608).",
+    "host_path_dwarf_note": "zcc2.s DWARF `.file 1` embeds working directory (.file 1 \"zcc.c\"), explaining why clean /tmp worktree MD5 (850296584d54e8a3894c9f7e5ff4ab6b), local repo-root MD5 (8a1ad80a40aeb53f636fb0a291079e1e), and Azure runner MD5 (612e65c5b83bc76ca0be9a287076798b) legitimately differ while byte-identical selfhost zcc2.s==zcc3.s holds on all three.",
+    "diff_stat_775f5dad_to_e91454a66": "part0_pp.c   | 11 +++++--\n part1.c      | 23 +++++++++-----\n part2.c      | 13 ++++++--\n part3.c      | 88 +++++++++++++++++++++++++++++-------------------------\n part4.c      | 97 +++++++++++++++++++++++++++++++++++++++++++++---------------\n part5.c      | 19 ++++++++++++\n part6_wasm.c | 25 +++++++++++++---\n 7 files changed, 195 insertions(+), 81 deletions(-)"
+  },
+  "pre_repair_check": {
+    "exit_code": 1,
+    "observed_wsl_md5": "8a1ad80a40aeb53f636fb0a291079e1e",
+    "observed_elisions_field": "87",
+    "toolchain": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "uname": "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+    "stdout": "BOOTSTRAP HASH: 8a1ad80a40aeb53f636fb0a291079e1e  commit=1178b925  elisions=87  check_only=1\nTOOLCHAIN: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0 | Linux 6.18.58.1-microsoft-standard-WSL2 x86_64\nDRIFT DETECTED vs prior same-toolchain baselines: {'8b28903bb66619f2c38397ae2a0ddfed', 'bfafec62c1f82b1c888341b3ab8a969b', '5168fd85ee0af5158ba312a943a068d0', '86bdbe1348dc3430cdf2e284745115d1', 'fd2493af40cbc0527981e5c495535863', 'd9a54eb851ec1e9b9d966da80532e92d', '11ad5e09945d64f90e1608308bb0ddfa', '7963f6e1034e158f4f10726dc920ed7b', '215e562b67121f020c9fcc2d2608fc9d', '974a847812e56ee1636b3578f251f782', '7c10a39c65251e3d92a72d95994b3d34', '9c8c98709cd6791fac74a4caeec1c889', '130ad64ec7cacd4bc226e12017f8c4a6', '28ab1b230a79f3fbaa0a0e49d10b0626', '2b0ad45adb3361045e5533aa5165cab4', '[history-rewrite]', '1946222d441f3e038f7bcb2d43fb855c', '219135ff652bcfc1a3d2e26254902d99', '18c244a0bc8d0385d09b9275c474c72e', 'b6b930d352134a9436a19f50d7976bb1', '0492c5c7a366afa00afe52bc6a00c6b3', '8a7abd473ceb1cd272734a59fc3de46e', '720dbfdf5a7d6e3c7b51c4920ba8cbfa', '4d414daa3c2c23bcf09fdee45c40b727', 'b13b1207c7cee38741746b83a12deba9', '7afc1dc0bed0e049a895cf06386fcc00', 'b81df85a03616e48c83baceb62d29bfb', 'bd3c0cc525b1cf1812f376a38971039b', '4202b5e2ca1046c73f547946b766e84b', 'c6eb1cfcf2a1e005b0ef9270e68db66a', '2c5e9ef07b8c49413ba45e07df729d57', 'b99283ec12d16ca42d695b1bb559ddd2', '72013513b22e4875fc7459d855fef579', '3198b12b1088c4d9ac79b1d0a59756e7', 'a315a3925b0665fdc1b2caf2128a3c58', '4061875f1c1162071c8a9c9ab0543d8b', '21e048230d90d7dd70296d4ef3d24dd9', '328a7ee7e78cbda1de24a7ff8a765479', '42e05e5c401cf3a462958f8cd81e860f', 'db587335c0237454fc9ed7a09ff40ced', 'b627bbea680d7157641b72a123b6667f', '4a1fe6c26e013806c6b951f8c7f014cf', 'bbc3533c2990328c049c7472252fed05', '042f2c3248a61175bb62c0f7db4a40f5', '50984b68bdc50f46620638375e9c0472', 'bf66665c625e353d824f630bb3912f27', 'a87f50bf482be5fb1d4726e91ee8fee9', 'd687f0bc26097603c462671f9e30f66b', 'c72315fa8416790c0d6a621fc34bd0e3', 'be0ee1dafeaeb246e167229b9002ac2c', '5b9656248343f07747767ceeb1c7ba5f', '4f3dc63784c27ac868c2d87c10ea029a', '6294cfe649fc8d1d6ed63bc10c06c114', '119238744fde33e1179a35a49d5dd8ec', '1362610d55320c883b6dae67c732713d', 'becaea8339cb7f3bb0d5d07c8e5cf787', '3f991401d7e032298531456391a153af', '8b4b28bc4cfbd9ff867ba66f5931fb68', 'c836006231888c2b99be305e3fd1dc14', 'ca9f0f87c0c6638ba715d7389720fe76', '53cd1862760748f654f6caa815d7fdb7', '7579fc9baa52bd99d41bcf5c3a0aa233', 'cd89a184434451d4821e0baa253097c7', 'ed396f1278a9addb1403fcf1ac738ad8', '2bed4da749e4d9e4896bae7cf3e0d7c4', '0783c3f56ca9e839cbe32652ec060f90', 'bc2aa8396a28c351a35d0cf712d81fea', '6b83f8d4c14bbdc925fc33be6af1979b', '3b8cac106c3e68e4dc50cd6d81a82551', '9cf900c8fa60d2bce43132e33263bb9d', '18866d51360935494f38faa2cb7c08aa', 'c951344bc1dfe7b9e9395f49f22163d4', 'ba289f82c08fbcf57a052bd9aaa703ef', '05199293442d19c6521f892c7f997972', '57a1fd7a10fc5e30d09ebd15ee613a86', '080625f3efe106f26e964096a3362b6b', 'e17f5af19728132d6b3f67835f56ec86', 'dc2fc70220511af070310a6fb399389f'}\nBOOTSTRAP_HASH_EXIT=1 (codegen drifted or units added \u2014 review required)"
+  },
+  "zcc2s_selfhost_verification": {
+    "cmp_zcc2s_zcc3s_identical": true,
+    "repo_root_zcc2s_md5": "8a1ad80a40aeb53f636fb0a291079e1e",
+    "repo_root_zcc2s_sha256": "a10b02bd636610d1f151d2ef761d560455b96454e7aa477430202d3599a36c16",
+    "dwarf_file_1_directive": ".file 1 \"zcc.c\""
+  },
+  "appended_rows_count": 3,
+  "preserved_existing_rows_count": 284,
+  "updated_ledger_sha256": "ce504fd6ae53e5e198505ba3a855ec1eeb7014c828ea14c1b318a7decaa8fd38",
+  "post_repair_check": {
+    "exit_code": 0,
+    "stdout": "BOOTSTRAP HASH: 8a1ad80a40aeb53f636fb0a291079e1e  commit=1178b925  elisions=?  check_only=1\nTOOLCHAIN: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0 | Linux 6.18.58.1-microsoft-standard-WSL2 x86_64\nBOOTSTRAP_HASH_EXIT=0 (stable or first baseline for this toolchain)"
+  },
+  "verdict": "PASS"
+}

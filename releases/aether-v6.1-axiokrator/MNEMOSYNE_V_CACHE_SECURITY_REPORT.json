@@ -1,0 +1,34 @@
+{
+  "schema": "ZKAEDI_MNEMOSYNE_V_CACHE_SECURITY_REPORT_V1",
+  "version": "6.1.0",
+  "authority": "MNEMOSYNE_V",
+  "unit_security_checks": {
+    "snapshot_isolation": "PASS",
+    "poisoned_payload_rejection": "PASS",
+    "policy_downgrade_rejection": "PASS",
+    "stale_epoch_rejection": "PASS",
+    "ttl_expiry_eviction": "PASS",
+    "atomic_crl_revocation_and_eviction": "PASS"
+  },
+  "concurrency_stress": {
+    "threads": 8,
+    "ops_per_thread": 600,
+    "total_ops": 4800,
+    "stale_or_torn_reads": 0,
+    "revoked_cache_hits": 0,
+    "snapshot_leaks": 0,
+    "elapsed_ms": 29.59,
+    "cache_metrics": {
+      "puts": 2419,
+      "hits": 1773,
+      "misses": 218,
+      "rejected_poisoned": 0,
+      "rejected_stale_epoch": 0,
+      "rejected_revoked": 358,
+      "rejected_expired": 0,
+      "revocations": 1,
+      "epoch_advances": 33
+    }
+  },
+  "verdict": "PASS"
+}

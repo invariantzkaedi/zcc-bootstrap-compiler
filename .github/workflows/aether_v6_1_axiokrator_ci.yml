@@ -1,0 +1,16 @@
+name: ZKAEDI AETHER v6.1.0 AXIOKRATOR OMEGA CI
+
+on:
+  push:
+    branches:
+      - "aether/v6.1.0-axiokrator"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  axiokrator-pipeline:
+    uses: ./.github/workflows/aether_v6_1_reusable_build.yml

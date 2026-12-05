@@ -1,0 +1,193 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_POST_CI_RECEIPT_V1",
+  "authority": "EXOMARTYRIA_IV",
+  "version": "6.0.0",
+  "codename": "AUTOKRATOR-OMEGA",
+  "authority_label": "QUALIFICATION_QUORUM_NOT_PRODUCTION_ROOT",
+  "supersedes_pending_fields_in": "releases/aether-v6.0-autokrator/AUTOKRATOR_GATE_VERDICT.json",
+  "immutable_archive_preserved": true,
+  "commit_sha": "1178b9252c7a4e626ca8d8da9fba2a3c1ecd7fe5",
+  "branch": "aether/v6.0.0-autokrator",
+  "archive_name": "ZKAEDI_AETHER_V6_0_AUTOKRATOR.zip",
+  "archive_bytes": 6335250,
+  "archive_sha256": "f4e9348e24273b12bb51b6612261e248ab1223b930f8f38c8f2f650e459841c8",
+  "ci_run": {
+    "run_id": "47503339322",
+    "workflow_name": "ZKAEDI AETHER v6.0.0 AUTOKRATOR OMEGA CI",
+    "url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47503339322",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-05T09:15:52Z",
+    "updated_at": "2026-12-05T09:18:03Z",
+    "jobs": [
+      {
+        "job_id": 145622036393,
+        "name": "autokrator-pipeline / offline-autogenesis-ubuntu",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47503339322/job/145622036393"
+      },
+      {
+        "job_id": 145622036602,
+        "name": "autokrator-pipeline / windows-verification",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47503339322/job/145622036602"
+      },
+      {
+        "job_id": 145622036643,
+        "name": "autokrator-pipeline / macos-arm64-polyglotta",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/47503339322/job/145622036643"
+      }
+    ],
+    "artifacts": [
+      {
+        "artifact_id": 15925172822,
+        "name": "aether-v6-0-ci-macos-arm64",
+        "size_in_bytes": 3674,
+        "digest": "sha256:2f88968a407157509cf04e1645bb429cc89fed0ebc2b9fee192f02ae7bce8a80",
+        "expired": false
+      },
+      {
+        "artifact_id": 15925337346,
+        "name": "aether-v6-0-ci-windows",
+        "size_in_bytes": 4178,
+        "digest": "sha256:a9898510284e787d5c1c5cfb133da43bac2eac7bd8b18f93082065bf469b4c75",
+        "expired": false
+      },
+      {
+        "artifact_id": 15925711505,
+        "name": "aether-v6-0-ci-linux-offline",
+        "size_in_bytes": 1289882,
+        "digest": "sha256:d126e0329af5d8b146620a8aeb7a1cc9a873737de534f1e87486fdfca8bcb291",
+        "expired": false
+      }
+    ]
+  },
+  "slsa_provenance": {
+    "verified": true,
+    "signer_workflow": "invariantzkaedi/zcc-bootstrap-compiler/.github/workflows/aether_v6_0_reusable_build.yml",
+    "attestation_count": 1,
+    "verified_timestamps": [
+      {
+        "type": "Tlog",
+        "uri": "https://rekor.sigstore.dev",
+        "timestamp": "2026-12-05T01:17:58-08:00"
+      }
+    ]
+  },
+  "gates_passed": 18,
+  "gates_total": 20,
+  "gates_final_state": {
+    "G01": {
+      "name": "Frozen baseline preservation",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G02": {
+      "name": "Canonical ZIP_STORED archive identity",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G03": {
+      "name": "Hybrid quorum 64/64 + crypto correctness",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G04": {
+      "name": "DIADOCHOS III dual-quorum succession",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G05": {
+      "name": "CHRONOS IV rollback & revocation resistance",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G06": {
+      "name": "Cryptographic interoperability (ES256 + ML-DSA-65)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G07": {
+      "name": "Numerical cross-backend parity (.zcar + 17 kernels)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G08": {
+      "name": "Resource budget & capability deny-by-default",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G09": {
+      "name": "Concurrent trust-state consistency",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G10": {
+      "name": "Crash recovery without silent reset",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G11": {
+      "name": "NEMESIS IV adversarial & 10k-mutation suite",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G12": {
+      "name": "Blind holdout tournament (0 unauthorized promotions)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G13": {
+      "name": "Offline compiler & WASM reconstruction (unshare -r -n)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G14": {
+      "name": "Hosted multi-OS CI (Ubuntu + Windows + macOS ARM64)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED",
+      "reconciled_by": "EXOMARTYRIA_IV_POST_CI_RECEIPT"
+    },
+    "G15": {
+      "name": "Build provenance (--signer-workflow gh attestation)",
+      "status": "PASS",
+      "evidence_class": "OBSERVED",
+      "reconciled_by": "EXOMARTYRIA_IV_POST_CI_RECEIPT"
+    },
+    "G16": {
+      "name": "ALETHEIA III zero-shared-code verification",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G17": {
+      "name": "Physical multi-device 2-of-3 root custody & HSM ceremony",
+      "status": "BLOCKED_EXTERNAL_HARDWARE",
+      "evidence_class": "DEFERRED"
+    },
+    "G18": {
+      "name": "Explicit APORIA boundaries documented",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G19": {
+      "name": "Security model, migration & reproduction docs",
+      "status": "PASS",
+      "evidence_class": "OBSERVED"
+    },
+    "G20": {
+      "name": "Immutable v6.0 publication authorization",
+      "status": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION",
+      "evidence_class": "DEFERRED"
+    }
+  },
+  "remaining_blockers": [
+    "G17: Physical multi-device 2-of-3 root custody & HSM ceremony -> BLOCKED_EXTERNAL_HARDWARE",
+    "G20: Immutable v6.0 publication authorization -> BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+  ],
+  "engineering_verdict": "PASS",
+  "promotion_verdict": "RELEASE_BLOCKED"
+}
