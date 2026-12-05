@@ -1,0 +1,52 @@
+{
+  "schema": "ZKAEDI_NEMESIS_VI_VII_APODEIXIS_REPORT_V1",
+  "version": "6.2.0",
+  "authorities": [
+    "APODEIXIS_VI",
+    "NEMESIS_VI",
+    "NEMESIS_VII"
+  ],
+  "apodeixis_vi": {
+    "quorum_models_checked": 3584,
+    "unauthorized_quorum_models": 0,
+    "quorum_unsat": true,
+    "promotion_models_checked": 16,
+    "unauthorized_promotions": 0,
+    "promotion_unsat": true,
+    "verdict": "PASS"
+  },
+  "nemesis_vi": {
+    "controls_passed": 17,
+    "total_controls": 17,
+    "results": {
+      "01_nonzero_wasm_imports": true,
+      "02_initial_memory_over_budget": true,
+      "03_duplicate_json_keys": true,
+      "04_explicit_json_nan": true,
+      "05_json_numeric_overflow_1e999": true,
+      "06_duplicate_wasm_memory_sections": true,
+      "07_empty_import_section_payload": true,
+      "08_unknown_wasm_section_id": true,
+      "09_missing_required_wasm_exports": true,
+      "10_unparsed_trailing_memory_bytes": true,
+      "11_duplicate_checksum_records": true,
+      "12_backslash_traversal_path": true,
+      "13_noncanonical_zip_timestamp_and_ordering": true,
+      "p0_14_pre_auth_untrusted_bridge_zero_exec": true,
+      "p0_15_duplicate_es256_key_across_roots": true,
+      "p0_16_duplicate_mldsa65_key_across_roots": true,
+      "p0_17_unbounded_wasm_and_state_bypass": true
+    },
+    "verdict": "PASS"
+  },
+  "nemesis_vii": {
+    "total_mutations": 1000000,
+    "rejected": 1000000,
+    "bypasses": 0,
+    "skipped": 0,
+    "elapsed_seconds": 7.421,
+    "verdict": "PASS"
+  },
+  "total_elapsed_seconds": 7.542,
+  "verdict": "PASS"
+}

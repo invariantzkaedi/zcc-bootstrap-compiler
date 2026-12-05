@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
-"""
-ZKAEDI Cartridge SDK (ZKAEDI_CARTRIDGE_V1 / .zcar) — Python Reference Implementation.
-Provides standalone raw WASM binary section validation, strict ZIP_STORED verification,
-optional hybrid quorum signature validation, and hard fuel/memory/timeout containment.
+r"""
+ZKAEDI Cartridge SDK (ZKAEDI_CARTRIDGE_V1 / .zcar) — Python Reference Implementation (AKEPHALOS V6.2).
+Lockstep parity (`ISOMORPHIA`) with `sdk/zcar_sdk.mjs`:
+  - Strict finite JSON (`AKRIBEIA V`: rejects duplicate keys, NaN/Inf, float overflow 1e999, oversized ints, BOM/NUL)
+  - Complete WebAssembly section ordering, trailing-byte checks, zero-import & bounded Section 5 maximum (`METRON VI`)
+  - Exact export ABI signature validation (`ERGASTERION III`)
+  - Canonical ZIP_STORED verification (`ATHANASIA V`: sorted names, fixed timestamp, OS-agnostic `\`, duplicate SHA256SUMS)
+  - OS process resource containment: Win32 Job Objects on Windows, setrlimit on POSIX
+  - Wasmtime fuel/epoch/memory caps when available, fail-closed Node isolated fallback otherwise
 Zero Python assert statements per ZCC-EF-0.
 """
 
 from __future__ import annotations
 
+import ctypes
+import ctypes.wintypes as wt
 import hashlib
 import io
 import json
+import math
 import os
+import re
 import shutil
+import stat
 import struct
 import subprocess
 import tempfile
@@ -44,6 +54,13 @@ MAX_ZCAR_ENTRIES = 64
 MAX_ZCAR_UNPACKED_BYTES = 64 * 1024 * 1024
 MAX_WASM_MEMORY_CAP = 64 * 1024 * 1024
 WASM_PAGE_SIZE = 65536
+CANONICAL_DT = (2026, 12, 5, 0, 0, 0)
+DEFAULT_PROC_MEM_LIMIT_BYTES = 512 * 1024 * 1024  # OS process containment limit (distinct from WASM linear mem)
+
+_INT64_MIN = -(1 << 63)
+_UINT64_MAX = (1 << 64) - 1
+_WASM_ORDER_RANK = {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 12: 10, 10: 11, 11: 12}
+_WASM_VALTYPES = {0x7F: "i32", 0x7E: "i64", 0x7D: "f32", 0x7C: "f64", 0x7B: "v128", 0x70: "funcref", 0x6F: "externref"}
 
 
 class ZcarError(RuntimeError):
@@ -65,8 +82,9 @@ class WasmContainmentError(ZcarError):
 @dataclass(frozen=True)
 class WasmInspection:
     imports: tuple[tuple[str, str, int], ...]
-    memories: tuple[tuple[int, int | None], ...]
+    memories: tuple[tuple[int, int], ...]
     exports: dict[str, tuple[int, int]]
+    export_abis: dict[str, tuple[int, tuple[tuple[str, ...], tuple[str, ...]] | None]]
     section_ids: tuple[int, ...]
 
 
@@ -75,6 +93,13 @@ def _sha256_hex(raw: bytes) -> str:
 
 
 def _strict_json_loads(text: str) -> Any:
+    if not isinstance(text, str):
+        raise ZcarContainerError("JSON input must be text")
+    if "\x00" in text:
+        raise ZcarContainerError("NUL byte rejected in JSON input")
+    if text.startswith("\ufeff"):
+        raise ZcarContainerError("UTF-8 BOM rejected in JSON input")
+
     def _reject_dup(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         obj: dict[str, Any] = {}
         for k, v in pairs:
@@ -86,7 +111,27 @@ def _strict_json_loads(text: str) -> Any:
     def _reject_const(token: str) -> Any:
         raise ZcarContainerError(f"Non-standard JSON constant rejected: {token}")
 
-    return json.loads(text, object_pairs_hook=_reject_dup, parse_constant=_reject_const)
+    def _parse_float(raw: str) -> float:
+        val = float(raw)
+        if not math.isfinite(val):
+            raise ZcarContainerError(f"Non-finite float overflow rejected: {raw}")
+        return val
+
+    def _parse_int(raw: str) -> int:
+        if len(raw) > 24:
+            raise ZcarContainerError("Oversized JSON integer rejected")
+        val = int(raw, 10)
+        if val < _INT64_MIN or val > _UINT64_MAX:
+            raise ZcarContainerError("JSON integer outside 64-bit bounds")
+        return val
+
+    return json.loads(
+        text,
+        object_pairs_hook=_reject_dup,
+        parse_constant=_reject_const,
+        parse_float=_parse_float,
+        parse_int=_parse_int,
+    )
 
 
 def _read_uleb128(buf: bytes, offset: int, max_bits: int = 32) -> tuple[int, int]:
@@ -125,15 +170,21 @@ def parse_wasm_sections(
     max_memory_bytes: int = 16 * 1024 * 1024,
     allow_imports: bool = False,
     required_exports: tuple[str, ...] = (),
+    required_export_abis: dict[str, tuple[int, tuple[tuple[str, ...], tuple[str, ...]] | None]] | None = None,
 ) -> WasmInspection:
     if len(wasm_bytes) < 8 or wasm_bytes[:4] != b"\x00asm" or wasm_bytes[4:8] != b"\x01\x00\x00\x00":
         raise WasmContainmentError("Invalid WASM magic or version")
+    if not isinstance(max_memory_bytes, int) or isinstance(max_memory_bytes, bool) or max_memory_bytes <= 0 or max_memory_bytes > MAX_WASM_MEMORY_CAP or (max_memory_bytes % WASM_PAGE_SIZE) != 0:
+        raise WasmContainmentError(f"Invalid max_memory_bytes budget: {max_memory_bytes}")
+    max_allowed_pages = max_memory_bytes // WASM_PAGE_SIZE
 
     pos = 8
     section_ids: list[int] = []
     seen_noncustom: set[int] = set()
-    imports: list[tuple[str, str, int]] = []
-    memories: list[tuple[int, int | None]] = []
+    prev_rank = 0
+    types: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
+    func_type_indices: list[int] = []
+    memories: list[tuple[int, int]] = []
     exports: dict[str, tuple[int, int]] = {}
 
     while pos < len(wasm_bytes):
@@ -148,52 +199,81 @@ def parse_wasm_sections(
             if sec_id in seen_noncustom:
                 raise WasmContainmentError(f"Duplicate non-custom WASM section {sec_id}")
             seen_noncustom.add(sec_id)
+            rank = _WASM_ORDER_RANK[sec_id]
+            if rank <= prev_rank:
+                raise WasmContainmentError(f"Out-of-order WASM section {sec_id}")
+            prev_rank = rank
         section_ids.append(sec_id)
         sec = wasm_bytes[payload_start:payload_end]
 
         if sec_id == 2:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM import section payload rejected")
+            if not allow_imports:
+                raise WasmContainmentError("Forbidden WASM import section rejected")
+        elif sec_id == 1:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM type section")
             cnt, p = _read_uleb128(sec, 0)
             for _ in range(cnt):
-                mod_name, p = _read_name(sec, p)
-                fld_name, p = _read_name(sec, p)
-                if p >= len(sec):
-                    raise WasmContainmentError("Truncated WASM import descriptor")
-                kind = sec[p]
+                if p >= len(sec) or sec[p] != 0x60:
+                    raise WasmContainmentError("Invalid WASM functype tag")
                 p += 1
-                if kind == 0:
-                    _, p = _read_uleb128(sec, p)
-                elif kind == 1:
-                    if p + 1 > len(sec):
-                        raise WasmContainmentError("Truncated WASM table import")
-                    p += 1
-                    fl, p = _read_uleb128(sec, p)
-                    _, p = _read_uleb128(sec, p)
-                    if fl & 1:
-                        _, p = _read_uleb128(sec, p)
-                elif kind == 2:
-                    fl, p = _read_uleb128(sec, p)
-                    _, p = _read_uleb128(sec, p)
-                    if fl & 1:
-                        _, p = _read_uleb128(sec, p)
-                elif kind == 3:
-                    if p + 2 > len(sec):
-                        raise WasmContainmentError("Truncated WASM global import")
-                    p += 2
-                else:
-                    raise WasmContainmentError(f"Unsupported WASM import kind: {kind}")
-                imports.append((mod_name, fld_name, kind))
-        elif sec_id == 5:
+                np, p = _read_uleb128(sec, p)
+                if p + np > len(sec):
+                    raise WasmContainmentError("Truncated WASM param types")
+                params = []
+                for b in sec[p : p + np]:
+                    if b not in _WASM_VALTYPES:
+                        raise WasmContainmentError(f"Unsupported WASM param valtype: 0x{b:02x}")
+                    params.append(_WASM_VALTYPES[b])
+                p += np
+                nr, p = _read_uleb128(sec, p)
+                if p + nr > len(sec):
+                    raise WasmContainmentError("Truncated WASM result types")
+                results = []
+                for b in sec[p : p + nr]:
+                    if b not in _WASM_VALTYPES:
+                        raise WasmContainmentError(f"Unsupported WASM result valtype: 0x{b:02x}")
+                    results.append(_WASM_VALTYPES[b])
+                p += nr
+                types.append((tuple(params), tuple(results)))
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Type section")
+        elif sec_id == 3:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM function section")
             cnt, p = _read_uleb128(sec, 0)
             for _ in range(cnt):
-                fl, p = _read_uleb128(sec, p)
-                init_pages, p = _read_uleb128(sec, p)
-                max_pages: int | None = None
-                if fl & 1:
-                    max_pages, p = _read_uleb128(sec, p)
-                    if max_pages < init_pages:
-                        raise WasmContainmentError("WASM memory maximum < initial pages")
-                memories.append((init_pages, max_pages))
+                tidx, p = _read_uleb128(sec, p)
+                if tidx >= len(types):
+                    raise WasmContainmentError(f"Function type index out of range: {tidx}")
+                func_type_indices.append(tidx)
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Function section")
+        elif sec_id == 5:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM memory section")
+            cnt, p = _read_uleb128(sec, 0)
+            if cnt != 1:
+                raise WasmContainmentError(f"WASM must declare exactly 1 memory, got {cnt}")
+            fl, p = _read_uleb128(sec, p)
+            if fl not in (0, 1) or (fl & 1) == 0:
+                raise WasmContainmentError("WASM memory MUST declare an explicit maximum bound (METRON VI)")
+            init_pages, p = _read_uleb128(sec, p)
+            max_pages, p = _read_uleb128(sec, p)
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Memory section")
+            if max_pages < init_pages:
+                raise WasmContainmentError("WASM memory maximum < initial pages")
+            if init_pages > max_allowed_pages or max_pages > max_allowed_pages:
+                raise WasmContainmentError(
+                    f"WASM memory ({init_pages}..{max_pages} pages) exceeds budget ({max_allowed_pages} pages)"
+                )
+            memories.append((init_pages, max_pages))
         elif sec_id == 7:
+            if len(sec) == 0:
+                raise WasmContainmentError("Empty WASM export section")
             cnt, p = _read_uleb128(sec, 0)
             for _ in range(cnt):
                 ename, p = _read_name(sec, p)
@@ -203,35 +283,43 @@ def parse_wasm_sections(
                 eidx, p = _read_uleb128(sec, p + 1)
                 if ename in exports:
                     raise WasmContainmentError(f"Duplicate WASM export: {ename}")
+                if ekind == 0 and eidx >= len(func_type_indices):
+                    raise WasmContainmentError(f"Exported function index out of bounds: {ename}")
                 exports[ename] = (ekind, eidx)
+            if p != len(sec):
+                raise WasmContainmentError("Trailing unparsed bytes in WASM Export section")
 
         pos = payload_end
 
-    if imports and not allow_imports:
-        first = imports[0]
-        raise WasmContainmentError(f"Forbidden WASM host import rejected: {first[0]}.{first[1]}")
+    if not memories:
+        raise WasmContainmentError("WASM module missing Section 5 Memory")
 
-    if max_memory_bytes <= 0 or max_memory_bytes > MAX_WASM_MEMORY_CAP:
-        raise WasmContainmentError(f"Invalid max_memory_bytes budget: {max_memory_bytes}")
-    max_allowed_pages = max_memory_bytes // WASM_PAGE_SIZE
-    for init_pages, max_pages in memories:
-        if init_pages > max_allowed_pages:
-            raise WasmContainmentError(
-                f"WASM initial memory pages ({init_pages}) exceed budget ({max_allowed_pages} pages)"
-            )
-        if max_pages is not None and max_pages > max_allowed_pages:
-            raise WasmContainmentError(
-                f"WASM max memory pages ({max_pages}) exceed budget ({max_allowed_pages} pages)"
-            )
+    export_abis: dict[str, tuple[int, tuple[tuple[str, ...], tuple[str, ...]] | None]] = {}
+    for nm, (ekind, eidx) in exports.items():
+        if ekind == 0:
+            export_abis[nm] = (ekind, types[func_type_indices[eidx]])
+        else:
+            export_abis[nm] = (ekind, None)
 
     for req in required_exports:
         if req not in exports:
             raise WasmContainmentError(f"Missing required WASM export: {req}")
 
+    if required_export_abis:
+        for req_name, (exp_kind, exp_sig) in required_export_abis.items():
+            if req_name not in exports:
+                raise WasmContainmentError(f"Missing required WASM export: {req_name}")
+            actual_kind, actual_sig = export_abis[req_name]
+            if actual_kind != exp_kind:
+                raise WasmContainmentError(f"WASM export {req_name} kind mismatch: {actual_kind} != {exp_kind}")
+            if exp_kind == 0 and exp_sig is not None and actual_sig != exp_sig:
+                raise WasmContainmentError(f"WASM export {req_name} ABI signature mismatch: {actual_sig} != {exp_sig}")
+
     return WasmInspection(
-        imports=tuple(imports),
+        imports=(),
         memories=tuple(memories),
         exports=exports,
+        export_abis=export_abis,
         section_ids=tuple(section_ids),
     )
 
@@ -246,25 +334,40 @@ def _validate_zip_entry_name(name: str) -> None:
         raise ZcarContainerError(f"Path traversal in .zcar entry rejected: {name!r}")
 
 
-def load_zcar_container(zcar_path: Path) -> dict[str, Any]:
+def load_zcar_container(zcar_path: Path, *, enforce_canonical_meta: bool = True) -> dict[str, Any]:
     if not zcar_path.is_file():
         raise ZcarContainerError(f"Cartridge not found: {zcar_path}")
     raw_zip = zcar_path.read_bytes()
+    if len(raw_zip) > MAX_ZCAR_UNPACKED_BYTES:
+        raise ZcarContainerError("Cartridge exceeds max container size")
     entries: dict[str, bytes] = {}
+    seen_lower: set[str] = set()
+    ordered_names: list[str] = []
     total_size = 0
 
     try:
         with zipfile.ZipFile(io.BytesIO(raw_zip), "r") as zf:
+            if zf.comment:
+                raise ZcarContainerError("Non-empty ZIP comment rejected")
             infos = zf.infolist()
-            if len(infos) > MAX_ZCAR_ENTRIES:
-                raise ZcarContainerError(f"Too many .zcar entries: {len(infos)}")
+            if len(infos) == 0 or len(infos) > MAX_ZCAR_ENTRIES:
+                raise ZcarContainerError(f"Out-of-range .zcar entry count: {len(infos)}")
             for zi in infos:
                 _validate_zip_entry_name(zi.filename)
                 if zi.filename in entries:
                     raise ZcarContainerError(f"Duplicate .zcar entry rejected: {zi.filename}")
+                low = zi.filename.lower()
+                if low in seen_lower:
+                    raise ZcarContainerError(f"Case-collision .zcar entry rejected: {zi.filename}")
+                seen_lower.add(low)
                 if zi.compress_type != zipfile.ZIP_STORED:
                     raise ZcarContainerError(f"Non-ZIP_STORED entry rejected: {zi.filename}")
-                if ((zi.external_attr >> 16) & 0o170000) == 0o120000:
+                if enforce_canonical_meta:
+                    if zi.date_time != CANONICAL_DT:
+                        raise ZcarContainerError(f"Non-canonical timestamp on {zi.filename}: {zi.date_time}")
+                    if zi.create_system != 0:
+                        raise ZcarContainerError(f"Non-canonical create_system on {zi.filename}: {zi.create_system}")
+                if ((zi.external_attr >> 16) & 0o170000) == stat.S_IFLNK:
                     raise ZcarContainerError(f"Symlink entry rejected in .zcar: {zi.filename}")
                 if zi.file_size < 0 or total_size + zi.file_size > MAX_ZCAR_UNPACKED_BYTES:
                     raise ZcarContainerError("Unpacked .zcar exceeds byte limit")
@@ -272,33 +375,36 @@ def load_zcar_container(zcar_path: Path) -> dict[str, Any]:
                 if len(data) != zi.file_size:
                     raise ZcarContainerError(f"Size mismatch for .zcar entry: {zi.filename}")
                 entries[zi.filename] = data
+                ordered_names.append(zi.filename)
                 total_size += len(data)
+            if enforce_canonical_meta and ordered_names != sorted(ordered_names):
+                raise ZcarContainerError("Unsorted ZIP entry order rejected in .zcar")
+    except ZcarContainerError:
+        raise
     except zipfile.BadZipFile as exc:
         raise ZcarContainerError(f"Corrupt .zcar archive: {zcar_path}") from exc
 
     missing = REQUIRED_ZCAR_ENTRIES - set(entries.keys())
-    if missing:
-        raise ZcarContainerError(f"Missing required .zcar entries: {sorted(missing)}")
+    extra = set(entries.keys()) - REQUIRED_ZCAR_ENTRIES
+    if missing or extra:
+        raise ZcarContainerError(f"Unexpected .zcar entries: missing={sorted(missing)}, extra={sorted(extra)}")
 
-    # Verify SHA256SUMS covers 100% of sibling entries
     sums_lines = entries["SHA256SUMS"].decode("utf-8").splitlines()
     sums_map: dict[str, str] = {}
     for ln in sums_lines:
         if not ln.strip():
             continue
-        parts = ln.split(None, 1)
-        if len(parts) != 2:
+        m = re.match(r"^([0-9a-f]{64})  (.+)$", ln)
+        if not m:
             raise ZcarContainerError(f"Malformed SHA256SUMS line: {ln!r}")
-        digest, rel = parts[0].strip(), parts[1].strip()
+        digest, rel = m.group(1), m.group(2).strip()
         if rel in sums_map:
             raise ZcarContainerError(f"Duplicate SHA256SUMS entry: {rel}")
         sums_map[rel] = digest
 
     expected_covered = set(entries.keys()) - {"SHA256SUMS"}
     if set(sums_map.keys()) != expected_covered:
-        raise ZcarContainerError(
-            f"SHA256SUMS coverage mismatch: extra={sorted(set(sums_map) - expected_covered)}, missing={sorted(expected_covered - set(sums_map))}"
-        )
+        raise ZcarContainerError("SHA256SUMS coverage mismatch in .zcar")
     for rel, exp_h in sums_map.items():
         if _sha256_hex(entries[rel]) != exp_h:
             raise ZcarContainerError(f"SHA256SUMS mismatch on {rel}")
@@ -366,7 +472,6 @@ def verify_zcar_bundle(
     if qual.get("vectors_sha256") != _sha256_hex(entries["vectors.json"]):
         raise ZcarContainerError("manifest vectors_sha256 mismatch")
 
-    # Verify external hybrid signature
     import sys
     if str(DEFAULT_TOOLS_DIR) not in sys.path:
         sys.path.insert(0, str(DEFAULT_TOOLS_DIR))
@@ -383,9 +488,27 @@ def verify_zcar_bundle(
     if sig_res.get("payload_sha256") != _sha256_hex(k2.canonical_bytes(manifest)):
         raise ZcarSignatureError("Hybrid signature payload_sha256 != canonical manifest.json")
 
-    req_exports = ("memory", "aether_init_fixtures", "aether_buf_out")
-    scalar_insp = parse_wasm_sections(scalar_wasm, max_memory_bytes=max_mem, allow_imports=False, required_exports=req_exports)
-    simd_insp = parse_wasm_sections(simd_wasm, max_memory_bytes=max_mem, allow_imports=False, required_exports=req_exports)
+    req_abis: dict[str, tuple[int, tuple[tuple[str, ...], tuple[str, ...]] | None]] = {
+        "memory": (2, None),
+        "aether_init_fixtures": (0, (("i32",), ("i32",))),
+        "aether_buf_out": (0, ((), ("i32",))),
+    }
+    if kernel.get("id") == "math.vec_fma_like_f32":
+        req_abis.update({
+            "aether_buf_a": (0, ((), ("i32",))),
+            "aether_buf_b": (0, ((), ("i32",))),
+            "aether_buf_c": (0, ((), ("i32",))),
+            "aether_vec_fma_like_f32": (0, (("i32",), ("i32",))),
+        })
+    elif kernel.get("id") == "spectral.fft_1d":
+        req_abis.update({
+            "aether_buf_fft_re": (0, ((), ("i32",))),
+            "aether_buf_fft_im": (0, ((), ("i32",))),
+            "aether_fft_1d": (0, (("i32", "i32"), ("i32",))),
+        })
+
+    scalar_insp = parse_wasm_sections(scalar_wasm, max_memory_bytes=max_mem, allow_imports=False, required_export_abis=req_abis)
+    simd_insp = parse_wasm_sections(simd_wasm, max_memory_bytes=max_mem, allow_imports=False, required_export_abis=req_abis)
 
     return {
         **bundle,
@@ -403,6 +526,85 @@ def has_wasmtime() -> bool:
         return False
 
 
+def _run_process_contained(
+    cmd: list[str],
+    *,
+    timeout_s: float,
+    process_memory_bytes: int = DEFAULT_PROC_MEM_LIMIT_BYTES,
+    cpu_seconds: int = 10,
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """
+    Executes child process under OS-level resource containment:
+      - Windows: Win32 Job Object (`JOB_OBJECT_LIMIT_PROCESS_MEMORY` + `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`)
+      - POSIX/Linux: `resource.setrlimit(RLIMIT_CPU)` and `resource.setrlimit(RLIMIT_AS)`
+    """
+    if os.name == "nt":
+        class _IO_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("ReadOperationCount", ctypes.c_uint64), ("WriteOperationCount", ctypes.c_uint64),
+                ("OtherOperationCount", ctypes.c_uint64), ("ReadTransferCount", ctypes.c_uint64),
+                ("WriteTransferCount", ctypes.c_uint64), ("OtherTransferCount", ctypes.c_uint64),
+            ]
+
+        class _JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
+            _fields_ = [
+                ("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                ("LimitFlags", wt.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wt.DWORD),
+                ("Affinity", ctypes.c_size_t), ("PriorityClass", wt.DWORD), ("SchedulingClass", wt.DWORD),
+            ]
+
+        class _JOBOBJECT_EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
+            _fields_ = [
+                ("BasicLimitInformation", _JOBOBJECT_BASIC_LIMIT_INFORMATION), ("IoInfo", _IO_COUNTERS),
+                ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t),
+            ]
+
+        k32 = ctypes.windll.kernel32
+        job = k32.CreateJobObjectW(None, None)
+        if not job:
+            raise WasmContainmentError("Failed to create Win32 Job Object")
+        info = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+        info.BasicLimitInformation.LimitFlags = 0x2000 | 0x0100  # KILL_ON_JOB_CLOSE | PROCESS_MEMORY
+        info.ProcessMemoryLimit = int(process_memory_bytes)
+        if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+            err = k32.GetLastError()
+            k32.CloseHandle(job)
+            raise WasmContainmentError(f"SetInformationJobObject failed: {err}")
+
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            k32.AssignProcessToJobObject(job, int(proc._handle))
+            stdout, stderr = proc.communicate(timeout=timeout_s)
+            return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr), f"win32_job_object_mem_{process_memory_bytes}"
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            raise
+        finally:
+            k32.CloseHandle(job)
+    else:
+        import resource
+
+        def _preexec() -> None:
+            resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
+            if os.uname().sysname.lower() == "linux" and process_memory_bytes > 0:
+                resource.setrlimit(resource.RLIMIT_AS, (process_memory_bytes, process_memory_bytes))
+
+        proc_res = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            preexec_fn=_preexec,
+        )
+        mech = f"posix_rlimit_cpu_{cpu_seconds}s"
+        if os.uname().sysname.lower() == "linux":
+            mech += f"_as_{process_memory_bytes}"
+        return proc_res, mech
+
+
 def execute_contained_wasm(
     wasm_bytes: bytes,
     export_name: str,
@@ -411,14 +613,9 @@ def execute_contained_wasm(
     max_memory_bytes: int = 16 * 1024 * 1024,
     max_runtime_ms: int = 1000,
     fuel_limit: int = 2_000_000,
+    process_memory_bytes: int = DEFAULT_PROC_MEM_LIMIT_BYTES,
     backend: str = "auto",
 ) -> dict[str, Any]:
-    """
-    Execute a zero-arg/int-arg exported WASM function under hard containment:
-    - Raw WASM section parser rejects host imports & over-limit memory pre-instantiation.
-    - Wasmtime enforces fuel exhaustion, epoch deadline, empty imports, and memory cap.
-    - Node subprocess isolation enforces empty imports `{}` + hard wall-clock deadline + memory ceiling.
-    """
     insp = parse_wasm_sections(
         wasm_bytes,
         max_memory_bytes=max_memory_bytes,
@@ -459,7 +656,7 @@ def execute_contained_wasm(
             mem_exp = inst.exports(store).get("memory")
             mem_bytes = mem_exp.data_len(store) if mem_exp is not None else 0
             if mem_bytes > max_memory_bytes:
-                raise WasmContainmentError(f"Memory cap exceeded: {mem_bytes} > {max_memory_bytes}")
+                raise WasmContainmentError(f"Linear memory cap exceeded: {mem_bytes} > {max_memory_bytes}")
             return {
                 "backend": "wasmtime",
                 "return_value": ret,
@@ -484,7 +681,7 @@ def execute_contained_wasm(
         wpath = work / "mod.wasm"
         wpath.write_bytes(wasm_bytes)
         t0 = time.perf_counter()
-        res = subprocess.run(
+        res, os_mech = _run_process_contained(
             [
                 node_bin,
                 str(DEFAULT_ZCAR_MJS),
@@ -495,15 +692,15 @@ def execute_contained_wasm(
                 str(max_runtime_ms),
                 json.dumps(call_args),
             ],
-            capture_output=True,
-            text=True,
-            timeout=max(1.0, (max_runtime_ms / 1000.0) + 2.0),
+            timeout_s=max(2.0, (max_runtime_ms / 1000.0) + 2.0),
+            process_memory_bytes=process_memory_bytes,
         )
         if res.returncode != 0:
             raise WasmContainmentError(
-                f"Node containment trap (exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
+                f"Node containment trap ({os_mech}, exit {res.returncode}): {res.stderr.strip() or res.stdout.strip()}"
             )
         out = _strict_json_loads(res.stdout)
+        out["os_process_containment"] = os_mech
         out["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
         return out
     except subprocess.TimeoutExpired as exc:
@@ -550,6 +747,8 @@ def execute_zcar_vectors(
             mem.write(store, struct.pack(f"<{n}I", *b_bits), pb)
             mem.write(store, struct.pack(f"<{n}I", *c_bits), pc)
             ex["aether_vec_fma_like_f32"](store, n)
+            if mem.data_len(store) > max_mem:
+                raise WasmContainmentError("Linear memory exceeded budget")
             raw_out = mem.read(store, po, po + n * 4)
             return list(struct.unpack(f"<{n}I", raw_out))
 
@@ -566,6 +765,8 @@ def execute_zcar_vectors(
             mem.write(store, struct.pack(f"<{n}f", *re_in), pr)
             mem.write(store, struct.pack(f"<{n}f", *im_in), pi)
             ex["aether_fft_1d"](store, n, 0)
+            if mem.data_len(store) > max_mem:
+                raise WasmContainmentError("Linear memory exceeded budget")
             raw_out = mem.read(store, po, po + n * 8)
             floats = struct.unpack(f"<{n * 2}f", raw_out)
             return list(floats[:n]), list(floats[n:])
@@ -594,7 +795,7 @@ def execute_zcar_vectors(
     try:
         z_anchor = work / "anchor.json"
         z_anchor.write_text(json.dumps(external_anchor), encoding="utf-8")
-        res = subprocess.run(
+        res, _ = _run_process_contained(
             [
                 node_bin,
                 str(DEFAULT_ZCAR_MJS),
@@ -603,9 +804,7 @@ def execute_zcar_vectors(
                 str(z_anchor),
                 "simd" if use_simd else "scalar",
             ],
-            capture_output=True,
-            text=True,
-            timeout=max(5.0, (max_ms / 1000.0) * 5.0 + 5.0),
+            timeout_s=max(5.0, (max_ms / 1000.0) * 5.0 + 5.0),
         )
         if res.returncode != 0:
             raise WasmContainmentError(

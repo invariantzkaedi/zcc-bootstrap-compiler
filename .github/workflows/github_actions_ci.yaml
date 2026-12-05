@@ -4,7 +4,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install dependencies
         run: |
@@ -20,14 +20,14 @@ jobs:
   bootstrap-hash:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install toolchain
         run: (sudo apt-get update || true) && sudo apt-get install -y gcc make
       - name: Log + drift-check bootstrap hash
         run: bash scripts/log_bootstrap_hash.sh   # exits 1 on unexplained drift
       - name: Persist ledger
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bootstrap-baselines
           path: BOOTSTRAP_BASELINES.tsv
@@ -35,11 +35,11 @@ jobs:
   swarm-verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: (sudo apt-get update || true) && sudo apt-get install -y gcc make python3
       - run: make zcc && make swarm-fuzz          # builds zcc and populates swarm_out/
       - run: make swarm-prove || true   # quarantined from release gate failure
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: swarm-prove-results

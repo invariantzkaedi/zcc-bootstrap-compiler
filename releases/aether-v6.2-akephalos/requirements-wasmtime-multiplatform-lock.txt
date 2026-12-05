@@ -1,0 +1,8 @@
+# Hash-pinned Wasmtime 51.0.0 multi-platform lockfile (Linux x86_64, Windows amd64, macOS arm64/x86_64)
+wasmtime==51.0.0 \
+    --hash=sha256:ace48412f269c8f29eb9f160b5259c7895720f986f99a8e84a625bba2d457913 \
+    --hash=sha256:cb4a48bae3de3c0ca99a67e05debbe4bfe48bea7f25ac71ee42fb3fd681ef93c \
+    --hash=sha256:ee0f1c5da515e1b8caaeb755102421a610704777830771d06290fb1e37a9cc49
+typing-extensions==4.15.0 \
+    --hash=sha256:f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548 \
+    --hash=sha256:0cea48d173cc12fa28ecabc3b837ea3cf6f38c6d1136f85cbaaf598984861466

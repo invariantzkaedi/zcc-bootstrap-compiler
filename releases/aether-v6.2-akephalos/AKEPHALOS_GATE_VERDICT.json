@@ -1,0 +1,29 @@
+{
+  "schema": "ZKAEDI_AKEPHALOS_GATE_VERDICT_V1",
+  "version": "6.2.0",
+  "codename": "AKEPHALOS-OMEGA",
+  "archive_sha256": "44066ec3aafcf1f05096613125b369b9a4e1eab1d14203195cc6e8036f5856e1",
+  "gates": {
+    "G01_historical_preservation": "PASS",
+    "G02_pre_authentication_execution": "PASS",
+    "G03_quorum_uniqueness": "PASS",
+    "G04_manifest_binding": "PASS",
+    "G05_boundary_regression": "PASS",
+    "G06_extended_adversarial_testing": "PASS",
+    "G07_linear_memory_containment": "PASS",
+    "G08_process_containment": "PASS",
+    "G09_parser_agreement": "PASS",
+    "G10_offline_reconstruction": "PASS",
+    "G11_compiler_convergence": "PASS",
+    "G12_bootstrap_fingerprints": "PASS",
+    "G13_canonical_packaging": "PASS",
+    "G14_hosted_ci": "PENDING_CI_RUN",
+    "G15_ci_annotations": "PENDING_CI_RUN",
+    "G16_provenance": "PENDING_CI_RUN",
+    "G17_external_reproduction": "NOT_EXECUTED_AWAITING_THIRD_PARTY",
+    "G18_production_custody": "BLOCKED_EXTERNAL_HARDWARE",
+    "G19_production_promotion": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+  },
+  "ENGINEERING_VERDICT": "PASS_LOCAL_PENDING_CI",
+  "PROMOTION_VERDICT": "RELEASE_BLOCKED"
+}

@@ -1,0 +1,16 @@
+name: ZKAEDI AETHER v6.2.0 AKEPHALOS OMEGA CI
+
+on:
+  push:
+    branches:
+      - "aether/v6.2.0-akephalos"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  akephalos-pipeline:
+    uses: ./.github/workflows/aether_v6_2_reusable_build.yml

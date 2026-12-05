@@ -1,0 +1,20 @@
+{
+  "schema": "ZKAEDI_ORTHOTES_V_BOOTSTRAP_AUDIT_V1",
+  "version": "6.2.0",
+  "authority": "ORTHOTES_V",
+  "log_bootstrap_hash_check_exit": 0,
+  "bootstrap_baselines_tsv_sha256": "ce504fd6ae53e5e198505ba3a855ec1eeb7014c828ea14c1b318a7decaa8fd38",
+  "cmp_zcc2s_zcc3s_identical": true,
+  "raw_zcc2s": {
+    "md5": "8a1ad80a40aeb53f636fb0a291079e1e",
+    "sha256": "a10b02bd636610d1f151d2ef761d560455b96454e7aa477430202d3599a36c16",
+    "dwarf_file_1": "zcc.c"
+  },
+  "normalized_zcc2s": {
+    "md5": "1783fc56ac4d150823a5ef29d4655123",
+    "sha256": "7ac82df21a545f7e9665a93813b2f9ac16104ff422498b9b0dd7a27ac6b140a2",
+    "rule": "Replace .file <dir>/<file> with <REPO_ROOT>/<file>"
+  },
+  "stdout": "BOOTSTRAP HASH: 8a1ad80a40aeb53f636fb0a291079e1e  commit=37c04061  elisions=?  check_only=1\nTOOLCHAIN: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0 | Linux 6.18.58.1-microsoft-standard-WSL2 x86_64\nBOOTSTRAP_HASH_EXIT=0 (stable or first baseline for this toolchain)",
+  "verdict": "PASS"
+}

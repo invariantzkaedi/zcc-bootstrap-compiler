@@ -1,0 +1,41 @@
+{
+  "schema": "ZKAEDI_POLYGLOTTA_IV_MATRIX_V1",
+  "version": "6.2.0",
+  "targets": [
+    {
+      "os": "Ubuntu Linux",
+      "arch": "x86_64",
+      "runtimes": [
+        "Python 3.12/3.14",
+        "Node >= 24.8.0",
+        "OpenSSL 3.5+ libcrypto",
+        "Wasmtime 51.0.0",
+        "GCC + Clang + ZCC"
+      ],
+      "process_containment": "POSIX setrlimit(RLIMIT_CPU, RLIMIT_AS) + unshare -r -n",
+      "status": "QUALIFIED_CI_TARGET"
+    },
+    {
+      "os": "Windows",
+      "arch": "x86_64",
+      "runtimes": [
+        "Python 3.12/3.15 (zlib/zlib-ng)",
+        "Node >= 24.8.0",
+        "Wasmtime 51.0.0"
+      ],
+      "process_containment": "Win32 Job Object (PROCESS_MEMORY + KILL_ON_JOB_CLOSE)",
+      "status": "QUALIFIED_CI_TARGET"
+    },
+    {
+      "os": "macOS Apple Silicon",
+      "arch": "arm64",
+      "runtimes": [
+        "Python 3.12",
+        "Node >= 24.8.0",
+        "Wasmtime 51.0.0"
+      ],
+      "process_containment": "POSIX setrlimit(RLIMIT_CPU)",
+      "status": "QUALIFIED_CI_TARGET"
+    }
+  ]
+}

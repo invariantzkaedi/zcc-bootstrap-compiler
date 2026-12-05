@@ -1,0 +1,100 @@
+{
+  "schema": "ZKAEDI_METRON_VI_ISOMORPHIA_REPORT_V1",
+  "version": "6.2.0",
+  "authorities": [
+    "METRON_VI",
+    "PERIGRAPHE",
+    "ISOMORPHIA"
+  ],
+  "platform_runs": {
+    "windows_py312": {
+      "platform": "Windows-11-10.0.26300-SP0",
+      "wasmtime_available": false,
+      "metron_vi_containment": {
+        "linear_memory_bytes_beyond_budget": 0,
+        "bounded_w3c_grow_test": {
+          "authorized_max_bytes": 1048576,
+          "python_backend": "node_isolated",
+          "python_return_value": -1,
+          "python_final_memory_bytes": 65536,
+          "node_return_value": -1,
+          "node_final_memory_bytes": 65536
+        },
+        "traps_and_rejections": {
+          "py_unbounded_memory_rejected": "WASM memory MUST declare an explicit maximum bound (METRON VI)",
+          "node_unbounded_memory_rejected": "file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:303\n        throw new Error(\"WASM memory MUST declare an explicit maximum bound (M",
+          "py_declared_max_over_budget_rejected": "WASM memory (1..32 pages) exceeds budget (16 pages)",
+          "node_declared_max_over_budget_rejected": "file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:310\n        throw new Error(`WASM memory (${initPages}..${maxPages} pages) exceeds",
+          "py_forbidden_host_import_rejected": "Forbidden WASM import section rejected",
+          "node_forbidden_host_import_rejected": "file:///H:/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:257\n      if (!allowImports) throw new Error(\"Forbidden WASM import section reject",
+          "py_infinite_loop_fuel_or_deadline_trap": "Node containment trap (win32_job_object_mem_536870912, exit 1): node:internal/child_process:1175\n    result.error = new ErrnoException(resul",
+          "node_infinite_loop_fuel_or_deadline_trap": "node:internal/child_process:1175\n    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);\n                   ^\n\n<re"
+        },
+        "os_process_containment": {
+          "mechanism": "win32_job_object_mem_100663296",
+          "excess_process_allocation_blocked": true
+        },
+        "cartridges_verified": {
+          "vec_fma": 64,
+          "fft_1d": 496
+        },
+        "verdict": "PASS"
+      },
+      "isomorphia_differential": {
+        "total_differential_cases": 1050,
+        "json_cases": 350,
+        "wasm_cases": 350,
+        "zip_path_cases": 350,
+        "discrepancies": 0,
+        "verdict": "PASS"
+      },
+      "elapsed_ms": 1679.47,
+      "verdict": "PASS"
+    },
+    "linux_py314": {
+      "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "wasmtime_available": true,
+      "metron_vi_containment": {
+        "linear_memory_bytes_beyond_budget": 0,
+        "bounded_w3c_grow_test": {
+          "authorized_max_bytes": 1048576,
+          "python_backend": "wasmtime",
+          "python_return_value": -1,
+          "python_final_memory_bytes": 65536,
+          "node_return_value": -1,
+          "node_final_memory_bytes": 65536
+        },
+        "traps_and_rejections": {
+          "py_unbounded_memory_rejected": "WASM memory MUST declare an explicit maximum bound (METRON VI)",
+          "node_unbounded_memory_rejected": "file:///mnt/h/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:303\n        throw new Error(\"WASM memory MUST declare an explicit maximum bound",
+          "py_declared_max_over_budget_rejected": "WASM memory (1..32 pages) exceeds budget (16 pages)",
+          "node_declared_max_over_budget_rejected": "file:///mnt/h/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:310\n        throw new Error(`WASM memory (${initPages}..${maxPages} pages) exce",
+          "py_forbidden_host_import_rejected": "Forbidden WASM import section rejected",
+          "node_forbidden_host_import_rejected": "file:///mnt/h/__DOWNLOADS/zcc_github_upload/sdk/zcar_sdk.mjs:257\n      if (!allowImports) throw new Error(\"Forbidden WASM import section rej",
+          "py_infinite_loop_fuel_or_deadline_trap": "Wasmtime containment trap: error while executing at wasm backtrace:\n    0:     0x30 - <unknown>!<wasm function 0>\n\nCaused by:\n    wasm trap:",
+          "node_infinite_loop_fuel_or_deadline_trap": "node:internal/child_process:1120\n    result.error = new ErrnoException(result.error, 'spawnSync ' + options.file);\n                   ^\n\n<re"
+        },
+        "os_process_containment": {
+          "mechanism": "posix_rlimit_cpu_5s_as_100663296",
+          "excess_process_allocation_blocked": true
+        },
+        "cartridges_verified": {
+          "vec_fma": 64,
+          "fft_1d": 496
+        },
+        "verdict": "PASS"
+      },
+      "isomorphia_differential": {
+        "total_differential_cases": 1050,
+        "json_cases": 350,
+        "wasm_cases": 350,
+        "zip_path_cases": 350,
+        "discrepancies": 0,
+        "verdict": "PASS"
+      },
+      "elapsed_ms": 1409.18,
+      "verdict": "PASS"
+    }
+  },
+  "verdict": "PASS"
+}

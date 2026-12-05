@@ -1,0 +1,37 @@
+{
+  "schema": "ZKAEDI_AKEPHALOS_PREREGISTERED_THRESHOLDS_V1",
+  "version": "6.2.0",
+  "codename": "AKEPHALOS-OMEGA",
+  "governing_protocol": "ZCC-EF-8",
+  "written_before_phase_execution": true,
+  "recorded_utc": "2026-12-05T10:55:00Z",
+  "preserved_prior_milestones": {
+    "v3.0": "releases/aether-v3.0-apotheosis/SHA256SUMS (5 entries)",
+    "v4.0": "releases/aether-v4.0-pantodynamis/SHA256SUMS (7 entries)",
+    "v5.0.1": "releases/aether-v5.0-athanasia/SHA256SUMS (25 entries)",
+    "v5.1.0": "releases/aether-v5.1-athanasia/SHA256SUMS (26 entries)",
+    "v6.0.0": "releases/ZKAEDI_AETHER_V6_0_AUTOKRATOR.zip (f4e9348e24273b12bb51b6612261e248ab1223b930f8f38c8f2f650e459841c8)",
+    "v6.1.0": "releases/ZKAEDI_AETHER_V6_1_AXIOKRATOR.zip (59cb5ac8a4469d4df66c68c31148becbb1856d5afdd9685f4a37c23ebb8b83bc)"
+  },
+  "thresholds_19_gates": {
+    "G01_historical_preservation": {"required": "6/6 frozen SHA256SUMS + v6.0.0 & v6.1.0 zip digests unchanged", "status": "PENDING"},
+    "G02_pre_authentication_execution": {"required_max_archive_instructions_executed_before_auth": 0, "status": "PENDING"},
+    "G03_quorum_uniqueness": {"required": "|R|>=q AND |K_ES256|>=q AND |K_MLDSA65|>=q AND anchor registry duplicate-key rejection", "max_bypasses": 0, "status": "PENDING"},
+    "G04_manifest_binding": {"required_digest_coverage_pct": 100, "bound_fields": ["kernel.wasm_sha256", "kernel.simd_wasm_sha256", "qualification.vectors_sha256"], "status": "PENDING"},
+    "G05_boundary_regression": {"required_original_controls_rejected": 13, "required_p0_controls_rejected": 4, "status": "PENDING"},
+    "G06_extended_adversarial_testing": {"required_mutations": 1000000, "max_bypasses": 0, "max_skipped": 0, "formal_apodeixis_unsat": true, "status": "PENDING"},
+    "G07_linear_memory_containment": {"max_bytes_beyond_authorized_budget": 0, "mandatory_declared_maximum": true, "w3c_grow_fail_return_minus1_checked": true, "status": "PENDING"},
+    "G08_process_containment": {"windows": "JobObjectMemoryAndKillOnClose", "linux": "RLIMIT_CPU_AND_RLIMIT_AS", "status": "PENDING"},
+    "G09_parser_agreement": {"min_differential_cases": 1000, "max_py_js_discrepancies": 0, "status": "PENDING"},
+    "G10_offline_reconstruction": {"unshare_rn_network_denied": true, "status": "PENDING"},
+    "G11_compiler_convergence": {"stage2_eq_stage3": true, "ddc_gcc_clang_identical": true, "wasm_3_binaries_identical": true, "native_17_kernels_identical": true, "status": "PENDING"},
+    "G12_bootstrap_fingerprints": {"raw_and_dwarf_normalized_sha256_retained": true, "log_bootstrap_hash_exit_0": true, "status": "PENDING"},
+    "G13_canonical_packaging": {"zip_stored_3_python_plus_autocrlf_identical": true, "unsigned_payload_separated_from_signatures": true, "toctou_single_snapshot_auth": true, "status": "PENDING"},
+    "G14_hosted_ci": {"required_jobs_passed": 6, "workflows": ["ZKAEDI AETHER v6.2.0 AKEPHALOS OMEGA CI", "zkaedi-compiler-ci"], "status": "PENDING"},
+    "G15_ci_annotations": {"max_workflow_warnings": 0, "platform_capacity_notices_distinct_from_workflow_warnings": true, "status": "PENDING"},
+    "G16_provenance": {"gh_attestation_verify_signer_workflow_exit": 0, "status": "PENDING"},
+    "G17_external_reproduction": {"status": "NOT_EXECUTED_AWAITING_THIRD_PARTY", "kit_pinned_to_commit_via_detached_receipt": true},
+    "G18_production_custody": {"status": "BLOCKED_EXTERNAL_HARDWARE"},
+    "G19_production_promotion": {"status": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"}
+  }
+}

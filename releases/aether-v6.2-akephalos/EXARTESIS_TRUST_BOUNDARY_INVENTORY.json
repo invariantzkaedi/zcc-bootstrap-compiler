@@ -1,0 +1,58 @@
+{
+  "schema": "ZKAEDI_EXARTESIS_TRUST_BOUNDARY_INVENTORY_V1",
+  "version": "6.2.0",
+  "codename": "AKEPHALOS-OMEGA",
+  "trust_principles": [
+    "Authentication precedes extraction and archive-supplied code execution (ANANTILEKTOS + AMETATHETOS).",
+    "Verifier binary and external trust anchor are pinned strictly outside the archive being verified.",
+    "Interface independence (Node crypto API vs OpenSSL C ABI) is distinguished from true implementation independence (ZCC C99-to-WASM32 ML-DSA-65)."
+  ],
+  "cryptographic_backends": [
+    {
+      "name": "pure_python_p256",
+      "algorithm": "ECDSA-P256-SHA256",
+      "trust_level": "PRIMARY_PRE_AUTH_HOST_STDLIB",
+      "implementation_origin": "Independent projective Jacobian P-256 arithmetic in Python stdlib (int/hashlib)",
+      "shared_implementation_with": []
+    },
+    {
+      "name": "libcrypto_openssl_3_5",
+      "algorithm": "FIPS-204-ML-DSA-65",
+      "trust_level": "PRIMARY_PRE_AUTH_HOST_NATIVE",
+      "min_version": "3.5.0",
+      "startup_probe_and_kat_required": true,
+      "shared_implementation_with": ["node_crypto_mldsa65 (both link OpenSSL libcrypto)"]
+    },
+    {
+      "name": "node_crypto_mldsa65",
+      "algorithm": "FIPS-204-ML-DSA-65",
+      "trust_level": "PRIMARY_PRE_AUTH_HOST_NATIVE",
+      "min_node_version": "24.8.0 (first version with FIPS 204 ML-DSA context-string support; ml-dsa-65 added in 24.6.0)",
+      "startup_probe_and_kat_required": true,
+      "shared_implementation_with": ["libcrypto_openssl_3_5 (Node embeds OpenSSL 3.5+ libcrypto)"]
+    },
+    {
+      "name": "zcc_mldsa65_wasm_secondary",
+      "algorithm": "FIPS-204-ML-DSA-65",
+      "trust_level": "POST_AUTH_IMPLEMENTATION_INDEPENDENT_CORROBORATOR",
+      "note": "Compiled from C99 by ZCC into freestanding WASM32. NEVER executed before primary host authentication of the immutable snapshot succeeds.",
+      "shared_implementation_with": []
+    }
+  ],
+  "resource_containment_boundaries": {
+    "wasm_linear_memory": {
+      "enforcement": "Mandatory Section 5 bounded maximum <= max_memory_bytes // 65536 validated pre-instantiation + Wasmtime StoreLimits + V8 bounded WebAssembly.Memory (memory.grow returns -1 past maximum)",
+      "claim": "0 bytes linear memory growth beyond authorized budget"
+    },
+    "os_process_containment": {
+      "windows": "Win32 Job Object (CreateJobObjectW + JOB_OBJECT_LIMIT_PROCESS_MEMORY + JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) + subprocess timeout",
+      "linux_wsl": "POSIX setrlimit(RLIMIT_CPU, RLIMIT_AS) + unshare -r -n (where permitted) + subprocess timeout",
+      "macos": "POSIX setrlimit(RLIMIT_CPU) + subprocess timeout"
+    }
+  },
+  "external_dependencies": [
+    {"component": "GitHub Actions Runners", "pinning": "Full 40-char commit SHAs for all actions (Node 24 runtimes)", "attestation": "actions/attest-build-provenance + Sigstore Rekor"},
+    {"component": "wasmtime (PyPI)", "pinning": "SHA-256 locked multi-platform wheels (51.0.0) in requirements-wasmtime-multiplatform-lock.txt", "optional_local_windows": true},
+    {"component": "GCC & Clang", "role": "Diverse Double-Compiling Stage-1 host compilers inside offline unshare -r -n"}
+  ]
+}

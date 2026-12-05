@@ -1,0 +1,55 @@
+{
+  "schema": "ZKAEDI_AETHER_V6_2_APORIA_BOUNDARY_ASSESSMENT",
+  "version": "6.2.0",
+  "codename": "AKEPHALOS-OMEGA",
+  "governing_protocol": "ZCC-EF-8",
+  "established_capabilities": [
+    {
+      "authority": "ALETHEIA V + ANANTILEKTOS + AMETATHETOS",
+      "claim": "Verifier pinned outside archive; host-native startup KATs (Node >= 24.8.0 / OpenSSL 3.5+); 0 archive bytes executed prior to authentication; single immutable snapshot read preventing TOCTOU substitution",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "SPHRAGIS V",
+      "claim": "Anchor duplicate-key rejection + 3-way independent quorum uniqueness (|R|>=q, |K_ES256|>=q, |K_MLDSA65|>=q)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "METRON VI + PERIGRAPHE",
+      "claim": "Mandatory bounded Section 5 memory enforcing 0 bytes beyond authorized linear memory on Wasmtime + V8 (W3C grow fails returning -1) plus OS process limits (Win32 Job Objects / POSIX setrlimit)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ERGASTERION III + AKRIBEIA V + ATHANASIA V",
+      "claim": "Exact WASM export ABI signature validation, explicit cartridge manifest digest binding, strict finite JSON (rejecting 1e999/oversized ints/BOM/NUL), and full canonical ZIP metadata/order/size enforcement",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ISOMORPHIA + APODEIXIS VI + NEMESIS VI/VII",
+      "claim": "1,050-case Python/JS parser agreement (0 discrepancies), UNSAT formal quorum & promotion proofs, 17/17 boundary & P0 regression controls, and 1,000,000 structure-aware mutations (0 bypasses)",
+      "evidence_class": "OBSERVED"
+    },
+    {
+      "authority": "ORTHOTES V + AUTOGENESIS V",
+      "claim": "Preserved v3.0-v6.1.0 + raw & DWARF-normalized bootstrap SHA-256 fingerprints + offline unshare -r -n clean-room reconstruction",
+      "evidence_class": "OBSERVED"
+    }
+  ],
+  "blocked_or_withheld_boundaries": [
+    {
+      "id": "G17",
+      "topic": "Physical 2-of-3 HSM root key custody ceremony",
+      "status": "BLOCKED_EXTERNAL_HARDWARE"
+    },
+    {
+      "id": "G18/G19",
+      "topic": "Production root rotation, Cloudflare Worker deploy, merge to main & immutable release publication",
+      "status": "BLOCKED_WITHHELD_RELEASE_AUTHORIZATION"
+    },
+    {
+      "id": "G17_EXT",
+      "topic": "Independent external non-author operator reproduction execution",
+      "status": "NOT_EXECUTED_AWAITING_THIRD_PARTY"
+    }
+  ]
+}
