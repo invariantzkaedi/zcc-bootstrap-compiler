@@ -1,0 +1,265 @@
+{
+  "campaign": "ZKAEDI APOTELEIOMA OMEGA II \u2014 APODIXIS ABSOLUTA",
+  "gates_range": "G15-G24",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0 + ZCC-EF-0",
+  "evidence_class": "OBSERVED",
+  "evidence_tier": "E2/LOCAL_E3 (EXTERNAL_RELEASE_HOLD)",
+  "timestamp_utc": "2026-12-09T07:56:46Z",
+  "branch": "aether/v6.3.0-anexelegktos",
+  "sealed_commits_A_to_M": [
+    {
+      "commit": "A",
+      "oid": "357e36021d3e66c013330958054dad41ce949ea6",
+      "tree": "9417bfede4c5752b61cf00908127b307302f7a61",
+      "subject": "feat(math): add freestanding binary32 zmath_cr with exhaustive reference agreement",
+      "sha256_body_only": "ddb45c3617ae69bf3fda00e9e90a16de999eeb2062bb5c2d45b87d64994bcad4",
+      "sha256_with_git_hdr": "c76629f0627a8e4f31508a4d3e3bfd8080775dd2e554cf8bb599b2b5a164acc9"
+    },
+    {
+      "commit": "B",
+      "oid": "90973b911f08e879edae221f7b55b79abca99b7f",
+      "tree": "eccc038eae3a7a7ea0a157bc16499a12b92eed53",
+      "subject": "perf(codegen): integrate DYNAMIS x86-64 peephole optimization",
+      "sha256_body_only": "03d524d5eef1de1637afccd668b88ef75b4c065cb6007ae8bc1afd731d0ffd17",
+      "sha256_with_git_hdr": "4e55bbbb561a483a57d0063e473e42a2c66cc586055ae08db5ba0f36c55757da"
+    },
+    {
+      "commit": "C",
+      "oid": "1e156c27418e005c937fa68c7f6bbf0795594305",
+      "tree": "da887394b1da33933651b61962e12a78fb20db74",
+      "subject": "chore(bootstrap): normalize gate.sh debug prefix map and record clean-tree baseline for 90973b911",
+      "sha256_body_only": "e60e65b23cdef5d3f2f7b96913f6367d41a570013af712264c6f76a64d5c12fa",
+      "sha256_with_git_hdr": "8b17462db5f669a9d4d411fdb5777feb58c6a54b87e216a2d5125d95f310a8e8"
+    },
+    {
+      "commit": "D",
+      "oid": "bb28fbd63a0771140b68ef32173182f125a88815",
+      "tree": "b25c1ace5943b1f9850c0a5fa18ea03acba63ff7",
+      "subject": "feat(codegen): enforce DYNAMIS II mechanical liveness guards and translation validation",
+      "sha256_body_only": "af579b844a27992c7afd073115414db1bf00f419632813a1b0836ecd20f02c47",
+      "sha256_with_git_hdr": "2c6610a85a6f9c66ee83a9a0f71648380ef19e7fb0d2d7b323545ee1ac2a81a4"
+    },
+    {
+      "commit": "E",
+      "oid": "d5449ef229ab167a699436b98ffc50ded35e43ae",
+      "tree": "9aa85f6a26c47f2ffa6476d4f06cf7fd395423f9",
+      "subject": "feat(math): certify binary32 zmath_cr round-to-nearest-even against independent MPFR 4.2.2",
+      "sha256_body_only": "ecb7777c0fe766af0b9d986f618704da9f4a952153e9c71eddeef017666fc9ef",
+      "sha256_with_git_hdr": "a6d72a2405cd933c10d81a567fc1abda3cbe08fed73bfdc4094c452bc573b10c"
+    },
+    {
+      "commit": "F",
+      "oid": "0ffe3fd9dc4e19c76d0a499beb6998fba775f1bd",
+      "tree": "ba9f5a473cbca09091d6529d2cb2812bdc394e0a",
+      "subject": "chore(release): record integrated clean-tree bootstrap baseline and APOTELEIOMA evidence seal",
+      "sha256_body_only": "50419b44c268ab279d6b33ae3eb3445ed710945b64d6464acd24560e45b4582e",
+      "sha256_with_git_hdr": "b6af449ce3d3360495db617438a5193fab678358cd8156db1fd527d026801a4a"
+    },
+    {
+      "commit": "G",
+      "oid": "b3a0caa53dd6dbcf0aba929615d6400e0ceb937d",
+      "tree": "92005398ae460fec7c7fda622478a86e8a704cdd",
+      "subject": "docs(provenance): reconcile dual-format SHA-256 commit digests for Commits A-F (G15)",
+      "sha256_body_only": "fcc48f520b3065638ff59566adabb5c20e84a5c2a1bc4d759d237f168926d84c",
+      "sha256_with_git_hdr": "c78f18f07ed651517d1b24afb5e4012a34d68ab2a334a37211ecc4b1c87cfbbf"
+    },
+    {
+      "commit": "H",
+      "oid": "033150ac485e98061414ac1b8a46838716a51f5f",
+      "tree": "81e1cfe9a0d9380276948029da0290141f0f4899",
+      "subject": "test(math): execute exhaustive direct MPFR 4.2.2 binary32 RNDN certification with zero filter admissions (G16)",
+      "sha256_body_only": "4c38dab9a65c194a44c28755b3d673232fcf143b3c0a76b9bee898bc6ac48ca7",
+      "sha256_with_git_hdr": "b71a7bc5d0da93b3d5866ecb3d7dfe10cc37fe44beac0fabd5ec1dda236016ec"
+    },
+    {
+      "commit": "I",
+      "oid": "96ed028f9c0e36c2cbc92e81e4ec694ffa2beb01",
+      "tree": "9bc01031979d8d59a6d76573d3fd26097ee68d8f",
+      "subject": "test(math): verify 17.18B unary and 11M atan2f bit-exact agreement with pinned INRIA CORE-MATH d0b57c74 (G17)",
+      "sha256_body_only": "c0e78a312025e5f24a363e273398d403789e7caf0851aca849c48a0318e7ac20",
+      "sha256_with_git_hdr": "8cc8adacbc88b2e710c0b0523b1d3f2949aea1573cdfa916dabe4f786bbe5bc1"
+    },
+    {
+      "commit": "J",
+      "oid": "c0c48901666b3d73f6511f3ee6351f9153343a37",
+      "tree": "75417ab7daefe7ff5ebdde63bef58c482cf668a1",
+      "subject": "feat(codegen): add DYNAMIS III full bootstrap trace replay validation and G18 receipt",
+      "sha256_body_only": "cbccce20faa5e4260db7d14076017653ad70b3c8a015baf048daf0b33f51fd25",
+      "sha256_with_git_hdr": "4e7bb0efadb9ecf8bdfc9330e431938a76709d4f11cc8407c802940b0c1a6f01"
+    },
+    {
+      "commit": "K",
+      "oid": "61a20bf0a9c7b8957545260d9a8ad80e241789c8",
+      "tree": "603454cb2ac9f29172e5c66223b2b35788068730",
+      "subject": "test(workloads): vendor immutable content-addressed scientific workload bundle (G19)",
+      "sha256_body_only": "d32b4ee7e9037dee0fc7be48cdc925e7d77d5a8a403cee8e5356d1bfde1ec93c",
+      "sha256_with_git_hdr": "e62cdff3e659e98b1ad1bd070161d70da6c51bbfbd672aebbc780600634da34f"
+    },
+    {
+      "commit": "L",
+      "oid": "a7efbfd213eb0bdb137d2ae633475a6334d4025f",
+      "tree": "2d7b2b037a64bf7adbdc51dcddeb91e85f3bf975",
+      "subject": "test(math): qualify 32-configuration FP environment matrix and double-double EFT invariants (G20)",
+      "sha256_body_only": "99c5850c8109ebd580dcea8a17269ce61d899b5e08888394f82fff0bd473d8a0",
+      "sha256_with_git_hdr": "9653de0ae6c8c028490cfc5e6c70bd0a1e48507e39ab0bd736e1d802bb210b62"
+    },
+    {
+      "commit": "M",
+      "oid": "6d98d285a39dd4584b253a5e4640ea4dd363830c",
+      "tree": "eca44befa6f6d0958cbba72d10d704281497baba",
+      "subject": "test(bootstrap): verify formal Wheeler diverse double-compilation with GCC 15 and Clang 21 (G21)",
+      "sha256_body_only": "b458eb3afb4dfb24c439b15d3921bc2de91416b6e8f366c9a9d600f4ed4675ee",
+      "sha256_with_git_hdr": "7c8a515be93325b3ed5494627f5cbad85d09477e5fb23f6ea4bad7d066627f14"
+    }
+  ],
+  "predecessor_archives_preserved": {
+    "experiments/pantomath_omega_iv/g02_dynamis_ssa_part5.patch": "fda8b52d861ed4a99c4702f1b5cfc22fd0ec51d53d89541d849d7ae869da28c1",
+    "experiments/pantomath_omega_iv/release/PANTOMATH_OMEGA_IV_RELEASE.tar.gz": "25a5bf64103164fbeb1154f66ecc100b821a5d200c6a0004dc8f24ee6551f8be",
+    "experiments/physikos_omega_iii/release/PHYSIKOS_OMEGA_III_RELEASE.tar.gz": "69dacf18daee15e5fb25a179688f7d4550ccde3b7fa26e1b2f154962ecc5089c",
+    "experiments/hyperphysis_infinity/release/hyperphysis_infinity_v2.tar.gz": "8c89c4d971a6f408d7aadefc8cd6b311c86249ff1b464aeff2deb0e812467b59"
+  },
+  "artifact_hashes": {
+    "APODIXIS_G15_DIGEST_RECEIPT.json": {
+      "bytes": 3259,
+      "sha256": "092755a5ec22cc6408d65d8b7d58b0c0ca7846bad40f7e1c71930e831a3b29ac"
+    },
+    "ALETHEIA_ABSOLUTA_G16_RECEIPT.json": {
+      "bytes": 6715,
+      "sha256": "bb871209a109a29d1d484a4d8d6811f3f1c4366eaf64279a86bd3bd87375cf84"
+    },
+    "APODIXIS_G17_COREMATH_RECEIPT.json": {
+      "bytes": 1899,
+      "sha256": "b1296a67e6a71046be9ef699adb66d37251ae55292add518440ea3f239e8e356"
+    },
+    "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json": {
+      "bytes": 2772,
+      "sha256": "9384fef69cf42094b889a6712db0b1640f279be4de8320a4dbaf6fe8aeaa2637"
+    },
+    "APODIXIS_G19_WORKLOAD_BUNDLE_RECEIPT.json": {
+      "bytes": 2681,
+      "sha256": "cf61b3826d2b6672dff990a975b1e74a58beb4ef73119b949f5dd1aad210089f"
+    },
+    "APODIXIS_G20_FP_ENV_RECEIPT.json": {
+      "bytes": 18768,
+      "sha256": "017c9d0491f2aa1a30421578dc6d043e948c32989bfaf1217bb283d0e8b4ef06"
+    },
+    "APODIXIS_G21_DDC_RECEIPT.json": {
+      "bytes": 3160,
+      "sha256": "0b951bbaedafaa526d468247a3e069ffc7b24686054f501747a4719a6bf93036"
+    },
+    "NEMESIS_ABSOLUTA_RECEIPT.json": {
+      "bytes": 6320,
+      "sha256": "cb790f37b466d0194cbe9ba756da9664f6a5ac026eb2d8a9037bd744b2050d40"
+    },
+    "BOOTSTRAP_BASELINES.tsv": {
+      "bytes": 61850,
+      "sha256": "d6b3c2b543781e0c7b42aa60943d8f982ea1c297637a97cb5ffe15d43a383a69"
+    },
+    "BOOTSTRAP_BASELINES_SHA256.tsv": {
+      "bytes": 1980,
+      "sha256": "15aacf76b1a7113cf9d769259378f8b6adba87463b5b8d766c0e322decf09ba1"
+    },
+    "tests/workloads/apodixis_v1/MANIFEST.json": {
+      "bytes": 1519,
+      "sha256": "8fad24c645780065473ad3b35a25de38459ac26341af8ee2cd924e69faf713d9"
+    },
+    "include/zmath_cr.h": {
+      "bytes": 15649,
+      "sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e"
+    },
+    "src/x86_codegen_sse.c": {
+      "bytes": 115818,
+      "sha256": "c0aa6a51597627e427e92c4957ca5ca948adddf3d14c66eef04b9b84f83a94cd"
+    }
+  },
+  "gates": {
+    "G15_HARMONIA": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G15_DIGEST_RECEIPT.json",
+      "scope": "Dual-format (body_only vs with_git_hdr) SHA-256 reconciliation across Commits A-F + 4 frozen archives"
+    },
+    "G16_ALETHEIA_ABSOLUTA": {
+      "verdict": "PASS",
+      "receipt": "ALETHEIA_ABSOLUTA_G16_RECEIPT.json",
+      "total_unary_evaluations": 21474836480,
+      "total_direct_evals": 15076418412,
+      "total_certified_special_evals": 83886082,
+      "total_certified_domain_evals": 6314531986,
+      "total_empirical_filter_evals": 0,
+      "total_unary_mismatches": 0,
+      "mpfr_library_sha256": "1aed080b3143049fbe016cd82cdc5fb47db386386556cc1bb37cfccc133c0fae",
+      "atan2": "ATAN2_CERT special=256 structured=1000000 random=10000000 mismatches=0"
+    },
+    "G17_ANTITHESIS_COREMATH": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G17_COREMATH_RECEIPT.json",
+      "coremath_pinned_commit": null,
+      "total_unary_comparisons": null,
+      "total_atan2_comparisons": null,
+      "total_mismatches": null,
+      "note": "CORE-MATH omits sqrtf; expf/logf/sinf/cosf exhaustive 4x2^32 + 11M+ atan2f compared with 0 mismatches"
+    },
+    "G18_DYNAMIS_III_BOOTSTRAP_TV": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json",
+      "stage2_applied_rewrites": 8781,
+      "stage2_validated_rewrites": 8781,
+      "lines_elided": 24661,
+      "traced_vs_untraced_identical": true,
+      "stage2_vs_stage3_identical": true
+    },
+    "G19_MNEMOSYNE_WORKLOAD_BUNDLE": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G19_WORKLOAD_BUNDLE_RECEIPT.json",
+      "manifest_sha256": "8fad24c645780065473ad3b35a25de38459ac26341af8ee2cd924e69faf713d9",
+      "workloads_0ulp_exact": "3/3",
+      "tv_rewrites_validated": 4156
+    },
+    "G20_POLYMORPHIA_FP_ENV": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G20_FP_ENV_RECEIPT.json",
+      "summary": {
+        "total_configurations": 32,
+        "qualified_pass_count": 1,
+        "unsupported_detected_count": 31,
+        "compatible_unqualified_count": 0,
+        "baseline_math_mismatches": 0,
+        "baseline_eft_sum_failures": 0,
+        "baseline_eft_prod_failures": 0,
+        "nc05_rejected": true,
+        "nc05_reason_code": "ENV_CONTRACT_REJECT"
+      },
+      "finding": "Baseline (FE_TONEAREST, FTZ=0, DAZ=0, FMA=off) passes 0 mismatches; FMA=fast under RNE produced 2 math mismatches; non-RNE rounding and FTZ/DAZ produced 2-59 mismatches; Dekker TwoProd domain boundary |a*b|>=2^-969 documented."
+    },
+    "G21_DIGENESIS_WHEELER_DDC": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G21_DDC_RECEIPT.json",
+      "predicates": {
+        "zcc1_diverse": true,
+        "four_way_asm_identical": true,
+        "c_2_equals_c_P_out": true,
+        "four_way_bin_identical": true,
+        "zcc_c_identical_across_worktrees": true
+      },
+      "zcc2_s_sha256_4way": "d94fc848e22250f3f399dea5c9b141bc5bea19b6dd350e45a9e2726e82f983a3",
+      "zcc2_bin_sha256_4way": "c2e974d1467d0f163c54162fe889d9d295e136636327f010834c6036aa93e9c5",
+      "tcb_scope_disclosure": "part5.c:3453 invokes host `gcc` to assemble zcc.c-generated .s output and compile/link $PASSES during Stage 2/3 builds. Accordingly, compiler diversity between GCC and Clang spans all of Stage 1 (zcc.c + $PASSES -> zcc1_gcc vs zcc1_clang) and all ZCC-emitted assembly (zcc2.s == zcc3.s), while the Stage 2/3 backend assembler and $PASSES C linker remain a shared host GCC driver TCB boundary."
+    },
+    "NEMESIS_ABSOLUTA_CONTROLS": {
+      "verdict": "PASS",
+      "rejected_controls": "10/10",
+      "receipt": "NEMESIS_ABSOLUTA_RECEIPT.json"
+    },
+    "G22_MULTI_HOST_REPRO": "NOT_EXECUTED_SINGLE_HOST",
+    "G23_CRYPTOGRAPHIC_ATTESTATION": "LOCAL_ED25519_SIGNED__EXTERNAL_ANCHOR_HELD",
+    "G24_TERMINAL_ADJUDICATION": "APODIXIS_ABSOLUTA_LOCAL_PASS \u2014 EXTERNAL_RELEASE_HOLD"
+  },
+  "signing": {
+    "algorithm": "Ed25519 (OpenSSL pkeyutl -sign -rawin)",
+    "public_key_file": "deliverables/apodixis_absoluta/APODIXIS_LOCAL_PUBKEY.pem",
+    "signature_file": "deliverables/apodixis_absoluta/APODIXIS_ABSOLUTA_EVIDENCE_SEAL.json.sig",
+    "private_key_policy": "Generated strictly in ephemeral /tmp/zcc_apodixis_key/priv.pem and deleted immediately after signing and verification; never tracked or copied into repository.",
+    "external_trust_anchor": "HELD_NOT_PRESENT (no RFC 3161 TSA token or independent multi-host CI attestation)"
+  },
+  "terminal_verdict": "APODIXIS_ABSOLUTA_LOCAL_PASS \u2014 EXTERNAL_RELEASE_HOLD"
+}

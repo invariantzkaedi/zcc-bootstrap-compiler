@@ -1,0 +1,182 @@
+{
+  "suite": "NEMESIS_ABSOLUTA",
+  "timestamp_utc": "2026-12-09T07:56:27Z",
+  "expected_controls": 10,
+  "rejected_controls": 10,
+  "controls": [
+    {
+      "control": "NC01_WRONG_GIT_DIGEST_FORMAT",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_git_digest_reconciliation.py",
+        "--nc",
+        "1"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "DIGEST_FORMAT_MISMATCH"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "NC01_WRONG_GIT_DIGEST_FORMAT ok=False reason=DIGEST_FORMAT_MISMATCH"
+    },
+    {
+      "control": "NC02_MISSING_MPFR_RANGE",
+      "command": [
+        "/mnt/h/__DOWNLOADS/zcc_github_upload/build/aletheia_mpfr_cert.bin",
+        "--fn",
+        "log",
+        "--nc",
+        "2"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "cov_ok=0"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "FN=logf  count=4294966272 cov_ok=0 tls_ok=1 acct_ok=1 direct=2155877439 cert_special=0 cert_domain=0 emp_filter=2139088833 mismatches=0 time=22.38s"
+    },
+    {
+      "control": "NC03_DIRECT_MISLABELED_CERTIFIED",
+      "command": [
+        "/mnt/h/__DOWNLOADS/zcc_github_upload/build/aletheia_mpfr_cert.bin",
+        "--fn",
+        "log",
+        "--nc",
+        "6"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "NC03_ACCOUNTING_MISMATCH"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "NC03_ACCOUNTING_MISMATCH: cert_domain/filter evaluations cannot be reported as direct MPFR evaluations"
+    },
+    {
+      "control": "NC04_INCORRECT_SUBNORMAL_RESULT",
+      "command": [
+        "/mnt/h/__DOWNLOADS/zcc_github_upload/build/aletheia_mpfr_cert.bin",
+        "--fn",
+        "exp",
+        "--nc",
+        "5"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "FIRST_MISMATCH expf",
+        "0xc2ce8ec9",
+        "0x00000001"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "MISMATCH fn=1 x=0xc2ce8ec9 cand=0x00000000 mpfr=0x00000001\nFN=expf  count=4294967296 cov_ok=1 tls_ok=1 acct_ok=1 direct=2241848172 cert_special=16777216 cert_domain=2036341908 emp_filter=0 mismatches=1 time=115.25s\n\nFIRST_MISMATCH expf: x=0xc2ce8ec9 cand=0x00000000 mpfr=0x00000001"
+    },
+    {
+      "control": "NC05_INCOMPATIBLE_ROUNDING_MODE",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_fp_env_polymorphia.py",
+        "--nc",
+        "1"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "ENV_CONTRACT_REJECT"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "{\n  \"control\": \"NC05_INCOMPATIBLE_ROUNDING_MODE\",\n  \"rejected\": true,\n  \"reason_code\": \"ENV_CONTRACT_REJECT\",\n  \"detail\": \"FE_UPWARD triggered math_mismatches=59, eft_sum_failures=0, eft_prod_failures=0\"\n}"
+    },
+    {
+      "control": "NC06_MISSING_OPT_RECEIPT",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/dynamis_tv.py",
+        "--nc-boot"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "REPLAY_INCOMPLETE_FAIL"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "{\"control\": \"NC06_MISSING_OPT_RECEIPT\", \"rejected\": true, \"reason_code\": \"REPLAY_INCOMPLETE_FAIL\", \"detail\": \"Summary applied_rewrites=30 != parsed_rewrites=29\"}"
+    },
+    {
+      "control": "NC07_BAD_INSN_MODEL",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/dynamis_tv.py",
+        "--nc-boot"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "INSN_EFFECT_MODEL_REJECT"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "{\"control\": \"NC07_BAD_INSN_MODEL\", \"rejected\": true, \"reason_code\": \"INSN_EFFECT_MODEL_REJECT\", \"detail\": \"Authentic validator rejects live-RFLAGS jle after R5 while intentionally broken flag-blind model erroneously accepts it\"}"
+    },
+    {
+      "control": "NC08_MISSING_WORKLOAD_SOURCE",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_dynamis_ssa.py",
+        "--nc-workload"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "{\n  \"control\": \"NC08_MISSING_WORKLOAD_SOURCE\",\n  \"rejected\": true,\n  \"reason_code\": \"WORKLOAD_BUNDLE_MISSING_OR_TAMPERED\",\n  \"detail\": \"Missing workload source: quantum_aetherium_kernel.c\"\n}"
+    },
+    {
+      "control": "NC09_DIVERGENT_DDC_BINARY",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_digenesis_ddc.py",
+        "--nc",
+        "1"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "DDC_BINARY_MISMATCH_REJECT"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "{\n  \"control\": \"NC09_DIVERGENT_DDC_BINARY\",\n  \"rejected\": true,\n  \"reason_code\": \"DDC_BINARY_MISMATCH_REJECT\",\n  \"detail\": \"c_2 vs c_P_out binary mismatch: ['b7ffd02146dae4b6424ff0457e44e66df8d4295b78becdfcc1bd92cd288654b0', 'b99aec64ed63f329df7fc4a8b360323bff13911b6de641c2711966c9204bb0e6']\"\n}"
+    },
+    {
+      "control": "NC10_MISSING_EXTERNAL_TRUST_ANCHOR",
+      "command": [
+        "adjudicate_release_promotion",
+        "EXTERNAL_RELEASE_PASS",
+        "external_anchor=None"
+      ],
+      "exit_code": 1,
+      "required_substrings": [
+        "EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED"
+      ],
+      "matched_all_reasons": true,
+      "rejected": true,
+      "output_tail": "{\"promotion_attempt\": {\"reason_code\": \"EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED\", \"detail\": \"Cannot promote to EXTERNAL_RELEASE_PASS while G22=NOT_EXECUTED_SINGLE_HOST\"}, \"honest_hold\": {\"reason_code\": \"LOCAL_QUALIFICATION_PASS_EXTERNAL_HELD\", \"verdict\": \"APODIXIS_ABSOLUTA_LOCAL_PASS \\u2014 EXTERNAL_RELEASE_HOLD\"}}"
+    }
+  ],
+  "verdict": "PASS"
+}
