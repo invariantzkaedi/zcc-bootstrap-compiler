@@ -40,7 +40,16 @@ def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def load_json(rel: str) -> dict:
+def read_git_blob(rel: str) -> bytes:
+    proc = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=str(REPO_ROOT), capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"git show HEAD:{rel} failed: {proc.stderr.decode('utf-8', errors='replace')}")
+    return proc.stdout
+
+
+def load_json(rel: str, from_head: bool = False) -> dict:
+    if from_head:
+        return json.loads(read_git_blob(rel).decode("utf-8"))
     p = REPO_ROOT / rel
     if not p.exists():
         raise RuntimeError(f"Required receipt missing: {rel}")
@@ -74,14 +83,14 @@ def commit_digest_entry(label: str, oid: str) -> dict:
     }
 
 
-def collect_commits_A_to_Q() -> list[dict]:
+def collect_commits_A_to_R() -> list[dict]:
     # Walk from HEAD backward to 357e36021 (Commit A) matching linear history
     raw = subprocess.check_output(
         ["git", "rev-list", "--reverse", "357e36021d3e66c013330958054dad41ce949ea6^..HEAD"],
         cwd=str(REPO_ROOT),
         text=True,
     ).splitlines()
-    labels = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"]
+    labels = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"]
     out = []
     for idx, oid in enumerate(raw):
         lbl = labels[idx] if idx < len(labels) else f"EXTRA_{idx}"
@@ -206,13 +215,23 @@ def generate_terminal_codex(seal: dict, manifest: dict) -> Path:
         f"| G33 NEMESIS II | `{g33['verdict']}` | {g33['rejected_controls']}/{g33['expected_controls']} adversarial controls rejected |",
         f"| G34 TELEIOSIS | `{g['G34_TELEIOSIS']}` | Zero-null seal + independent cleanroom verifier PASS |",
         "",
-        "## Commit Lineage (Commits A–Q)",
+        "## Commit Lineage (Commits A–R)",
         "",
         "| Commit | OID | Subject |",
         "| --- | --- | --- |",
     ]
-    for c in seal["commits_A_to_Q"]:
+    for c in seal["commits_A_to_R"]:
         lines.append(f"| {c['commit']} | `{c['oid'][:12]}` | {c['subject']} |")
+
+    lines += [
+        "",
+        "## Remediated Defects Caught Mid-Gate",
+        "",
+        "| Defect ID | Origin Gate | Symptom & Remediation |",
+        "| --- | --- | --- |",
+    ]
+    for df in seal["remediated_defects_caught_mid_gate"]:
+        lines.append(f"| `{df['defect_id']}` | `{df['caught_in']}` | {df['symptom']} -> {df['remediation']} |")
 
     lines += [
         "",
@@ -249,8 +268,8 @@ def main() -> int:
     g20 = load_json("APODIXIS_G20_FP_ENV_RECEIPT.json")
     g21 = load_json("APODIXIS_G21_DDC_RECEIPT.json")
     nem1 = load_json("NEMESIS_ABSOLUTA_RECEIPT.json")
-    dyn_ssa = load_json("DYNAMIS_SSA_QUALIFICATION_RECEIPT.json")
-    dyn_tv = load_json("DYNAMIS_TV_RECEIPT.json")
+    dyn_ssa = load_json("DYNAMIS_SSA_QUALIFICATION_RECEIPT.json", from_head=True)
+    dyn_tv = load_json("DYNAMIS_TV_RECEIPT.json", from_head=True)
 
     g25 = load_json("ANAMPHISBETETOS_G25_HARMONIA_LEDGER.json")
     g26 = load_json("ANAMPHISBETETOS_G26_AUTARKIA_RECEIPT.json")
@@ -269,15 +288,15 @@ def main() -> int:
     repro_p = write_repro_script(deliv_s, deliv_elf)
     ts_now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    commits_aq = collect_commits_A_to_Q()
+    commits_ar = collect_commits_A_to_R()
 
     delivery_manifest = {
         "schema_version": "ANAMPHISBETETOS_DELIVERY_MANIFEST_v1",
         "timestamp_utc": ts_now,
         "target_rev": g27_28["target_rev"],
         "canonical_build_contract": can_build,
-        "frozen_zmath_cr_h_sha256": sha256_file(REPO_ROOT / "include/zmath_cr.h"),
-        "zmath_cr_contract_h_sha256": sha256_file(REPO_ROOT / "include/zmath_cr_contract.h"),
+        "frozen_zmath_cr_h_sha256": sha256_bytes(read_git_blob("include/zmath_cr.h")),
+        "zmath_cr_contract_h_sha256": sha256_bytes(read_git_blob("include/zmath_cr_contract.h")),
         "delivery_executable": {
             "build_method": "deliverables/anamphisbetetos/reproduce_delivery_binary.sh",
             "canonical_asm_sha256": deliv_s,
@@ -316,7 +335,21 @@ def main() -> int:
         "branch": subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(REPO_ROOT), text=True).strip(),
         "evidence_class": "OBSERVED",
         "evidence_tier": "E2/LOCAL_E3 (EXTERNAL_RELEASE_HOLD)",
-        "commits_A_to_Q": commits_aq,
+        "commits_A_to_R": commits_ar,
+        "remediated_defects_caught_mid_gate": [
+            {
+                "defect_id": "G28-DWARF-DUP-FILE1",
+                "caught_in": "G28 Lane 3 (Clang-21 LLVM integrated assembler)",
+                "symptom": "zcc2.s duplicate .file 1 rejected by Clang-21 IAS",
+                "remediation": "Fixed part4.c:8053-8071 in Commit P (d7e20f88a); verified 4-way identical .s across GCC-15 and Clang-21+LLD.",
+            },
+            {
+                "defect_id": "G34-DIRTY-TREE-RECEIPT-HASH",
+                "caught_in": "Cleanroom Step 3 (tools/anamphisbetetos_independent_verifier.py at Commit R be9eb855d)",
+                "symptom": "DYNAMIS_SSA_QUALIFICATION_RECEIPT.json and DYNAMIS_TV_RECEIPT.json hashed uncommitted main-workspace timestamps instead of committed HEAD blobs",
+                "remediation": "Remediated in Commit R2 by hashing authoritative git show HEAD:<path> blobs for already-committed tracked artifacts without altering dirty working-tree files.",
+            },
+        ],
         "delivery_target": {
             "manifest": "ANAMPHISBETETOS_DELIVERY_MANIFEST.json",
             "reproduction_script": "deliverables/anamphisbetetos/reproduce_delivery_binary.sh",
@@ -492,12 +525,21 @@ def main() -> int:
         if fpath not in tracked_for_hashes:
             tracked_for_hashes.append(fpath)
 
+    emitted_this_run = {
+        "ANAMPHISBETETOS_DELIVERY_MANIFEST.json",
+        "deliverables/anamphisbetetos/reproduce_delivery_binary.sh",
+        "tickets/ANAMPHISBETETOS-OMEGA-TERMINAL-CODEX.md",
+    }
     art_hashes = {}
     for rel in tracked_for_hashes:
-        p = REPO_ROOT / rel
-        if not p.exists():
-            raise RuntimeError(f"Artifact to seal is missing: {rel}")
-        art_hashes[rel] = {"bytes": p.stat().st_size, "sha256": sha256_file(p)}
+        if rel in emitted_this_run:
+            p = REPO_ROOT / rel
+            if not p.exists():
+                raise RuntimeError(f"Emitted artifact missing: {rel}")
+            data = p.read_bytes()
+        else:
+            data = read_git_blob(rel)
+        art_hashes[rel] = {"bytes": len(data), "sha256": sha256_bytes(data)}
     seal["artifact_hashes"] = art_hashes
 
     null_paths = find_nulls(seal, "seal")

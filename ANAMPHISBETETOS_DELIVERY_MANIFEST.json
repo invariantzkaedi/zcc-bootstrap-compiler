@@ -1,6 +1,6 @@
 {
   "schema_version": "ANAMPHISBETETOS_DELIVERY_MANIFEST_v1",
-  "timestamp_utc": "2026-12-09T10:48:07Z",
+  "timestamp_utc": "2026-12-09T10:55:40Z",
   "target_rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
   "canonical_build_contract": {
     "contract_id": "zcc_canonical_bootstrap_v1",

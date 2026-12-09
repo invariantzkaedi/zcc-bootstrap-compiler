@@ -40,7 +40,7 @@
 | G33 NEMESIS II | `PASS` | 24/24 adversarial controls rejected |
 | G34 TELEIOSIS | `ANAMPHISBETETOS_LOCAL_PASS — EXTERNAL_RELEASE_HOLD` | Zero-null seal + independent cleanroom verifier PASS |
 
-## Commit Lineage (Commits A–Q)
+## Commit Lineage (Commits A–R)
 
 | Commit | OID | Subject |
 | --- | --- | --- |
@@ -61,6 +61,14 @@
 | O | `af3dbc3932d7` | feat(provenance): reconcile historical hash namespaces and close offline predecessor bundle (G25-G26) |
 | P | `d7e20f88a6eb` | feat(provenance): harden host toolchain selection and qualify 3-lane diversity (G27-G28) |
 | Q | `71f7f8059945` | feat(math): enforce FP runtime/build contracts and verify 256-bit MPFR domain bounds (G29-G30) |
+| R | `be9eb855d2df` | feat(release): seal ANAMPHISBETETOS OMEGA evidence, 24-control NEMESIS II, and independent verifier (G31-G34) |
+
+## Remediated Defects Caught Mid-Gate
+
+| Defect ID | Origin Gate | Symptom & Remediation |
+| --- | --- | --- |
+| `G28-DWARF-DUP-FILE1` | `G28 Lane 3 (Clang-21 LLVM integrated assembler)` | zcc2.s duplicate .file 1 rejected by Clang-21 IAS -> Fixed part4.c:8053-8071 in Commit P (d7e20f88a); verified 4-way identical .s across GCC-15 and Clang-21+LLD. |
+| `G34-DIRTY-TREE-RECEIPT-HASH` | `Cleanroom Step 3 (tools/anamphisbetetos_independent_verifier.py at Commit R be9eb855d)` | DYNAMIS_SSA_QUALIFICATION_RECEIPT.json and DYNAMIS_TV_RECEIPT.json hashed uncommitted main-workspace timestamps instead of committed HEAD blobs -> Remediated in Commit R2 by hashing authoritative git show HEAD:<path> blobs for already-committed tracked artifacts without altering dirty working-tree files. |
 
 ## NEMESIS II Matrix (NC01–NC24)
 

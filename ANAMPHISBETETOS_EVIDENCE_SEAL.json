@@ -3,11 +3,11 @@
   "execution_option": "OPTION_B_WITH_IMMUTABLE_OPTION_A_CONTROL",
   "governing_rule_version": "ZCC-EF-7 v1.0.0 + ZCC-EF-0",
   "evidence_tier_assigned_at": "2026-12-09T09:47:00Z",
-  "timestamp_utc": "2026-12-09T10:48:07Z",
+  "timestamp_utc": "2026-12-09T10:55:40Z",
   "branch": "aether/v6.3.0-anexelegktos",
   "evidence_class": "OBSERVED",
   "evidence_tier": "E2/LOCAL_E3 (EXTERNAL_RELEASE_HOLD)",
-  "commits_A_to_Q": [
+  "commits_A_to_R": [
     {
       "commit": "A",
       "oid": "357e36021d3e66c013330958054dad41ce949ea6",
@@ -143,6 +143,28 @@
       "subject": "feat(math): enforce FP runtime/build contracts and verify 256-bit MPFR domain bounds (G29-G30)",
       "sha256_body_only": "a9eca59b4792e3bf6a329d392aac4a6f426ffb5999bbd321667348a923a36a12",
       "sha256_with_git_hdr": "db11d45cafb901b4cb6eb115d46a8296c4cb4789b250e6d6f6c627af13cf7bdc"
+    },
+    {
+      "commit": "R",
+      "oid": "be9eb855d2df5f9a6f3032baaa7cdf821adc387d",
+      "tree": "93ddb8f37dd9cfdb84c87f27a4db04f0d8cc1bf5",
+      "subject": "feat(release): seal ANAMPHISBETETOS OMEGA evidence, 24-control NEMESIS II, and independent verifier (G31-G34)",
+      "sha256_body_only": "e1cd44b1727229328c9a0c5f0ce7286b517c39153fabbea53ee3e50913401962",
+      "sha256_with_git_hdr": "18361587cef0e6258160bb2c7802bbd75a7708636e83b112aa3f2d6c9cf5f77f"
+    }
+  ],
+  "remediated_defects_caught_mid_gate": [
+    {
+      "defect_id": "G28-DWARF-DUP-FILE1",
+      "caught_in": "G28 Lane 3 (Clang-21 LLVM integrated assembler)",
+      "symptom": "zcc2.s duplicate .file 1 rejected by Clang-21 IAS",
+      "remediation": "Fixed part4.c:8053-8071 in Commit P (d7e20f88a); verified 4-way identical .s across GCC-15 and Clang-21+LLD."
+    },
+    {
+      "defect_id": "G34-DIRTY-TREE-RECEIPT-HASH",
+      "caught_in": "Cleanroom Step 3 (tools/anamphisbetetos_independent_verifier.py at Commit R be9eb855d)",
+      "symptom": "DYNAMIS_SSA_QUALIFICATION_RECEIPT.json and DYNAMIS_TV_RECEIPT.json hashed uncommitted main-workspace timestamps instead of committed HEAD blobs",
+      "remediation": "Remediated in Commit R2 by hashing authoritative git show HEAD:<path> blobs for already-committed tracked artifacts without altering dirty working-tree files."
     }
   ],
   "delivery_target": {
@@ -414,7 +436,7 @@
     },
     "ANAMPHISBETETOS_DELIVERY_MANIFEST.json": {
       "bytes": 2874,
-      "sha256": "cf169de356f3c8a5bdd92ef70a612cbc0656655b6d9a2a67a2cfd7b9ad8105c1"
+      "sha256": "cf2cecc2c87929e3cdce10568b0a36221bacad19ccb09187d4b70be9e390d539"
     },
     "ANAMPHISBETETOS_G25_HARMONIA_LEDGER.json": {
       "bytes": 3797,
@@ -473,12 +495,12 @@
       "sha256": "cb790f37b466d0194cbe9ba756da9664f6a5ac026eb2d8a9037bd744b2050d40"
     },
     "DYNAMIS_SSA_QUALIFICATION_RECEIPT.json": {
-      "bytes": 11054,
-      "sha256": "c8c565fbee7440bd5472db99279ec21749b1de4c1de0b53064534990ae962f0e"
+      "bytes": 10112,
+      "sha256": "4ea961c6f5c4561bdb8cd27198b2f6a37d034b2e0408cd2cd485e07036af0cb4"
     },
     "DYNAMIS_TV_RECEIPT.json": {
       "bytes": 1608,
-      "sha256": "526c025f2e9606c1c8e5e6cb17154db7a8e217de124632848f8e733e6a72a9ed"
+      "sha256": "9cd07b323ca18060f7e96550eebeceeaf107b0e9396c5527f1b59b1ce38e81ca"
     },
     "BOOTSTRAP_BASELINES.tsv": {
       "bytes": 62059,
@@ -517,8 +539,8 @@
       "sha256": "3f2bbc42add5de3c7742c1c231a2be39ef3c3f4907a4d718a3088ea94a9ce936"
     },
     "tickets/ANAMPHISBETETOS-OMEGA-TERMINAL-CODEX.md": {
-      "bytes": 8042,
-      "sha256": "8d6954f61c2ef85c253c9a11cafa36838b9d36cd3f5e52e5bbdb3cf9b12968c8"
+      "bytes": 8964,
+      "sha256": "ef769341604d3507b8bd5660ca410c11ec453e498b070aa212e25f6639186563"
     },
     "deliverables/predecessor_bundle_v1/g02_dynamis_ssa_part5.patch": {
       "bytes": 21120,
