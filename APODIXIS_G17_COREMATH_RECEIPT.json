@@ -1,0 +1,51 @@
+{
+  "gate": "G17",
+  "title": "Independent Pinned INRIA CORE-MATH Differential Verification",
+  "timestamp_utc": "2026-12-09T07:23:15Z",
+  "core_math_upstream": "https://gitlab.inria.fr/core-math/core-math.git",
+  "core_math_pinned_commit": "d0b57c74f0e3fcdd86d2057c50530f8a2505b11e",
+  "core_math_source_sha256": {
+    "src/binary32/exp/expf.c": "598f2e509a1296fa0e4a239e2499e7bb1753fee29a056ce92d7a930b96279e90",
+    "src/binary32/log/logf.c": "92c878fb172d9125fb6a20e04fb2fa84f03bc4decb4f483d74bc6d13dae26067",
+    "src/binary32/sin/sinf.c": "f27c4baa849b1d9982153c69719c912a3058bc9d86d7d01e7385e2aee56c4278",
+    "src/binary32/cos/cosf.c": "3ea4c6d03d32e225a8fd31ee37eb785cefda0f8940c4e826352fc9103a275dcf",
+    "src/binary32/atan2/atan2f.c": "13f6f7bef048a0db290f8b199fe3c8806e3707dded55b89adba7b771a3e80bf7"
+  },
+  "zmath_cr_sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e",
+  "note_sqrtf": "INRIA CORE-MATH binary32 omits sqrtf (IEEE-754 hardware sqrtss); sqrtf is verified in G16 direct MPFR 4.2.2",
+  "unary_2p32_diff": {
+    "expf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "mismatches": 0,
+      "elapsed_s": 7.36
+    },
+    "logf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "mismatches": 0,
+      "elapsed_s": 11.29
+    },
+    "sinf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "mismatches": 0,
+      "elapsed_s": 14.75
+    },
+    "cosf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "mismatches": 0,
+      "elapsed_s": 14.85
+    }
+  },
+  "total_unary_evaluations": 17179869184,
+  "total_unary_mismatches": 0,
+  "atan2_diff": "COREMATH_ATAN2 special=256 structured=1000000 random=10000000 mismatches=0",
+  "negative_control": {
+    "control": "COREMATH_NC_1ULP_PERTURB",
+    "rejected": true,
+    "detail": "COREMATH_MISMATCH logf: x=0x3f800001 cand=0x33fffffe cr=0x33ffffff"
+  },
+  "verdict": "PASS"
+}
