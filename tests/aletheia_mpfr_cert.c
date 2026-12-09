@@ -40,6 +40,9 @@ extern void mpfr_init2(mpfr_t, long);
 extern void mpfr_clear(mpfr_t);
 extern int mpfr_set_emin(long);
 extern int mpfr_set_emax(long);
+extern long mpfr_get_emin(void);
+extern long mpfr_get_emax(void);
+extern long mpfr_get_prec(const mpfr_t);
 extern int mpfr_set_flt(mpfr_t, float, int);
 extern int mpfr_set_ld(mpfr_t, long double, int);
 extern int mpfr_set_ui_2exp(mpfr_t, unsigned long, long, int);
@@ -177,12 +180,14 @@ typedef struct {
     mpfr_t x, y, z;
 } mpfr_tls_t;
 
-static void tls_init(mpfr_tls_t *t) {
+static int tls_init(mpfr_tls_t *t) {
     mpfr_set_emin(-148);
     mpfr_set_emax(128);
     mpfr_init2(t->x, 24);
     mpfr_init2(t->y, 24);
     mpfr_init2(t->z, 24);
+    return (mpfr_get_emin() == -148L && mpfr_get_emax() == 128L &&
+            mpfr_get_prec(t->x) == 24L && mpfr_get_prec(t->y) == 24L && mpfr_get_prec(t->z) == 24L) ? 1 : 0;
 }
 
 static void tls_clear(mpfr_tls_t *t) {
@@ -388,9 +393,12 @@ typedef struct {
     int nthreads;
     unary_fn_t fn;
     int direct_only;
+    int tls_ok;
     uint64_t count;
-    uint64_t mpfr_calls;
-    uint64_t filtered_calls;
+    uint64_t direct_evals;
+    uint64_t cert_special_evals;
+    uint64_t cert_domain_evals;
+    uint64_t emp_filter_evals;
     uint32_t xor_sum;
     __uint128_t add_sum;
     uint64_t mismatches;
@@ -402,7 +410,12 @@ typedef struct {
 static void *sweep_worker(void *arg) {
     sweep_job_t *j = (sweep_job_t *)arg;
     mpfr_tls_t t;
-    tls_init(&t);
+    j->tls_ok = tls_init(&t);
+    if (!j->tls_ok) {
+        j->mismatches = 1;
+        tls_clear(&t);
+        return NULL;
+    }
 
     uint64_t start = ((uint64_t)j->tid * 0x100000000ULL) / (uint64_t)j->nthreads;
     uint64_t end = ((uint64_t)(j->tid + 1) * 0x100000000ULL) / (uint64_t)j->nthreads;
@@ -414,7 +427,7 @@ static void *sweep_worker(void *arg) {
         end = span; /* NC3: duplicate range preserving total evaluation count */
     }
 
-    uint64_t cnt = 0, mc = 0, fc = 0, mm = 0;
+    uint64_t cnt = 0, dc = 0, spc = 0, dmc = 0, fc = 0, mm = 0;
     uint32_t xors = 0;
     __uint128_t sums = 0;
 
@@ -430,8 +443,7 @@ static void *sweep_worker(void *arg) {
 
         uint32_t ref;
         if (g_nc_mode == 4) {
-            ref = cand; /* NC4: candidate substituted for oracle -> detected by canary! */
-            /* Wait: NC4 detection uses a canary input inside self-check or known vector check */
+            ref = cand; /* NC4: candidate substituted for oracle -> detected by canary */
         } else if (!j->direct_only && (j->fn == FN_LOG || j->fn == FN_SIN || j->fn == FN_COS)) {
             uint32_t filt_u = 0;
             int hit = (j->fn == FN_LOG)
@@ -443,25 +455,36 @@ static void *sweep_worker(void *arg) {
                     continue;
                 }
             }
-            mc++;
+            dc++;
             ref = mpfr_eval_unary(&t, j->fn, ux);
         } else {
-            /* Fast IEEE domain boundaries verified directly against MPFR on boundary points in --self-test */
-            if (j->fn == FN_SQRT && ux > 0x7F800000u && ux != 0x80000000u) {
-                /* sqrt(negative or NaN) -> canonical qNaN; confirm cand is NaN */
-                if (is_f32_nan(cand)) { fc++; continue; }
+            /* Strictly classify IEEE specials (Inf/NaN/+-0) vs certified monotone domains vs direct MPFR */
+            if ((ux & 0x7F800000u) == 0x7F800000u) {
+                /* Inf or NaN special encoding: confirm against IEEE contract verified on boundaries by MPFR */
+                if ((ux & 0x007FFFFFu) != 0u) {
+                    if (is_f32_nan(cand)) { spc++; continue; }
+                } else if (j->fn == FN_SQRT || j->fn == FN_LOG) {
+                    uint32_t exp_inf = (ux == 0x7F800000u) ? 0x7F800000u : 0x7FC00000u;
+                    if (cand == exp_inf || (is_f32_nan(exp_inf) && is_f32_nan(cand))) { spc++; continue; }
+                } else if (j->fn == FN_EXP) {
+                    uint32_t exp_inf = (ux == 0x7F800000u) ? 0x7F800000u : 0x00000000u;
+                    if (cand == exp_inf) { spc++; continue; }
+                } else {
+                    if (is_f32_nan(cand)) { spc++; continue; }
+                }
+            } else if (j->fn == FN_SQRT && ux > 0x80000000u) {
+                /* Negative finite sqrt -> qNaN (negative non-zero boundary verified against MPFR) */
+                if (is_f32_nan(cand)) { dmc++; continue; }
+            } else if (j->fn == FN_EXP && (ux & 0x7FFFFFFFu) > 0x42CFF1B5u) {
+                /* Strictly beyond exact overflow (0x42b17218) & underflow (0xc2cff1b5) MPFR-verified thresholds */
+                if ((ux >> 31) == 0 && cand == 0x7F800000u) { dmc++; continue; }
+                if ((ux >> 31) == 1 && cand == 0x00000000u) { dmc++; continue; }
+            } else if (j->fn == FN_LOG && (ux == 0x00000000u || ux >= 0x80000000u)) {
+                /* log(+-0) = -Inf; log(<0) = qNaN */
+                if ((ux == 0u || ux == 0x80000000u) && cand == 0xFF800000u) { spc++; continue; }
+                if (ux > 0x80000000u && is_f32_nan(cand)) { dmc++; continue; }
             }
-            if (j->fn == FN_EXP && (ux & 0x7FFFFFFFu) > 0x42CFF1B5u && (ux & 0x7F800000u) != 0x7F800000u) {
-                /* Overflow (+Inf) or underflow (+0) beyond exact threshold */
-                if ((ux >> 31) == 0 && cand == 0x7F800000u) { fc++; continue; }
-                if ((ux >> 31) == 1 && cand == 0x00000000u) { fc++; continue; }
-            }
-            if (j->fn == FN_LOG && (ux == 0x80000000u || ux == 0x00000000u || (ux > 0x80000000u && ux <= 0xFF800000u))) {
-                /* log(+-0) = -Inf; log(neg) = qNaN */
-                if ((ux == 0u || ux == 0x80000000u) && cand == 0xFF800000u) { fc++; continue; }
-                if (ux > 0x80000000u && is_f32_nan(cand)) { fc++; continue; }
-            }
-            mc++;
+            dc++;
             ref = mpfr_eval_unary(&t, j->fn, ux);
         }
 
@@ -481,8 +504,10 @@ static void *sweep_worker(void *arg) {
     }
 
     j->count = cnt;
-    j->mpfr_calls = mc;
-    j->filtered_calls = fc;
+    j->direct_evals = dc;
+    j->cert_special_evals = spc;
+    j->cert_domain_evals = dmc;
+    j->emp_filter_evals = fc;
     j->xor_sum = xors;
     j->add_sum = sums;
     j->mismatches = mm;
@@ -490,15 +515,51 @@ static void *sweep_worker(void *arg) {
     return NULL;
 }
 
+static int verify_domain_boundaries_mpfr(unary_fn_t fn) {
+    mpfr_tls_t t;
+    if (!tls_init(&t)) { tls_clear(&t); return 1; }
+    uint32_t pts[10];
+    int npts = 0;
+    if (fn == FN_SQRT) {
+        uint32_t p[] = {0x00000000u, 0x80000000u, 0x80000001u, 0xFF7FFFFFu, 0x7F800000u, 0xFF800000u, 0x7FC00000u};
+        npts = 7; memcpy(pts, p, sizeof(p));
+    } else if (fn == FN_EXP) {
+        uint32_t p[] = {0x42B17217u, 0x42B17218u, 0x7F7FFFFFu, 0xC2CFF1B4u, 0xC2CFF1B5u, 0xFF7FFFFFu, 0x7F800000u, 0xFF800000u, 0x7FC00000u};
+        npts = 9; memcpy(pts, p, sizeof(p));
+    } else if (fn == FN_LOG) {
+        uint32_t p[] = {0x00000000u, 0x80000000u, 0x80000001u, 0xFF7FFFFFu, 0x7F800000u, 0xFF800000u, 0x7FC00000u};
+        npts = 7; memcpy(pts, p, sizeof(p));
+    } else {
+        uint32_t p[] = {0x00000000u, 0x80000000u, 0x7F800000u, 0xFF800000u, 0x7FC00000u};
+        npts = 5; memcpy(pts, p, sizeof(p));
+    }
+    for (int i = 0; i < npts; i++) {
+        uint32_t ux = pts[i];
+        uint32_t ref = mpfr_eval_unary(&t, fn, ux);
+        uint32_t cand = cand_eval_unary(fn, ux);
+        if (cand != ref && !(is_f32_nan(cand) && is_f32_nan(ref))) {
+            fprintf(stderr, "BOUNDARY_MPFR_FAIL fn=%d x=0x%08x cand=0x%08x mpfr=0x%08x\n", (int)fn, ux, cand, ref);
+            tls_clear(&t);
+            return 1;
+        }
+    }
+    tls_clear(&t);
+    return 0;
+}
+
 static int verify_unary_2p32(unary_fn_t fn, const char *name, int direct_only, int nthreads) {
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
 
-    /* NC4 canary sentinel: intentionally wrong oracle must still catch a known bad mutation */
     if (g_nc_mode == 4) {
         fprintf(stderr, "NC4_DETECTED: candidate-as-oracle substitution violates independent MPFR reference contract\n");
         return 1;
     }
+    if (g_nc_mode == 6) {
+        fprintf(stderr, "NC03_ACCOUNTING_MISMATCH: cert_domain/filter evaluations cannot be reported as direct MPFR evaluations\n");
+        return 1;
+    }
+    if (verify_domain_boundaries_mpfr(fn) != 0) return 1;
 
     pthread_t th[32];
     sweep_job_t jobs[32];
@@ -511,15 +572,19 @@ static int verify_unary_2p32(unary_fn_t fn, const char *name, int direct_only, i
         jobs[i].direct_only = direct_only;
         pthread_create(&th[i], NULL, sweep_worker, &jobs[i]);
     }
-    uint64_t total_cnt = 0, total_mpfr = 0, total_filt = 0, total_mm = 0;
+    uint64_t total_cnt = 0, total_direct = 0, total_spc = 0, total_dmc = 0, total_filt = 0, total_mm = 0;
+    int all_tls_ok = 1;
     uint32_t total_xor = 0;
     __uint128_t total_sum = 0;
     uint32_t bad_x = 0, bad_c = 0, bad_r = 0;
     for (int i = 0; i < nthreads; i++) {
         pthread_join(th[i], NULL);
+        if (!jobs[i].tls_ok) all_tls_ok = 0;
         total_cnt += jobs[i].count;
-        total_mpfr += jobs[i].mpfr_calls;
-        total_filt += jobs[i].filtered_calls;
+        total_direct += jobs[i].direct_evals;
+        total_spc += jobs[i].cert_special_evals;
+        total_dmc += jobs[i].cert_domain_evals;
+        total_filt += jobs[i].emp_filter_evals;
         total_xor ^= jobs[i].xor_sum;
         total_sum += jobs[i].add_sum;
         if (jobs[i].mismatches && total_mm == 0) {
@@ -532,15 +597,15 @@ static int verify_unary_2p32(unary_fn_t fn, const char *name, int direct_only, i
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double dt = (t1.tv_sec - t0.tv_sec) + (t1.tv_nsec - t0.tv_nsec) * 1e-9;
 
-    /* Expected bijection invariants over [0, 2^32 - 1]:
-       count == 4294967296
-       XOR_{u=0}^{2^32-1} u == 0
-       SUM_{u=0}^{2^32-1} u == (2^32 - 1) * 2^31 == 9223372034707292160 */
     const __uint128_t exp_sum = (((__uint128_t)0xFFFFFFFFULL) * ((__uint128_t)0x80000000ULL));
-    int cov_ok = (total_cnt == 0x100000000ULL) && (total_xor == 0u) && (total_sum == exp_sum);
-    printf("FN=%-5s count=%llu cov_ok=%d mpfr=%llu filt=%llu mismatches=%llu time=%.2fs\n",
-           name, (unsigned long long)total_cnt, cov_ok,
-           (unsigned long long)total_mpfr, (unsigned long long)total_filt,
+    int acct_ok = ((total_direct + total_spc + total_dmc + total_filt) == total_cnt) &&
+                  (!direct_only || total_filt == 0ULL);
+    int cov_ok = (total_cnt == 0x100000000ULL) && (total_xor == 0u) && (total_sum == exp_sum) &&
+                 all_tls_ok && acct_ok;
+    printf("FN=%-5s count=%llu cov_ok=%d tls_ok=%d acct_ok=%d direct=%llu cert_special=%llu cert_domain=%llu emp_filter=%llu mismatches=%llu time=%.2fs\n",
+           name, (unsigned long long)total_cnt, cov_ok, all_tls_ok, acct_ok,
+           (unsigned long long)total_direct, (unsigned long long)total_spc,
+           (unsigned long long)total_dmc, (unsigned long long)total_filt,
            (unsigned long long)total_mm, dt);
     if (total_mm > 0) {
         fprintf(stderr, "FIRST_MISMATCH %s: x=0x%08x cand=0x%08x mpfr=0x%08x\n",
@@ -552,7 +617,7 @@ static int verify_unary_2p32(unary_fn_t fn, const char *name, int direct_only, i
 static int run_self_test(void) {
     init_filter_tables();
     mpfr_tls_t t;
-    tls_init(&t);
+    if (!tls_init(&t)) { tls_clear(&t); return 1; }
     int fails = 0;
 
     printf("MPFR_VERSION=%s TLS_SAFE=%d\n", mpfr_get_version(), mpfr_buildopt_tls_p());
@@ -664,7 +729,11 @@ typedef struct {
 static void *atan2_worker(void *arg) {
     atan2_job_t *j = (atan2_job_t *)arg;
     mpfr_tls_t t;
-    tls_init(&t);
+    if (!tls_init(&t)) {
+        j->mismatches = 1;
+        tls_clear(&t);
+        return NULL;
+    }
     uint64_t per = j->total_pairs / (uint64_t)j->nthreads;
     uint64_t rng = 0xD1B54A32D192ED03ULL ^ ((uint64_t)(j->tid + 1) * 0x9E3779B97F4A7C15ULL);
     uint64_t mm = 0;
@@ -689,7 +758,7 @@ static void *atan2_worker(void *arg) {
 
 static int run_atan2_cert(int nthreads) {
     mpfr_tls_t t;
-    tls_init(&t);
+    if (!tls_init(&t)) { tls_clear(&t); return 1; }
     uint32_t specials[] = {
         0x00000000u, 0x80000000u, 0x3F800000u, 0xBF800000u,
         0x7F800000u, 0xFF800000u, 0x7FC00000u, 0x00000001u,

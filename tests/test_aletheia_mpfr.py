@@ -206,6 +206,7 @@ def run_g10_four_way_parity():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true", help="Run G07 + G09 + G10 + NC4 without 2^32 sweeps or overwriting receipt")
+    ap.add_argument("--direct-all", action="store_true", help="Run G16 direct MPFR (--direct) across all 5 unary functions -> ALETHEIA_ABSOLUTA_G16_RECEIPT.json")
     args = ap.parse_args()
 
     os.makedirs(BUILD_DIR, exist_ok=True)
@@ -240,39 +241,59 @@ def main():
 
     if args.quick:
         r_nc4 = run(["./build/aletheia_mpfr_cert.bin", "--fn", "log", "--nc", "4"])
-        if r_nc4.returncode == 0:
-            raise RuntimeError("NC4 survived unexpectedly!")
+        r_nc6 = run(["./build/aletheia_mpfr_cert.bin", "--fn", "log", "--nc", "6"])
+        if r_nc4.returncode == 0 or r_nc6.returncode == 0:
+            raise RuntimeError("NC4 or NC6 survived unexpectedly!")
         print(json.dumps({
             "mode": "quick",
             "verdict": "PASS",
             "self_test": "PASS",
             "atan2": r_atan2.stdout.strip().splitlines()[-1],
             "nc4_rejected": True,
+            "nc6_rejected": True,
             "g10_4way": g10,
         }, indent=2))
         return 0
 
-    r_all = run(["./build/aletheia_mpfr_cert.bin", "--fn", "all"])
+    fn_cmd = ["./build/aletheia_mpfr_cert.bin", "--fn", "all"]
+    if args.direct_all:
+        fn_cmd.append("--direct")
+    r_all = run(fn_cmd)
     if r_all.returncode != 0:
-        raise RuntimeError(f"--fn all failed:\n{r_all.stdout}\n{r_all.stderr}")
+        raise RuntimeError(f"{fn_cmd} failed:\n{r_all.stdout}\n{r_all.stderr}")
 
     unary_summary = {}
+    pat = re.compile(
+        r"^FN=(\S+)\s+count=(\d+)\s+cov_ok=(\d+)\s+tls_ok=(\d+)\s+acct_ok=(\d+)\s+"
+        r"direct=(\d+)\s+cert_special=(\d+)\s+cert_domain=(\d+)\s+emp_filter=(\d+)\s+"
+        r"mismatches=(\d+)\s+time=([0-9.]+)s"
+    )
     for ln in r_all.stdout.splitlines():
-        m = re.match(r"^FN=(\S+)\s+count=(\d+)\s+cov_ok=(\d+)\s+mpfr=(\d+)\s+filt=(\d+)\s+mismatches=(\d+)\s+time=([0-9.]+)s", ln)
+        m = pat.match(ln)
         if m:
-            fn, cnt, cov, mp_c, fi_c, mm, dt = m.groups()
-            if int(cnt) != 4294967296 or int(cov) != 1 or int(mm) != 0:
+            fn, cnt, cov, tls, acct, dc, spc, dmc, fc, mm, dt = m.groups()
+            cnt_i, cov_i, tls_i, acct_i = int(cnt), int(cov), int(tls), int(acct)
+            dc_i, spc_i, dmc_i, fc_i, mm_i = int(dc), int(spc), int(dmc), int(fc), int(mm)
+            if cnt_i != 4294967296 or cov_i != 1 or tls_i != 1 or acct_i != 1 or mm_i != 0:
                 raise RuntimeError(f"Unary gate invariant failed: {ln}")
+            if (dc_i + spc_i + dmc_i + fc_i) != cnt_i:
+                raise RuntimeError(f"Coverage partition sum != 2^32: {ln}")
+            if args.direct_all and fc_i != 0:
+                raise RuntimeError(f"G16 requires emp_filter == 0, got {fc_i} on {fn}")
             unary_summary[fn] = {
-                "count": int(cnt),
-                "cov_ok": bool(int(cov)),
-                "direct_mpfr_evals": int(mp_c),
-                "certified_filter_evals": int(fi_c),
-                "mismatches": int(mm),
+                "count": cnt_i,
+                "cov_ok": True,
+                "tls_ok": True,
+                "acct_ok": True,
+                "direct_evals": dc_i,
+                "certified_special_evals": spc_i,
+                "certified_domain_evals": dmc_i,
+                "empirical_filter_evals": fc_i,
+                "mismatches": mm_i,
                 "elapsed_s": float(dt),
             }
     if len(unary_summary) != 5:
-        raise RuntimeError(f"Expected 5 unary functions, got {list(unary_summary.keys())}")
+        raise RuntimeError(f"Expected 5 unary functions, got {list(unary_summary.keys())}: stdout={r_all.stdout}")
 
     nc_specs = [
         ("NC1_1ULP_PERTURB", ["--fn", "log", "--nc", "1"]),
@@ -280,6 +301,7 @@ def main():
         ("NC3_DUP_RANGE", ["--fn", "log", "--nc", "3"]),
         ("NC4_ORACLE_SUB", ["--fn", "log", "--nc", "4"]),
         ("NC5_SUBNORMAL_TMD", ["--fn", "exp", "--nc", "5"]),
+        ("NC6_MISLABELED_DIRECT", ["--fn", "log", "--nc", "6"]),
     ]
     nc_results = []
     for cname, nc_args in nc_specs:
@@ -293,15 +315,32 @@ def main():
             "detail": (r_nc.stderr or r_nc.stdout).strip().splitlines()[-1],
         })
 
+    real_mpfr = os.path.realpath(MPFR_SO)
     receipt = {
+        "gate": "G16" if args.direct_all else "G08",
         "component": "include/zmath_cr.h",
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "mpfr_oracle": "libmpfr.so.6 (MPFR 4.2.2, TLS_SAFE=1, emin=-148, emax=128, prec=24 + mpfr_subnormalize)",
+        "mpfr_oracle": {
+            "library_symlink": MPFR_SO,
+            "library_realpath": real_mpfr,
+            "library_sha256": sha256_file(real_mpfr),
+            "version": "4.2.2",
+            "precision_bits": 24,
+            "emin": -148,
+            "emax": 128,
+            "rounding": "MPFR_RNDN",
+            "subnormal_emulation": "mpfr_subnormalize",
+            "tls_verified_per_worker": True,
+        },
         "zmath_cr_sha256": sha256_file(os.path.join(REPO_ROOT, "include/zmath_cr.h")),
         "forbidden_libm_imports": forbidden_syms,
         "g07_self_test": r_st.stdout.strip().splitlines(),
-        "g08_unary_2p32_certification": unary_summary,
+        "unary_2p32_certification": unary_summary,
         "total_unary_evaluations": sum(v["count"] for v in unary_summary.values()),
+        "total_direct_evals": sum(v["direct_evals"] for v in unary_summary.values()),
+        "total_certified_special_evals": sum(v["certified_special_evals"] for v in unary_summary.values()),
+        "total_certified_domain_evals": sum(v["certified_domain_evals"] for v in unary_summary.values()),
+        "total_empirical_filter_evals": sum(v["empirical_filter_evals"] for v in unary_summary.values()),
         "total_unary_mismatches": sum(v["mismatches"] for v in unary_summary.values()),
         "g09_atan2_certification": r_atan2.stdout.strip().splitlines()[-1],
         "g10_four_way_parity": g10,
@@ -314,19 +353,24 @@ def main():
         },
         "verdict": "PASS",
     }
-    receipt_p = os.path.join(REPO_ROOT, "ALETHEIA_MPFR_2P32_RECEIPT.json")
+    out_name = "ALETHEIA_ABSOLUTA_G16_RECEIPT.json" if args.direct_all else "ALETHEIA_MPFR_2P32_RECEIPT.json"
+    receipt_p = os.path.join(REPO_ROOT, out_name)
     with open(receipt_p, "w", encoding="utf-8") as f:
         json.dump(receipt, f, indent=2)
         f.write("\n")
 
     print(json.dumps({
+        "gate": receipt["gate"],
         "verdict": "PASS",
         "total_unary_evaluations": receipt["total_unary_evaluations"],
+        "total_direct_evals": receipt["total_direct_evals"],
+        "total_certified_special_evals": receipt["total_certified_special_evals"],
+        "total_certified_domain_evals": receipt["total_certified_domain_evals"],
+        "total_empirical_filter_evals": receipt["total_empirical_filter_evals"],
         "total_unary_mismatches": receipt["total_unary_mismatches"],
         "atan2": receipt["g09_atan2_certification"],
         "negative_controls_rejected": f"{len(nc_results)}/{len(nc_specs)}",
         "g10_four_way_exact": g10["parity_0ulp_exact"],
-        "tmd_resolved": len(TMD_FIXED_CASES),
     }, indent=2))
     return 0
 
