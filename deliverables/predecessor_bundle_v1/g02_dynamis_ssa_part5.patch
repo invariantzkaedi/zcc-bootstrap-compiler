@@ -1,0 +1,455 @@
+diff --git a/part5.c b/part5.c
+index c74c4e5d5..9f44704b8 100644
+--- a/part5.c
++++ b/part5.c
+@@ -751,6 +751,167 @@ static int zcc_count_asm_instructions(char **ptrs, int count) {
+   return total;
+ }
+ 
++static const char *zcc_dyn_reg32(const char *r64) {
++  if (strcmp(r64, "r12") == 0) return "r12d";
++  if (strcmp(r64, "r13") == 0) return "r13d";
++  if (strcmp(r64, "r14") == 0) return "r14d";
++  if (strcmp(r64, "r15") == 0) return "r15d";
++  if (strcmp(r64, "rbx") == 0) return "ebx";
++  if (strcmp(r64, "rcx") == 0) return "ecx";
++  if (strcmp(r64, "rdx") == 0) return "edx";
++  if (strcmp(r64, "rsi") == 0) return "esi";
++  if (strcmp(r64, "rdi") == 0) return "edi";
++  if (strcmp(r64, "r8") == 0) return "r8d";
++  if (strcmp(r64, "r9") == 0) return "r9d";
++  if (strcmp(r64, "r10") == 0) return "r10d";
++  return NULL;
++}
++
++static int zcc_dyn_is_skip(const char *nl) {
++  if (!nl || nl[0] == 0) return 1;
++  if (strncmp(nl, "    .loc ", 9) == 0 || strncmp(nl, "    .file ", 10) == 0) return 1;
++  return 0;
++}
++
++static int zcc_dyn_is_rodata_skip(const char *nl) {
++  if (zcc_dyn_is_skip(nl)) return 1;
++  if (strncmp(nl, "    .section ", 13) == 0 || strncmp(nl, "    .p2align ", 13) == 0 ||
++      strncmp(nl, "    .long ", 10) == 0 || strncmp(nl, "    .quad ", 10) == 0 ||
++      strcmp(nl, "    .text\n") == 0 || strncmp(nl, ".LS_flit_", 9) == 0) {
++    return 1;
++  }
++  return 0;
++}
++
++static int zcc_dyn_is_rax_overwrite(const char *nl) {
++  int nlen;
++  if (strcmp(nl, "    movd %xmm0, %eax\n") == 0 ||
++      strcmp(nl, "    movq %xmm0, %rax\n") == 0 ||
++      strcmp(nl, "    xorq %rax, %rax\n") == 0 ||
++      strcmp(nl, "    xorl %eax, %eax\n") == 0 ||
++      strcmp(nl, "    popq %rax\n") == 0) {
++    return 1;
++  }
++  nlen = (int)strlen(nl);
++  if ((strncmp(nl, "    movq ", 9) == 0 || strncmp(nl, "    movl ", 9) == 0 || strncmp(nl, "    leaq ", 9) == 0) &&
++      nlen >= 7 &&
++      (strcmp(nl + nlen - 7, ", %rax\n") == 0 || strcmp(nl + nlen - 7, ", %eax\n") == 0) &&
++      !strstr(nl, "(%rax)") && !strstr(nl, "%rax,") && !strstr(nl, "%eax,") &&
++      !strstr(nl, "%ax") && !strstr(nl, "%al")) {
++    return 1;
++  }
++  return 0;
++}
++
++static int zcc_dyn_rax_dead_after(char **line_ptrs, int nlines, int start_idx) {
++  int k;
++  for (k = start_idx; k < nlines && k < start_idx + 18; k++) {
++    char *nl = line_ptrs[k];
++    if (zcc_dyn_is_rodata_skip(nl)) continue;
++    if (strchr(nl, ':') != NULL || strncmp(nl, "    j", 5) == 0 ||
++        strstr(nl, "call") != NULL || strstr(nl, "ret") != NULL || strstr(nl, "leave") != NULL) {
++      return 0;
++    }
++    if (zcc_dyn_is_rax_overwrite(nl)) return 1;
++    if (strstr(nl, "%rax") == NULL && strstr(nl, "%eax") == NULL &&
++        strstr(nl, "%ax") == NULL && strstr(nl, "%al") == NULL) {
++      continue;
++    }
++    return 0;
++  }
++  return 0;
++}
++
++static int zcc_dyn_rax_r11_dead_after(char **line_ptrs, int nlines, int start_idx) {
++  int k;
++  int rax_dead = 0;
++  int r11_dead = 0;
++  for (k = start_idx; k < nlines && k < start_idx + 20; k++) {
++    char *nl = line_ptrs[k];
++    if (zcc_dyn_is_rodata_skip(nl)) continue;
++    if (strchr(nl, ':') != NULL || strncmp(nl, "    j", 5) == 0 ||
++        strstr(nl, "call") != NULL || strstr(nl, "ret") != NULL || strstr(nl, "leave") != NULL) {
++      return 0;
++    }
++    if (!rax_dead && strstr(nl, "%rax") == NULL && strstr(nl, "%eax") == NULL &&
++        strstr(nl, "%ax") == NULL && strstr(nl, "%al") == NULL) {
++      /* ok, does not touch rax */
++    } else if (!rax_dead) {
++      if (zcc_dyn_is_rax_overwrite(nl)) rax_dead = 1;
++      else return 0;
++    }
++    if (!r11_dead) {
++      if (strstr(nl, "%r11") == NULL) {
++        /* ok */
++      } else if ((strncmp(nl, "    movslq ", 11) == 0 || strncmp(nl, "    movq ", 9) == 0 ||
++                  strncmp(nl, "    movl ", 9) == 0 || strcmp(nl, "    xorq %r11, %r11\n") == 0 ||
++                  strcmp(nl, "    popq %r11\n") == 0) &&
++                 strstr(nl, ", %r11\n") != NULL && !strstr(nl, "%r11,") && !strstr(nl, "(%r11)")) {
++        r11_dead = 1;
++      } else if (strcmp(nl, "    xorq %r11, %r11\n") == 0) {
++        r11_dead = 1;
++      } else {
++        return 0;
++      }
++    }
++    if (rax_dead && r11_dead) return 1;
++  }
++  return 0;
++}
++
++static int zcc_dyn_find_free_xmm(char **line_ptrs, int nlines, int pos) {
++  int k, lo = pos, hi = pos;
++  char pat[16];
++  int r;
++  while (lo > 0 && strcmp(line_ptrs[lo], "    .cfi_startproc\n") != 0 &&
++         strcmp(line_ptrs[lo], "    pushq %rbp\n") != 0) {
++    lo--;
++  }
++  while (hi + 1 < nlines && strcmp(line_ptrs[hi], "    .cfi_endproc\n") != 0 &&
++         strcmp(line_ptrs[hi], "    ret\n") != 0) {
++    hi++;
++  }
++  for (r = 2; r <= 7; r++) {
++    int used = 0;
++    sprintf(pat, "%%xmm%d", r);
++    for (k = lo; k <= hi; k++) {
++      if (line_ptrs[k][0] != 0 && strstr(line_ptrs[k], pat) != NULL) {
++        used = 1;
++        break;
++      }
++    }
++    if (!used) return r;
++  }
++  return -1;
++}
++
++static const char *zcc_dyn_inv_cc(const char *setop, int is_je) {
++  if (is_je) {
++    if (strcmp(setop, "setge") == 0) return "jl";
++    if (strcmp(setop, "setl") == 0) return "jge";
++    if (strcmp(setop, "setle") == 0) return "jg";
++    if (strcmp(setop, "setg") == 0) return "jle";
++    if (strcmp(setop, "sete") == 0) return "jne";
++    if (strcmp(setop, "setne") == 0) return "je";
++    if (strcmp(setop, "setae") == 0) return "jb";
++    if (strcmp(setop, "setb") == 0) return "jae";
++    if (strcmp(setop, "setbe") == 0) return "ja";
++    if (strcmp(setop, "seta") == 0) return "jbe";
++  } else {
++    if (strcmp(setop, "setge") == 0) return "jge";
++    if (strcmp(setop, "setl") == 0) return "jl";
++    if (strcmp(setop, "setle") == 0) return "jle";
++    if (strcmp(setop, "setg") == 0) return "jg";
++    if (strcmp(setop, "sete") == 0) return "je";
++    if (strcmp(setop, "setne") == 0) return "jne";
++    if (strcmp(setop, "setae") == 0) return "jae";
++    if (strcmp(setop, "setb") == 0) return "jb";
++    if (strcmp(setop, "setbe") == 0) return "jbe";
++    if (strcmp(setop, "seta") == 0) return "ja";
++  }
++  return NULL;
++}
++
+ static void peephole_optimize(char *filename) {
+   FILE *fp;
+   int nlines = 0;
+@@ -798,7 +959,7 @@ static void peephole_optimize(char *filename) {
+     extern void backend_normalize_asm(char **line_ptrs, int nlines);
+     backend_normalize_asm(line_ptrs, nlines);
+   }
+-  for (pass = 0; !backend_ops && pass < 2; pass++) {
++  for (pass = 0; !backend_ops && pass < 6; pass++) {
+     int active = 0;
+     for (i = 0; i < nlines; i++) {
+       if (line_ptrs[i][0] != 0) {
+@@ -1247,6 +1408,273 @@ static void peephole_optimize(char *filename) {
+         }
+       }
+     }
++    /* 6. ZKAEDI PANTOMATH DYNAMIS SSA & Register-Resident Peepholes */
++    {
++      /* R1: pushq %rax; movq %reg, %rax; cltq; movq %rax, %r11; popq %rax -> movslq %reg32, %r11 */
++      if (i + 4 < nlines &&
++          strcmp(l1, "    pushq %rax\n") == 0 &&
++          strncmp(line_ptrs[i + 1], "    movq %", 10) == 0 &&
++          strcmp(line_ptrs[i + 2], "    cltq\n") == 0 &&
++          strcmp(line_ptrs[i + 3], "    movq %rax, %r11\n") == 0 &&
++          strcmp(line_ptrs[i + 4], "    popq %rax\n") == 0) {
++        char reg[16];
++        const char *r32;
++        reg[0] = 0;
++        if (sscanf(line_ptrs[i + 1], "    movq %%%15[^,], %%rax\n", reg) == 1) {
++          r32 = zcc_dyn_reg32(reg);
++          if (r32) {
++            sprintf(line_ptrs[i], "    movslq %%%s, %%r11\n", r32);
++            line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0;
++            line_ptrs[i + 3][0] = 0; line_ptrs[i + 4][0] = 0;
++            eliminated += 4; i += 5; continue;
++          }
++        }
++      }
++      /* R2: Elide dead movq/movd XMM <-> GPR roundtrips */
++      if (i + 1 < nlines &&
++          (strcmp(l1, "    movq %xmm0, %rax\n") == 0 || strcmp(l1, "    movd %xmm0, %eax\n") == 0) &&
++          (strcmp(line_ptrs[i + 1], "    movd %eax, %xmm0\n") == 0 ||
++           strcmp(line_ptrs[i + 1], "    movq %rax, %xmm0\n") == 0) &&
++          zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2)) {
++        line_ptrs[i][0] = 0; line_ptrs[i + 1][0] = 0;
++        eliminated += 2; i += 2; continue;
++      }
++      /* R2c: Elide dead movd %xmm0, %eax immediately after float store when %rax/%eax is dead */
++      if (i > 0 &&
++          strcmp(l1, "    movd %xmm0, %eax\n") == 0 &&
++          (strncmp(line_ptrs[i - 1], "    movss %xmm0, ", 17) == 0 ||
++           strncmp(line_ptrs[i - 1], "    movsd %xmm0, ", 17) == 0) &&
++          zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 1)) {
++        line_ptrs[i][0] = 0;
++        eliminated += 1; i += 1; continue;
++      }
++      /* R3: Fuse leaq mem(%rbp/%rip), %rax; mov*(%rax), dst OR movss/movsd %xmm0, (%rax) */
++      if (i + 1 < nlines && strncmp(l1, "    leaq ", 9) == 0) {
++        int l1len = (int)strlen(l1);
++        if (l1len > 16 && strcmp(l1 + l1len - 7, ", %rax\n") == 0) {
++          char mem[80];
++          mem[0] = 0;
++          if (sscanf(l1, "    leaq %79[^,], %%rax\n", mem) == 1 &&
++              (strstr(mem, "(%rbp)") != NULL || strstr(mem, "(%rip)") != NULL) &&
++              !strstr(mem, "%rax") && strlen(mem) < 76) {
++            char *l2 = line_ptrs[i + 1];
++            if (strcmp(l2, "    movq (%rax), %rax\n") == 0) {
++              sprintf(line_ptrs[i], "    movq %s, %%rax\n", mem);
++              line_ptrs[i + 1][0] = 0; eliminated += 1; i += 2; continue;
++            }
++            if (strcmp(l2, "    movl (%rax), %eax\n") == 0) {
++              sprintf(line_ptrs[i], "    movl %s, %%eax\n", mem);
++              line_ptrs[i + 1][0] = 0; eliminated += 1; i += 2; continue;
++            }
++            if (strcmp(l2, "    movss (%rax), %xmm0\n") == 0 &&
++                zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2)) {
++              sprintf(line_ptrs[i], "    movss %s, %%xmm0\n", mem);
++              line_ptrs[i + 1][0] = 0; eliminated += 1; i += 2; continue;
++            }
++            if (strcmp(l2, "    movsd (%rax), %xmm0\n") == 0 &&
++                zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2)) {
++              sprintf(line_ptrs[i], "    movsd %s, %%xmm0\n", mem);
++              line_ptrs[i + 1][0] = 0; eliminated += 1; i += 2; continue;
++            }
++            if (strcmp(l2, "    movss %xmm0, (%rax)\n") == 0 &&
++                zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2)) {
++              sprintf(line_ptrs[i], "    movss %%xmm0, %s\n", mem);
++              line_ptrs[i + 1][0] = 0; eliminated += 1; i += 2; continue;
++            }
++            if (strcmp(l2, "    movsd %xmm0, (%rax)\n") == 0 &&
++                zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2)) {
++              sprintf(line_ptrs[i], "    movsd %%xmm0, %s\n", mem);
++              line_ptrs[i + 1][0] = 0; eliminated += 1; i += 2; continue;
++            }
++          }
++        }
++      }
++      /* R4c: Collapse 4-instr float store: movq %xmm0, %rax; movq %rax, %r11; leaq mem(%rbp), %rax; movl %r11d, (%rax) */
++      if (i + 3 < nlines &&
++          strcmp(l1, "    movq %xmm0, %rax\n") == 0 &&
++          strcmp(line_ptrs[i + 1], "    movq %rax, %r11\n") == 0 &&
++          strncmp(line_ptrs[i + 2], "    leaq ", 9) == 0 &&
++          strcmp(line_ptrs[i + 3], "    movl %r11d, (%rax)\n") == 0 &&
++          zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 4)) {
++        char mem[80];
++        mem[0] = 0;
++        if (sscanf(line_ptrs[i + 2], "    leaq %79[^,], %%rax\n", mem) == 1 &&
++            strstr(mem, "(%rbp)") != NULL && !strstr(mem, "%rax") && !strstr(mem, "%r11")) {
++          sprintf(line_ptrs[i], "    movss %%xmm0, %s\n", mem);
++          line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0; line_ptrs[i + 3][0] = 0;
++          eliminated += 3; i += 4; continue;
++        }
++      }
++      /* R4: Direct float32 XMM store without GPR push/pop spill:
++         movd %xmm0, %eax; pushq %rax; ...addr in %rax...; popq %r11; movl %r11d, (%rax) */
++      if (i + 4 < nlines &&
++          strcmp(l1, "    movd %xmm0, %eax\n") == 0 &&
++          strcmp(line_ptrs[i + 1], "    pushq %rax\n") == 0) {
++        int k;
++        int found = -1;
++        for (k = i + 2; k + 1 < nlines && k < i + 10; k++) {
++          char *lk = line_ptrs[k];
++          if (zcc_dyn_is_skip(lk)) continue;
++          if (strcmp(lk, "    popq %r11\n") == 0 && strcmp(line_ptrs[k + 1], "    movl %r11d, (%rax)\n") == 0) {
++            found = k; break;
++          }
++          if (strstr(lk, "%rsp") || strstr(lk, "%xmm0") || strstr(lk, "call") ||
++              strstr(lk, "jmp") || strstr(lk, "ret") || strstr(lk, "push") ||
++              strstr(lk, "pop") || strchr(lk, ':') != NULL || strncmp(lk, "    j", 5) == 0) {
++            break;
++          }
++        }
++        if (found >= 0) {
++          line_ptrs[i][0] = 0;
++          line_ptrs[i + 1][0] = 0;
++          line_ptrs[found][0] = 0;
++          sprintf(line_ptrs[found + 1], "    movss %%xmm0, (%%rax)\n");
++          if (found + 2 < nlines && strcmp(line_ptrs[found + 2], "    movq %r11, %rax\n") == 0) {
++            sprintf(line_ptrs[found + 2], "    movd %%xmm0, %%eax\n");
++          }
++          eliminated += 3; i += 2; continue;
++        }
++      }
++      /* R5: SIB scaled-index fusion (GNU as mode only; ZCC internal asm only accepts disp(%base)) */
++      if (!g_use_in_mem_asm && i + 2 < nlines &&
++          (strcmp(l1, "    shlq $2, %r11\n") == 0 || strcmp(l1, "    shlq $3, %r11\n") == 0) &&
++          strcmp(line_ptrs[i + 1], "    addq %r11, %rax\n") == 0) {
++        int scale = (l1[10] == '2') ? 4 : 8;
++        char *l3 = line_ptrs[i + 2];
++        int match_load = (strcmp(l3, "    movss (%rax), %xmm0\n") == 0 ||
++                          strcmp(l3, "    movsd (%rax), %xmm0\n") == 0 ||
++                          strcmp(l3, "    movl (%rax), %eax\n") == 0 ||
++                          strcmp(l3, "    movq (%rax), %rax\n") == 0);
++        int match_store = (strcmp(l3, "    movss %xmm0, (%rax)\n") == 0 ||
++                           strcmp(l3, "    movsd %xmm0, (%rax)\n") == 0);
++        if ((match_load || match_store) && zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 3)) {
++          if (strcmp(l3, "    movss (%rax), %xmm0\n") == 0) sprintf(line_ptrs[i], "    movss (%%rax,%%r11,%d), %%xmm0\n", scale);
++          else if (strcmp(l3, "    movsd (%rax), %xmm0\n") == 0) sprintf(line_ptrs[i], "    movsd (%%rax,%%r11,%d), %%xmm0\n", scale);
++          else if (strcmp(l3, "    movl (%rax), %eax\n") == 0) sprintf(line_ptrs[i], "    movl (%%rax,%%r11,%d), %%eax\n", scale);
++          else if (strcmp(l3, "    movq (%rax), %rax\n") == 0) sprintf(line_ptrs[i], "    movq (%%rax,%%r11,%d), %%rax\n", scale);
++          else if (strcmp(l3, "    movss %xmm0, (%rax)\n") == 0) sprintf(line_ptrs[i], "    movss %%xmm0, (%%rax,%%r11,%d)\n", scale);
++          else sprintf(line_ptrs[i], "    movsd %%xmm0, (%%rax,%%r11,%d)\n", scale);
++          line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0;
++          eliminated += 2; i += 3; continue;
++        }
++      }
++      /* R6: Leaf + Multi-Reg (%xmm2..%xmm7) scalar float stack-spill promotion */
++      if (i + 3 < nlines && strcmp(l1, "    subq $8, %rsp\n") == 0 &&
++          (strcmp(line_ptrs[i + 1], "    movss %xmm0, (%rsp)\n") == 0 ||
++           strcmp(line_ptrs[i + 1], "    movsd %xmm0, (%rsp)\n") == 0)) {
++        int is_sd = (line_ptrs[i + 1][7] == 'd');
++        const char *pop_pat = is_sd ? "    movsd (%rsp), %xmm1\n" : "    movss (%rsp), %xmm1\n";
++        int k, found = -1, uses_xmm1 = 0;
++        for (k = i + 2; k + 1 < nlines && k < i + 24; k++) {
++          char *lk = line_ptrs[k];
++          if (zcc_dyn_is_rodata_skip(lk)) continue;
++          if (strcmp(lk, pop_pat) == 0 && strcmp(line_ptrs[k + 1], "    addq $8, %rsp\n") == 0) {
++            found = k; break;
++          }
++          if (strstr(lk, "%xmm1") != NULL) uses_xmm1 = 1;
++          if (strstr(lk, "%rsp") || strstr(lk, "call") || strstr(lk, "jmp") ||
++              strstr(lk, "ret") || strstr(lk, "leave") || strstr(lk, "push") ||
++              strstr(lk, "pop") || strchr(lk, ':') != NULL || strncmp(lk, "    j", 5) == 0) {
++            break;
++          }
++        }
++        if (found >= 0) {
++          int xreg = uses_xmm1 ? zcc_dyn_find_free_xmm(line_ptrs, nlines, i) : 1;
++          if (xreg >= 1) {
++            sprintf(line_ptrs[i], "    movaps %%xmm0, %%xmm%d\n", xreg);
++            line_ptrs[i + 1][0] = 0;
++            if (xreg == 1) {
++              line_ptrs[found][0] = 0;
++              line_ptrs[found + 1][0] = 0;
++              eliminated += 3;
++            } else {
++              /* Check direct binary op on found+2 consuming %xmm1 -> replace with %xmm{xreg}! */
++              int m2 = found + 2;
++              while (m2 < nlines && zcc_dyn_is_skip(line_ptrs[m2])) m2++;
++              if (m2 < nlines &&
++                  (strcmp(line_ptrs[m2], "    addss %xmm1, %xmm0\n") == 0 ||
++                   strcmp(line_ptrs[m2], "    mulss %xmm1, %xmm0\n") == 0 ||
++                   strcmp(line_ptrs[m2], "    subss %xmm1, %xmm0\n") == 0 ||
++                   strcmp(line_ptrs[m2], "    divss %xmm1, %xmm0\n") == 0 ||
++                   strcmp(line_ptrs[m2], "    addsd %xmm1, %xmm0\n") == 0 ||
++                   strcmp(line_ptrs[m2], "    mulsd %xmm1, %xmm0\n") == 0)) {
++                char opname[16];
++                sscanf(line_ptrs[m2], "    %15s", opname);
++                sprintf(line_ptrs[m2], "    %s %%xmm%d, %%xmm0\n", opname, xreg);
++                line_ptrs[found][0] = 0;
++                line_ptrs[found + 1][0] = 0;
++                eliminated += 3;
++              } else {
++                sprintf(line_ptrs[found], "    movaps %%xmm%d, %%xmm1\n", xreg);
++                line_ptrs[found + 1][0] = 0;
++                eliminated += 2;
++              }
++            }
++            i += 2; continue;
++          }
++        }
++      }
++      /* R7: Commutative scalar float memory-operand fusion:
++         movaps %xmm0, %xmm1; movss MEM, %xmm0; (mulss|addss) %xmm1, %xmm0 -> (mulss|addss) MEM, %xmm0 */
++      if (i + 2 < nlines && strcmp(l1, "    movaps %xmm0, %xmm1\n") == 0) {
++        char *l2 = line_ptrs[i + 1], *l3 = line_ptrs[i + 2];
++        char mem[80], op[16];
++        mem[0] = 0; op[0] = 0;
++        if ((strncmp(l2, "    movss ", 10) == 0 && strstr(l2, "(%rbp), %xmm0\n") != NULL &&
++             (strcmp(l3, "    mulss %xmm1, %xmm0\n") == 0 || strcmp(l3, "    addss %xmm1, %xmm0\n") == 0)) ||
++            (strncmp(l2, "    movsd ", 10) == 0 && strstr(l2, "(%rbp), %xmm0\n") != NULL &&
++             (strcmp(l3, "    mulsd %xmm1, %xmm0\n") == 0 || strcmp(l3, "    addsd %xmm1, %xmm0\n") == 0))) {
++          if (sscanf(l2, "    mov%*2s %79[^,], %%xmm0\n", mem) == 1 && sscanf(l3, "    %15s", op) == 1) {
++            sprintf(line_ptrs[i], "    %s %s, %%xmm0\n", op, mem);
++            line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0;
++            eliminated += 2; i += 3; continue;
++          }
++        }
++      }
++      /* R8: Compare-Branch fusion: cmpl/cmpq A, B; setCC %al; movzbl %al, %eax; testl %eax, %eax; je/jne LBL */
++      if (i + 4 < nlines &&
++          (strncmp(l1, "    cmpl ", 9) == 0 || strncmp(l1, "    cmpq ", 9) == 0) &&
++          strncmp(line_ptrs[i + 1], "    set", 7) == 0 &&
++          strcmp(line_ptrs[i + 2], "    movzbl %al, %eax\n") == 0 &&
++          strcmp(line_ptrs[i + 3], "    testl %eax, %eax\n") == 0 &&
++          (strncmp(line_ptrs[i + 4], "    je ", 7) == 0 || strncmp(line_ptrs[i + 4], "    jne ", 8) == 0)) {
++        char setop[16], lbl[64];
++        setop[0] = 0; lbl[0] = 0;
++        if (sscanf(line_ptrs[i + 1], "    %15s %%al", setop) == 1) {
++          int is_je = (strncmp(line_ptrs[i + 4], "    je ", 7) == 0);
++          const char *jcc = zcc_dyn_inv_cc(setop, is_je);
++          if (jcc && sscanf(line_ptrs[i + 4], is_je ? "    je %63s" : "    jne %63s", lbl) == 1) {
++            /* Ensure %eax dead along BOTH fallthrough and branch target! */
++            int fall_dead = 0, tgt_dead = 0, k;
++            char tgt_hdr[70];
++            sprintf(tgt_hdr, "%s:\n", lbl);
++            for (k = i + 5; k < nlines && k < i + 10; k++) {
++              if (zcc_dyn_is_skip(line_ptrs[k])) continue;
++              if (zcc_dyn_is_rax_overwrite(line_ptrs[k])) fall_dead = 1;
++              break;
++            }
++            for (k = i + 5; k < nlines; k++) {
++              if (strcmp(line_ptrs[k], tgt_hdr) == 0) {
++                int k2;
++                for (k2 = k + 1; k2 < nlines && k2 < k + 8; k2++) {
++                  if (zcc_dyn_is_skip(line_ptrs[k2])) continue;
++                  if (zcc_dyn_is_rax_overwrite(line_ptrs[k2])) tgt_dead = 1;
++                  break;
++                }
++                break;
++              }
++            }
++            if (fall_dead && tgt_dead) {
++              line_ptrs[i + 1][0] = 0;
++              line_ptrs[i + 2][0] = 0;
++              line_ptrs[i + 3][0] = 0;
++              sprintf(line_ptrs[i + 4], "    %s %s\n", jcc, lbl);
++              eliminated += 3; i += 5; continue;
++            }
++          }
++        }
++      }
++    }
+     i++;
+     }
+   }

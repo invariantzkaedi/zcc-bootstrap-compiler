@@ -1095,10 +1095,21 @@ def replay_trace_and_validate(pre_dump_path, trace_path, post_dump_path):
     }
 
 
-def _compile_stage_asm(compiler_bin, out_s, trace_path=None, pre_path=None, post_path=None):
-    env = dict(os.environ)
-    for k in ("ZCC_DYNAMIS_TRACE", "ZCC_DYNAMIS_DUMP_PRE", "ZCC_DYNAMIS_DUMP_POST"):
-        env.pop(k, None)
+def _compile_stage_asm(compiler_bin, out_s, trace_path=None, pre_path=None, post_path=None, canonical_env=False):
+    if canonical_env:
+        env = {
+            "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            "LC_ALL": "C",
+            "LANG": "C",
+            "TZ": "UTC",
+            "ZCC_DEBUG_PREFIX_MAP": f"{REPO}=.",
+        }
+        src_arg = os.path.join(REPO, "zcc.c")
+    else:
+        env = dict(os.environ)
+        for k in ("ZCC_DYNAMIS_TRACE", "ZCC_DYNAMIS_DUMP_PRE", "ZCC_DYNAMIS_DUMP_POST"):
+            env.pop(k, None)
+        src_arg = "zcc.c"
     if trace_path:
         env["ZCC_DYNAMIS_TRACE"] = trace_path
     if pre_path:
@@ -1106,7 +1117,7 @@ def _compile_stage_asm(compiler_bin, out_s, trace_path=None, pre_path=None, post
     if post_path:
         env["ZCC_DYNAMIS_DUMP_POST"] = post_path
     proc = subprocess.run(
-        [compiler_bin, "zcc.c", "-S", "-o", out_s],
+        [compiler_bin, src_arg, "-S", "-o", out_s],
         cwd=REPO,
         env=env,
         capture_output=True,
@@ -1115,7 +1126,7 @@ def _compile_stage_asm(compiler_bin, out_s, trace_path=None, pre_path=None, post
     return proc.returncode, proc.stderr[-500:] if proc.stderr else ""
 
 
-def run_bootstrap_verify(write_receipt=True):
+def run_bootstrap_verify(write_receipt=True, canonical_env=False, receipt_out=None):
     z3_res = prove_all_rules_z3()
     all_z3_ok = all(v == "UNSAT" for v in z3_res.values())
     zcc1 = os.path.join(REPO, "zcc")
@@ -1136,9 +1147,9 @@ def run_bootstrap_verify(write_receipt=True):
         s3_pre = os.path.join(tmp, "s3_pre.s")
         s3_post = os.path.join(tmp, "s3_post.s")
 
-        rc1, err1 = _compile_stage_asm(zcc1, s2_untraced)
-        rc2, err2 = _compile_stage_asm(zcc1, s2_traced, s2_trace, s2_pre, s2_post)
-        rc3, err3 = _compile_stage_asm(zcc2, s3_traced, s3_trace, s3_pre, s3_post)
+        rc1, err1 = _compile_stage_asm(zcc1, s2_untraced, canonical_env=canonical_env)
+        rc2, err2 = _compile_stage_asm(zcc1, s2_traced, s2_trace, s2_pre, s2_post, canonical_env=canonical_env)
+        rc3, err3 = _compile_stage_asm(zcc2, s3_traced, s3_trace, s3_pre, s3_post, canonical_env=canonical_env)
         if rc1 != 0 or rc2 != 0 or rc3 != 0:
             return False, {
                 "reason_code": "BOOTSTRAP_COMPILE_FAIL",
@@ -1176,8 +1187,9 @@ def run_bootstrap_verify(write_receipt=True):
     )
 
     receipt = {
-        "gate": "G18",
-        "tool": "tools/dynamis_tv.py --bootstrap-verify",
+        "gate": "G25_BOOT_TV" if canonical_env else "G18",
+        "tool": "tools/dynamis_tv.py --bootstrap-verify" + (" --canonical-env" if canonical_env else ""),
+        "canonical_env": canonical_env,
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "z3_status": z3_res,
         "zcc_c_sha256": sha256_file(zcc_c),
@@ -1195,7 +1207,8 @@ def run_bootstrap_verify(write_receipt=True):
         "verdict": "PASS" if passed else "FAIL",
     }
     if write_receipt:
-        rpath = os.path.join(REPO, "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json")
+        default_r = "ANAMPHISBETETOS_G25_BOOT_TV_RECEIPT.json" if canonical_env else "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json"
+        rpath = receipt_out if receipt_out else os.path.join(REPO, default_r)
         with open(rpath, "w", encoding="utf-8") as f:
             json.dump(receipt, f, indent=2)
     return passed, receipt
@@ -1261,7 +1274,9 @@ def run_bootstrap_negative_controls():
 
 def main():
     ap = argparse.ArgumentParser(description="DYNAMIS II/III Independent Translation Validator")
-    ap.add_argument("--bootstrap-verify", action="store_true", help="Run full Stage 2/3 bootstrap trace replay (G18)")
+    ap.add_argument("--bootstrap-verify", action="store_true", help="Run full Stage 2/3 bootstrap trace replay (G18/G25)")
+    ap.add_argument("--canonical-env", action="store_true", help="Run bootstrap compile under canonical gate.sh CLEAN_ENV + ZCC_DEBUG_PREFIX_MAP")
+    ap.add_argument("--receipt-out", default=None, help="Override receipt JSON output path")
     ap.add_argument("--nc-boot", action="store_true", help="Run NC06/NC07 bootstrap TV negative controls (exits 1 when rejected)")
     args = ap.parse_args()
 
@@ -1276,7 +1291,7 @@ def main():
         return 1 if all_rejected else 0
 
     if args.bootstrap_verify:
-        ok, receipt = run_bootstrap_verify(write_receipt=True)
+        ok, receipt = run_bootstrap_verify(write_receipt=True, canonical_env=args.canonical_env, receipt_out=args.receipt_out)
         print(json.dumps({
             "verdict": receipt.get("verdict"),
             "traced_vs_untraced_identical": receipt.get("traced_vs_untraced_identical"),

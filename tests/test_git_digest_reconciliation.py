@@ -5,10 +5,13 @@ import datetime
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PREDECESSOR_BUNDLE_DIR = os.path.join(REPO_ROOT, "deliverables", "predecessor_bundle_v1")
 
 EXPECTED_COMMITS = [
     ("Commit A", "357e36021d3e66c013330958054dad41ce949ea6", "9417bfede4c5752b61cf00908127b307302f7a61",
@@ -71,15 +74,71 @@ def sha256_file(rel):
     return h.hexdigest()
 
 
+def verify_predecessor_bundle(bundle_dir, check_workspace_mirrors=True):
+    manifest_p = os.path.join(bundle_dir, "MANIFEST.json")
+    if not os.path.exists(manifest_p):
+        return False, {"reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT", "detail": f"Missing {manifest_p}"}
+    with open(manifest_p, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+    files_meta = manifest.get("files", {})
+    if len(files_meta) != len(PREDECESSOR_ARCHIVES):
+        return False, {"reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT", "detail": "Manifest archive count mismatch"}
+    verified = {}
+    for fname, meta in files_meta.items():
+        fpath = os.path.join(bundle_dir, fname)
+        src_rel = meta.get("source_provenance", "")
+        if not os.path.exists(fpath):
+            return False, {"reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT", "detail": f"Missing bundled archive: {fname}"}
+        got_bytes = os.path.getsize(fpath)
+        got_sha = sha256_file(fpath)
+        exp_sha = PREDECESSOR_ARCHIVES.get(src_rel, meta.get("sha256"))
+        if got_bytes != meta.get("bytes") or got_sha != meta.get("sha256") or got_sha != exp_sha:
+            return False, {
+                "reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT",
+                "detail": f"Checksum mismatch on bundled archive {fname}: {got_sha} != {exp_sha}",
+            }
+        ws_path = os.path.join(REPO_ROOT, src_rel)
+        if check_workspace_mirrors and src_rel and os.path.exists(ws_path):
+            ws_sha = sha256_file(ws_path)
+            if ws_sha != exp_sha:
+                return False, {
+                    "reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT",
+                    "detail": f"Workspace archive mirror {src_rel} mismatch: {ws_sha} != {exp_sha}",
+                }
+        verified[src_rel or fname] = got_sha
+    return True, {"reason_code": "PASS", "verified": verified, "manifest_sha256": sha256_file(manifest_p)}
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--nc", type=int, default=0, help="Run negative control (1 = NC01_WRONG_GIT_DIGEST_FORMAT)")
+    ap.add_argument("--nc", type=int, default=0, help="Run negative control (1 = NC01 digest format, 2 = NC11 bundle tamper)")
+    ap.add_argument("--write-receipt", action="store_true", help="Optionally write standalone receipt without mutating historical APODIXIS_G15 receipt")
     args = ap.parse_args()
 
     if args.nc == 1:
         ok, code = verify_digest_contract(EXPECTED_COMMITS[0][1], EXPECTED_COMMITS[0][3], "with_git_hdr")
         print(f"NC01_WRONG_GIT_DIGEST_FORMAT ok={ok} reason={code}")
         return 1 if (not ok and code == "DIGEST_FORMAT_MISMATCH") else 0
+
+    if args.nc == 2:
+        with tempfile.TemporaryDirectory(prefix="nc11_pred_") as tmp:
+            t_bundle = os.path.join(tmp, "predecessor_bundle_v1")
+            shutil.copytree(PREDECESSOR_BUNDLE_DIR, t_bundle)
+            target = os.path.join(t_bundle, "g02_dynamis_ssa_part5.patch")
+            with open(target, "r+b") as f:
+                b = bytearray(f.read())
+                b[0] ^= 0x01
+                f.seek(0)
+                f.write(bytes(b))
+            ok, info = verify_predecessor_bundle(t_bundle, check_workspace_mirrors=False)
+            rejected = (not ok) and info.get("reason_code") == "PREDECESSOR_BUNDLE_TAMPER_REJECT"
+            print(json.dumps({
+                "control": "NC11_PREDECESSOR_BUNDLE_TAMPER",
+                "rejected": rejected,
+                "reason_code": info.get("reason_code"),
+                "detail": info.get("detail"),
+            }, indent=2))
+            return 1 if rejected else 0
 
     reconciled = []
     for label, oid, exp_tree, exp_body, exp_framed in EXPECTED_COMMITS:
@@ -95,12 +154,10 @@ def main():
             "sha256_with_git_hdr": framed_sha,
         })
 
-    arch_results = {}
-    for rel, exp_sha in PREDECESSOR_ARCHIVES.items():
-        got = sha256_file(rel)
-        if got != exp_sha:
-            raise RuntimeError(f"Predecessor archive {rel} hash mismatch: {got} != {exp_sha}")
-        arch_results[rel] = got
+    ok_bundle, bundle_info = verify_predecessor_bundle(PREDECESSOR_BUNDLE_DIR, check_workspace_mirrors=True)
+    if not ok_bundle:
+        raise RuntimeError(f"{bundle_info.get('reason_code')}: {bundle_info.get('detail')}")
+    arch_results = bundle_info["verified"]
 
     nc_ok, nc_code = verify_digest_contract(EXPECTED_COMMITS[0][1], EXPECTED_COMMITS[0][3], "with_git_hdr")
     nc_ok2, nc_code2 = verify_digest_contract(EXPECTED_COMMITS[1][1], EXPECTED_COMMITS[1][4], "body_only")
@@ -108,9 +165,10 @@ def main():
         raise RuntimeError(f"NC01 failed to reject cross-format digest: {(nc_ok, nc_code, nc_ok2, nc_code2)}")
 
     receipt = {
-        "gate": "G15",
-        "title": "Dual-Format Git Commit Object Digest Reconciliation",
+        "gate": "G15+G26_OFFLINE",
+        "title": "Dual-Format Git Commit Object Digest & Offline Predecessor Bundle Reconciliation",
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "bundle_manifest_sha256": bundle_info["manifest_sha256"],
         "commits_reconciled": reconciled,
         "predecessor_archives_verified": arch_results,
         "negative_control": {
@@ -121,16 +179,18 @@ def main():
         },
         "verdict": "PASS",
     }
-    out_p = os.path.join(REPO_ROOT, "APODIXIS_G15_DIGEST_RECEIPT.json")
-    with open(out_p, "w", encoding="utf-8") as f:
-        json.dump(receipt, f, indent=2)
-        f.write("\n")
+    if args.write_receipt:
+        out_p = os.path.join(REPO_ROOT, "ANAMPHISBETETOS_G26_G15_OFFLINE_RECEIPT.json")
+        with open(out_p, "w", encoding="utf-8") as f:
+            json.dump(receipt, f, indent=2)
+            f.write("\n")
 
     print(json.dumps({
         "gate": "G15",
         "verdict": "PASS",
         "commits_reconciled": len(reconciled),
         "archives_verified": len(arch_results),
+        "bundle_manifest_sha256": bundle_info["manifest_sha256"],
         "nc01_reason": nc_code,
     }, indent=2))
     return 0

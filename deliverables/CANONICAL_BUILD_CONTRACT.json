@@ -1,0 +1,23 @@
+{
+  "contract_id": "zcc_canonical_bootstrap_v1",
+  "authoritative_source_reference": "gate.sh CLEAN_ENV (lines 61, 528-550)",
+  "environment": {
+    "env_mode": "env -i",
+    "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    "LC_ALL": "C",
+    "LANG": "C",
+    "TZ": "UTC",
+    "ZCC_DEBUG_PREFIX_MAP_TEMPLATE": "${WORKTREE_ABS}=."
+  },
+  "stage_commands": {
+    "stage1_host_build": "make -j4 CC=${STAGE1_CC} zcc",
+    "stage2_asm": "${WORKTREE_ABS}/zcc ${WORKTREE_ABS}/zcc.c -S -o ${OUT_DIR}/stage2.s",
+    "stage2_bin": "${WORKTREE_ABS}/zcc ${WORKTREE_ABS}/zcc.c -o ${OUT_DIR}/stage2.bin && strip --strip-all ${OUT_DIR}/stage2.bin",
+    "stage3_asm": "${OUT_DIR}/stage2.bin ${WORKTREE_ABS}/zcc.c -S -o ${OUT_DIR}/stage3.s",
+    "stage3_bin": "${OUT_DIR}/stage2.bin ${WORKTREE_ABS}/zcc.c -o ${OUT_DIR}/stage3.bin && strip --strip-all ${OUT_DIR}/stage3.bin"
+  },
+  "notes": [
+    "Relative invocation (`./zcc zcc.c`) without ZCC_DEBUG_PREFIX_MAP emits `.file 1 \"zcc.c\"`, whereas canonical `gate.sh` invocation `${WORKTREE_ABS}/zcc.c` with `ZCC_DEBUG_PREFIX_MAP=${WORKTREE_ABS}=.` emits `.file 1 \"./zcc.c\"` via part4.c:56 and part5.c:1809.",
+    "Both forms execute identical DYNAMIS peepholes and Stage 2/3 convergence internally, but only identical (input_path, CLEAN_ENV, ZCC_DEBUG_PREFIX_MAP) produces identical .s and stripped ELF hashes."
+  ]
+}

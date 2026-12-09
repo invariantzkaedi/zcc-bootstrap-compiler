@@ -1,0 +1,90 @@
+{
+  "gate": "G25_HARMONIA_II",
+  "timestamp_utc": "2026-12-09T10:00:40Z",
+  "immutable_option_a_oid": "bbf3e015f4bb421a37148ab3055a690dbdc57693",
+  "zcc_c_sha256_comparison": {
+    "clean_worktree_zcc_c": "43375788a3f6fd353b8b30e99e13293e3eb02e426bc80307280db25093363313",
+    "main_dirty_workspace_zcc_c": "9736fa80eccda7d49cf19c0e50b897ff232770c00117f75134f3f3621173ee47",
+    "historical_g18_receipt_zcc_c": "9736fa80eccda7d49cf19c0e50b897ff232770c00117f75134f3f3621173ee47",
+    "causal_factor_0": "Pre-existing uncommitted part2.c changes in main workspace altered zcc.c (9736fa80 vs clean 43375788), explaining 257bb54d."
+  },
+  "lanes": {
+    "lane_0_dirty_workspace_g18": {
+      "source": "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json",
+      "zcc_c_sha256": "9736fa80eccda7d49cf19c0e50b897ff232770c00117f75134f3f3621173ee47",
+      "asm_s_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15"
+    },
+    "lane_a_clean_relative_no_prefixmap": {
+      "cmd": "./zcc zcc.c -S",
+      "zcc_c_sha256": "43375788a3f6fd353b8b30e99e13293e3eb02e426bc80307280db25093363313",
+      "asm_s_sha256": "d94fc848e22250f3f399dea5c9b141bc5bea19b6dd350e45a9e2726e82f983a3",
+      "elf_bin_sha256": "c2e974d1467d0f163c54162fe889d9d295e136636327f010834c6036aa93e9c5",
+      "matches_historical_g21_ddc_d94fc848_c2e974d1": true
+    },
+    "lane_b_clean_canonical_gate_contract": {
+      "cmd": "env -i CLEAN_ENV ZCC_DEBUG_PREFIX_MAP=${WT}=. ${WT}/zcc ${WT}/zcc.c -S",
+      "zcc_c_sha256": "43375788a3f6fd353b8b30e99e13293e3eb02e426bc80307280db25093363313",
+      "asm_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+      "asm_s_md5": "e5827dcf0612e23cdc783d77adb83337",
+      "elf_bin_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe",
+      "matches_historical_baseline_72a64a6e_3e463e4c": true
+    },
+    "canonical_dynamis_tv_replay": {
+      "stage2_traced_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+      "stage2_replayed_post_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+      "applied_rewrites": 8277,
+      "validated_rewrites": 8277,
+      "exact_match_with_lane_b_72a64a6e": true
+    }
+  },
+  "lane_a_vs_lane_b_unified_diff_lines": [
+    "--- lane_a_relative.s\n",
+    "+++ lane_b_canonical.s\n",
+    "@@ -12,3 +12,3 @@\n",
+    "     subq $304, %rsp",
+    "-    .file 1 \"zcc.c\"",
+    "+    .file 1 \"./zcc.c\"",
+    "     .loc 1 189",
+    "@@ -3733,2 +3733,5 @@\n",
+    "     .loc 1 4461",
+    "+    .loc 1 4461",
+    "+    .loc 1 4461",
+    "+    .loc 1 4461",
+    "     movq -8(%rbp), %rax",
+    "@@ -3736,2 +3739,3 @@\n",
+    "     je .L9043",
+    "+    .loc 1 4461",
+    "     movq -8(%rbp), %rax",
+    "@@ -3741,2 +3745,4 @@\n",
+    " .L9043:",
+    "+    .loc 1 4461",
+    "+    .loc 1 4461",
+    "     xorl %eax, %eax",
+    "@@ -3762,2 +3768,4 @@\n",
+    "     .loc 1 4463",
+    "+    .loc 1 4463",
+    "+    .loc 1 4463",
+    "     movq -8(%rbp), %rax",
+    "@@ -3768,2 +3776,4 @@\n",
+    "     je .L9046",
+    "+    .loc 1 4463",
+    "+    .loc 1 4463",
+    "     xorl %eax, %eax",
+    "@@ -3772,2 +3782,7 @@\n",
+    "     .loc 1 4464",
+    "+    .loc 1 4464",
+    "+    .loc 1 4464",
+    "+    .loc 1 4464",
+    "+    .loc 1 4464",
+    "+    .loc 1 4464",
+    "     movq -8(%rbp), %rax"
+  ],
+  "option_a_control": {
+    "reason_code": "PASS",
+    "expected_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+    "observed_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+    "expected_elf_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe",
+    "observed_elf_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe"
+  },
+  "verdict": "PASS"
+}

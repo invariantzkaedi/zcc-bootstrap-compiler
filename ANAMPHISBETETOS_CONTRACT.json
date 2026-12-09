@@ -1,0 +1,84 @@
+{
+  "campaign": "ZKAEDI ANAMPHISBETETOS OMEGA",
+  "execution_option": "OPTION_B_WITH_IMMUTABLE_OPTION_A_CONTROL",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0 + ZCC-EF-0",
+  "evidence_tier_assigned_at": "2026-12-09T09:47:00Z",
+  "preregistered_invariants": {
+    "preserve_commits_A_to_N": true,
+    "preserve_predecessor_archives": true,
+    "preserve_include_zmath_cr_h_sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e",
+    "zero_pushes": true,
+    "zero_tags": true,
+    "zero_private_keys_in_repo": true,
+    "zero_ast_assert_in_python": true,
+    "max_staged_file_bytes": 1048576
+  },
+  "gates": {
+    "G25_HARMONIA_II": {
+      "proposition": "Reconcile all three historical assembly SHA-256 namespaces (257bb54d, d94fc848, 72a64a6e) and two ELF SHA-256 namespaces (c2e974d1, 3e463e4c) causally via empirical clean-worktree replay on immutable Commit N.",
+      "pass_condition": "Causal isolation of dirty part2.c (257bb54d), missing ZCC_DEBUG_PREFIX_MAP (d94fc848/c2e974d1), and canonical gate.sh CLEAN_ENV (72a64a6e/3e463e4c); DYNAMIS III canonical bootstrap TV matches 72a64a6e byte-for-byte."
+    },
+    "G26_AUTARKIA": {
+      "proposition": "Complete offline dependency closure in detached clean worktrees with zero reliance on untracked experiments/ paths.",
+      "pass_condition": "6/6 offline gates (selfhost, log_bootstrap_hash --check, test_git_digest_reconciliation, test_dynamis_ssa, dynamis_tv --bootstrap-verify --canonical-env, test_harmonia_reconcile) pass inside a detached worktree."
+    },
+    "G27_DIGENESIS_ABSOLUTA": {
+      "proposition": "Wheeler Diverse Double-Compilation binds directly to the exact delivery executable produced at the post-Commit P baseline under the canonical build contract.",
+      "pass_condition": "Lane 1 Option A control preserves 72a64a6e/3e463e4c; Lane 2 GCC-15 vs Clang-21 produces diverse zcc1 and 4-way bit-identical Stage 2/3 .s + ELF equal to exact delivery executable."
+    },
+    "G28_APODESMEUSIS": {
+      "proposition": "Eliminate shared host GCC dependency in Stage 2/3 via allowlisted ZCC_HOST_CC and ZCC_HOST_LINKER_FLAGS in part5.c; qualify GCC/GNU-BFD vs Clang/LLVM-LLD backends.",
+      "pass_condition": "GNU-BFD vs Clang-LLD lanes produce 4-way bit-identical ZCC-emitted .s (matching Lane 2), each lane self-hosts identically internally, full subprocess/library/TCB hashes recorded without forging cross-backend ELF identity."
+    },
+    "G29_AKRIBEIA": {
+      "proposition": "Independently verify mathematical domain and special-value shortcuts used in G16 plus Dekker TwoProd normal domain boundary against 256-bit MPFR 4.2.2 (MPFR_RNDD/RNDN/RNDU).",
+      "pass_condition": "Zero boundary/monotonicity failures across sqrtf/expf/logf/sinf/cosf and Dekker 2^-969 boundary; NC21 rejected."
+    },
+    "G30_POLYMORPHIA_II": {
+      "proposition": "Enforceable compile-time (-ffp-contract=off) and runtime (MXCSR RNE/FTZ=0/DAZ=0) FP contract plus checked EFT and checked math entry points demonstrated at ZCC & GCC production call sites.",
+      "pass_condition": "include/zmath_cr.h SHA-256 unchanged; qualified call site passes 0-ULP ZCC/GCC/MPFR; NC17-NC20 rejected."
+    },
+    "G31_GEOGRAPHIA": {
+      "mandatory_verdict": "NOT_EXECUTED_SINGLE_HOST",
+      "external_hold": true
+    },
+    "G32_SPHRAGIS_EXTERNA": {
+      "mandatory_verdict": "EXTERNAL_ANCHOR_HELD",
+      "external_hold": true
+    },
+    "G33_NEMESIS_II": {
+      "proposition": "24/24 adversarial negative controls NC01-NC24 rejected with preregistered reason codes and nonzero exit.",
+      "pass_condition": "24/24 rejected for exact intended reason codes."
+    },
+    "G34_TELEIOSIS": {
+      "proposition": "Strict zero-null seal schema, auto-generated receipt-derived codex, detached Ed25519 signature, and independently structured cleanroom verifier bound to exact delivery executable.",
+      "pass_condition": "Verdict == ANAMPHISBETETOS_LOCAL_PASS — EXTERNAL_RELEASE_HOLD; independent cleanroom verifier PASS."
+    }
+  },
+  "negative_controls": [
+    {"id": "NC01", "reason_code": "DIGEST_FORMAT_MISMATCH"},
+    {"id": "NC02", "reason_code": "cov_ok=0"},
+    {"id": "NC03", "reason_code": "NC03_ACCOUNTING_MISMATCH"},
+    {"id": "NC04", "reason_code": "FIRST_MISMATCH expf"},
+    {"id": "NC05", "reason_code": "ENV_CONTRACT_REJECT"},
+    {"id": "NC06", "reason_code": "REPLAY_INCOMPLETE_FAIL"},
+    {"id": "NC07", "reason_code": "INSN_EFFECT_MODEL_REJECT"},
+    {"id": "NC08", "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED"},
+    {"id": "NC09", "reason_code": "DDC_BINARY_MISMATCH_REJECT"},
+    {"id": "NC10", "reason_code": "EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED"},
+    {"id": "NC11", "reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT"},
+    {"id": "NC12", "reason_code": "ZCC-HOST-CC-REJECT"},
+    {"id": "NC13", "reason_code": "ZCC-HOST-LD-REJECT"},
+    {"id": "NC14", "reason_code": "ZCC-ANANKE] DENY"},
+    {"id": "NC15", "reason_code": "DDC_NO_DIVERSITY"},
+    {"id": "NC16", "reason_code": "OPT_A_CONTROL_DRIFT_REJECT"},
+    {"id": "NC17", "reason_code": "ZM_FP_BAD_ROUNDING"},
+    {"id": "NC18", "reason_code": "ZM_FP_BAD_FTZ"},
+    {"id": "NC19", "reason_code": "ZM_EFT_ERR_UNDERFLOW_DOMAIN"},
+    {"id": "NC20", "reason_code": "ZMATH_CONTRACT_FMA_FAST_FORBIDDEN"},
+    {"id": "NC21", "reason_code": "AKRIBEIA_DOMAIN_BOUNDARY_REJECT"},
+    {"id": "NC22", "reason_code": "SEAL_SCHEMA_NULL_REJECT"},
+    {"id": "NC23", "reason_code": "DELIVERY_BIN_MISMATCH_REJECT"},
+    {"id": "NC24", "reason_code": "SIG_VERIFY_FAIL_REJECT"}
+  ]
+}

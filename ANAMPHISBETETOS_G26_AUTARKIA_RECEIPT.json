@@ -1,0 +1,31 @@
+{
+  "gate": "G26_AUTARKIA",
+  "timestamp_utc": "2026-12-09T10:00:40Z",
+  "predecessor_bundle_manifest_sha256": "ed1dfea7e065dc2f914b493467c8e12d21a944db258dacefbee9ff767df9d205",
+  "offline_g15_reconciliation": {
+    "gate": "G15",
+    "verdict": "PASS",
+    "commits_reconciled": 6,
+    "archives_verified": 4,
+    "bundle_manifest_sha256": "ed1dfea7e065dc2f914b493467c8e12d21a944db258dacefbee9ff767df9d205",
+    "nc01_reason": "DIGEST_FORMAT_MISMATCH"
+  },
+  "offline_dynamis_ssa": {
+    "verdict": "PASS",
+    "mechanical_guards_passed": 14,
+    "rules_proven_and_nc_tested": 10,
+    "tv_rewrites_validated": 4156,
+    "tv_unsafe_rewrites": 0,
+    "micro_diff_4way_exact": true,
+    "aetherium_reduction_pct": 33.671,
+    "aetherium_speedup": 2.6067,
+    "workloads_0ulp_exact": "3/3"
+  },
+  "offline_canonical_boot_tv": {
+    "verdict": "PASS",
+    "stage2_traced_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+    "applied_rewrites": 8277,
+    "validated_rewrites": 8277
+  },
+  "verdict": "PASS"
+}

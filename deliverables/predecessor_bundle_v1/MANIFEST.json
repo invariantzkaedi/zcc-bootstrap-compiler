@@ -1,0 +1,31 @@
+{
+  "bundle_id": "predecessor_bundle_v1",
+  "gate": "G26_AUTARKIA",
+  "description": "Content-addressed offline closure of frozen predecessor artifacts originally untracked in experiments/",
+  "files": {
+    "g02_dynamis_ssa_part5.patch": {
+      "filename": "g02_dynamis_ssa_part5.patch",
+      "bytes": 21120,
+      "sha256": "fda8b52d861ed4a99c4702f1b5cfc22fd0ec51d53d89541d849d7ae869da28c1",
+      "source_provenance": "experiments/pantomath_omega_iv/g02_dynamis_ssa_part5.patch"
+    },
+    "PANTOMATH_OMEGA_IV_RELEASE.tar.gz": {
+      "filename": "PANTOMATH_OMEGA_IV_RELEASE.tar.gz",
+      "bytes": 234525,
+      "sha256": "25a5bf64103164fbeb1154f66ecc100b821a5d200c6a0004dc8f24ee6551f8be",
+      "source_provenance": "experiments/pantomath_omega_iv/release/PANTOMATH_OMEGA_IV_RELEASE.tar.gz"
+    },
+    "PHYSIKOS_OMEGA_III_RELEASE.tar.gz": {
+      "filename": "PHYSIKOS_OMEGA_III_RELEASE.tar.gz",
+      "bytes": 402445,
+      "sha256": "69dacf18daee15e5fb25a179688f7d4550ccde3b7fa26e1b2f154962ecc5089c",
+      "source_provenance": "experiments/physikos_omega_iii/release/PHYSIKOS_OMEGA_III_RELEASE.tar.gz"
+    },
+    "hyperphysis_infinity_v2.tar.gz": {
+      "filename": "hyperphysis_infinity_v2.tar.gz",
+      "bytes": 251647,
+      "sha256": "8c89c4d971a6f408d7aadefc8cd6b311c86249ff1b464aeff2deb0e812467b59",
+      "source_provenance": "experiments/hyperphysis_infinity/release/hyperphysis_infinity_v2.tar.gz"
+    }
+  }
+}
