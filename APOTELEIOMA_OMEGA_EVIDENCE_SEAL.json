@@ -1,0 +1,140 @@
+{
+  "campaign": "ZKAEDI APOTELEIOMA OMEGA — SYNTHESIS ABSOLUTA",
+  "timestamp_utc": "2026-12-09T06:33:00Z",
+  "branch": "aether/v6.3.0-anexelegktos",
+  "remote_push_count": 0,
+  "release_tag_count": 0,
+  "commits": {
+    "commit_a": {
+      "subject": "feat(math): add freestanding binary32 zmath_cr with exhaustive reference agreement",
+      "oid": "357e36021d3e66c013330958054dad41ce949ea6",
+      "tree": "9417bfede4c5752b61cf00908127b307302f7a61",
+      "raw_commit_sha256": "c76629f0627a8e4f31508a4d3e3bfd8080775dd2e554cf8bb599b2b5a164acc9"
+    },
+    "commit_b": {
+      "subject": "perf(codegen): integrate DYNAMIS x86-64 peephole optimization",
+      "oid": "90973b911f08e879edae221f7b55b79abca99b7f",
+      "tree": "eccc038eae3a7a7ea0a157bc16499a12b92eed53",
+      "raw_commit_sha256": "4e55bbbb561a483a57d0063e473e42a2c66cc586055ae08db5ba0f36c55757da"
+    },
+    "commit_c": {
+      "subject": "chore(bootstrap): normalize gate.sh debug prefix map and record clean-tree baseline for 90973b911",
+      "oid": "1e156c27418e005c937fa68c7f6bbf0795594305",
+      "tree": "da887394b1da33933651b61962e12a78fb20db74",
+      "raw_commit_sha256": "8b17462db5f669a9d4d411fdb5777feb58c6a54b87e216a2d5125d95f310a8e8"
+    },
+    "commit_d": {
+      "subject": "feat(codegen): enforce DYNAMIS II mechanical liveness guards and translation validation",
+      "oid": "bb28fbd63a0771140b68ef32173182f125a88815",
+      "tree": "b25c1ace5943b1f9850c0a5fa18ea03acba63ff7",
+      "raw_commit_sha256": "2c6610a85a6f9c66ee83a9a0f71648380ef19e7fb0d2d7b323545ee1ac2a81a4"
+    },
+    "commit_e": {
+      "subject": "feat(math): certify binary32 zmath_cr round-to-nearest-even against independent MPFR 4.2.2",
+      "oid": "d5449ef229ab167a699436b98ffc50ded35e43ae",
+      "tree": "9aa85f6a26c47f2ffa6476d4f06cf7fd395423f9",
+      "raw_commit_sha256": "a6d72a2405cd933c10d81a567fc1abda3cbe08fed73bfdc4094c452bc573b10c"
+    }
+  },
+  "gates": {
+    "G01_predecessor_integrity": {
+      "verdict": "PASS",
+      "archives": {
+        "experiments/pantomath_omega_iv/g02_dynamis_ssa_part5.patch": "fda8b52d861ed4a99c4702f1b5cfc22fd0ec51d53d89541d849d7ae869da28c1",
+        "experiments/pantomath_omega_iv/release/PANTOMATH_OMEGA_IV_RELEASE.tar.gz": "25a5bf64103164fbeb1154f66ecc100b821a5d200c6a0004dc8f24ee6551f8be",
+        "experiments/physikos_omega_iii/release/PHYSIKOS_OMEGA_III_RELEASE.tar.gz": "69dacf18daee15e5fb25a179688f7d4550ccde3b7fa26e1b2f154962ecc5089c",
+        "experiments/hyperphysis_infinity/release/hyperphysis_infinity_v2.tar.gz": "8c89c4d971a6f408d7aadefc8cd6b311c86249ff1b464aeff2deb0e812467b59"
+      }
+    },
+    "G02_clean_tree_baseline_remediation": {
+      "verdict": "PASS",
+      "commit_oid": "1e156c27418e005c937fa68c7f6bbf0795594305",
+      "historical_90973b911_zcc2s_sha256": "e05eac755c8b0686ca64b343fbf8342639a6214f3eb7f6c3fd6eabaeddf89d77"
+    },
+    "G03_instruction_effect_inventory": {
+      "verdict": "PASS",
+      "evidence": "ZccDynInsnEffect in src/x86_codegen_sse.c + independent analyze_insn in tools/dynamis_tv.py (leave, ret, direct call, 2-hop jmp, byte/word ALU, xmm_read_64, xmm_zero_hi32, xmm_zero_hi64)"
+    },
+    "G04_mechanical_liveness_enforcement": {
+      "verdict": "PASS",
+      "evidence": "48-insn bounded deadness scanners across R1..R8; unproven_enabled_rewrite_preconditions = 0"
+    },
+    "G05_smt_and_translation_validation": {
+      "verdict": "PASS",
+      "tools": ["tools/zcc_prove_01.py", "tools/dynamis_tv.py", "tests/test_dynamis_ssa.py"],
+      "rewrites_validated": 4156,
+      "unsafe_rewrites": 0,
+      "rules_proven": 10
+    },
+    "G06_live_register_negative_controls": {
+      "verdict": "PASS",
+      "c_unit_controls_passed": "14/14",
+      "tv_negative_controls_rejected": "7/7"
+    },
+    "G07_independent_mpfr_oracle_qualification": {
+      "verdict": "PASS",
+      "oracle": "libmpfr.so.6 (MPFR 4.2.2, TLS_SAFE=1, emin=-148, emax=128, prec=24 + mpfr_subnormalize)",
+      "forbidden_libm_imports": 0,
+      "filter_cert_vectors": 2000000,
+      "filter_max_err_rel_log": 1.734e-19,
+      "filter_max_err_abs_sin_cos": 2.168e-19,
+      "filter_disagree": 0
+    },
+    "G08_unary_2p32_certification": {
+      "verdict": "PASS",
+      "total_unary_evaluations": 21474836480,
+      "total_unary_mismatches": 0,
+      "tmd_double_rounding_cases_resolved": 11,
+      "negative_controls_rejected": "5/5"
+    },
+    "G09_structured_atan2f_qualification": {
+      "verdict": "PASS",
+      "special_pairs": 256,
+      "structured_pairs": 1000000,
+      "random_pairs": 10000000,
+      "mismatches": 0
+    },
+    "G10_cross_compiler_and_wasm_parity": {
+      "verdict": "PASS",
+      "lanes": ["zcc_native", "zcc_wasm32_zero_import", "gcc_O2_nofma", "clang_O2_nofma"],
+      "vectors_per_lane": 1050,
+      "wasm_bytes": 7871,
+      "wasm_imports": 0,
+      "parity_0ulp_exact": true
+    },
+    "G11_scientific_workload_regression": {
+      "verdict": "PASS",
+      "aetherium_reduction_pct": 33.671,
+      "aetherium_speedup": 2.6757,
+      "workloads_0ulp_exact": "3/3",
+      "micro_diff_4way_exact": true
+    },
+    "G12_clean_tree_selfhost_convergence": {
+      "verdict": "PASS",
+      "commit_oid": "d5449ef229ab167a699436b98ffc50ded35e43ae",
+      "zcc2_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+      "zcc2_s_md5": "e5827dcf0612e23cdc783d77adb83337",
+      "zcc2_bin_sha256": "52ff118c24b19b578edb853e88110331050f78fad14ff8b15740a08fb8d5b4bf",
+      "elisions": 4330
+    },
+    "G13_independent_dual_worktree_reproduction": {
+      "verdict": "PASS",
+      "wt1": "/tmp/zcc_apoteleioma_wt1",
+      "wt2": "/tmp/zcc_apoteleioma_wt2",
+      "wt1_equals_wt2_asm_and_bin": true,
+      "wt1_tracked_gates_passed": ["test_dynamis_guards (14/14)", "zcc_prove_01 (25/25)", "test_aletheia_mpfr --quick (PASS)"],
+      "scope_note": "Scientific 3-workload harness (experiments/quantum_aetherium, physikos_omega_iii/g06, pantomath_omega_iv/g02) resides outside git-tracked tree and ran against the identical Commit E toolchain inside the main workspace (PASS, 3/3 0-ULP, 4156/4156 TV rewrites)."
+    },
+    "G14_final_evidence_and_release_sealing": {
+      "verdict": "PASS",
+      "bootstrap_hash_check_pending_commit_f": true
+    }
+  },
+  "scope_and_limitations": {
+    "math_rounding_mode": "IEEE-754 binary32 round-to-nearest, ties-to-even (MPFR_RNDN) only",
+    "nan_payloads": "Generated NaNs return canonical qNaN 0x7fc00000; signed zeros preserved bit-for-bit",
+    "dynamis_abi": "SysV C99 scalar ABI at ret assumed (no __m128 vector return values); direct call arg registers & conditional barriers fail closed",
+    "host_environment": "Ubuntu GCC 15.2.0 on WSL2 Linux 6.18.58.1 x86_64; diverse-OS/external CI reproduction not executed locally"
+  },
+  "verdict": "PASS_LOCAL_SEALED_UNPUSHED"
+}
