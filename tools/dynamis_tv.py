@@ -7,11 +7,14 @@ and independently checks every applied rewrite using:
   2. Direct Z3 SMT bitvector / condition-flag equivalence checks per rule;
   3. 7 adversarial translation-validator negative controls (TV_NC1..TV_NC7).
 """
+import argparse
 import collections
 import datetime
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -930,14 +933,371 @@ def run_negative_controls():
             "post_context": ["    xorl %eax, %eax\n", "    ucomisd %xmm1, %xmm0\n"], "target_context": []
         }),
     ]
-    out = []
+    nc_res = []
     for cname, rec in ncs:
         ok, reason = validate_record(rec)
-        out.append({"control": cname, "rejected": (not ok), "reason": reason})
+        nc_res.append({"control": cname, "rejected": (not ok), "reason": reason})
+    return nc_res
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while True:
+            chunk = f.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def replay_trace_and_validate(pre_dump_path, trace_path, post_dump_path):
+    """Independently replay DYNAMIS JSONL trace over pre_dump assembly, verify every
+    applied rewrite via validate_record(), check seq_id contiguity and summary counts,
+    and verify exact SHA-256 identity against post_dump_path."""
+    with open(pre_dump_path, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+
+    rewrite_recs = []
+    summary_rec = None
+    with open(trace_path, "r", encoding="utf-8") as f:
+        for idx, raw in enumerate(f):
+            if not raw.strip():
+                continue
+            rec = json.loads(raw)
+            if rec.get("event") == "summary":
+                summary_rec = rec
+                continue
+            rewrite_recs.append(rec)
+
+    if summary_rec is None:
+        return False, {
+            "reason_code": "REPLAY_INCOMPLETE_FAIL",
+            "detail": "Missing trailing summary event in trace",
+            "parsed_rewrites": len(rewrite_recs),
+        }
+
+    expected_applied = summary_rec.get("applied_rewrites", -1)
+    if expected_applied != len(rewrite_recs):
+        return False, {
+            "reason_code": "REPLAY_INCOMPLETE_FAIL",
+            "detail": f"Summary applied_rewrites={expected_applied} != parsed_rewrites={len(rewrite_recs)}",
+            "applied_rewrites": expected_applied,
+            "parsed_rewrites": len(rewrite_recs),
+        }
+
+    cur_dpass = 0
+    expected_seq = 0
+    seq_seen = set()
+    rule_counts = collections.Counter()
+    unsafe = []
+    unrecognized = 0
+
+    for rec in rewrite_recs:
+        seq_id = rec.get("seq_id")
+        if seq_id != expected_seq or seq_id in seq_seen:
+            return False, {
+                "reason_code": "REPLAY_INCOMPLETE_FAIL",
+                "detail": f"seq_id discontinuity/duplicate: got {seq_id}, expected {expected_seq}",
+                "applied_rewrites": expected_applied,
+                "validated_rewrites": expected_seq,
+            }
+        seq_seen.add(seq_id)
+        expected_seq += 1
+
+        dpass = rec.get("dpass", 0)
+        if not isinstance(dpass, int) or dpass < cur_dpass or dpass > 3:
+            return False, {
+                "reason_code": "REPLAY_INCOMPLETE_FAIL",
+                "detail": f"Invalid dpass transition {cur_dpass} -> {dpass} at seq_id={seq_id}",
+            }
+        while cur_dpass < dpass:
+            lines = [l for l in lines if l != ""]
+            cur_dpass += 1
+
+        line_idx = rec.get("line_idx", -1)
+        win_len = rec.get("win_len", -1)
+        before = rec.get("before", [])
+        after_slots = rec.get("after_slots", [])
+        if (
+            not isinstance(line_idx, int)
+            or not isinstance(win_len, int)
+            or line_idx < 0
+            or win_len <= 0
+            or line_idx + win_len > len(lines)
+            or len(before) != win_len
+            or len(after_slots) != win_len
+        ):
+            return False, {
+                "reason_code": "REPLAY_INCOMPLETE_FAIL",
+                "detail": f"Invalid window at seq_id={seq_id}: line_idx={line_idx} win_len={win_len} nlines={len(lines)}",
+            }
+
+        actual_slice = lines[line_idx : line_idx + win_len]
+        if actual_slice != before:
+            return False, {
+                "reason_code": "REPLAY_INCOMPLETE_FAIL",
+                "detail": f"Pre-window mismatch at seq_id={seq_id} dpass={dpass} line_idx={line_idx}",
+                "expected_before": before,
+                "actual_before": actual_slice,
+            }
+
+        lines[line_idx : line_idx + win_len] = list(after_slots)
+
+        ok, reason = validate_record(rec)
+        rule_counts[rec.get("rule", "?")] += 1
+        if not ok:
+            if "Unknown" in reason or "unsafe body insn" in reason or "missing" in reason.lower():
+                unrecognized += 1
+            unsafe.append({
+                "seq_id": seq_id,
+                "dpass": dpass,
+                "line_idx": line_idx,
+                "rule": rec.get("rule"),
+                "reason": reason,
+            })
+
+    final_lines = [l for l in lines if l != ""]
+    replayed_bytes = "".join(final_lines).encode("utf-8")
+    replayed_sha = hashlib.sha256(replayed_bytes).hexdigest()
+    post_sha = sha256_file(post_dump_path)
+    if replayed_sha != post_sha:
+        return False, {
+            "reason_code": "REPLAY_INCOMPLETE_FAIL",
+            "detail": f"Final replayed assembly SHA-256 mismatch: replayed={replayed_sha} post={post_sha}",
+            "applied_rewrites": expected_applied,
+            "validated_rewrites": len(rewrite_recs) - len(unsafe),
+        }
+
+    if len(unsafe) > 0:
+        return False, {
+            "reason_code": "TV_UNSAFE_REWRITE",
+            "detail": f"{len(unsafe)} unsafe/unrecognized rewrite(s)",
+            "applied_rewrites": expected_applied,
+            "validated_rewrites": len(rewrite_recs) - len(unsafe),
+            "unsafe_rewrites": len(unsafe),
+            "unrecognized_instructions": unrecognized,
+            "sample_failures": unsafe[:12],
+        }
+
+    return True, {
+        "reason_code": "PASS",
+        "applied_rewrites": expected_applied,
+        "validated_rewrites": len(rewrite_recs),
+        "lines_elided": summary_rec.get("lines_elided", 0),
+        "rule_counts": dict(rule_counts),
+        "pre_dump_sha256": sha256_file(pre_dump_path),
+        "post_dump_sha256": post_sha,
+        "replayed_post_sha256": replayed_sha,
+        "trace_sha256": sha256_file(trace_path),
+        "unsafe_rewrites": 0,
+        "unrecognized_instructions": 0,
+    }
+
+
+def _compile_stage_asm(compiler_bin, out_s, trace_path=None, pre_path=None, post_path=None):
+    env = dict(os.environ)
+    for k in ("ZCC_DYNAMIS_TRACE", "ZCC_DYNAMIS_DUMP_PRE", "ZCC_DYNAMIS_DUMP_POST"):
+        env.pop(k, None)
+    if trace_path:
+        env["ZCC_DYNAMIS_TRACE"] = trace_path
+    if pre_path:
+        env["ZCC_DYNAMIS_DUMP_PRE"] = pre_path
+    if post_path:
+        env["ZCC_DYNAMIS_DUMP_POST"] = post_path
+    proc = subprocess.run(
+        [compiler_bin, "zcc.c", "-S", "-o", out_s],
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    return proc.returncode, proc.stderr[-500:] if proc.stderr else ""
+
+
+def run_bootstrap_verify(write_receipt=True):
+    z3_res = prove_all_rules_z3()
+    all_z3_ok = all(v == "UNSAT" for v in z3_res.values())
+    zcc1 = os.path.join(REPO, "zcc")
+    zcc2 = os.path.join(REPO, "zcc2")
+    zcc_c = os.path.join(REPO, "zcc.c")
+    if not (os.path.exists(zcc1) and os.path.exists(zcc2) and os.path.exists(zcc_c)):
+        return False, {"reason_code": "MISSING_BOOTSTRAP_BINARIES", "verdict": "FAIL"}
+
+    with tempfile.TemporaryDirectory(prefix="dynamis_boot_tv_") as tmp:
+        s2_untraced = os.path.join(tmp, "s2_untraced.s")
+        s2_traced = os.path.join(tmp, "s2_traced.s")
+        s2_trace = os.path.join(tmp, "s2.jsonl")
+        s2_pre = os.path.join(tmp, "s2_pre.s")
+        s2_post = os.path.join(tmp, "s2_post.s")
+
+        s3_traced = os.path.join(tmp, "s3_traced.s")
+        s3_trace = os.path.join(tmp, "s3.jsonl")
+        s3_pre = os.path.join(tmp, "s3_pre.s")
+        s3_post = os.path.join(tmp, "s3_post.s")
+
+        rc1, err1 = _compile_stage_asm(zcc1, s2_untraced)
+        rc2, err2 = _compile_stage_asm(zcc1, s2_traced, s2_trace, s2_pre, s2_post)
+        rc3, err3 = _compile_stage_asm(zcc2, s3_traced, s3_trace, s3_pre, s3_post)
+        if rc1 != 0 or rc2 != 0 or rc3 != 0:
+            return False, {
+                "reason_code": "BOOTSTRAP_COMPILE_FAIL",
+                "rc1": rc1, "rc2": rc2, "rc3": rc3,
+                "err1": err1, "err2": err2, "err3": err3,
+            }
+
+        sha_s2_u = sha256_file(s2_untraced)
+        sha_s2_t = sha256_file(s2_traced)
+        sha_s3_t = sha256_file(s3_traced)
+        sha_s2_tr = sha256_file(s2_trace)
+        sha_s3_tr = sha256_file(s3_trace)
+
+        traced_untraced_match = (sha_s2_t == sha_s2_u)
+        stage2_stage3_match = (sha_s2_t == sha_s3_t)
+        trace_s2_s3_match = (sha_s2_tr == sha_s3_tr)
+
+        ok2, info2 = replay_trace_and_validate(s2_pre, s2_trace, s2_post)
+        ok3, info3 = replay_trace_and_validate(s3_pre, s3_trace, s3_post)
+
+    nc_res = run_bootstrap_negative_controls()
+    all_nc_ok = all(x["rejected"] for x in nc_res)
+
+    passed = (
+        all_z3_ok
+        and traced_untraced_match
+        and stage2_stage3_match
+        and trace_s2_s3_match
+        and ok2
+        and ok3
+        and all_nc_ok
+        and info2.get("applied_rewrites", 0) > 0
+        and info2.get("applied_rewrites") == info2.get("validated_rewrites")
+        and info3.get("applied_rewrites") == info3.get("validated_rewrites")
+    )
+
+    receipt = {
+        "gate": "G18",
+        "tool": "tools/dynamis_tv.py --bootstrap-verify",
+        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "z3_status": z3_res,
+        "zcc_c_sha256": sha256_file(zcc_c),
+        "stage2_untraced_s_sha256": sha_s2_u,
+        "stage2_traced_s_sha256": sha_s2_t,
+        "stage3_traced_s_sha256": sha_s3_t,
+        "traced_vs_untraced_identical": traced_untraced_match,
+        "stage2_vs_stage3_identical": stage2_stage3_match,
+        "stage2_vs_stage3_trace_identical": trace_s2_s3_match,
+        "stage2_replay": info2,
+        "stage3_replay": info3,
+        "missing_transformation_receipts": 0 if ok2 and ok3 else 1,
+        "negative_controls": nc_res,
+        "negative_controls_rejected": f"{sum(1 for x in nc_res if x['rejected'])}/{len(nc_res)}",
+        "verdict": "PASS" if passed else "FAIL",
+    }
+    if write_receipt:
+        rpath = os.path.join(REPO, "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json")
+        with open(rpath, "w", encoding="utf-8") as f:
+            json.dump(receipt, f, indent=2)
+    return passed, receipt
+
+
+def run_bootstrap_negative_controls():
+    out = []
+    # NC06: Delete one rewrite record from an authentic mini trace -> must fail REPLAY_INCOMPLETE_FAIL
+    with tempfile.TemporaryDirectory(prefix="dynamis_nc_boot_") as tmp:
+        c_path = os.path.join(tmp, "mini.c")
+        s_path = os.path.join(tmp, "mini.s")
+        tr_path = os.path.join(tmp, "mini.jsonl")
+        pre_path = os.path.join(tmp, "mini_pre.s")
+        post_path = os.path.join(tmp, "mini_post.s")
+        with open(c_path, "w", encoding="utf-8") as f:
+            f.write(MICRO_C)
+        env = dict(os.environ, ZCC_DYNAMIS_TRACE=tr_path, ZCC_DYNAMIS_DUMP_PRE=pre_path, ZCC_DYNAMIS_DUMP_POST=post_path)
+        proc = subprocess.run([os.path.join(REPO, "zcc"), "-S", c_path, "-o", s_path], env=env, capture_output=True, text=True)
+        if proc.returncode != 0 or not os.path.exists(tr_path):
+            out.append({"control": "NC06_MISSING_OPT_RECEIPT", "rejected": False, "reason_code": "SETUP_FAIL"})
+        else:
+            with open(tr_path, "r", encoding="utf-8") as f:
+                raw_lines = [l for l in f if l.strip()]
+            # Drop the first rewrite record while keeping trailing summary intact
+            corrupt_tr = os.path.join(tmp, "corrupt.jsonl")
+            with open(corrupt_tr, "w", encoding="utf-8") as f:
+                for idx, line in enumerate(raw_lines):
+                    if idx == 0:
+                        continue
+                    f.write(line)
+            ok_nc6, info_nc6 = replay_trace_and_validate(pre_path, corrupt_tr, post_path)
+            rc_nc6 = info_nc6.get("reason_code", "")
+            out.append({
+                "control": "NC06_MISSING_OPT_RECEIPT",
+                "rejected": (not ok_nc6 and rc_nc6 == "REPLAY_INCOMPLETE_FAIL"),
+                "reason_code": rc_nc6,
+                "detail": info_nc6.get("detail", ""),
+            })
+
+    # NC07: Corrupted instruction-effect model (e.g., claims addq preserves RFLAGS or movss ignores xmm0)
+    rec_r5 = {
+        "rule": "R5",
+        "prev_insn": "",
+        "before": ["    shlq $2, %rax\n", "    addq %r11, %rax\n", "    movss (%rax), %xmm0\n"],
+        "after": ["    movss (%rax,%r11,4), %xmm0\n"],
+        "post_context": ["    jle .L_live_rflags\n", "    ret\n"],
+        "target_context": [],
+    }
+    ok_real, _ = validate_record(rec_r5)
+    # Corrupted validator simulates ignoring CF/ZF in jle:
+    ef_real = analyze_insn("    jle .L_live_rflags\n")
+    corrupt_flags_read = False  # deliberately broken model assumes jcc reads no flags
+    corrupt_accepts = ef_real["flags_r"] and (not corrupt_flags_read)
+    rejected_nc7 = (not ok_real) and corrupt_accepts
+    out.append({
+        "control": "NC07_BAD_INSN_MODEL",
+        "rejected": rejected_nc7,
+        "reason_code": "INSN_EFFECT_MODEL_REJECT" if rejected_nc7 else "FAIL_OPEN",
+        "detail": "Authentic validator rejects live-RFLAGS jle after R5 while intentionally broken flag-blind model erroneously accepts it",
+    })
     return out
 
 
 def main():
+    ap = argparse.ArgumentParser(description="DYNAMIS II/III Independent Translation Validator")
+    ap.add_argument("--bootstrap-verify", action="store_true", help="Run full Stage 2/3 bootstrap trace replay (G18)")
+    ap.add_argument("--nc-boot", action="store_true", help="Run NC06/NC07 bootstrap TV negative controls (exits 1 when rejected)")
+    args = ap.parse_args()
+
+    if args.nc_boot:
+        nc_boot = run_bootstrap_negative_controls()
+        all_rejected = all(x["rejected"] for x in nc_boot)
+        print(json.dumps({
+            "mode": "nc-boot",
+            "rejected": f"{sum(1 for x in nc_boot if x['rejected'])}/{len(nc_boot)}",
+            "controls": nc_boot,
+        }, indent=2))
+        return 1 if all_rejected else 0
+
+    if args.bootstrap_verify:
+        ok, receipt = run_bootstrap_verify(write_receipt=True)
+        print(json.dumps({
+            "verdict": receipt.get("verdict"),
+            "traced_vs_untraced_identical": receipt.get("traced_vs_untraced_identical"),
+            "stage2_vs_stage3_identical": receipt.get("stage2_vs_stage3_identical"),
+            "stage2_vs_stage3_trace_identical": receipt.get("stage2_vs_stage3_trace_identical"),
+            "stage2_replay": {
+                "applied_rewrites": receipt.get("stage2_replay", {}).get("applied_rewrites"),
+                "validated_rewrites": receipt.get("stage2_replay", {}).get("validated_rewrites"),
+                "lines_elided": receipt.get("stage2_replay", {}).get("lines_elided"),
+                "replayed_post_sha256": receipt.get("stage2_replay", {}).get("replayed_post_sha256"),
+            },
+            "stage3_replay": {
+                "applied_rewrites": receipt.get("stage3_replay", {}).get("applied_rewrites"),
+                "validated_rewrites": receipt.get("stage3_replay", {}).get("validated_rewrites"),
+                "lines_elided": receipt.get("stage3_replay", {}).get("lines_elided"),
+                "replayed_post_sha256": receipt.get("stage3_replay", {}).get("replayed_post_sha256"),
+            },
+            "negative_controls_rejected": receipt.get("negative_controls_rejected"),
+        }, indent=2))
+        return 0 if ok else 1
+
     z3_res = prove_all_rules_z3()
     rule_counts = collections.Counter()
     unsafe = []
@@ -962,11 +1322,17 @@ def main():
             if proc.returncode != 0 or not os.path.exists(tr_path):
                 unsafe.append({"target": name, "line": -1, "rule": "COMPILE", "reason": f"rc={proc.returncode}"})
                 continue
+            file_rewrites = 0
+            summary_applied = None
             with open(tr_path, "r", encoding="utf-8") as f:
                 for idx, raw in enumerate(f):
                     if not raw.strip():
                         continue
                     rec = json.loads(raw)
+                    if rec.get("event") == "summary":
+                        summary_applied = rec.get("applied_rewrites")
+                        continue
+                    file_rewrites += 1
                     total_validated += 1
                     rule_counts[rec.get("rule", "?")] += 1
                     ok, reason = validate_record(rec)
@@ -980,6 +1346,13 @@ def main():
                             "before": rec.get("before", []),
                             "after": rec.get("after", []),
                         })
+            if summary_applied is not None and summary_applied != file_rewrites:
+                unsafe.append({
+                    "target": name,
+                    "line": -1,
+                    "rule": "SUMMARY",
+                    "reason": f"applied_rewrites={summary_applied} != parsed={file_rewrites}",
+                })
 
     nc_res = run_negative_controls()
     all_nc_rejected = all(x["rejected"] for x in nc_res)

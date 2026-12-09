@@ -1547,9 +1547,20 @@ static void zcc_dyn_emit_ctx_array(FILE *f, char **line_ptrs, int nlines, int st
     }
 }
 
-static void zcc_dyn_cap_trace(const char *trace_path, const char *rule, int dpass, int line_idx,
+static void zcc_dyn_dump_lines(const char *path, char **line_ptrs, int nlines) {
+    FILE *f;
+    if (!path || !path[0]) return;
+    f = fopen(path, "w");
+    if (!f) return;
+    for (int k = 0; k < nlines; k++) {
+        if (line_ptrs[k] && line_ptrs[k][0] != '\0') fputs(line_ptrs[k], f);
+    }
+    fclose(f);
+}
+
+static void zcc_dyn_cap_trace(const char *trace_path, int seq_id, const char *rule, int dpass, int line_idx,
                               char **line_ptrs, int nlines, int win_start, int win_len,
-                              const char (*before_buf)[160], int post_start, int tgt_start, int tgt_count) {
+                              const char (*before_buf)[256], int post_start, int tgt_start, int tgt_count) {
     FILE *f;
     int first, prev_idx;
     if (!trace_path || !trace_path[0]) return;
@@ -1557,7 +1568,8 @@ static void zcc_dyn_cap_trace(const char *trace_path, const char *rule, int dpas
     if (!f) return;
     prev_idx = win_start - 1;
     while (prev_idx >= 0 && zcc_dyn_is_rodata_skip(line_ptrs[prev_idx])) prev_idx--;
-    fprintf(f, "{\"rule\":\"%s\",\"dpass\":%d,\"line_idx\":%d,\"prev_insn\":", rule, dpass, line_idx);
+    fprintf(f, "{\"seq_id\":%d,\"rule\":\"%s\",\"dpass\":%d,\"line_idx\":%d,\"win_len\":%d,\"prev_insn\":",
+            seq_id, rule, dpass, line_idx, win_len);
     zcc_dyn_write_json_str(f, (prev_idx >= 0 && line_ptrs[prev_idx]) ? line_ptrs[prev_idx] : "");
     fputs(",\"before\":[", f);
     first = 1;
@@ -1565,6 +1577,14 @@ static void zcc_dyn_cap_trace(const char *trace_path, const char *rule, int dpas
         if (!first) fputc(',', f);
         first = 0;
         zcc_dyn_write_json_str(f, before_buf[k]);
+    }
+    fputs("],\"after_slots\":[", f);
+    first = 1;
+    for (int k = 0; k < win_len; k++) {
+        const char *s = line_ptrs[win_start + k];
+        if (!first) fputc(',', f);
+        first = 0;
+        zcc_dyn_write_json_str(f, s ? s : "");
     }
     fputs("],\"after\":[", f);
     first = 1;
@@ -1639,7 +1659,10 @@ static const char *zcc_dyn_inv_cc(const char *setop, int is_je) {
 int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) {
     int nlines = *nlines_ptr;
     int eliminated = 0;
+    int seq_id = 0;
     const char *trace_path = getenv("ZCC_DYNAMIS_TRACE");
+    const char *pre_dump = trace_path ? getenv("ZCC_DYNAMIS_DUMP_PRE") : NULL;
+    const char *post_dump = trace_path ? getenv("ZCC_DYNAMIS_DUMP_POST") : NULL;
     int strict_nan = (getenv("ZCC_STRICT_NAN_PAYLOAD") != NULL);
     unsigned int rax_bit = (1u << ZCC_DYN_RAX);
     unsigned int r11_bit = (1u << ZCC_DYN_R11);
@@ -1647,6 +1670,7 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
     unsigned int xmm1_bit = (1u << 1);
 
     if (getenv("ZCC_NO_DYNAMIS")) return 0;
+    if (pre_dump) zcc_dyn_dump_lines(pre_dump, line_ptrs, nlines);
     for (int dpass = 0; dpass < 4; dpass++) {
         nlines = compact_peep_lines_ex(line_ptrs, nlines, 0);
         for (int i = 0; i < nlines;) {
@@ -1666,12 +1690,12 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                 if (sscanf(line_ptrs[i + 1], "    movq %%%15[^,], %%rax\n", reg) == 1) {
                     r32 = zcc_dyn_reg32(reg);
                     if (r32) {
-                        char bbuf[5][160];
-                        if (trace_path) for (int z = 0; z < 5; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                        char bbuf[5][256];
+                        if (trace_path) for (int z = 0; z < 5; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                         sprintf(line_ptrs[i], "    movslq %%%s, %%r11\n", r32);
                         line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0;
                         line_ptrs[i + 3][0] = 0; line_ptrs[i + 4][0] = 0;
-                        if (trace_path) zcc_dyn_cap_trace(trace_path, "R1", dpass, i, line_ptrs, nlines, i, 5, bbuf, i + 5, 0, 0);
+                        if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R1", dpass, i, line_ptrs, nlines, i, 5, bbuf, i + 5, 0, 0);
                         eliminated += 4; i += 5; continue;
                     }
                 }
@@ -1687,10 +1711,10 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                     if (zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 2, rax_bit) &&
                         (zcc_dyn_prev_zero_hi(line_ptrs, i, xmm0_bit, need_hi32) ||
                          zcc_dyn_xmm_hi_dead_after(line_ptrs, nlines, i + 2, xmm0_bit, need_hi32))) {
-                        char bbuf[2][160];
-                        if (trace_path) for (int z = 0; z < 2; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                        char bbuf[2][256];
+                        if (trace_path) for (int z = 0; z < 2; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                         line_ptrs[i][0] = 0; line_ptrs[i + 1][0] = 0;
-                        if (trace_path) zcc_dyn_cap_trace(trace_path, "R2", dpass, i, line_ptrs, nlines, i, 2, bbuf, i + 2, 0, 0);
+                        if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R2", dpass, i, line_ptrs, nlines, i, 2, bbuf, i + 2, 0, 0);
                         eliminated += 2; i += 2; continue;
                     }
                 }
@@ -1701,10 +1725,10 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                 (strncmp(line_ptrs[i - 1], "    movss %xmm0, ", 17) == 0 ||
                  strncmp(line_ptrs[i - 1], "    movsd %xmm0, ", 17) == 0) &&
                 zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 1, rax_bit)) {
-                char bbuf[1][160];
-                if (trace_path) { strncpy(bbuf[0], line_ptrs[i], 159); bbuf[0][159] = 0; }
+                char bbuf[1][256];
+                if (trace_path) { strncpy(bbuf[0], line_ptrs[i], 255); bbuf[0][255] = 0; }
                 line_ptrs[i][0] = 0;
-                if (trace_path) zcc_dyn_cap_trace(trace_path, "R2c", dpass, i, line_ptrs, nlines, i, 1, bbuf, i + 1, 0, 0);
+                if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R2c", dpass, i, line_ptrs, nlines, i, 1, bbuf, i + 1, 0, 0);
                 eliminated += 1; i += 1; continue;
             }
             /* R3: Fuse leaq mem(%rbp/%rip), %rax; mov*(%rax), dst OR movss/movsd %xmm0, (%rax) */
@@ -1737,11 +1761,11 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                             sprintf(rep_line, "    movsd %%xmm0, %s\n", mem); rule_hit = "R3";
                         }
                         if (rule_hit) {
-                            char bbuf[2][160];
-                            if (trace_path) for (int z = 0; z < 2; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                            char bbuf[2][256];
+                            if (trace_path) for (int z = 0; z < 2; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                             strcpy(line_ptrs[i], rep_line);
                             line_ptrs[i + 1][0] = 0;
-                            if (trace_path) zcc_dyn_cap_trace(trace_path, rule_hit, dpass, i, line_ptrs, nlines, i, 2, bbuf, i + 2, 0, 0);
+                            if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, rule_hit, dpass, i, line_ptrs, nlines, i, 2, bbuf, i + 2, 0, 0);
                             eliminated += 1; i += 2; continue;
                         }
                     }
@@ -1758,11 +1782,11 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                 mem[0] = 0;
                 if (sscanf(line_ptrs[i + 2], "    leaq %79[^,], %%rax\n", mem) == 1 &&
                     strstr(mem, "(%rbp)") != NULL && !strstr(mem, "%rax") && !strstr(mem, "%r11")) {
-                    char bbuf[4][160];
-                    if (trace_path) for (int z = 0; z < 4; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                    char bbuf[4][256];
+                    if (trace_path) for (int z = 0; z < 4; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                     sprintf(line_ptrs[i], "    movss %%xmm0, %s\n", mem);
                     line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0; line_ptrs[i + 3][0] = 0;
-                    if (trace_path) zcc_dyn_cap_trace(trace_path, "R4c", dpass, i, line_ptrs, nlines, i, 4, bbuf, i + 4, 0, 0);
+                    if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R4c", dpass, i, line_ptrs, nlines, i, 4, bbuf, i + 4, 0, 0);
                     eliminated += 3; i += 4; continue;
                 }
             }
@@ -1797,19 +1821,19 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                     int post_idx = has_trailing_mov ? (found + 3) : (found + 2);
                     if (zcc_dyn_gpr_dead_after(line_ptrs, nlines, post_idx, r11_bit)) {
                         int win_len = post_idx - i;
-                        char bbuf[16][160];
-                        if (trace_path && win_len <= 16) {
-                            for (int z = 0; z < win_len; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                        char bbuf[32][256];
+                        if (win_len <= 32) {
+                            if (trace_path) for (int z = 0; z < win_len; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
+                            line_ptrs[i][0] = 0;
+                            line_ptrs[i + 1][0] = 0;
+                            line_ptrs[found][0] = 0;
+                            sprintf(line_ptrs[found + 1], "    movss %%xmm0, (%%rax)\n");
+                            if (has_trailing_mov) {
+                                sprintf(line_ptrs[found + 2], "    movd %%xmm0, %%eax\n");
+                            }
+                            if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R4", dpass, i, line_ptrs, nlines, i, win_len, bbuf, post_idx, 0, 0);
+                            eliminated += 3; i += 2; continue;
                         }
-                        line_ptrs[i][0] = 0;
-                        line_ptrs[i + 1][0] = 0;
-                        line_ptrs[found][0] = 0;
-                        sprintf(line_ptrs[found + 1], "    movss %%xmm0, (%%rax)\n");
-                        if (has_trailing_mov) {
-                            sprintf(line_ptrs[found + 2], "    movd %%xmm0, %%eax\n");
-                        }
-                        if (trace_path && win_len <= 16) zcc_dyn_cap_trace(trace_path, "R4", dpass, i, line_ptrs, nlines, i, win_len, bbuf, post_idx, 0, 0);
-                        eliminated += 3; i += 2; continue;
                     }
                 }
             }
@@ -1828,8 +1852,8 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                 if ((match_load || match_store) &&
                     zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 3, rax_bit | r11_bit) &&
                     zcc_dyn_flags_dead_after(line_ptrs, nlines, i + 3)) {
-                    char bbuf[3][160];
-                    if (trace_path) for (int z = 0; z < 3; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                    char bbuf[3][256];
+                    if (trace_path) for (int z = 0; z < 3; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                     if (strcmp(l3, "    movss (%rax), %xmm0\n") == 0) sprintf(line_ptrs[i], "    movss (%%rax,%%r11,%d), %%xmm0\n", scale);
                     else if (strcmp(l3, "    movsd (%rax), %xmm0\n") == 0) sprintf(line_ptrs[i], "    movsd (%%rax,%%r11,%d), %%xmm0\n", scale);
                     else if (strcmp(l3, "    movl (%rax), %eax\n") == 0) sprintf(line_ptrs[i], "    movl (%%rax,%%r11,%d), %%eax\n", scale);
@@ -1837,7 +1861,7 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                     else if (strcmp(l3, "    movss %xmm0, (%rax)\n") == 0) sprintf(line_ptrs[i], "    movss %%xmm0, (%%rax,%%r11,%d)\n", scale);
                     else sprintf(line_ptrs[i], "    movsd %%xmm0, (%%rax,%%r11,%d)\n", scale);
                     line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0;
-                    if (trace_path) zcc_dyn_cap_trace(trace_path, "R5", dpass, i, line_ptrs, nlines, i, 3, bbuf, i + 3, 0, 0);
+                    if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R5", dpass, i, line_ptrs, nlines, i, 3, bbuf, i + 3, 0, 0);
                     eliminated += 2; i += 3; continue;
                 }
             }
@@ -1882,9 +1906,10 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                         if (xreg >= 1) {
                             int post_idx = can_fuse_m2 ? (m2 + 1) : (found + 2);
                         int win_len = post_idx - i;
-                        char bbuf[28][160];
-                        if (trace_path && win_len <= 28) {
-                            for (int z = 0; z < win_len; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                        if (win_len <= 32) {
+                        char bbuf[32][256];
+                        if (trace_path) {
+                            for (int z = 0; z < win_len; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                         }
                         sprintf(line_ptrs[i], "    movaps %%xmm0, %%xmm%d\n", xreg);
                         line_ptrs[i + 1][0] = 0;
@@ -1904,8 +1929,9 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                             line_ptrs[found + 1][0] = 0;
                             eliminated += 2;
                         }
-                        if (trace_path && win_len <= 28) zcc_dyn_cap_trace(trace_path, "R6", dpass, i, line_ptrs, nlines, i, win_len, bbuf, post_idx, 0, 0);
+                        if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R6", dpass, i, line_ptrs, nlines, i, win_len, bbuf, post_idx, 0, 0);
                         i += 2; continue;
+                        }
                         }
                     }
                 }
@@ -1925,11 +1951,11 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                         (zcc_dyn_prev_zero_hi(line_ptrs, i, xmm0_bit, is_r7_ss) ||
                          zcc_dyn_xmm_hi_dead_after(line_ptrs, nlines, i + 3, xmm0_bit, is_r7_ss))) {
                         if (sscanf(l2, "    mov%*2s %79[^,], %%xmm0\n", mem) == 1 && sscanf(l3, "    %15s", op) == 1) {
-                            char bbuf[3][160];
-                            if (trace_path) for (int z = 0; z < 3; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                            char bbuf[3][256];
+                            if (trace_path) for (int z = 0; z < 3; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                             sprintf(line_ptrs[i], "    %s %s, %%xmm0\n", op, mem);
                             line_ptrs[i + 1][0] = 0; line_ptrs[i + 2][0] = 0;
-                            if (trace_path) zcc_dyn_cap_trace(trace_path, "R7", dpass, i, line_ptrs, nlines, i, 3, bbuf, i + 3, 0, 0);
+                            if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R7", dpass, i, line_ptrs, nlines, i, 3, bbuf, i + 3, 0, 0);
                             eliminated += 2; i += 3; continue;
                         }
                     }
@@ -1964,13 +1990,13 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
                             }
                         }
                         if (fall_dead && tgt_dead && tgt_idx >= 0) {
-                            char bbuf[5][160];
-                            if (trace_path) for (int z = 0; z < 5; z++) { strncpy(bbuf[z], line_ptrs[i + z], 159); bbuf[z][159] = 0; }
+                            char bbuf[5][256];
+                            if (trace_path) for (int z = 0; z < 5; z++) { strncpy(bbuf[z], line_ptrs[i + z], 255); bbuf[z][255] = 0; }
                             line_ptrs[i + 1][0] = 0;
                             line_ptrs[i + 2][0] = 0;
                             line_ptrs[i + 3][0] = 0;
                             sprintf(line_ptrs[i + 4], "    %s %s\n", jcc, lbl);
-                            if (trace_path) zcc_dyn_cap_trace(trace_path, "R8", dpass, i, line_ptrs, nlines, i, 5, bbuf, i + 5, tgt_idx + 1, 48);
+                            if (trace_path) zcc_dyn_cap_trace(trace_path, seq_id++, "R8", dpass, i, line_ptrs, nlines, i, 5, bbuf, i + 5, tgt_idx + 1, 48);
                             eliminated += 3; i += 5; continue;
                         }
                     }
@@ -1980,6 +2006,14 @@ int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm) 
         }
     }
     *nlines_ptr = compact_peep_lines_ex(line_ptrs, nlines, 0);
+    if (post_dump) zcc_dyn_dump_lines(post_dump, line_ptrs, *nlines_ptr);
+    if (trace_path && trace_path[0]) {
+        FILE *tf = fopen(trace_path, "a");
+        if (tf) {
+            fprintf(tf, "{\"event\":\"summary\",\"applied_rewrites\":%d,\"lines_elided\":%d}\n", seq_id, eliminated);
+            fclose(tf);
+        }
+    }
     return eliminated;
 }
 

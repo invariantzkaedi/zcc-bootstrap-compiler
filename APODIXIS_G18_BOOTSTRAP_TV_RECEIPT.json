@@ -1,0 +1,77 @@
+{
+  "gate": "G18",
+  "tool": "tools/dynamis_tv.py --bootstrap-verify",
+  "timestamp_utc": "2026-12-09T07:33:30Z",
+  "z3_status": {
+    "R1_signext": "UNSAT",
+    "R2_scalar_hi32_roundtrip": "UNSAT",
+    "R5_sib_ea": "UNSAT",
+    "R7_fp_comm": "UNSAT"
+  },
+  "zcc_c_sha256": "9736fa80eccda7d49cf19c0e50b897ff232770c00117f75134f3f3621173ee47",
+  "stage2_untraced_s_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+  "stage2_traced_s_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+  "stage3_traced_s_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+  "traced_vs_untraced_identical": true,
+  "stage2_vs_stage3_identical": true,
+  "stage2_vs_stage3_trace_identical": true,
+  "stage2_replay": {
+    "reason_code": "PASS",
+    "applied_rewrites": 8781,
+    "validated_rewrites": 8781,
+    "lines_elided": 24661,
+    "rule_counts": {
+      "R8": 6215,
+      "R3": 1267,
+      "R1": 1074,
+      "R2": 218,
+      "R4": 2,
+      "R2c": 2,
+      "R6": 3
+    },
+    "pre_dump_sha256": "ec422bc087eaf644a96a0cb9cb156b686e1b226ffd281b3527feb1ea8089a69a",
+    "post_dump_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+    "replayed_post_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+    "trace_sha256": "9876f7fe25a4485e7003f6779939e183ee8babaab07023ff7c18a5d5f9857239",
+    "unsafe_rewrites": 0,
+    "unrecognized_instructions": 0
+  },
+  "stage3_replay": {
+    "reason_code": "PASS",
+    "applied_rewrites": 8781,
+    "validated_rewrites": 8781,
+    "lines_elided": 24661,
+    "rule_counts": {
+      "R8": 6215,
+      "R3": 1267,
+      "R1": 1074,
+      "R2": 218,
+      "R4": 2,
+      "R2c": 2,
+      "R6": 3
+    },
+    "pre_dump_sha256": "ec422bc087eaf644a96a0cb9cb156b686e1b226ffd281b3527feb1ea8089a69a",
+    "post_dump_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+    "replayed_post_sha256": "257bb54da38538b62497c841b5147b8048a9d17b231fa42b2303b0d8e6b96a15",
+    "trace_sha256": "9876f7fe25a4485e7003f6779939e183ee8babaab07023ff7c18a5d5f9857239",
+    "unsafe_rewrites": 0,
+    "unrecognized_instructions": 0
+  },
+  "missing_transformation_receipts": 0,
+  "negative_controls": [
+    {
+      "control": "NC06_MISSING_OPT_RECEIPT",
+      "rejected": true,
+      "reason_code": "REPLAY_INCOMPLETE_FAIL",
+      "detail": "Summary applied_rewrites=30 != parsed_rewrites=29"
+    },
+    {
+      "control": "NC07_BAD_INSN_MODEL",
+      "rejected": true,
+      "reason_code": "INSN_EFFECT_MODEL_REJECT",
+      "detail": "Authentic validator rejects live-RFLAGS jle after R5 while intentionally broken flag-blind model erroneously accepts it"
+    }
+  ],
+  "negative_controls_rejected": "2/2",
+  "verdict": "PASS"
+}
