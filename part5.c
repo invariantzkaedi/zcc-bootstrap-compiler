@@ -1251,7 +1251,9 @@ static void peephole_optimize(char *filename) {
     }
   }
   if (!backend_ops) {
+    extern int zcc_dynamis_ssa_peephole(char **line_ptrs, int *nlines_ptr, int in_mem_asm);
     extern int zcc_x86_peephole_boost(char **line_ptrs, int *nlines_ptr);
+    eliminated += zcc_dynamis_ssa_peephole(line_ptrs, &nlines, g_use_in_mem_asm);
     eliminated += zcc_x86_peephole_boost(line_ptrs, &nlines);
   }
   g_peep_instr_after = zcc_count_asm_instructions(line_ptrs, nlines);
