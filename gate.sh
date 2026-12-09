@@ -58,7 +58,7 @@ for var in PATH TMPDIR ZCC_IR_BACKEND ONE_SOURCE ZCC_MUTATION_SANDBOX; do
     fi
 done
 
-CLEAN_ENV=(env -i "${CANONICAL_ENV_VARS[@]}")
+CLEAN_ENV=(env -i "${CANONICAL_ENV_VARS[@]}" "ZCC_DEBUG_PREFIX_MAP=${REPO_ROOT}=.")
 
 # Helper functions
 sha256_file() {
