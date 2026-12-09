@@ -1,0 +1,540 @@
+{
+  "campaign": "ZKAEDI ANAMPHISBETETOS OMEGA",
+  "execution_option": "OPTION_B_WITH_IMMUTABLE_OPTION_A_CONTROL",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0 + ZCC-EF-0",
+  "evidence_tier_assigned_at": "2026-12-09T09:47:00Z",
+  "timestamp_utc": "2026-12-09T10:48:07Z",
+  "branch": "aether/v6.3.0-anexelegktos",
+  "evidence_class": "OBSERVED",
+  "evidence_tier": "E2/LOCAL_E3 (EXTERNAL_RELEASE_HOLD)",
+  "commits_A_to_Q": [
+    {
+      "commit": "A",
+      "oid": "357e36021d3e66c013330958054dad41ce949ea6",
+      "tree": "9417bfede4c5752b61cf00908127b307302f7a61",
+      "subject": "feat(math): add freestanding binary32 zmath_cr with exhaustive reference agreement",
+      "sha256_body_only": "ddb45c3617ae69bf3fda00e9e90a16de999eeb2062bb5c2d45b87d64994bcad4",
+      "sha256_with_git_hdr": "c76629f0627a8e4f31508a4d3e3bfd8080775dd2e554cf8bb599b2b5a164acc9"
+    },
+    {
+      "commit": "B",
+      "oid": "90973b911f08e879edae221f7b55b79abca99b7f",
+      "tree": "eccc038eae3a7a7ea0a157bc16499a12b92eed53",
+      "subject": "perf(codegen): integrate DYNAMIS x86-64 peephole optimization",
+      "sha256_body_only": "03d524d5eef1de1637afccd668b88ef75b4c065cb6007ae8bc1afd731d0ffd17",
+      "sha256_with_git_hdr": "4e55bbbb561a483a57d0063e473e42a2c66cc586055ae08db5ba0f36c55757da"
+    },
+    {
+      "commit": "C",
+      "oid": "1e156c27418e005c937fa68c7f6bbf0795594305",
+      "tree": "da887394b1da33933651b61962e12a78fb20db74",
+      "subject": "chore(bootstrap): normalize gate.sh debug prefix map and record clean-tree baseline for 90973b911",
+      "sha256_body_only": "e60e65b23cdef5d3f2f7b96913f6367d41a570013af712264c6f76a64d5c12fa",
+      "sha256_with_git_hdr": "8b17462db5f669a9d4d411fdb5777feb58c6a54b87e216a2d5125d95f310a8e8"
+    },
+    {
+      "commit": "D",
+      "oid": "bb28fbd63a0771140b68ef32173182f125a88815",
+      "tree": "b25c1ace5943b1f9850c0a5fa18ea03acba63ff7",
+      "subject": "feat(codegen): enforce DYNAMIS II mechanical liveness guards and translation validation",
+      "sha256_body_only": "af579b844a27992c7afd073115414db1bf00f419632813a1b0836ecd20f02c47",
+      "sha256_with_git_hdr": "2c6610a85a6f9c66ee83a9a0f71648380ef19e7fb0d2d7b323545ee1ac2a81a4"
+    },
+    {
+      "commit": "E",
+      "oid": "d5449ef229ab167a699436b98ffc50ded35e43ae",
+      "tree": "9aa85f6a26c47f2ffa6476d4f06cf7fd395423f9",
+      "subject": "feat(math): certify binary32 zmath_cr round-to-nearest-even against independent MPFR 4.2.2",
+      "sha256_body_only": "ecb7777c0fe766af0b9d986f618704da9f4a952153e9c71eddeef017666fc9ef",
+      "sha256_with_git_hdr": "a6d72a2405cd933c10d81a567fc1abda3cbe08fed73bfdc4094c452bc573b10c"
+    },
+    {
+      "commit": "F",
+      "oid": "0ffe3fd9dc4e19c76d0a499beb6998fba775f1bd",
+      "tree": "ba9f5a473cbca09091d6529d2cb2812bdc394e0a",
+      "subject": "chore(release): record integrated clean-tree bootstrap baseline and APOTELEIOMA evidence seal",
+      "sha256_body_only": "50419b44c268ab279d6b33ae3eb3445ed710945b64d6464acd24560e45b4582e",
+      "sha256_with_git_hdr": "b6af449ce3d3360495db617438a5193fab678358cd8156db1fd527d026801a4a"
+    },
+    {
+      "commit": "G",
+      "oid": "b3a0caa53dd6dbcf0aba929615d6400e0ceb937d",
+      "tree": "92005398ae460fec7c7fda622478a86e8a704cdd",
+      "subject": "docs(provenance): reconcile dual-format SHA-256 commit digests for Commits A-F (G15)",
+      "sha256_body_only": "fcc48f520b3065638ff59566adabb5c20e84a5c2a1bc4d759d237f168926d84c",
+      "sha256_with_git_hdr": "c78f18f07ed651517d1b24afb5e4012a34d68ab2a334a37211ecc4b1c87cfbbf"
+    },
+    {
+      "commit": "H",
+      "oid": "033150ac485e98061414ac1b8a46838716a51f5f",
+      "tree": "81e1cfe9a0d9380276948029da0290141f0f4899",
+      "subject": "test(math): execute exhaustive direct MPFR 4.2.2 binary32 RNDN certification with zero filter admissions (G16)",
+      "sha256_body_only": "4c38dab9a65c194a44c28755b3d673232fcf143b3c0a76b9bee898bc6ac48ca7",
+      "sha256_with_git_hdr": "b71a7bc5d0da93b3d5866ecb3d7dfe10cc37fe44beac0fabd5ec1dda236016ec"
+    },
+    {
+      "commit": "I",
+      "oid": "96ed028f9c0e36c2cbc92e81e4ec694ffa2beb01",
+      "tree": "9bc01031979d8d59a6d76573d3fd26097ee68d8f",
+      "subject": "test(math): verify 17.18B unary and 11M atan2f bit-exact agreement with pinned INRIA CORE-MATH d0b57c74 (G17)",
+      "sha256_body_only": "c0e78a312025e5f24a363e273398d403789e7caf0851aca849c48a0318e7ac20",
+      "sha256_with_git_hdr": "8cc8adacbc88b2e710c0b0523b1d3f2949aea1573cdfa916dabe4f786bbe5bc1"
+    },
+    {
+      "commit": "J",
+      "oid": "c0c48901666b3d73f6511f3ee6351f9153343a37",
+      "tree": "75417ab7daefe7ff5ebdde63bef58c482cf668a1",
+      "subject": "feat(codegen): add DYNAMIS III full bootstrap trace replay validation and G18 receipt",
+      "sha256_body_only": "cbccce20faa5e4260db7d14076017653ad70b3c8a015baf048daf0b33f51fd25",
+      "sha256_with_git_hdr": "4e7bb0efadb9ecf8bdfc9330e431938a76709d4f11cc8407c802940b0c1a6f01"
+    },
+    {
+      "commit": "K",
+      "oid": "61a20bf0a9c7b8957545260d9a8ad80e241789c8",
+      "tree": "603454cb2ac9f29172e5c66223b2b35788068730",
+      "subject": "test(workloads): vendor immutable content-addressed scientific workload bundle (G19)",
+      "sha256_body_only": "d32b4ee7e9037dee0fc7be48cdc925e7d77d5a8a403cee8e5356d1bfde1ec93c",
+      "sha256_with_git_hdr": "e62cdff3e659e98b1ad1bd070161d70da6c51bbfbd672aebbc780600634da34f"
+    },
+    {
+      "commit": "L",
+      "oid": "a7efbfd213eb0bdb137d2ae633475a6334d4025f",
+      "tree": "2d7b2b037a64bf7adbdc51dcddeb91e85f3bf975",
+      "subject": "test(math): qualify 32-configuration FP environment matrix and double-double EFT invariants (G20)",
+      "sha256_body_only": "99c5850c8109ebd580dcea8a17269ce61d899b5e08888394f82fff0bd473d8a0",
+      "sha256_with_git_hdr": "9653de0ae6c8c028490cfc5e6c70bd0a1e48507e39ab0bd736e1d802bb210b62"
+    },
+    {
+      "commit": "M",
+      "oid": "6d98d285a39dd4584b253a5e4640ea4dd363830c",
+      "tree": "eca44befa6f6d0958cbba72d10d704281497baba",
+      "subject": "test(bootstrap): verify formal Wheeler diverse double-compilation with GCC 15 and Clang 21 (G21)",
+      "sha256_body_only": "b458eb3afb4dfb24c439b15d3921bc2de91416b6e8f366c9a9d600f4ed4675ee",
+      "sha256_with_git_hdr": "7c8a515be93325b3ed5494627f5cbad85d09477e5fb23f6ea4bad7d066627f14"
+    },
+    {
+      "commit": "N",
+      "oid": "bbf3e015f4bb421a37148ab3055a690dbdc57693",
+      "tree": "cc76aaa51ddcf0ce13de8826a925d20e6424177f",
+      "subject": "chore(release): seal APODIXIS ABSOLUTA local qualification with 10/10 NEMESIS controls and Ed25519 signature (G22-G24)",
+      "sha256_body_only": "00d7215930db6819cfed60d0f84de69dc3de50b2396d525215e530a293ec475f",
+      "sha256_with_git_hdr": "33afe8c72d63dd5741437db25f2e531fd928c853d6e178e8c6133aebdc0d5e88"
+    },
+    {
+      "commit": "O",
+      "oid": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+      "tree": "9388b783e224db229874a169da509f7dace4a283",
+      "subject": "feat(provenance): reconcile historical hash namespaces and close offline predecessor bundle (G25-G26)",
+      "sha256_body_only": "5aa5178376d38e4e7f5d2b754d0695c9e3718e6cf5e783f33d2ed1b5210d8f82",
+      "sha256_with_git_hdr": "8adec1c9693c6d6f638f07b56399972d135dc2fc2d317f2d30f95243ab2fa967"
+    },
+    {
+      "commit": "P",
+      "oid": "d7e20f88a6ebe01aa60ab036d0d0b816a72e66ba",
+      "tree": "c42bcd26580d70b76ecf9c16e1774fa2b774e51b",
+      "subject": "feat(provenance): harden host toolchain selection and qualify 3-lane diversity (G27-G28)",
+      "sha256_body_only": "9172cc3304c71bc76c9ad99d312995b55f0a6a400efa8e912e8fc01ad5188645",
+      "sha256_with_git_hdr": "49368a2a186e11e438b899e77624e98eeae57a46f1e8511447edad9f78388ef4"
+    },
+    {
+      "commit": "Q",
+      "oid": "71f7f80599457d63bf47169d8c7d64f0fc602734",
+      "tree": "73cc5d89f8a2fb7439bdb1770249d8e3d88f8a86",
+      "subject": "feat(math): enforce FP runtime/build contracts and verify 256-bit MPFR domain bounds (G29-G30)",
+      "sha256_body_only": "a9eca59b4792e3bf6a329d392aac4a6f426ffb5999bbd321667348a923a36a12",
+      "sha256_with_git_hdr": "db11d45cafb901b4cb6eb115d46a8296c4cb4789b250e6d6f6c627af13cf7bdc"
+    }
+  ],
+  "delivery_target": {
+    "manifest": "ANAMPHISBETETOS_DELIVERY_MANIFEST.json",
+    "reproduction_script": "deliverables/anamphisbetetos/reproduce_delivery_binary.sh",
+    "delivery_zcc2_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+    "delivery_zcc2_s_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+    "delivery_elf_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+    "post_commit_p_source_rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2"
+  },
+  "gates": {
+    "G15_HARMONIA": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G15_DIGEST_RECEIPT.json",
+      "commits_reconciled": 6
+    },
+    "G16_ALETHEIA_ABSOLUTA": {
+      "verdict": "PASS",
+      "receipt": "ALETHEIA_ABSOLUTA_G16_RECEIPT.json",
+      "total_unary_evaluations": 21474836480,
+      "total_direct_evals": 15076418412,
+      "total_certified_special_evals": 83886082,
+      "total_certified_domain_evals": 6314531986,
+      "total_empirical_filter_evals": 0,
+      "total_unary_mismatches": 0
+    },
+    "G17_ANTITHESIS_COREMATH": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G17_COREMATH_RECEIPT.json",
+      "coremath_pinned_commit": "d0b57c74f0e3fcdd86d2057c50530f8a2505b11e",
+      "total_unary_comparisons": 17179869184,
+      "total_atan2_comparisons": "COREMATH_ATAN2 special=256 structured=1000000 random=10000000 mismatches=0",
+      "total_mismatches": 0
+    },
+    "G18_DYNAMIS_III_BOOTSTRAP_TV": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json",
+      "stage2_validated_rewrites": 8781,
+      "traced_vs_untraced_identical": true
+    },
+    "G19_MNEMOSYNE_WORKLOAD_BUNDLE": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G19_WORKLOAD_BUNDLE_RECEIPT.json",
+      "workloads_0ulp_exact": "3/3",
+      "tv_rewrites_validated": 4156,
+      "dynamis_ssa_guards_passed": 14
+    },
+    "G20_POLYMORPHIA_FP_ENV": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G20_FP_ENV_RECEIPT.json",
+      "total_configurations": 32,
+      "qualified_pass_count": 1
+    },
+    "G21_DIGENESIS_WHEELER_DDC": {
+      "verdict": "PASS",
+      "receipt": "APODIXIS_G21_DDC_RECEIPT.json",
+      "zcc2_bin_sha256_4way": "c2e974d1467d0f163c54162fe889d9d295e136636327f010834c6036aa93e9c5"
+    },
+    "G25_HARMONIA_II": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G25_HARMONIA_LEDGER.json",
+      "option_a_oid": "bbf3e015f4bb421a37148ab3055a690dbdc57693"
+    },
+    "G26_AUTARKIA": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G26_AUTARKIA_RECEIPT.json",
+      "predecessor_bundle_manifest_sha256": "ed1dfea7e065dc2f914b493467c8e12d21a944db258dacefbee9ff767df9d205"
+    },
+    "G27_DIGENESIS_ABSOLUTA": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G27_G28_THREE_LANE_RECEIPT.json",
+      "option_a_control_elf_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe",
+      "delivery_elf_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa"
+    },
+    "G28_APODESMEUSIS": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G27_G28_THREE_LANE_RECEIPT.json",
+      "llvm_lld_elf_sha256": "eaa5ee9da2e09afbc8be20d313ec2fda34d82c382071fc3e0532df1c13b5b798",
+      "cross_backend_elf_identical": false
+    },
+    "G29_AKRIBEIA": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G29_AKRIBEIA_RECEIPT.json",
+      "mpfr_version": "4.2.2",
+      "mpfr_precision_bits": 256,
+      "total_domain_checks": 73275,
+      "mismatches": 0,
+      "libm_absent_verified": true
+    },
+    "G30_POLYMORPHIA_II": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G30_POLYMORPHIA_II_RECEIPT.json",
+      "frozen_zmath_cr_h_preserved": true,
+      "prod_digest": "c30607793d3b3a6813f1585ca04af4f725d3945be426dce0926f210344dadec3",
+      "three_way_bit_identical": true
+    },
+    "G31_GEOGRAPHIA": "NOT_EXECUTED_SINGLE_HOST",
+    "G32_SPHRAGIS_EXTERNA": "EXTERNAL_ANCHOR_HELD",
+    "G33_NEMESIS_II": {
+      "verdict": "PASS",
+      "receipt": "ANAMPHISBETETOS_G33_NEMESIS_II_RECEIPT.json",
+      "expected_controls": 24,
+      "rejected_controls": 24,
+      "controls": [
+        {
+          "control": "NC01",
+          "rejected": true,
+          "reason_code": "DIGEST_FORMAT_MISMATCH"
+        },
+        {
+          "control": "NC02",
+          "rejected": true,
+          "reason_code": "cov_ok=0"
+        },
+        {
+          "control": "NC03",
+          "rejected": true,
+          "reason_code": "NC03_ACCOUNTING_MISMATCH"
+        },
+        {
+          "control": "NC04",
+          "rejected": true,
+          "reason_code": "FIRST_MISMATCH expf"
+        },
+        {
+          "control": "NC05",
+          "rejected": true,
+          "reason_code": "ENV_CONTRACT_REJECT"
+        },
+        {
+          "control": "NC06",
+          "rejected": true,
+          "reason_code": "REPLAY_INCOMPLETE_FAIL"
+        },
+        {
+          "control": "NC07",
+          "rejected": true,
+          "reason_code": "INSN_EFFECT_MODEL_REJECT"
+        },
+        {
+          "control": "NC08",
+          "rejected": true,
+          "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED"
+        },
+        {
+          "control": "NC09",
+          "rejected": true,
+          "reason_code": "DDC_BINARY_MISMATCH_REJECT"
+        },
+        {
+          "control": "NC10",
+          "rejected": true,
+          "reason_code": "EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED"
+        },
+        {
+          "control": "NC11",
+          "rejected": true,
+          "reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT"
+        },
+        {
+          "control": "NC12",
+          "rejected": true,
+          "reason_code": "ZCC-HOST-CC-REJECT"
+        },
+        {
+          "control": "NC13",
+          "rejected": true,
+          "reason_code": "ZCC-HOST-LD-REJECT"
+        },
+        {
+          "control": "NC14",
+          "rejected": true,
+          "reason_code": "ZCC-ANANKE] DENY"
+        },
+        {
+          "control": "NC15",
+          "rejected": true,
+          "reason_code": "DDC_NO_DIVERSITY"
+        },
+        {
+          "control": "NC16",
+          "rejected": true,
+          "reason_code": "OPT_A_CONTROL_DRIFT_REJECT"
+        },
+        {
+          "control": "NC17",
+          "rejected": true,
+          "reason_code": "ZM_FP_BAD_ROUNDING"
+        },
+        {
+          "control": "NC18",
+          "rejected": true,
+          "reason_code": "ZM_FP_BAD_FTZ"
+        },
+        {
+          "control": "NC19",
+          "rejected": true,
+          "reason_code": "ZM_EFT_ERR_UNDERFLOW_DOMAIN"
+        },
+        {
+          "control": "NC20",
+          "rejected": true,
+          "reason_code": "ZMATH_CONTRACT_FMA_FAST_FORBIDDEN"
+        },
+        {
+          "control": "NC21",
+          "rejected": true,
+          "reason_code": "AKRIBEIA_DOMAIN_BOUNDARY_REJECT"
+        },
+        {
+          "control": "NC22",
+          "rejected": true,
+          "reason_code": "SEAL_SCHEMA_NULL_REJECT"
+        },
+        {
+          "control": "NC23",
+          "rejected": true,
+          "reason_code": "DELIVERY_BIN_MISMATCH_REJECT"
+        },
+        {
+          "control": "NC24",
+          "rejected": true,
+          "reason_code": "SIG_VERIFY_FAIL_REJECT"
+        }
+      ]
+    },
+    "G34_TELEIOSIS": "ANAMPHISBETETOS_LOCAL_PASS \u2014 EXTERNAL_RELEASE_HOLD"
+  },
+  "residual_shared_tcb_inventory": {
+    "host_kernel_and_libc": "Linux x86_64 kernel, glibc libc.so.6, libm.so.6, dynamic linker ld-linux-x86-64.so.2",
+    "build_bootstrap_tools": "GNU Make, strip (/usr/bin/strip), coreutils, and Stage 1 host C compilers (gcc 15.2.0 / clang 21.1.8)",
+    "lane_2_delivery_target_tcb": "Stage 2/3 assembly and $PASSES linking invoke default host gcc driver (converging bit-identically with Stage 2/3 across GCC-15 & Clang-21 Stage 1 roots)",
+    "lane_3_gnu_vs_llvm_tcb": "Lane 3 LLVM eliminates host gcc/as/ld.bfd from Stage 1, Stage 2, and Stage 3 ($PASSES compiled by /usr/bin/clang and linked by /usr/bin/ld.lld), leaving only OS/libc/libm/strip shared between lanes."
+  },
+  "unresolved_limitations_register": [
+    {
+      "id": "LIM-01",
+      "description": "G31 multi-host independent reproduction NOT_EXECUTED_SINGLE_HOST (only one WSL2 Linux host available in this workspace)."
+    },
+    {
+      "id": "LIM-02",
+      "description": "G32 external trust anchor HELD (no RFC 3161 TSA token or external CI KMS hardware signature; local ephemeral Ed25519 key used)."
+    },
+    {
+      "id": "LIM-03",
+      "description": "atan2f domain coverage spans 11,000,256 MPFR + 11,000,256 CORE-MATH + 10,900 AKRIBEIA checks rather than exhaustive 2^64 pairs."
+    },
+    {
+      "id": "LIM-04",
+      "description": "Cross-backend ELFs between GNU-BFD and Clang/LLVM-LLD are verified independently for ZCC .s parity and per-lane self-host identity, not bit-identical ELF across distinct linkers."
+    },
+    {
+      "id": "LIM-05",
+      "description": "Production call site zmath_contract_prod_site.c uses zcc -S + gcc assemble when built by ZCC because ZCC single-TU built-in elf_emit rejects inline stmxcsr."
+    }
+  ],
+  "signing": {
+    "algorithm": "Ed25519 (OpenSSL pkeyutl -sign -rawin)",
+    "public_key_file": "deliverables/anamphisbetetos/ANAMPHISBETETOS_LOCAL_PUBKEY.pem",
+    "signature_file": "deliverables/anamphisbetetos/ANAMPHISBETETOS_EVIDENCE_SEAL.json.sig",
+    "private_key_policy": "Generated strictly inside ephemeral /tmp/zcc_anamp_key/priv.pem and deleted immediately after signing and verification; never committed or stored in repo.",
+    "external_trust_anchor": "EXTERNAL_ANCHOR_HELD"
+  },
+  "terminal_verdict": "ANAMPHISBETETOS_LOCAL_PASS \u2014 EXTERNAL_RELEASE_HOLD",
+  "artifact_hashes": {
+    "ANAMPHISBETETOS_CONTRACT.json": {
+      "bytes": 5542,
+      "sha256": "6b176faa8044f5b1f1d615f3c89e9fbc049c91c1790a95be4b4d2f0ba6922861"
+    },
+    "ANAMPHISBETETOS_DELIVERY_MANIFEST.json": {
+      "bytes": 2874,
+      "sha256": "cf169de356f3c8a5bdd92ef70a612cbc0656655b6d9a2a67a2cfd7b9ad8105c1"
+    },
+    "ANAMPHISBETETOS_G25_HARMONIA_LEDGER.json": {
+      "bytes": 3797,
+      "sha256": "f81632eb655e30e00519936bc01e7261009aa3467a95f83fe248600b616837d3"
+    },
+    "ANAMPHISBETETOS_G26_AUTARKIA_RECEIPT.json": {
+      "bytes": 1035,
+      "sha256": "7177e9e55792220b802dc78c0d73327a942f78e147e8cdce104d38cdb14bb1c5"
+    },
+    "ANAMPHISBETETOS_G27_G28_THREE_LANE_RECEIPT.json": {
+      "bytes": 15310,
+      "sha256": "ba4390cffc04a0f33c520d02150f57edbd68646e87d17c7badf34e5914a9a649"
+    },
+    "ANAMPHISBETETOS_G29_AKRIBEIA_RECEIPT.json": {
+      "bytes": 1464,
+      "sha256": "ec572da063ff8c09a9b5d37fc9055d8279404086df257b954cef240d11747c5a"
+    },
+    "ANAMPHISBETETOS_G30_POLYMORPHIA_II_RECEIPT.json": {
+      "bytes": 3854,
+      "sha256": "f232b7917e00bb7ca073c24b60f6d106c70343a26b2fb22f0901a6b35ab4f437"
+    },
+    "ANAMPHISBETETOS_G33_NEMESIS_II_RECEIPT.json": {
+      "bytes": 13193,
+      "sha256": "7156f1156c50c018e2cbe97ce37df3fcb568ea73fabd56d4edcd0e28249d5c1c"
+    },
+    "APODIXIS_G15_DIGEST_RECEIPT.json": {
+      "bytes": 3259,
+      "sha256": "092755a5ec22cc6408d65d8b7d58b0c0ca7846bad40f7e1c71930e831a3b29ac"
+    },
+    "ALETHEIA_ABSOLUTA_G16_RECEIPT.json": {
+      "bytes": 6715,
+      "sha256": "bb871209a109a29d1d484a4d8d6811f3f1c4366eaf64279a86bd3bd87375cf84"
+    },
+    "APODIXIS_G17_COREMATH_RECEIPT.json": {
+      "bytes": 1899,
+      "sha256": "b1296a67e6a71046be9ef699adb66d37251ae55292add518440ea3f239e8e356"
+    },
+    "APODIXIS_G18_BOOTSTRAP_TV_RECEIPT.json": {
+      "bytes": 2772,
+      "sha256": "9384fef69cf42094b889a6712db0b1640f279be4de8320a4dbaf6fe8aeaa2637"
+    },
+    "APODIXIS_G19_WORKLOAD_BUNDLE_RECEIPT.json": {
+      "bytes": 2681,
+      "sha256": "cf61b3826d2b6672dff990a975b1e74a58beb4ef73119b949f5dd1aad210089f"
+    },
+    "APODIXIS_G20_FP_ENV_RECEIPT.json": {
+      "bytes": 18768,
+      "sha256": "017c9d0491f2aa1a30421578dc6d043e948c32989bfaf1217bb283d0e8b4ef06"
+    },
+    "APODIXIS_G21_DDC_RECEIPT.json": {
+      "bytes": 3160,
+      "sha256": "0b951bbaedafaa526d468247a3e069ffc7b24686054f501747a4719a6bf93036"
+    },
+    "NEMESIS_ABSOLUTA_RECEIPT.json": {
+      "bytes": 6320,
+      "sha256": "cb790f37b466d0194cbe9ba756da9664f6a5ac026eb2d8a9037bd744b2050d40"
+    },
+    "DYNAMIS_SSA_QUALIFICATION_RECEIPT.json": {
+      "bytes": 11054,
+      "sha256": "c8c565fbee7440bd5472db99279ec21749b1de4c1de0b53064534990ae962f0e"
+    },
+    "DYNAMIS_TV_RECEIPT.json": {
+      "bytes": 1608,
+      "sha256": "526c025f2e9606c1c8e5e6cb17154db7a8e217de124632848f8e733e6a72a9ed"
+    },
+    "BOOTSTRAP_BASELINES.tsv": {
+      "bytes": 62059,
+      "sha256": "b93e38f80b7d15076bea0cc0b90f0112cbb7eb6c2aadc9747f106eeffb3c0caa"
+    },
+    "BOOTSTRAP_BASELINES_SHA256.tsv": {
+      "bytes": 2444,
+      "sha256": "d68c55b22e261f51a060bfec546fae2962fc9b0220ffe787aa5b58199e665614"
+    },
+    "deliverables/CANONICAL_BUILD_CONTRACT.json": {
+      "bytes": 1380,
+      "sha256": "2b19caa8513d8b7581d07ee6383a43c978ff1a9cef90bbe3376602608e4c6891"
+    },
+    "deliverables/predecessor_bundle_v1/MANIFEST.json": {
+      "bytes": 1430,
+      "sha256": "ed1dfea7e065dc2f914b493467c8e12d21a944db258dacefbee9ff767df9d205"
+    },
+    "deliverables/anamphisbetetos/reproduce_delivery_binary.sh": {
+      "bytes": 1790,
+      "sha256": "f46915effb77d4fc168efef2b54e7167c4469ecf63b258060c0896aefa6c10e7"
+    },
+    "include/zmath_cr.h": {
+      "bytes": 15649,
+      "sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e"
+    },
+    "include/zmath_cr_contract.h": {
+      "bytes": 5768,
+      "sha256": "b1e8f920f35aa8c0ef27609bc8468251dc929de6ec72a2243a5ec9fbda0b1069"
+    },
+    "part4.c": {
+      "bytes": 330274,
+      "sha256": "7214e4108592e6440f07b369b0737df83a66ae60b211f1fcf79799840cffd1ad"
+    },
+    "part5.c": {
+      "bytes": 191180,
+      "sha256": "3f2bbc42add5de3c7742c1c231a2be39ef3c3f4907a4d718a3088ea94a9ce936"
+    },
+    "tickets/ANAMPHISBETETOS-OMEGA-TERMINAL-CODEX.md": {
+      "bytes": 8042,
+      "sha256": "8d6954f61c2ef85c253c9a11cafa36838b9d36cd3f5e52e5bbdb3cf9b12968c8"
+    },
+    "deliverables/predecessor_bundle_v1/g02_dynamis_ssa_part5.patch": {
+      "bytes": 21120,
+      "sha256": "fda8b52d861ed4a99c4702f1b5cfc22fd0ec51d53d89541d849d7ae869da28c1"
+    },
+    "deliverables/predecessor_bundle_v1/PANTOMATH_OMEGA_IV_RELEASE.tar.gz": {
+      "bytes": 234525,
+      "sha256": "25a5bf64103164fbeb1154f66ecc100b821a5d200c6a0004dc8f24ee6551f8be"
+    },
+    "deliverables/predecessor_bundle_v1/PHYSIKOS_OMEGA_III_RELEASE.tar.gz": {
+      "bytes": 402445,
+      "sha256": "69dacf18daee15e5fb25a179688f7d4550ccde3b7fa26e1b2f154962ecc5089c"
+    },
+    "deliverables/predecessor_bundle_v1/hyperphysis_infinity_v2.tar.gz": {
+      "bytes": 251647,
+      "sha256": "8c89c4d971a6f408d7aadefc8cd6b311c86249ff1b464aeff2deb0e812467b59"
+    }
+  }
+}

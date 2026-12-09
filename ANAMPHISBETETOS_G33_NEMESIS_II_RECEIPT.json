@@ -1,0 +1,380 @@
+{
+  "gate": "G33_NEMESIS_II",
+  "timestamp_utc": "2026-12-09T10:46:48Z",
+  "expected_controls": 24,
+  "rejected_controls": 24,
+  "controls": [
+    {
+      "control": "NC01",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_git_digest_reconciliation.py",
+        "--nc",
+        "1"
+      ],
+      "exit_code": 1,
+      "reason_code": "DIGEST_FORMAT_MISMATCH",
+      "expected_reason": "DIGEST_FORMAT_MISMATCH",
+      "rejected": true,
+      "output_tail": "NC01_WRONG_GIT_DIGEST_FORMAT ok=False reason=DIGEST_FORMAT_MISMATCH"
+    },
+    {
+      "control": "NC02",
+      "command": [
+        "/tmp/zcc_nemesis2_aletheia_60mb2esc/aletheia_mpfr_cert.bin",
+        "--fn",
+        "log",
+        "--nc",
+        "2"
+      ],
+      "exit_code": 1,
+      "reason_code": "cov_ok=0",
+      "expected_reason": "cov_ok=0",
+      "rejected": true,
+      "output_tail": "FN=logf  count=4294966272 cov_ok=0 tls_ok=1 acct_ok=1 direct=2155877439 cert_special=0 cert_domain=0 emp_filter=2139088833 mismatches=0 time=26.72s"
+    },
+    {
+      "control": "NC03",
+      "command": [
+        "/tmp/zcc_nemesis2_aletheia_60mb2esc/aletheia_mpfr_cert.bin",
+        "--fn",
+        "log",
+        "--nc",
+        "6"
+      ],
+      "exit_code": 1,
+      "reason_code": "NC03_ACCOUNTING_MISMATCH",
+      "expected_reason": "NC03_ACCOUNTING_MISMATCH",
+      "rejected": true,
+      "output_tail": "NC03_ACCOUNTING_MISMATCH: cert_domain/filter evaluations cannot be reported as direct MPFR evaluations"
+    },
+    {
+      "control": "NC04",
+      "command": [
+        "/tmp/zcc_nemesis2_aletheia_60mb2esc/aletheia_mpfr_cert.bin",
+        "--fn",
+        "exp",
+        "--nc",
+        "5"
+      ],
+      "exit_code": 1,
+      "reason_code": "FIRST_MISMATCH expf",
+      "expected_reason": "FIRST_MISMATCH expf",
+      "rejected": true,
+      "output_tail": "MISMATCH fn=1 x=0xc2ce8ec9 cand=0x00000000 mpfr=0x00000001\nFN=expf  count=4294967296 cov_ok=1 tls_ok=1 acct_ok=1 direct=2241848172 cert_special=16777216 cert_domain=2036341908 emp_filter=0 mismatches=1 time=123.34s\n\nFIRST_MISMATCH expf: x=0xc2ce8ec9 cand=0x00000000 mpfr=0x00000001"
+    },
+    {
+      "control": "NC05",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_fp_env_polymorphia.py",
+        "--nc",
+        "1"
+      ],
+      "exit_code": 1,
+      "reason_code": "ENV_CONTRACT_REJECT",
+      "expected_reason": "ENV_CONTRACT_REJECT",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"ENV_CONTRACT_REJECT\",\n  \"detail\": \"FE_UPWARD triggered math_mismatches=59, eft_sum_failures=0, eft_prod_failures=0\"\n}"
+    },
+    {
+      "control": "NC06",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/dynamis_tv.py",
+        "--nc-boot"
+      ],
+      "exit_code": 1,
+      "reason_code": "REPLAY_INCOMPLETE_FAIL",
+      "expected_reason": "REPLAY_INCOMPLETE_FAIL",
+      "rejected": true,
+      "output_tail": "{\"control\": \"NC06_MISSING_OPT_RECEIPT\", \"rejected\": true, \"reason_code\": \"REPLAY_INCOMPLETE_FAIL\", \"detail\": \"Summary applied_rewrites=30 != parsed_rewrites=29\"}"
+    },
+    {
+      "control": "NC07",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/dynamis_tv.py",
+        "--nc-boot"
+      ],
+      "exit_code": 1,
+      "reason_code": "INSN_EFFECT_MODEL_REJECT",
+      "expected_reason": "INSN_EFFECT_MODEL_REJECT",
+      "rejected": true,
+      "output_tail": "{\"control\": \"NC07_BAD_INSN_MODEL\", \"rejected\": true, \"reason_code\": \"INSN_EFFECT_MODEL_REJECT\", \"detail\": \"Authentic validator rejects live-RFLAGS jle after R5 while intentionally broken flag-blind model erroneously accepts it\"}"
+    },
+    {
+      "control": "NC08",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_dynamis_ssa.py",
+        "--nc-workload"
+      ],
+      "exit_code": 1,
+      "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED",
+      "expected_reason": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"WORKLOAD_BUNDLE_MISSING_OR_TAMPERED\",\n  \"detail\": \"Missing workload source: quantum_aetherium_kernel.c\"\n}"
+    },
+    {
+      "control": "NC09",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_digenesis_ddc.py",
+        "--nc",
+        "1"
+      ],
+      "exit_code": 1,
+      "reason_code": "DDC_BINARY_MISMATCH_REJECT",
+      "expected_reason": "DDC_BINARY_MISMATCH_REJECT",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"DDC_BINARY_MISMATCH_REJECT\",\n  \"detail\": \"c_2 vs c_P_out binary mismatch: ['246ee8ef6de8971a084d27a95ba97834b941c47efb54646bf20b1fc4cb536f43', '3901c70b31d2f1d7e1016c13c6b32240071fa7c187c87e2077d5065084441c83']\"\n}"
+    },
+    {
+      "control": "NC10",
+      "command": [
+        "adjudicate_release_promotion",
+        "EXTERNAL_RELEASE_PASS",
+        "external_anchor=None"
+      ],
+      "exit_code": 1,
+      "reason_code": "EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED",
+      "expected_reason": "EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED",
+      "rejected": true,
+      "output_tail": "{\"reason_code\": \"EXTERNAL_ANCHOR_MISSING_PROMOTION_BLOCKED\", \"detail\": \"Cannot promote to EXTERNAL_RELEASE_PASS while G22=NOT_EXECUTED_SINGLE_HOST\"}"
+    },
+    {
+      "control": "NC11",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_git_digest_reconciliation.py",
+        "--nc",
+        "2"
+      ],
+      "exit_code": 1,
+      "reason_code": "PREDECESSOR_BUNDLE_TAMPER_REJECT",
+      "expected_reason": "PREDECESSOR_BUNDLE_TAMPER_REJECT",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"PREDECESSOR_BUNDLE_TAMPER_REJECT\",\n  \"detail\": \"Checksum mismatch on bundled archive g02_dynamis_ssa_part5.patch: cf0df0ebb78af6bb6ccdbac58c7a17ebda453100c2e1c4562095829fd92bbc5a != fda8b52d861ed4a99c4702f1b5cfc22fd0ec51d53d89541d849d7ae869da28c1\"\n}"
+    },
+    {
+      "control": "NC12",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_digenesis_absoluta.py",
+        "--nc",
+        "12"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZCC-HOST-CC-REJECT",
+      "expected_reason": "ZCC-HOST-CC-REJECT",
+      "rejected": true,
+      "output_tail": "  \"expected_exit_code\": 78,\n  \"reason_code\": \"ZCC-HOST-CC-REJECT\",\n  \"detail\": \"[ZCC-HOST-CC-REJECT] disallowed ZCC_HOST_CC=gcc; id\"\n}"
+    },
+    {
+      "control": "NC13",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_digenesis_absoluta.py",
+        "--nc",
+        "13"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZCC-HOST-LD-REJECT",
+      "expected_reason": "ZCC-HOST-LD-REJECT",
+      "rejected": true,
+      "output_tail": "  \"expected_exit_code\": 79,\n  \"reason_code\": \"ZCC-HOST-LD-REJECT\",\n  \"detail\": \"[ZCC-HOST-LD-REJECT] disallowed ZCC_HOST_LINKER_FLAGS=-Wl,--bad\"\n}"
+    },
+    {
+      "control": "NC14",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_digenesis_absoluta.py",
+        "--nc",
+        "14"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZCC-ANANKE] DENY",
+      "expected_reason": "ZCC-ANANKE] DENY",
+      "rejected": true,
+      "output_tail": "  \"expected_exit_code\": 77,\n  \"reason_code\": \"ZCC-ANANKE] DENY\",\n  \"detail\": \"[ZCC-ANANKE] DENY: external host compiler invocation blocked\"\n}"
+    },
+    {
+      "control": "NC15",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_digenesis_absoluta.py",
+        "--nc",
+        "15"
+      ],
+      "exit_code": 1,
+      "reason_code": "DDC_NO_DIVERSITY",
+      "expected_reason": "DDC_NO_DIVERSITY",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"DDC_NO_DIVERSITY\",\n  \"detail\": \"evaluate_lane_diversity() rejects identical Stage 1 hashes across nominally diverse lanes.\"\n}"
+    },
+    {
+      "control": "NC16",
+      "command": [
+        "check_opt_a_control",
+        "perturbed_hash"
+      ],
+      "exit_code": 1,
+      "reason_code": "OPT_A_CONTROL_DRIFT_REJECT",
+      "expected_reason": "OPT_A_CONTROL_DRIFT_REJECT",
+      "rejected": true,
+      "output_tail": "good=True, perturbed_reason=OPT_A_CONTROL_DRIFT_REJECT"
+    },
+    {
+      "control": "NC17",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_polymorphia_ii.py",
+        "--nc",
+        "17"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZM_FP_BAD_ROUNDING",
+      "expected_reason": "ZM_FP_BAD_ROUNDING",
+      "rejected": true,
+      "output_tail": "      \"out\": \"NC_RND err=1 rejected=1\"\n    }\n  ]\n}"
+    },
+    {
+      "control": "NC18",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_polymorphia_ii.py",
+        "--nc",
+        "18"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZM_FP_BAD_FTZ",
+      "expected_reason": "ZM_FP_BAD_FTZ",
+      "rejected": true,
+      "output_tail": "      \"out\": \"NC_DAZ err=4 rejected=1\"\n    }\n  ]\n}"
+    },
+    {
+      "control": "NC19",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_polymorphia_ii.py",
+        "--nc",
+        "19"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZM_EFT_ERR_UNDERFLOW_DOMAIN",
+      "expected_reason": "ZM_EFT_ERR_UNDERFLOW_DOMAIN",
+      "rejected": true,
+      "output_tail": "      \"out\": \"NC_OVERFLOW err=16 rejected=1\"\n    }\n  ]\n}"
+    },
+    {
+      "control": "NC20",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_polymorphia_ii.py",
+        "--nc",
+        "20"
+      ],
+      "exit_code": 1,
+      "reason_code": "ZMATH_CONTRACT_FMA_FAST_FORBIDDEN",
+      "expected_reason": "ZMATH_CONTRACT_FMA_FAST_FORBIDDEN",
+      "rejected": true,
+      "output_tail": "  \"reason_code\": \"ZMATH_CONTRACT_FMA_FAST_FORBIDDEN\",\n  \"ffast_math_rc\": 1,\n  \"fma_fast_rc\": 1\n}"
+    },
+    {
+      "control": "NC21",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tests/test_akribeia_domains.py",
+        "--nc",
+        "21"
+      ],
+      "exit_code": 1,
+      "reason_code": "AKRIBEIA_DOMAIN_BOUNDARY_REJECT",
+      "expected_reason": "AKRIBEIA_DOMAIN_BOUNDARY_REJECT",
+      "rejected": true,
+      "output_tail": "  \"exit_code\": 1,\n  \"reason_code\": \"AKRIBEIA_DOMAIN_BOUNDARY_REJECT\",\n  \"detail\": \"NC21_AKRIBEIA_DOMAIN_BOUNDARY_REJECT err=8 rejected=1\"\n}"
+    },
+    {
+      "control": "NC22",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/anamphisbetetos_independent_verifier.py",
+        "--nc",
+        "22"
+      ],
+      "exit_code": 1,
+      "reason_code": "SEAL_SCHEMA_NULL_REJECT",
+      "expected_reason": "SEAL_SCHEMA_NULL_REJECT",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"SEAL_SCHEMA_NULL_REJECT\",\n  \"detail\": \"Detected null schema path: ['seal.gates.G17.coremath_pinned_commit']\"\n}"
+    },
+    {
+      "control": "NC23",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/anamphisbetetos_independent_verifier.py",
+        "--nc",
+        "23"
+      ],
+      "exit_code": 1,
+      "reason_code": "DELIVERY_BIN_MISMATCH_REJECT",
+      "expected_reason": "DELIVERY_BIN_MISMATCH_REJECT",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"DELIVERY_BIN_MISMATCH_REJECT\",\n  \"detail\": \"DELIVERY_BIN_MISMATCH_REJECT: manifest=0000000000000000000000000000000000000000000000000000000000000000 g27=1111111111111111111111111111111111111111111111111111111111111111 seal=1111111111111111111111111111111111111111111111111111111111111111 tsv=(1111111111111111111111111111111111111111111111111111111111111111, 1111111111111111111111111111111111111111111111111111111111111111)\"\n}"
+    },
+    {
+      "control": "NC24",
+      "command": [
+        "/home/ZKAEDI/.venv/bin/python",
+        "-O",
+        "-B",
+        "tools/anamphisbetetos_independent_verifier.py",
+        "--nc",
+        "24"
+      ],
+      "exit_code": 1,
+      "reason_code": "SIG_VERIFY_FAIL_REJECT",
+      "expected_reason": "SIG_VERIFY_FAIL_REJECT",
+      "rejected": true,
+      "output_tail": "  \"rejected\": true,\n  \"reason_code\": \"SIG_VERIFY_FAIL_REJECT\",\n  \"detail\": \"SIG_VERIFY_FAIL_REJECT: Signature Verification Failure\\n40570831A5760000:error:030000EA:digital envelope routines:EVP_DigestVerify:provider signature failure:../crypto/evp/m_sigver.c:779:ED25519 digest_verify:\"\n}"
+    }
+  ],
+  "verdict": "PASS"
+}

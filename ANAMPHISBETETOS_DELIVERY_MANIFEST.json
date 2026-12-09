@@ -1,0 +1,50 @@
+{
+  "schema_version": "ANAMPHISBETETOS_DELIVERY_MANIFEST_v1",
+  "timestamp_utc": "2026-12-09T10:48:07Z",
+  "target_rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+  "canonical_build_contract": {
+    "contract_id": "zcc_canonical_bootstrap_v1",
+    "authoritative_source_reference": "gate.sh CLEAN_ENV (lines 61, 528-550)",
+    "environment": {
+      "env_mode": "env -i",
+      "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "TZ": "UTC",
+      "ZCC_DEBUG_PREFIX_MAP_TEMPLATE": "${WORKTREE_ABS}=."
+    },
+    "stage_commands": {
+      "stage1_host_build": "make -j4 CC=${STAGE1_CC} zcc",
+      "stage2_asm": "${WORKTREE_ABS}/zcc ${WORKTREE_ABS}/zcc.c -S -o ${OUT_DIR}/stage2.s",
+      "stage2_bin": "${WORKTREE_ABS}/zcc ${WORKTREE_ABS}/zcc.c -o ${OUT_DIR}/stage2.bin && strip --strip-all ${OUT_DIR}/stage2.bin",
+      "stage3_asm": "${OUT_DIR}/stage2.bin ${WORKTREE_ABS}/zcc.c -S -o ${OUT_DIR}/stage3.s",
+      "stage3_bin": "${OUT_DIR}/stage2.bin ${WORKTREE_ABS}/zcc.c -o ${OUT_DIR}/stage3.bin && strip --strip-all ${OUT_DIR}/stage3.bin"
+    },
+    "notes": [
+      "Relative invocation (`./zcc zcc.c`) without ZCC_DEBUG_PREFIX_MAP emits `.file 1 \"zcc.c\"`, whereas canonical `gate.sh` invocation `${WORKTREE_ABS}/zcc.c` with `ZCC_DEBUG_PREFIX_MAP=${WORKTREE_ABS}=.` emits `.file 1 \"./zcc.c\"` via part4.c:56 and part5.c:1809.",
+      "Both forms execute identical DYNAMIS peepholes and Stage 2/3 convergence internally, but only identical (input_path, CLEAN_ENV, ZCC_DEBUG_PREFIX_MAP) produces identical .s and stripped ELF hashes."
+    ]
+  },
+  "frozen_zmath_cr_h_sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e",
+  "zmath_cr_contract_h_sha256": "b1e8f920f35aa8c0ef27609bc8468251dc929de6ec72a2243a5ec9fbda0b1069",
+  "delivery_executable": {
+    "build_method": "deliverables/anamphisbetetos/reproduce_delivery_binary.sh",
+    "canonical_asm_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+    "canonical_asm_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+    "sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+    "stage2_equals_stage3_elf": true,
+    "gcc15_vs_clang21_stage1_convergent": true
+  },
+  "option_a_historical_control": {
+    "oid": "bbf3e015f4bb421a37148ab3055a690dbdc57693",
+    "matches_canonical_72a64a6e_3e463e4c": true,
+    "elf_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe"
+  },
+  "gnu_vs_llvm_backend_diversity": {
+    "zcc_asm_4way_identical": true,
+    "gnu_bfd_elf_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+    "llvm_lld_elf_sha256": "eaa5ee9da2e09afbc8be20d313ec2fda34d82c382071fc3e0532df1c13b5b798",
+    "cross_backend_elf_identical": false
+  },
+  "terminal_verdict": "ANAMPHISBETETOS_LOCAL_PASS \u2014 EXTERNAL_RELEASE_HOLD"
+}
