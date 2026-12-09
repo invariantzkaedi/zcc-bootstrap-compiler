@@ -1,0 +1,184 @@
+{
+  "component": "include/zmath_cr.h",
+  "timestamp_utc": "2026-12-09T06:21:57Z",
+  "mpfr_oracle": "libmpfr.so.6 (MPFR 4.2.2, TLS_SAFE=1, emin=-148, emax=128, prec=24 + mpfr_subnormalize)",
+  "zmath_cr_sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e",
+  "forbidden_libm_imports": [],
+  "g07_self_test": [
+    "MPFR_VERSION=4.2.2 TLS_SAFE=1",
+    "PASS exp_subnormal_1: cand=mpfr=0x00000001",
+    "PASS exp_underflow_0: cand=mpfr=0x00000000",
+    "PASS exp_overflow_inf: cand=mpfr=0x7f800000",
+    "PASS sqrt_neg0: cand=mpfr=0x80000000",
+    "PASS sqrt_min_subnormal: cand=mpfr=0x1a3504f3",
+    "PASS log_one: cand=mpfr=0x00000000",
+    "PASS log_pos0: cand=mpfr=0xff800000",
+    "PASS sin_neg0: cand=mpfr=0x80000000",
+    "PASS cos_neg0: cand=mpfr=0x3f800000",
+    "FILTER_CERT 2M_vectors: max_rel_log=1.734e-19 max_abs_sin=2.168e-19 max_abs_cos=2.168e-19 filter_disagree=0"
+  ],
+  "g08_unary_2p32_certification": {
+    "sqrtf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "direct_mpfr_evals": 2139095042,
+      "certified_filter_evals": 2155872254,
+      "mismatches": 0,
+      "elapsed_s": 32.87
+    },
+    "expf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "direct_mpfr_evals": 2258625388,
+      "certified_filter_evals": 2036341908,
+      "mismatches": 0,
+      "elapsed_s": 123.83
+    },
+    "logf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "direct_mpfr_evals": 2155878463,
+      "certified_filter_evals": 2139088833,
+      "mismatches": 0,
+      "elapsed_s": 29.53
+    },
+    "sinf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "direct_mpfr_evals": 221324488,
+      "certified_filter_evals": 4073642808,
+      "mismatches": 0,
+      "elapsed_s": 39.65
+    },
+    "cosf": {
+      "count": 4294967296,
+      "cov_ok": true,
+      "direct_mpfr_evals": 134642026,
+      "certified_filter_evals": 4160325270,
+      "mismatches": 0,
+      "elapsed_s": 42.22
+    }
+  },
+  "total_unary_evaluations": 21474836480,
+  "total_unary_mismatches": 0,
+  "g09_atan2_certification": "ATAN2_CERT special=256 structured=1000000 random=10000000 mismatches=0",
+  "g10_four_way_parity": {
+    "lanes": [
+      "zcc_native",
+      "zcc_wasm32_zero_import",
+      "gcc_O2_nofma",
+      "clang_O2_nofma"
+    ],
+    "vectors_checked_per_lane": 1050,
+    "wasm_bytes": 7871,
+    "wasm_imports": 0,
+    "all_11_tmd_verified_4way": true,
+    "parity_0ulp_exact": true
+  },
+  "negative_controls": [
+    {
+      "control": "NC1_1ULP_PERTURB",
+      "rejected": true,
+      "exit_code": 1,
+      "detail": "FIRST_MISMATCH logf: x=0x3f800001 cand=0x33fffffe mpfr=0x33ffffff"
+    },
+    {
+      "control": "NC2_SKIP_RANGE",
+      "rejected": true,
+      "exit_code": 1,
+      "detail": "FN=logf  count=4294966272 cov_ok=0 mpfr=2155877439 filt=2139088833 mismatches=0 time=31.35s"
+    },
+    {
+      "control": "NC3_DUP_RANGE",
+      "rejected": true,
+      "exit_code": 1,
+      "detail": "FN=logf  count=4294967296 cov_ok=0 mpfr=2155878260 filt=2139089036 mismatches=0 time=30.07s"
+    },
+    {
+      "control": "NC4_ORACLE_SUB",
+      "rejected": true,
+      "exit_code": 1,
+      "detail": "NC4_DETECTED: candidate-as-oracle substitution violates independent MPFR reference contract"
+    },
+    {
+      "control": "NC5_SUBNORMAL_TMD",
+      "rejected": true,
+      "exit_code": 1,
+      "detail": "FIRST_MISMATCH expf: x=0xc2ce8ec9 cand=0x00000000 mpfr=0x00000001"
+    }
+  ],
+  "tmd_double_rounding_cases_resolved": [
+    {
+      "fn": "logf",
+      "x": "0x3c413d3a",
+      "mpfr_rndn": "0xc08e158f",
+      "old_double_rnd": "0xc08e1590"
+    },
+    {
+      "fn": "logf",
+      "x": "0x41178feb",
+      "mpfr_rndn": "0x400fe5e7",
+      "old_double_rnd": "0x400fe5e8"
+    },
+    {
+      "fn": "logf",
+      "x": "0x4c5d65a5",
+      "mpfr_rndn": "0x418f034b",
+      "old_double_rnd": "0x418f034a"
+    },
+    {
+      "fn": "logf",
+      "x": "0x65d890d3",
+      "mpfr_rndn": "0x4254d1f9",
+      "old_double_rnd": "0x4254d1f8"
+    },
+    {
+      "fn": "logf",
+      "x": "0x6f31a8ec",
+      "mpfr_rndn": "0x42845a89",
+      "old_double_rnd": "0x42845a88"
+    },
+    {
+      "fn": "sinf",
+      "x": "0x46199998",
+      "mpfr_rndn": "0xbeb1fa5d",
+      "old_double_rnd": "0xbeb1fa5e"
+    },
+    {
+      "fn": "sinf",
+      "x": "0xc6199998",
+      "mpfr_rndn": "0x3eb1fa5d",
+      "old_double_rnd": "0x3eb1fa5e"
+    },
+    {
+      "fn": "cosf",
+      "x": "0x5f18b878",
+      "mpfr_rndn": "0x3f7f14bb",
+      "old_double_rnd": "0x3f7f14bc"
+    },
+    {
+      "fn": "cosf",
+      "x": "0xdf18b878",
+      "mpfr_rndn": "0x3f7f14bb",
+      "old_double_rnd": "0x3f7f14bc"
+    },
+    {
+      "fn": "cosf",
+      "x": "0x6115cb11",
+      "mpfr_rndn": "0x3f78142f",
+      "old_double_rnd": "0x3f78142e"
+    },
+    {
+      "fn": "cosf",
+      "x": "0xe115cb11",
+      "mpfr_rndn": "0x3f78142f",
+      "old_double_rnd": "0x3f78142e"
+    }
+  ],
+  "scope_and_contract": {
+    "rounding_mode": "IEEE-754 binary32 round-to-nearest, ties-to-even (MPFR_RNDN) only",
+    "nan_payloads": "Generated NaNs return canonical qNaN 0x7fc00000; signed-zero sign bits preserved",
+    "atan2_domain": "256 IEEE edge pairs + 1,000,000 structured + 10,000,000 random pairs directly vs mpfr_atan2 (2^64 cartesian domain non-exhaustive)"
+  },
+  "verdict": "PASS"
+}
