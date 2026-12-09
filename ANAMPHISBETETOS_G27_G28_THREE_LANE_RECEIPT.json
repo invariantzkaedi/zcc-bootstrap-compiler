@@ -1,0 +1,289 @@
+{
+  "gates": [
+    "G27_DIGENESIS_ABSOLUTA",
+    "G28_APODESMEUSIS"
+  ],
+  "timestamp_utc": "2026-12-09T10:31:11Z",
+  "target_rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+  "staged_part4_override": "/mnt/h/__DOWNLOADS/zcc_github_upload/part4.c",
+  "staged_part5_override": "/mnt/h/__DOWNLOADS/zcc_github_upload/part5.c",
+  "remediated_defects_caught_mid_gate": [
+    {
+      "defect_id": "G28-DWARF-DUP-FILE1",
+      "detected_by": "Lane 3 /usr/bin/clang integrated assembler (Clang 21.1.8)",
+      "raw_symptom": "zcc2.s: error: file number already allocated: .file 1 \"zcc.c\" (duplicate after zcc_debug_loc already emitted .file 1 under ZCC_DEBUG_PREFIX_MAP)",
+      "remediation": "part4.c:8053-8071 only emit fallback .file 1 when g_dbg_file_count == 0, honoring ZCC_DEBUG_PREFIX_MAP and registering g_dbg_files[0]",
+      "authorized_via": "exit_plan_mode Option 1"
+    }
+  ],
+  "toolchain_inventory": {
+    "gcc": {
+      "path": "/usr/bin/gcc",
+      "realpath": "/usr/bin/x86_64-linux-gnu-gcc-15",
+      "sha256": "b5f1b773a7c733738352000c92a077dc5852a1a2fc6d836b1e411be1e9ec5f88",
+      "version": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0"
+    },
+    "clang": {
+      "path": "/usr/bin/clang",
+      "realpath": "/usr/lib/llvm-21/bin/clang",
+      "sha256": "412bbe8c60571a1eb06f48fde89635033621caeb01a9b4ee76d46711bae8e932",
+      "version": "Ubuntu clang version 21.1.8 (6ubuntu1)"
+    },
+    "as": {
+      "path": "/usr/bin/as",
+      "realpath": "/usr/bin/x86_64-linux-gnu-as",
+      "sha256": "68e6a187a55c82e55fc5e4a1fe15cfff32c2fbef73d4876d6e5e071c1df5ce13",
+      "version": "GNU assembler (GNU Binutils for Ubuntu) 2.46"
+    },
+    "ld": {
+      "path": "/usr/bin/ld",
+      "realpath": "/usr/bin/x86_64-linux-gnu-ld.bfd",
+      "sha256": "54faa28157794020d1eca7766cfc2264953cb7015d99859434c9366e8c1df543",
+      "version": "GNU ld (GNU Binutils for Ubuntu) 2.46"
+    },
+    "ld.lld": {
+      "path": "/usr/bin/ld.lld",
+      "realpath": "/usr/lib/llvm-21/bin/lld",
+      "sha256": "6a65863a9eba1af6b6e8969f8e96a5ad4df0e8b705f98491a28b1790ce35718c",
+      "version": "Ubuntu LLD 21.1.8 (compatible with GNU linkers)"
+    },
+    "strip": {
+      "path": "/usr/bin/strip",
+      "realpath": "/usr/bin/x86_64-linux-gnu-strip",
+      "sha256": "2f8f43e520d44975358c233ef925fc54fc9fdf5349032c51cc4ec77f0ce85237",
+      "version": "GNU strip (GNU Binutils for Ubuntu) 2.46"
+    }
+  },
+  "lane_1_frozen_option_a_control": {
+    "oid": "bbf3e015f4bb421a37148ab3055a690dbdc57693",
+    "matches_canonical_72a64a6e_3e463e4c": true,
+    "data": {
+      "worktree": "/tmp/zcc_p_lane1_optA",
+      "rev": "bbf3e015f4bb421a37148ab3055a690dbdc57693",
+      "stage1_cc": "gcc",
+      "host_cc_env": "default(gcc)",
+      "host_ld_env": "default(ld.bfd)",
+      "part4_sha256": "3f20b400953ecb1e97d35aed0caac31b28dcb2366afbcd2b89942ba525d08eeb",
+      "part5_sha256": "c5a494686b6cfb6935c061214c8ca55ad2d45a7af7f64369ecf9a1fba84b64c4",
+      "zcc_c_sha256": "43375788a3f6fd353b8b30e99e13293e3eb02e426bc80307280db25093363313",
+      "zcc1_sha256": "a4f23ca1434b3075e97ba7881b13b0666b020a7dbfd436e7f2763f93f890bc98",
+      "zcc2_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+      "zcc2_s_md5": "e5827dcf0612e23cdc783d77adb83337",
+      "zcc3_s_sha256": "72a64a6eea451941b077ab4ec90210d838104812539db9e0916f208633a0715a",
+      "zcc2_bin_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe",
+      "zcc3_bin_sha256": "3e463e4c120533522733ca266cdc115c5ab7c6fc1de3f28811aee292fa0fa6fe",
+      "selfhost_asm_identical": true,
+      "selfhost_bin_identical": true,
+      "ldd_runtime_deps": [
+        "linux-vdso.so.1 (0x0000776b96e8e000)",
+        "libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x0000776b96d5a000)",
+        "libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x0000776b96a00000)",
+        "/lib64/ld-linux-x86-64.so.2 (0x0000776b96e90000)"
+      ],
+      "phase6_audit_samples": [
+        {
+          "step": "stage2.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=gcc -fdebug-prefix-map='/tmp/zcc_p_lane1_optA'=. -ffile-prefix-map='/tmp/zcc_p_lane1_optA'=. -fmacro-prefix-map='/tmp/zcc_p_lane1_optA'=. -O0 -no-pie -fno-asynchronous-unwind-tables -Wa,--noe"
+        },
+        {
+          "step": "stage3.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=gcc -fdebug-prefix-map='/tmp/zcc_p_lane1_optA'=. -ffile-prefix-map='/tmp/zcc_p_lane1_optA'=. -fmacro-prefix-map='/tmp/zcc_p_lane1_optA'=. -O0 -no-pie -fno-asynchronous-unwind-tables -Wa,--noe"
+        }
+      ]
+    }
+  },
+  "lane_2_exact_delivery_ddc_g27": {
+    "zcc1_diverse": true,
+    "four_way_asm_identical": true,
+    "four_way_delivery_elf_identical": true,
+    "delivery_zcc_c_sha256": "05b8d897668724aad6edf9d5f5cc2dacde5870c4ec79d27e9942e35e83814754",
+    "delivery_zcc2_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+    "delivery_zcc2_s_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+    "delivery_elf_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+    "gcc_lane": {
+      "worktree": "/tmp/zcc_p_lane2_gcc",
+      "rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+      "stage1_cc": "gcc",
+      "host_cc_env": "default(gcc)",
+      "host_ld_env": "default(ld.bfd)",
+      "part4_sha256": "7214e4108592e6440f07b369b0737df83a66ae60b211f1fcf79799840cffd1ad",
+      "part5_sha256": "3f2bbc42add5de3c7742c1c231a2be39ef3c3f4907a4d718a3088ea94a9ce936",
+      "zcc_c_sha256": "05b8d897668724aad6edf9d5f5cc2dacde5870c4ec79d27e9942e35e83814754",
+      "zcc1_sha256": "2e6a1fe0b9da0f3cfcc62c5d14d638974f0f50ed08f7cdd2cc57002a82820640",
+      "zcc2_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_s_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+      "zcc3_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_bin_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+      "zcc3_bin_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+      "selfhost_asm_identical": true,
+      "selfhost_bin_identical": true,
+      "ldd_runtime_deps": [
+        "linux-vdso.so.1 (0x000070b5cc00e000)",
+        "libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x000070b5cbeda000)",
+        "libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x000070b5cbc00000)",
+        "/lib64/ld-linux-x86-64.so.2 (0x000070b5cc010000)"
+      ],
+      "phase6_audit_samples": [
+        {
+          "step": "stage2.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=gcc -fdebug-prefix-map='/tmp/zcc_p_lane2_gcc'=. -ffile-prefix-map='/tmp/zcc_p_lane2_gcc'=. -fmacro-prefix-map='/tmp/zcc_p_lane2_gcc'=.  -O0 -no-pie -fno-asynchronous-unwind-tables -Wa,--noexe"
+        },
+        {
+          "step": "stage3.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=gcc -fdebug-prefix-map='/tmp/zcc_p_lane2_gcc'=. -ffile-prefix-map='/tmp/zcc_p_lane2_gcc'=. -fmacro-prefix-map='/tmp/zcc_p_lane2_gcc'=.  -O0 -no-pie -fno-asynchronous-unwind-tables -Wa,--noexe"
+        }
+      ]
+    },
+    "clang_lane": {
+      "worktree": "/tmp/zcc_p_lane2_clang",
+      "rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+      "stage1_cc": "clang",
+      "host_cc_env": "default(gcc)",
+      "host_ld_env": "default(ld.bfd)",
+      "part4_sha256": "7214e4108592e6440f07b369b0737df83a66ae60b211f1fcf79799840cffd1ad",
+      "part5_sha256": "3f2bbc42add5de3c7742c1c231a2be39ef3c3f4907a4d718a3088ea94a9ce936",
+      "zcc_c_sha256": "05b8d897668724aad6edf9d5f5cc2dacde5870c4ec79d27e9942e35e83814754",
+      "zcc1_sha256": "a46e979fb09ca3b606e03d8741b7e2ecc3b583c31edac0b785cb7de16ca21996",
+      "zcc2_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_s_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+      "zcc3_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_bin_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+      "zcc3_bin_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+      "selfhost_asm_identical": true,
+      "selfhost_bin_identical": true,
+      "ldd_runtime_deps": [
+        "linux-vdso.so.1 (0x0000758bae271000)",
+        "libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x0000758bae13d000)",
+        "libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x0000758bade00000)",
+        "/lib64/ld-linux-x86-64.so.2 (0x0000758bae273000)"
+      ],
+      "phase6_audit_samples": [
+        {
+          "step": "stage2.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=gcc -fdebug-prefix-map='/tmp/zcc_p_lane2_clang'=. -ffile-prefix-map='/tmp/zcc_p_lane2_clang'=. -fmacro-prefix-map='/tmp/zcc_p_lane2_clang'=.  -O0 -no-pie -fno-asynchronous-unwind-tables -Wa,-"
+        },
+        {
+          "step": "stage3.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=gcc -fdebug-prefix-map='/tmp/zcc_p_lane2_clang'=. -ffile-prefix-map='/tmp/zcc_p_lane2_clang'=. -fmacro-prefix-map='/tmp/zcc_p_lane2_clang'=.  -O0 -no-pie -fno-asynchronous-unwind-tables -Wa,-"
+        }
+      ]
+    },
+    "verdict": "PASS"
+  },
+  "lane_3_backend_diversity_g28": {
+    "zcc1_diverse": true,
+    "zcc_asm_identical_across_gnu_and_llvm": true,
+    "gnu_selfhost_elf_identical": true,
+    "llvm_lld_selfhost_elf_identical": true,
+    "cross_backend_elf_identical": false,
+    "llvm_phase6_isolated_from_gcc": true,
+    "gnu_bfd_lane": {
+      "worktree": "/tmp/zcc_p_lane3_gnu_bfd",
+      "rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+      "stage1_cc": "gcc",
+      "host_cc_env": "/usr/bin/gcc",
+      "host_ld_env": "-fuse-ld=bfd",
+      "part4_sha256": "7214e4108592e6440f07b369b0737df83a66ae60b211f1fcf79799840cffd1ad",
+      "part5_sha256": "3f2bbc42add5de3c7742c1c231a2be39ef3c3f4907a4d718a3088ea94a9ce936",
+      "zcc_c_sha256": "05b8d897668724aad6edf9d5f5cc2dacde5870c4ec79d27e9942e35e83814754",
+      "zcc1_sha256": "2e6a1fe0b9da0f3cfcc62c5d14d638974f0f50ed08f7cdd2cc57002a82820640",
+      "zcc2_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_s_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+      "zcc3_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_bin_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+      "zcc3_bin_sha256": "dd7da965593472e761572f6a4356c2951b2a0b0155581e135a79e7de4b8445fa",
+      "selfhost_asm_identical": true,
+      "selfhost_bin_identical": true,
+      "ldd_runtime_deps": [
+        "linux-vdso.so.1 (0x000078495c968000)",
+        "libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x000078495c834000)",
+        "libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x000078495c600000)",
+        "/lib64/ld-linux-x86-64.so.2 (0x000078495c96a000)"
+      ],
+      "phase6_audit_samples": [
+        {
+          "step": "stage2.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=/usr/bin/gcc -fdebug-prefix-map='/tmp/zcc_p_lane3_gnu_bfd'=. -ffile-prefix-map='/tmp/zcc_p_lane3_gnu_bfd'=. -fmacro-prefix-map='/tmp/zcc_p_lane3_gnu_bfd'=. -fuse-ld=bfd -O0 -no-pie -fno-async"
+        },
+        {
+          "step": "stage3.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=/usr/bin/gcc -fdebug-prefix-map='/tmp/zcc_p_lane3_gnu_bfd'=. -ffile-prefix-map='/tmp/zcc_p_lane3_gnu_bfd'=. -fmacro-prefix-map='/tmp/zcc_p_lane3_gnu_bfd'=. -fuse-ld=bfd -O0 -no-pie -fno-async"
+        }
+      ]
+    },
+    "clang_lld_lane": {
+      "worktree": "/tmp/zcc_p_lane3_llvm_lld",
+      "rev": "af3dbc3932d7b793d9b73d98e60fee6321e790d2",
+      "stage1_cc": "clang",
+      "host_cc_env": "/usr/bin/clang",
+      "host_ld_env": "-fuse-ld=lld",
+      "part4_sha256": "7214e4108592e6440f07b369b0737df83a66ae60b211f1fcf79799840cffd1ad",
+      "part5_sha256": "3f2bbc42add5de3c7742c1c231a2be39ef3c3f4907a4d718a3088ea94a9ce936",
+      "zcc_c_sha256": "05b8d897668724aad6edf9d5f5cc2dacde5870c4ec79d27e9942e35e83814754",
+      "zcc1_sha256": "a46e979fb09ca3b606e03d8741b7e2ecc3b583c31edac0b785cb7de16ca21996",
+      "zcc2_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_s_md5": "9c2b1425d239d3d9fbdf950510dd599d",
+      "zcc3_s_sha256": "9f7cd044fe59dfa7ca5ff328bf56373f45700a961008f1a2e2ddfc1f51cfbdbc",
+      "zcc2_bin_sha256": "eaa5ee9da2e09afbc8be20d313ec2fda34d82c382071fc3e0532df1c13b5b798",
+      "zcc3_bin_sha256": "eaa5ee9da2e09afbc8be20d313ec2fda34d82c382071fc3e0532df1c13b5b798",
+      "selfhost_asm_identical": true,
+      "selfhost_bin_identical": true,
+      "ldd_runtime_deps": [
+        "linux-vdso.so.1 (0x00007e487180b000)",
+        "libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x00007e48716d7000)",
+        "libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x00007e4871400000)",
+        "/lib64/ld-linux-x86-64.so.2 (0x00007e487180d000)"
+      ],
+      "phase6_audit_samples": [
+        {
+          "step": "stage2.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=/usr/bin/clang -w -fdebug-prefix-map='/tmp/zcc_p_lane3_llvm_lld'=. -ffile-prefix-map='/tmp/zcc_p_lane3_llvm_lld'=. -fmacro-prefix-map='/tmp/zcc_p_lane3_llvm_lld'=. -fuse-ld=lld -O0 -no-pie -f"
+        },
+        {
+          "step": "stage3.bin",
+          "cmd_prefix": "[ZCC-ANANKE] AUDIT: host_cmd=/usr/bin/clang -w -fdebug-prefix-map='/tmp/zcc_p_lane3_llvm_lld'=. -ffile-prefix-map='/tmp/zcc_p_lane3_llvm_lld'=. -fmacro-prefix-map='/tmp/zcc_p_lane3_llvm_lld'=. -fuse-ld=lld -O0 -no-pie -f"
+        }
+      ]
+    },
+    "verdict": "PASS"
+  },
+  "residual_shared_tcb_inventory": {
+    "host_kernel_and_libc": "Linux x86_64 kernel, glibc libc.so.6, libm.so.6, dynamic linker ld-linux-x86-64.so.2",
+    "build_bootstrap_tools": "GNU Make, strip (/usr/bin/strip), coreutils, and Stage 1 host C compilers (gcc 15.2.0 / clang 21.1.8)",
+    "lane_2_delivery_target_tcb": "Stage 2/3 assembly and $PASSES linking invoke default host gcc driver (converging bit-identically with Stage 2/3 across GCC-15 & Clang-21 Stage 1 roots)",
+    "lane_3_gnu_vs_llvm_tcb": "Lane 3 LLVM eliminates host gcc/as/ld.bfd from Stage 1, Stage 2, and Stage 3 ($PASSES compiled by /usr/bin/clang and linked by /usr/bin/ld.lld), leaving only OS/libc/libm/strip shared between lanes."
+  },
+  "negative_controls": [
+    {
+      "control": "NC12_HOST_CC_INJECTION",
+      "rejected": true,
+      "exit_code": 78,
+      "expected_exit_code": 78,
+      "reason_code": "ZCC-HOST-CC-REJECT",
+      "detail": "[ZCC-HOST-CC-REJECT] disallowed ZCC_HOST_CC=gcc; id"
+    },
+    {
+      "control": "NC13_HOST_LD_INJECTION",
+      "rejected": true,
+      "exit_code": 79,
+      "expected_exit_code": 79,
+      "reason_code": "ZCC-HOST-LD-REJECT",
+      "detail": "[ZCC-HOST-LD-REJECT] disallowed ZCC_HOST_LINKER_FLAGS=-Wl,--bad"
+    },
+    {
+      "control": "NC14_HOST_POLICY_DENY",
+      "rejected": true,
+      "exit_code": 77,
+      "expected_exit_code": 77,
+      "reason_code": "ZCC-ANANKE] DENY",
+      "detail": "[ZCC-ANANKE] DENY: external host compiler invocation blocked"
+    },
+    {
+      "control": "NC15_DDC_NO_DIVERSITY",
+      "rejected": true,
+      "reason_code": "DDC_NO_DIVERSITY",
+      "detail": "evaluate_lane_diversity() rejects identical Stage 1 hashes across nominally diverse lanes."
+    }
+  ],
+  "verdict": "PASS"
+}

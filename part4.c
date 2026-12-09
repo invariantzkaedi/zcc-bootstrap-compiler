@@ -8050,11 +8050,27 @@ void codegen_program(Compiler *cc, Node *prog) {
   /* Linux: avoid "missing .note.GNU-stack" linker warning */
 
   if (!backend_ops) fprintf(cc->out, "    .section .note.GNU-stack,\"\",@progbits\n");
-  if (cc->filename) {
-    const char *b_fn = strrchr(cc->filename, '/');
-    if (!b_fn) b_fn = strrchr(cc->filename, '\\');
-    b_fn = b_fn ? b_fn + 1 : cc->filename;
-    if (!backend_ops) fprintf(cc->out, "    .file 1 \"%s\"\n", b_fn);
+  if (cc->filename && !backend_ops && g_dbg_file_count == 0) {
+    const char *fn = cc->filename;
+    char mapped_fn[512];
+    const char *pmap = getenv("ZCC_DEBUG_PREFIX_MAP");
+    if (pmap && pmap[0]) {
+      const char *eq = strchr(pmap, '=');
+      if (eq && eq > pmap) {
+        size_t old_len = (size_t)(eq - pmap);
+        if (strncmp(fn, pmap, old_len) == 0) {
+          snprintf(mapped_fn, sizeof(mapped_fn), "%s%s", eq + 1, fn + old_len);
+          fn = mapped_fn;
+        }
+      }
+    } else {
+      const char *b_fn = strrchr(fn, '/');
+      if (!b_fn) b_fn = strrchr(fn, '\\');
+      fn = b_fn ? b_fn + 1 : fn;
+    }
+    g_dbg_files[0] = strdup(fn);
+    g_dbg_file_count = 1;
+    fprintf(cc->out, "    .file 1 \"%s\"\n", fn);
   }
 
   /* Emit functions */
