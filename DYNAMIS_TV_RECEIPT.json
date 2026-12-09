@@ -1,0 +1,68 @@
+{
+  "tool": "tools/dynamis_tv.py",
+  "timestamp_utc": "2026-12-09T05:56:06Z",
+  "z3_status": {
+    "R1_signext": "UNSAT",
+    "R2_scalar_hi32_roundtrip": "UNSAT",
+    "R5_sib_ea": "UNSAT",
+    "R7_fp_comm": "UNSAT"
+  },
+  "targets_traced": [
+    "aetherium_v1",
+    "topologia_v3_g06",
+    "stencil_2d_5pt",
+    "dynamis_r1_r8_diff"
+  ],
+  "total_applied_rewrites_validated": 4156,
+  "unsafe_rewrites": 0,
+  "rule_counts": {
+    "R3": 1038,
+    "R2": 1646,
+    "R6": 517,
+    "R8": 146,
+    "R4c": 73,
+    "R1": 275,
+    "R5": 205,
+    "R7": 256
+  },
+  "tv_negative_controls_rejected": "7/7",
+  "tv_negative_controls": [
+    {
+      "control": "TV_NC1_R2_LIVE_RAX",
+      "rejected": true,
+      "reason": "R2 %rax live in post_context"
+    },
+    {
+      "control": "TV_NC2_R4_LIVE_R11",
+      "rejected": true,
+      "reason": "R4 %r11 live in post_context"
+    },
+    {
+      "control": "TV_NC3_R7_LIVE_XMM1",
+      "rejected": true,
+      "reason": "R7 %xmm1 live in post_context"
+    },
+    {
+      "control": "TV_NC4_R5_LIVE_FLAGS",
+      "rejected": true,
+      "reason": "R5 %rax or %r11 live in post_context"
+    },
+    {
+      "control": "TV_NC5_R2_LIVE_UPPER_XMM0",
+      "rejected": true,
+      "reason": "R2 upper %xmm0 lanes live and not prev-zeroed"
+    },
+    {
+      "control": "TV_NC6_R8_WRONG_JCC",
+      "rejected": true,
+      "reason": "R8 Z3 condition mismatch: setl is_je=True -> jg"
+    },
+    {
+      "control": "TV_NC7_R2_DOUBLE_READ",
+      "rejected": true,
+      "reason": "R2 upper %xmm0 lanes live and not prev-zeroed"
+    }
+  ],
+  "sample_failures": [],
+  "verdict": "PASS"
+}

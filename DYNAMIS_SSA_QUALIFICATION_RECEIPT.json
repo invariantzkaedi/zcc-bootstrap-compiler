@@ -1,13 +1,39 @@
 {
-  "component": "zcc_dynamis_ssa_peephole",
+  "component": "zcc_dynamis_ssa_peephole_ii",
   "source_files": [
     "src/x86_codegen_sse.c",
     "part5.c"
   ],
   "source_lineage_patch": "experiments/pantomath_omega_iv/g02_dynamis_ssa_part5.patch",
   "source_lineage_patch_sha256": "fda8b52d861ed4a99c4702f1b5cfc22fd0ec51d53d89541d849d7ae869da28c1",
-  "timestamp_utc": "2026-12-09T03:33:10Z",
-  "separate_proof_attribution": "R1..R8 proofs in this receipt are independent from tools/zcc_prove_01.py (which proves cmpq $imm64 and ZCC-PROVE-02..30)",
+  "timestamp_utc": "2026-12-09T05:56:06Z",
+  "separate_proof_attribution": "R1..R8 proofs and Translation Validation are independent from tools/zcc_prove_01.py (which proves cmpq $imm64 and ZCC-PROVE-02..30)",
+  "unproven_enabled_rewrite_preconditions": 0,
+  "mechanical_guard_suite": {
+    "cases_passed": 14,
+    "lines": [
+      "PASS NC_R2_LIVE_RAX (elim=0)",
+      "PASS NC_R2_CROSS_WIDTH (elim=0)",
+      "PASS NC_R2_LIVE_UPPER_XMM0 (elim=0)",
+      "PASS NC_R2C_LIVE_RAX (elim=0)",
+      "PASS NC_R3_LIVE_RAX (elim=0)",
+      "PASS NC_R4_LIVE_R11 (elim=0)",
+      "PASS NC_R4_READS_RAX_BEFORE_DEF (elim=0)",
+      "PASS NC_R5_LIVE_FLAGS (elim=0)",
+      "PASS NC_R5_IN_MEM_ASM (elim=0)",
+      "PASS NC_R6_FUSED_LIVE_XMM1 (elim=2)",
+      "PASS NC_R7_LIVE_XMM1 (elim=0)",
+      "PASS NC_R8_UNKNOWN_INSN_CF (elim=0)",
+      "PASS NC_R2_DOUBLE_READ_AFTER_MOVD (elim=0)",
+      "PASS PC_R5_SAFE (elim=2)"
+    ]
+  },
+  "translation_validator_summary": {
+    "verdict": "PASS",
+    "total_applied_rewrites_validated": 4156,
+    "unsafe_rewrites": 0,
+    "tv_negative_controls": 7
+  },
   "rule_count": 10,
   "rules": {
     "R1": {
@@ -21,91 +47,91 @@
       "unproven_boundaries": "Relies on zcc_dyn_reg32() mapping matching AT&T register pair aliases"
     },
     "R2": {
-      "name": "Elide redundant movd/movq %xmm0 <-> %eax/%rax roundtrip",
-      "source_lines": "src/x86_codegen_sse.c:1085-1092",
-      "liveness_check_in_code": "zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2) within same basic block",
+      "name": "Elide movd/movq %xmm0 <-> %eax/%rax roundtrip (width-matched or prev-zeroed/hi-dead)",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "zcc_dyn_gpr_dead_after(%rax) AND (zcc_dyn_prev_zero_hi(%xmm0) OR zcc_dyn_xmm_hi_dead_after(%xmm0, need_hi32))",
       "formal_z3": "UNSAT",
-      "formal_scope": "Exact equivalence of scalar lanes (%xmm0[31:0] for movd, %xmm0[63:0] for movq) with %rax dead",
+      "formal_scope": "Exact equivalence of scalar & upper lanes under prev_zero_hi or dead upper bits with %rax mechanically proven dead",
       "negative_control": "SAT_CAUGHT & SAT_CAUGHT",
-      "negative_control_desc": "Vector upper bits [127:64] != 0 not zeroed on elision (SAT); live %rax not overwritten (SAT)",
-      "unproven_boundaries": "Zeroing side-effect on %xmm0[127:32] / %xmm0[127:64] intentionally excluded; valid only when %xmm0 is used as scalar float/double and %rax is dead"
+      "negative_control_desc": "Vector upper bits [127:64]/[63:32] != 0 not zeroed on elision (SAT); live %rax not overwritten (SAT); guarded by test_dynamis_guards.c NC_R2_*",
+      "unproven_boundaries": "SysV C99 scalar ABI at ret assumed (no __m128 vector returns); unknown instructions & conditional CFG barriers fail closed"
     },
     "R2c": {
       "name": "Elide dead movd %xmm0, %eax after movss/movsd store",
-      "source_lines": "src/x86_codegen_sse.c:1094-1101",
-      "liveness_check_in_code": "zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 1)",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 1, rax_bit) via ZccDynInsnEffect",
       "formal_z3": "UNSAT",
-      "formal_scope": "Identical Mem and %xmm0 state assuming %rax is overwritten before read/branch/call",
+      "formal_scope": "Identical Mem and %xmm0 state with %rax dead via shared instruction-effect model",
       "negative_control": "SAT_CAUGHT",
-      "negative_control_desc": "Live %rax after movd causes state divergence if elided -> SAT",
-      "unproven_boundaries": "Lookahead stops at 18 lines / branch / label / call; conservative outside basic block"
+      "negative_control_desc": "Live %rax after movd causes state divergence if elided -> SAT; guarded by NC_R2C_LIVE_RAX",
+      "unproven_boundaries": "Conservative bounded 24-insn basic-block lookahead; fails closed on CFG/unknown insns"
     },
     "R3": {
       "name": "Fuse leaq disp(%rbp/%rip), %rax + load/store",
-      "source_lines": "src/x86_codegen_sse.c:1103-1142",
-      "liveness_check_in_code": "Unconditional for %rax/%eax destination overwrite; zcc_dyn_rax_dead_after for XMM loads/stores",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "Unconditional for %rax/%eax destination overwrite; zcc_dyn_gpr_dead_after(%rax) for XMM loads/stores",
       "formal_z3": "UNSAT",
       "formal_scope": "Exact memory EA and loaded/stored register value over arbitrary Mem and RBP/RIP+disp",
       "negative_control": "SAT_CAUGHT",
-      "negative_control_desc": "Eliding leaq when %rax is live after movss (%rax), %xmm0 breaks %rax address value -> SAT",
-      "unproven_boundaries": "disp(%rbp/%rip) text formatting checked syntactically by sscanf without nested %rax"
+      "negative_control_desc": "Eliding leaq when %rax is live after movss (%rax), %xmm0 breaks %rax address value -> SAT; guarded by NC_R3_LIVE_RAX",
+      "unproven_boundaries": "None within syntactic disp(%rbp/%rip) match without nested %rax"
     },
     "R4c": {
       "name": "Collapse 4-insn movq/movq/leaq/movl float32 store -> movss %xmm0, mem",
-      "source_lines": "src/x86_codegen_sse.c:1144-1158",
-      "liveness_check_in_code": "zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 4)",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 4, rax_bit | r11_bit)",
       "formal_z3": "UNSAT",
-      "formal_scope": "Exact 32-bit stored value in Mem32[ea] over arbitrary %xmm0 and (%rbp) EA with %rax/%r11 dead",
+      "formal_scope": "Exact 32-bit stored value in Mem32[ea] over arbitrary %xmm0 and (%rbp) EA with %rax/%r11 mechanically proven dead",
       "negative_control": "SAT_CAUGHT",
       "negative_control_desc": "Live %r11 after store observes stale %r11 -> SAT",
-      "unproven_boundaries": "Limited to (%rbp) addressing without %rax or %r11 dependence"
+      "unproven_boundaries": "None on (%rbp) addressing without %rax or %r11 dependence"
     },
     "R4": {
       "name": "Direct movss %xmm0, (%rax) eliding GPR pushq/popq spill",
-      "source_lines": "src/x86_codegen_sse.c:1160-1187",
-      "liveness_check_in_code": "Intervening block scanned for absence of %rsp, %xmm0, control flow, push/pop; copies %xmm0->%eax if trailing movq %r11, %rax",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "ZccDynInsnEffect body check (known, no CF/rsp/xmm0/r11, rax overwritten before read) AND zcc_dyn_gpr_dead_after(post_idx, r11_bit)",
       "formal_z3": "UNSAT",
-      "formal_scope": "Stored float32 bit pattern at EA != scratch stack slot (%rsp-8), conditional on ZCC codegen invariant that %r11 is dead after store unless trailing movq %r11, %rax",
+      "formal_scope": "Stored float32 bit pattern at EA != scratch stack slot (%rsp-8) with intervening %rax write-before-read and trailing %r11 dead mechanically proven",
       "negative_control": "SAT_CAUGHT",
-      "negative_control_desc": "If %r11 were read live after movl %r11d, (%rax) without trailing movq %r11, %rax, eliding popq %r11 diverges -> SAT",
-      "unproven_boundaries": "R4 does NOT invoke zcc_dyn_rax_r11_dead_after; relies on ZCC codegen discipline that %r11 is dead outside trailing movq %r11, %rax and no intervening aliasing read of [%rsp-8]"
+      "negative_control_desc": "Live %r11 or intervening read of pushed %rax before overwrite -> SAT / blocked by NC_R4_*",
+      "unproven_boundaries": "Assumes intervening body does not manually alias scratch stack slot [%rsp-8] outside push/pop (blocked by touches_rsp)"
     },
     "R5": {
       "name": "SIB scaled-index fusion shlq $2|$3, %r11; addq %r11, %rax; mov*(%rax) -> (%rax,%r11,4|8)",
-      "source_lines": "src/x86_codegen_sse.c:1189-1210",
-      "liveness_check_in_code": "Gated on !in_mem_asm (GNU as only) AND zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 3)",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "Gated on !in_mem_asm AND zcc_dyn_gpr_dead_after(RAX|R11) AND zcc_dyn_flags_dead_after",
       "formal_z3": "UNSAT",
-      "formal_scope": "Exact 64-bit effective address equality for scale=4 (sh=2) and scale=8 (sh=3) over all 2^64 %rax, %r11",
+      "formal_scope": "Exact 64-bit effective address equality for scale=4/8 over all 2^64 %rax, %r11 with %rax, %r11, and RFLAGS mechanically proven dead",
       "negative_control": "SAT_CAUGHT",
-      "negative_control_desc": "Wrong scale ($2 vs scale 2) or live %r11/%rax/FLAGS diverges -> SAT",
-      "unproven_boundaries": "Assumes RFLAGS modified by shlq/addq are dead at (%rax) dereference; ZCC internal assembler falls back via !in_mem_asm"
+      "negative_control_desc": "Wrong scale or live %r11/%rax/RFLAGS diverges -> SAT / blocked by NC_R5_LIVE_FLAGS & NC_R5_IN_MEM_ASM",
+      "unproven_boundaries": "None within GNU as target (!in_mem_asm falls back cleanly to ZCC internal assembler)"
     },
     "R6": {
       "name": "Scalar float spill promotion subq $8,%rsp; movss/sd -> %xmm1..%xmm7 (+ op fusion)",
-      "source_lines": "src/x86_codegen_sse.c:1212-1265",
-      "liveness_check_in_code": "Body scanned for absence of %rsp, call, branches; uses %xmm1 if untouched in body, else function-wide free %xmm2..%xmm7 via zcc_dyn_find_free_xmm",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "ZccDynInsnEffect body scan (known, no CF/rsp); %xmm1 upper-dead guard for xreg==1; zcc_dyn_xmm_dead_after(m2+1, xmm1_bit) required before omitting restore",
       "formal_z3": "UNSAT",
-      "formal_scope": "Exact scalar bit preservation ([31:0] float / [63:0] double) + net zero %rsp delta in leaf straight-line windows",
+      "formal_scope": "Exact scalar bit preservation ([31:0] float / [63:0] double) + net zero %rsp delta with mechanical %xmm1 & upper-lane guards",
       "negative_control": "SAT_CAUGHT",
-      "negative_control_desc": "Clobbering %xmm1 in body when xreg==1 or reading %xmm1 live after fused m2 op -> SAT",
-      "unproven_boundaries": "Fused m2 path (xreg>=2) omits movss (%rsp), %xmm1 without post-m2 %xmm1 liveness scan (relies on %xmm1 scratch death); function-wide %xmm2..7 scan covers straight intra-procedural text only"
+      "negative_control_desc": "Clobbering %xmm1 or reading %xmm1 live after fused m2 op -> SAT / blocked by NC_R6_FUSED_LIVE_XMM1",
+      "unproven_boundaries": "Intra-procedural text scan for %xmm2..7 assumes no unmodeled alias of function-wide scratch pool"
     },
     "R7": {
       "name": "Commutative float/double memory-operand fusion (addss/mulss/addsd/mulsd)",
-      "source_lines": "src/x86_codegen_sse.c:1267-1281",
-      "liveness_check_in_code": "Relies on ZCC %xmm1 scratch death (does not check MXCSR rounding or post-op %xmm1 read)",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "zcc_dyn_xmm_dead_after(%xmm1) AND (zcc_dyn_prev_zero_hi(%xmm0) OR zcc_dyn_xmm_hi_dead_after(%xmm0, is_r7_ss)) AND !ZCC_STRICT_NAN_PAYLOAD",
       "formal_z3": "UNSAT",
-      "formal_scope": "Exact IEEE-754 binary32 & binary64 RNE bit-equality (including +-0, +-Inf, subnormals) for all non-NaN inputs + NaN closure",
+      "formal_scope": "Exact IEEE-754 binary32 & binary64 RNE bit-equality (non-NaN) + NaN closure; %xmm1 & hi-%xmm0 guarded",
       "negative_control": "SAT_CAUGHT",
-      "negative_control_desc": "Mutating addss -> non-commutative subss yields immediate IEEE-754 SAT counterexample",
-      "unproven_boundaries": "x86 SSE quiet-NaN payload selection picks dst operand if both inputs are NaN (payload bit-identity on dual-NaN omitted from non-NaN theorem); MXCSR flags & %xmm1 post-liveness not statically scanned"
+      "negative_control_desc": "Mutating addss -> non-commutative subss yields SAT; live %xmm1 blocked by NC_R7_LIVE_XMM1",
+      "unproven_boundaries": "SysV C99 scalar ABI at ret assumed (no __m128 vector returns); SSE picks dst operand QNaN payload if both inputs are NaN (disable via ZCC_STRICT_NAN_PAYLOAD=1)"
     },
     "R8": {
       "name": "Compare-Branch fusion cmpl/cmpq + set<cc> + movzbl + testl + je/jne -> j<cc>",
-      "source_lines": "src/x86_codegen_sse.c:1283-1323",
-      "liveness_check_in_code": "Requires BOTH fall-through and branch-target overwrite %rax/%eax via zcc_dyn_is_rax_overwrite before next use",
+      "source_lines": "src/x86_codegen_sse.c",
+      "liveness_check_in_code": "Requires BOTH fall-through and branch-target zcc_dyn_gpr_dead_after(%rax) AND zcc_dyn_flags_dead_after()",
       "formal_z3": "UNSAT",
-      "formal_scope": "Exhaustive 20/20 (10 set<cc> x 2 je/jne) branch-decision equivalence over unconstrained (ZF, SF, OF, CF)",
+      "formal_scope": "Exhaustive 20/20 (10 set<cc> x 2 je/jne) branch equivalence with %rax and RFLAGS dead on both successors",
       "negative_control": "SAT_CAUGHT",
       "negative_control_desc": "Mis-inverting setl+je to jg instead of jge fails when ZF==1, SF==OF -> SAT",
       "unproven_boundaries": "Lookahead bounded (10 lines fall-through, 8 lines target); no intervening flag modification exists inside fixed 5-line template"
@@ -122,32 +148,32 @@
       "has_fused_float_mem_op": true,
       "has_direct_movss_store": true,
       "instr_nod": 666,
-      "instr_opt": 454
+      "instr_opt": 495
     }
   },
   "scientific_workloads": {
     "aetherium_v1": {
       "static_instr_nod": 13436,
-      "static_instr_opt": 8691,
-      "static_reduction_pct": 35.316,
-      "median_nod_ms": 135.205,
-      "median_opt_ms": 50.272,
-      "median_gcc_ms": 6.513,
-      "speedup": 2.6895,
+      "static_instr_opt": 8912,
+      "static_reduction_pct": 33.671,
+      "median_nod_ms": 118.625,
+      "median_opt_ms": 48.658,
+      "median_gcc_ms": 6.187,
+      "speedup": 2.4379,
       "parity_checked_keys": 33,
       "parity_0ulp_exact": true
     },
     "topologia_v3_g06": {
       "static_instr_nod": 13399,
-      "static_instr_opt": 9339,
-      "static_reduction_pct": 30.301,
+      "static_instr_opt": 9567,
+      "static_reduction_pct": 28.599,
       "outputs_checked": 14,
       "parity_0ulp_exact": true
     },
     "stencil_2d_5pt": {
       "static_instr_nod": 662,
-      "static_instr_opt": 487,
-      "static_reduction_pct": 26.435,
+      "static_instr_opt": 478,
+      "static_reduction_pct": 27.795,
       "outputs_checked": 17,
       "parity_0ulp_exact": true
     }

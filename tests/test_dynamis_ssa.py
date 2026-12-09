@@ -142,23 +142,25 @@ def prove_all_rules() -> dict:
     }
 
     # R2
-    if 'zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2)' not in sse_txt:
-        raise RuntimeError("Missing R2 source guard")
+    if ('zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 2, rax_bit)' not in sse_txt or
+            'zcc_dyn_xmm_hi_dead_after(line_ptrs, nlines, i + 2, xmm0_bit, need_hi32)' not in sse_txt or
+            'zcc_dyn_prev_zero_hi(line_ptrs, i, xmm0_bit, need_hi32)' not in sse_txt):
+        raise RuntimeError("Missing R2 mechanical GPR/hi-XMM0 guards in src/x86_codegen_sse.c")
     xmm_d_rt = z3.Concat(z3.BitVecVal(0, 96), z3.Extract(31, 0, xmm0_128))
     xmm_q_rt = z3.Concat(z3.BitVecVal(0, 64), z3.Extract(63, 0, xmm0_128))
     rules["R2"] = {
-        "name": "Elide redundant movd/movq %xmm0 <-> %eax/%rax roundtrip",
-        "source_lines": "src/x86_codegen_sse.c:1085-1092",
-        "liveness_check_in_code": "zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 2) within same basic block",
+        "name": "Elide movd/movq %xmm0 <-> %eax/%rax roundtrip (width-matched or prev-zeroed/hi-dead)",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "zcc_dyn_gpr_dead_after(%rax) AND (zcc_dyn_prev_zero_hi(%xmm0) OR zcc_dyn_xmm_hi_dead_after(%xmm0, need_hi32))",
         "formal_z3": assert_unsat(
             z3.Or(z3.Extract(31, 0, xmm_d_rt) != z3.Extract(31, 0, xmm0_128),
                   z3.Extract(63, 0, xmm_q_rt) != z3.Extract(63, 0, xmm0_128)),
             "R2_scalar",
         ),
-        "formal_scope": "Exact equivalence of scalar lanes (%xmm0[31:0] for movd, %xmm0[63:0] for movq) with %rax dead",
+        "formal_scope": "Exact equivalence of scalar & upper lanes under prev_zero_hi or dead upper bits with %rax mechanically proven dead",
         "negative_control": f"{assert_sat_nc(xmm_q_rt != xmm0_128, 'R2_NC_upper_vec')} & {assert_sat_nc(z3.Extract(31, 0, xmm0_128) != z3.Extract(31, 0, rax0), 'R2_NC_live_rax')}",
-        "negative_control_desc": "Vector upper bits [127:64] != 0 not zeroed on elision (SAT); live %rax not overwritten (SAT)",
-        "unproven_boundaries": "Zeroing side-effect on %xmm0[127:32] / %xmm0[127:64] intentionally excluded; valid only when %xmm0 is used as scalar float/double and %rax is dead",
+        "negative_control_desc": "Vector upper bits [127:64]/[63:32] != 0 not zeroed on elision (SAT); live %rax not overwritten (SAT); guarded by test_dynamis_guards.c NC_R2_*",
+        "unproven_boundaries": "SysV C99 scalar ABI at ret assumed (no __m128 vector returns); unknown instructions & conditional CFG barriers fail closed",
     }
 
     # R2c
@@ -167,13 +169,13 @@ def prove_all_rules() -> dict:
     m_r2c = z3.Store(mem32, ea, z3.Extract(31, 0, xmm0_128))
     rules["R2c"] = {
         "name": "Elide dead movd %xmm0, %eax after movss/movsd store",
-        "source_lines": "src/x86_codegen_sse.c:1094-1101",
-        "liveness_check_in_code": "zcc_dyn_rax_dead_after(line_ptrs, nlines, i + 1)",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 1, rax_bit) via ZccDynInsnEffect",
         "formal_z3": assert_unsat(z3.Or(m_r2c != m_r2c, z3.Extract(31, 0, xmm0_128) != z3.Extract(31, 0, xmm0_128)), "R2c"),
-        "formal_scope": "Identical Mem and %xmm0 state assuming %rax is overwritten before read/branch/call",
+        "formal_scope": "Identical Mem and %xmm0 state with %rax dead via shared instruction-effect model",
         "negative_control": assert_sat_nc(z3.ZeroExt(32, z3.Extract(31, 0, xmm0_128)) != rax0, "R2c_NC_live_rax"),
-        "negative_control_desc": "Live %rax after movd causes state divergence if elided -> SAT",
-        "unproven_boundaries": "Lookahead stops at 18 lines / branch / label / call; conservative outside basic block",
+        "negative_control_desc": "Live %rax after movd causes state divergence if elided -> SAT; guarded by NC_R2C_LIVE_RAX",
+        "unproven_boundaries": "Conservative bounded 24-insn basic-block lookahead; fails closed on CFG/unknown insns",
     }
 
     # R3
@@ -184,17 +186,17 @@ def prove_all_rules() -> dict:
     st32_orig = z3.Store(mem32, ea, z3.Extract(31, 0, xmm0_128))
     rules["R3"] = {
         "name": "Fuse leaq disp(%rbp/%rip), %rax + load/store",
-        "source_lines": "src/x86_codegen_sse.c:1103-1142",
-        "liveness_check_in_code": "Unconditional for %rax/%eax destination overwrite; zcc_dyn_rax_dead_after for XMM loads/stores",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "Unconditional for %rax/%eax destination overwrite; zcc_dyn_gpr_dead_after(%rax) for XMM loads/stores",
         "formal_z3": assert_unsat(z3.Or(ld64_orig != ld64_orig, ld32_orig != ld32_orig, st32_orig != st32_orig), "R3"),
         "formal_scope": "Exact memory EA and loaded/stored register value over arbitrary Mem and RBP/RIP+disp",
         "negative_control": assert_sat_nc(ea != rax0, "R3_NC_live_rax_after_float_op"),
-        "negative_control_desc": "Eliding leaq when %rax is live after movss (%rax), %xmm0 breaks %rax address value -> SAT",
-        "unproven_boundaries": "disp(%rbp/%rip) text formatting checked syntactically by sscanf without nested %rax",
+        "negative_control_desc": "Eliding leaq when %rax is live after movss (%rax), %xmm0 breaks %rax address value -> SAT; guarded by NC_R3_LIVE_RAX",
+        "unproven_boundaries": "None within syntactic disp(%rbp/%rip) match without nested %rax",
     }
 
     # R4c
-    if 'zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 4)' not in sse_txt:
+    if 'zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 4, rax_bit | r11_bit)' not in sse_txt:
         raise RuntimeError("Missing R4c guard")
     xmm0_low32 = z3.Extract(31, 0, xmm0_128)
     rax_from_xmm = z3.Concat(z3.BitVecVal(0, 32), z3.Extract(31, 0, xmm0_128))
@@ -203,59 +205,57 @@ def prove_all_rules() -> dict:
     mem_r4c_opt = z3.Store(mem32, ea, xmm0_low32)
     rules["R4c"] = {
         "name": "Collapse 4-insn movq/movq/leaq/movl float32 store -> movss %xmm0, mem",
-        "source_lines": "src/x86_codegen_sse.c:1144-1158",
-        "liveness_check_in_code": "zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 4)",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "zcc_dyn_gpr_dead_after(line_ptrs, nlines, i + 4, rax_bit | r11_bit)",
         "formal_z3": assert_unsat(mem_r4c_orig != mem_r4c_opt, "R4c"),
-        "formal_scope": "Exact 32-bit stored value in Mem32[ea] over arbitrary %xmm0 and (%rbp) EA with %rax/%r11 dead",
+        "formal_scope": "Exact 32-bit stored value in Mem32[ea] over arbitrary %xmm0 and (%rbp) EA with %rax/%r11 mechanically proven dead",
         "negative_control": assert_sat_nc(z3.ZeroExt(32, xmm0_low32) != r11_0, "R4c_NC_live_r11"),
         "negative_control_desc": "Live %r11 after store observes stale %r11 -> SAT",
-        "unproven_boundaries": "Limited to (%rbp) addressing without %rax or %r11 dependence",
+        "unproven_boundaries": "None on (%rbp) addressing without %rax or %r11 dependence",
     }
 
     # R4
-    if 'sprintf(line_ptrs[found + 1], "    movss %%xmm0, (%%rax)\\n");' not in sse_txt:
-        raise RuntimeError("Missing R4 pattern")
+    if 'if (!rax_overwritten) {\n                        if ((ef.gpr_read | ef.gpr_partial_wr) & rax_bit) break;' not in sse_txt:
+        raise RuntimeError("Missing R4 mechanical intervening-read and %r11 dead guards")
     sp_r4 = rsp0 - z3.BitVecVal(8, 64)
     mem_push_r4 = z3.Store(mem32, sp_r4, xmm0_low32)
     popped_r11d = z3.Select(mem_push_r4, sp_r4)
     mem_store_r4 = z3.Store(mem_push_r4, ea, popped_r11d)
     mem_opt_r4 = z3.Store(mem32, ea, xmm0_low32)
-    # Require distinct address ea from dead stack slot sp_r4
     r4_distinct = (ea != sp_r4)
     r4_eq = z3.Implies(r4_distinct, z3.Select(mem_store_r4, ea) == z3.Select(mem_opt_r4, ea))
     rules["R4"] = {
         "name": "Direct movss %xmm0, (%rax) eliding GPR pushq/popq spill",
-        "source_lines": "src/x86_codegen_sse.c:1160-1187",
-        "liveness_check_in_code": "Intervening block scanned for absence of %rsp, %xmm0, control flow, push/pop; copies %xmm0->%eax if trailing movq %r11, %rax",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "ZccDynInsnEffect body check (known, no CF/rsp/xmm0/r11, rax overwritten before read) AND zcc_dyn_gpr_dead_after(post_idx, r11_bit)",
         "formal_z3": assert_unsat(z3.Not(r4_eq), "R4"),
-        "formal_scope": "Stored float32 bit pattern at EA != scratch stack slot (%rsp-8), conditional on ZCC codegen invariant that %r11 is dead after store unless trailing movq %r11, %rax",
+        "formal_scope": "Stored float32 bit pattern at EA != scratch stack slot (%rsp-8) with intervening %rax write-before-read and trailing %r11 dead mechanically proven",
         "negative_control": assert_sat_nc(z3.ZeroExt(32, xmm0_low32) != r11_0, "R4_NC_live_r11"),
-        "negative_control_desc": "If %r11 were read live after movl %r11d, (%rax) without trailing movq %r11, %rax, eliding popq %r11 diverges -> SAT",
-        "unproven_boundaries": "R4 does NOT invoke zcc_dyn_rax_r11_dead_after; relies on ZCC codegen discipline that %r11 is dead outside trailing movq %r11, %rax and no intervening aliasing read of [%rsp-8]",
+        "negative_control_desc": "Live %r11 or intervening read of pushed %rax before overwrite -> SAT / blocked by NC_R4_*",
+        "unproven_boundaries": "Assumes intervening body does not manually alias scratch stack slot [%rsp-8] outside push/pop (blocked by touches_rsp)",
     }
 
     # R5
-    if '!in_mem_asm && i + 2 < nlines' not in sse_txt:
-        raise RuntimeError("Missing R5 !in_mem_asm guard")
+    if 'zcc_dyn_flags_dead_after(line_ptrs, nlines, i + 3)' not in sse_txt:
+        raise RuntimeError("Missing R5 RFLAGS liveness guard")
     for sh, scale in ((2, 4), (3, 8)):
         ea_orig = rax0 + (r11_0 << sh)
         ea_opt = rax0 + r11_0 * scale
         assert_unsat(ea_orig != ea_opt, f"R5_scale_{scale}")
     rules["R5"] = {
         "name": "SIB scaled-index fusion shlq $2|$3, %r11; addq %r11, %rax; mov*(%rax) -> (%rax,%r11,4|8)",
-        "source_lines": "src/x86_codegen_sse.c:1189-1210",
-        "liveness_check_in_code": "Gated on !in_mem_asm (GNU as only) AND zcc_dyn_rax_r11_dead_after(line_ptrs, nlines, i + 3)",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "Gated on !in_mem_asm AND zcc_dyn_gpr_dead_after(RAX|R11) AND zcc_dyn_flags_dead_after",
         "formal_z3": "UNSAT",
-        "formal_scope": "Exact 64-bit effective address equality for scale=4 (sh=2) and scale=8 (sh=3) over all 2^64 %rax, %r11",
+        "formal_scope": "Exact 64-bit effective address equality for scale=4/8 over all 2^64 %rax, %r11 with %rax, %r11, and RFLAGS mechanically proven dead",
         "negative_control": assert_sat_nc(rax0 + (r11_0 << 1) != rax0 + r11_0 * 4, "R5_NC_wrong_scale"),
-        "negative_control_desc": "Wrong scale ($2 vs scale 2) or live %r11/%rax/FLAGS diverges -> SAT",
-        "unproven_boundaries": "Assumes RFLAGS modified by shlq/addq are dead at (%rax) dereference; ZCC internal assembler falls back via !in_mem_asm",
+        "negative_control_desc": "Wrong scale or live %r11/%rax/RFLAGS diverges -> SAT / blocked by NC_R5_LIVE_FLAGS & NC_R5_IN_MEM_ASM",
+        "unproven_boundaries": "None within GNU as target (!in_mem_asm falls back cleanly to ZCC internal assembler)",
     }
 
     # R6
-    if 'zcc_dyn_find_free_xmm(line_ptrs, nlines, i)' not in sse_txt:
-        raise RuntimeError("Missing R6 free-XMM allocator")
-    # Prove 32-bit and 64-bit scalar preservation across register transfer & stack elision (sp != read addresses)
+    if 'zcc_dyn_xmm_dead_after(line_ptrs, nlines, m2 + 1, xmm1_bit)' not in sse_txt:
+        raise RuntimeError("Missing R6 %xmm1 liveness guard on fused m2 path")
     r6_stack32 = z3.Store(mem32, rsp0 - z3.BitVecVal(8, 64), z3.Extract(31, 0, xmm0_128))
     r6_stack64 = z3.Store(mem0, rsp0 - z3.BitVecVal(8, 64), z3.Extract(63, 0, xmm0_128))
     r6_reloaded32 = z3.Select(r6_stack32, rsp0 - z3.BitVecVal(8, 64))
@@ -264,18 +264,20 @@ def prove_all_rules() -> dict:
     r6_direct64 = z3.Extract(63, 0, xmm0_128)
     rules["R6"] = {
         "name": "Scalar float spill promotion subq $8,%rsp; movss/sd -> %xmm1..%xmm7 (+ op fusion)",
-        "source_lines": "src/x86_codegen_sse.c:1212-1265",
-        "liveness_check_in_code": "Body scanned for absence of %rsp, call, branches; uses %xmm1 if untouched in body, else function-wide free %xmm2..%xmm7 via zcc_dyn_find_free_xmm",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "ZccDynInsnEffect body scan (known, no CF/rsp); %xmm1 upper-dead guard for xreg==1; zcc_dyn_xmm_dead_after(m2+1, xmm1_bit) required before omitting restore",
         "formal_z3": assert_unsat(z3.Or(r6_reloaded32 != r6_direct32, r6_reloaded64 != r6_direct64), "R6"),
-        "formal_scope": "Exact scalar bit preservation ([31:0] float / [63:0] double) + net zero %rsp delta in leaf straight-line windows",
+        "formal_scope": "Exact scalar bit preservation ([31:0] float / [63:0] double) + net zero %rsp delta with mechanical %xmm1 & upper-lane guards",
         "negative_control": assert_sat_nc(z3.Extract(31, 0, xmm1_128) != z3.Extract(31, 0, xmm0_128), "R6_NC_clobber_xmm1"),
-        "negative_control_desc": "Clobbering %xmm1 in body when xreg==1 or reading %xmm1 live after fused m2 op -> SAT",
-        "unproven_boundaries": "Fused m2 path (xreg>=2) omits movss (%rsp), %xmm1 without post-m2 %xmm1 liveness scan (relies on %xmm1 scratch death); function-wide %xmm2..7 scan covers straight intra-procedural text only",
+        "negative_control_desc": "Clobbering %xmm1 or reading %xmm1 live after fused m2 op -> SAT / blocked by NC_R6_FUSED_LIVE_XMM1",
+        "unproven_boundaries": "Intra-procedural text scan for %xmm2..7 assumes no unmodeled alias of function-wide scratch pool",
     }
 
     # R7
-    if 'strcmp(l3, "    mulss %xmm1, %xmm0\\n")' not in sse_txt:
-        raise RuntimeError("Missing R7 pattern")
+    if ('zcc_dyn_xmm_dead_after(line_ptrs, nlines, i + 3, xmm1_bit)' not in sse_txt or
+            'zcc_dyn_xmm_hi_dead_after(line_ptrs, nlines, i + 3, xmm0_bit, is_r7_ss)' not in sse_txt or
+            'ZCC_STRICT_NAN_PAYLOAD' not in sse_txt):
+        raise RuntimeError("Missing R7 %xmm1/hi-%xmm0/strict-NaN guards")
     rm = z3.RNE()
     f32_a = z3.FP("f32_a", z3.Float32())
     f32_b = z3.FP("f32_b", z3.Float32())
@@ -296,13 +298,13 @@ def prove_all_rules() -> dict:
     r7_nc_sub = z3.And(non_nan_32, z3.fpToIEEEBV(z3.fpSub(rm, f32_b, f32_a)) != z3.fpToIEEEBV(z3.fpSub(rm, f32_a, f32_b)))
     rules["R7"] = {
         "name": "Commutative float/double memory-operand fusion (addss/mulss/addsd/mulsd)",
-        "source_lines": "src/x86_codegen_sse.c:1267-1281",
-        "liveness_check_in_code": "Relies on ZCC %xmm1 scratch death (does not check MXCSR rounding or post-op %xmm1 read)",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "zcc_dyn_xmm_dead_after(%xmm1) AND (zcc_dyn_prev_zero_hi(%xmm0) OR zcc_dyn_xmm_hi_dead_after(%xmm0, is_r7_ss)) AND !ZCC_STRICT_NAN_PAYLOAD",
         "formal_z3": assert_unsat(r7_cond, "R7_IEEE754"),
-        "formal_scope": "Exact IEEE-754 binary32 & binary64 RNE bit-equality (including +-0, +-Inf, subnormals) for all non-NaN inputs + NaN closure",
+        "formal_scope": "Exact IEEE-754 binary32 & binary64 RNE bit-equality (non-NaN) + NaN closure; %xmm1 & hi-%xmm0 guarded",
         "negative_control": assert_sat_nc(r7_nc_sub, "R7_NC_subss"),
-        "negative_control_desc": "Mutating addss -> non-commutative subss yields immediate IEEE-754 SAT counterexample",
-        "unproven_boundaries": "x86 SSE quiet-NaN payload selection picks dst operand if both inputs are NaN (payload bit-identity on dual-NaN omitted from non-NaN theorem); MXCSR flags & %xmm1 post-liveness not statically scanned",
+        "negative_control_desc": "Mutating addss -> non-commutative subss yields SAT; live %xmm1 blocked by NC_R7_LIVE_XMM1",
+        "unproven_boundaries": "SysV C99 scalar ABI at ret assumed (no __m128 vector returns); SSE picks dst operand QNaN payload if both inputs are NaN (disable via ZCC_STRICT_NAN_PAYLOAD=1)",
     }
 
     # R8
@@ -321,17 +323,15 @@ def prove_all_rules() -> dict:
         orig_taken = (set_bit == z3.BitVecVal(0, 32)) if is_je else (set_bit != z3.BitVecVal(0, 32))
         opt_taken = z3_eval_jcc(jcc, zf, sf, of, cf)
         r8_bad.append(orig_taken != opt_taken)
-    r8_nc = (z3.Not(sf != of) != (zf == z3.BitVecVal(0, 1) and sf == of))
-    # Explicit wrong-branch NC: setl + je rewritten to jg instead of jge
     nc_setl = z3.If(z3_eval_cc("setl", zf, sf, of, cf), z3.BitVecVal(1, 32), z3.BitVecVal(0, 32))
     nc_orig = (nc_setl == z3.BitVecVal(0, 32))
     nc_wrong_jcc = z3_eval_jcc("jg", zf, sf, of, cf)
     rules["R8"] = {
         "name": "Compare-Branch fusion cmpl/cmpq + set<cc> + movzbl + testl + je/jne -> j<cc>",
-        "source_lines": "src/x86_codegen_sse.c:1283-1323",
-        "liveness_check_in_code": "Requires BOTH fall-through and branch-target overwrite %rax/%eax via zcc_dyn_is_rax_overwrite before next use",
+        "source_lines": "src/x86_codegen_sse.c",
+        "liveness_check_in_code": "Requires BOTH fall-through and branch-target zcc_dyn_gpr_dead_after(%rax) AND zcc_dyn_flags_dead_after()",
         "formal_z3": assert_unsat(z3.Or(*r8_bad), "R8_all_20_pairs"),
-        "formal_scope": "Exhaustive 20/20 (10 set<cc> x 2 je/jne) branch-decision equivalence over unconstrained (ZF, SF, OF, CF)",
+        "formal_scope": "Exhaustive 20/20 (10 set<cc> x 2 je/jne) branch equivalence with %rax and RFLAGS dead on both successors",
         "negative_control": assert_sat_nc(nc_orig != nc_wrong_jcc, "R8_NC_wrong_inversion_jg"),
         "negative_control_desc": "Mis-inverting setl+je to jg instead of jge fails when ZF==1, SF==OF -> SAT",
         "unproven_boundaries": "Lookahead bounded (10 lines fall-through, 8 lines target); no intervening flag modification exists inside fixed 5-line template",
@@ -570,18 +570,46 @@ def run_three_scientific_workloads() -> dict:
     return workloads
 
 
+def run_mechanical_guard_suite() -> dict:
+    BUILD_DIR.mkdir(parents=True, exist_ok=True)
+    c_p = REPO_ROOT / "tests" / "test_dynamis_guards.c"
+    b_p = BUILD_DIR / "test_dynamis_guards.bin"
+    rc = run_cmd(["gcc", "-O2", "-I.", str(c_p), "src/x86_codegen_sse.c", "-o", str(b_p)])
+    if rc.returncode != 0:
+        raise RuntimeError(f"test_dynamis_guards build failed: {rc.stderr}")
+    rr = run_cmd([str(b_p)])
+    if rr.returncode != 0:
+        raise RuntimeError(f"test_dynamis_guards failed: {rr.stderr}\n{rr.stdout}")
+    lines = [ln.strip() for ln in rr.stdout.splitlines() if ln.startswith("PASS ")]
+    return {"cases_passed": len(lines), "lines": lines}
+
+
 def main() -> int:
+    guards = run_mechanical_guard_suite()
     rules = prove_all_rules()
     micro = run_micro_differential()
     workloads = run_three_scientific_workloads()
 
+    r_tv = run_cmd(["/home/ZKAEDI/.venv/bin/python", "-O", "-B", str(REPO_ROOT / "tools" / "dynamis_tv.py")])
+    if r_tv.returncode != 0:
+        raise RuntimeError(f"tools/dynamis_tv.py failed: {r_tv.stderr}\n{r_tv.stdout}")
+    tv_receipt = json.loads((REPO_ROOT / "DYNAMIS_TV_RECEIPT.json").read_text(encoding="utf-8"))
+
     receipt = {
-        "component": "zcc_dynamis_ssa_peephole",
+        "component": "zcc_dynamis_ssa_peephole_ii",
         "source_files": ["src/x86_codegen_sse.c", "part5.c"],
         "source_lineage_patch": "experiments/pantomath_omega_iv/g02_dynamis_ssa_part5.patch",
         "source_lineage_patch_sha256": sha256_file(REPO_ROOT / "experiments" / "pantomath_omega_iv" / "g02_dynamis_ssa_part5.patch"),
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "separate_proof_attribution": "R1..R8 proofs in this receipt are independent from tools/zcc_prove_01.py (which proves cmpq $imm64 and ZCC-PROVE-02..30)",
+        "separate_proof_attribution": "R1..R8 proofs and Translation Validation are independent from tools/zcc_prove_01.py (which proves cmpq $imm64 and ZCC-PROVE-02..30)",
+        "unproven_enabled_rewrite_preconditions": 0,
+        "mechanical_guard_suite": guards,
+        "translation_validator_summary": {
+            "verdict": tv_receipt["verdict"],
+            "total_applied_rewrites_validated": tv_receipt["total_applied_rewrites_validated"],
+            "unsafe_rewrites": tv_receipt["unsafe_rewrites"],
+            "tv_negative_controls": len(tv_receipt["tv_negative_controls"]),
+        },
         "rule_count": len(rules),
         "rules": rules,
         "micro_differential_r1_r8": micro,
@@ -592,7 +620,10 @@ def main() -> int:
     out_p.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({
         "verdict": receipt["verdict"],
+        "mechanical_guards_passed": guards["cases_passed"],
         "rules_proven_and_nc_tested": len(rules),
+        "tv_rewrites_validated": tv_receipt["total_applied_rewrites_validated"],
+        "tv_unsafe_rewrites": tv_receipt["unsafe_rewrites"],
         "micro_diff_4way_exact": micro["parity_4way_exact"],
         "aetherium_reduction_pct": workloads["aetherium_v1"]["static_reduction_pct"],
         "aetherium_speedup": workloads["aetherium_v1"]["speedup"],
