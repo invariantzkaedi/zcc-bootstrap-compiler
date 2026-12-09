@@ -8,19 +8,24 @@ to its formal Z3 SMT theorem, preconditions / liveness checks, explicit unproven
 boundaries, negative control(s), and C99 differential execution tests.
 Zero ast.Assert statements (-O -B safe).
 """
+import argparse
 import ast
 import datetime
 import hashlib
 import json
 import re
+import shutil
 import statistics
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 import z3
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BUILD_DIR = REPO_ROOT / "build"
+BUNDLE_DIR = REPO_ROOT / "tests" / "workloads" / "apodixis_v1"
 ZCC_BIN = str(REPO_ROOT / "zcc")
 
 
@@ -443,11 +448,60 @@ def parse_kv(stdout: str) -> dict:
     return kv
 
 
+def verify_workload_bundle(bundle_dir: Path):
+    manifest_path = bundle_dir / "MANIFEST.json"
+    if not manifest_path.exists():
+        return False, {"reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED", "detail": f"Missing {manifest_path}"}
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    files = manifest.get("files", {})
+    if not files:
+        return False, {"reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED", "detail": "Empty MANIFEST.json"}
+    checked = {}
+    for fname, meta in files.items():
+        fpath = bundle_dir / fname
+        if not fpath.exists():
+            return False, {"reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED", "detail": f"Missing workload source: {fname}"}
+        data = fpath.read_bytes()
+        actual_sha = hashlib.sha256(data).hexdigest()
+        if len(data) != meta.get("bytes") or actual_sha != meta.get("sha256"):
+            return False, {
+                "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED",
+                "detail": f"Hash/size mismatch for {fname}: bytes={len(data)} sha256={actual_sha}",
+            }
+        checked[fname] = {"bytes": len(data), "sha256": actual_sha}
+    return True, {
+        "reason_code": "PASS",
+        "bundle_id": manifest.get("bundle_id"),
+        "manifest_sha256": sha256_file(manifest_path),
+        "files": checked,
+    }
+
+
+def run_nc_workload() -> tuple[bool, dict]:
+    with tempfile.TemporaryDirectory(prefix="nc_workload_") as tmp:
+        tmp_bundle = Path(tmp) / "apodixis_v1"
+        shutil.copytree(BUNDLE_DIR, tmp_bundle)
+        target = tmp_bundle / "quantum_aetherium_kernel.c"
+        if target.exists():
+            target.unlink()
+        ok, info = verify_workload_bundle(tmp_bundle)
+        rejected = (not ok) and info.get("reason_code") == "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED"
+        return rejected, {
+            "control": "NC08_MISSING_WORKLOAD_SOURCE",
+            "rejected": rejected,
+            "reason_code": info.get("reason_code"),
+            "detail": info.get("detail"),
+        }
+
+
 def run_three_scientific_workloads() -> dict:
+    ok_bundle, bundle_info = verify_workload_bundle(BUNDLE_DIR)
+    if not ok_bundle:
+        raise RuntimeError(f"{bundle_info.get('reason_code')}: {bundle_info.get('detail')}")
     workloads = {}
 
     # AETHERIUM v1
-    wa_src = REPO_ROOT / "experiments" / "quantum_aetherium" / "native_driver.c"
+    wa_src = BUNDLE_DIR / "native_driver.c"
     wa_nod_s = BUILD_DIR / "dyn_wa_nod.s"
     wa_opt_s = BUILD_DIR / "dyn_wa_opt.s"
     wa_nod_b = BUILD_DIR / "dyn_wa_nod.bin"
@@ -498,7 +552,7 @@ def run_three_scientific_workloads() -> dict:
     }
 
     # Topologia v3
-    wb_src = REPO_ROOT / "experiments" / "physikos_omega_iii" / "g06_topologia_nativa.c"
+    wb_src = BUNDLE_DIR / "g06_topologia_nativa.c"
     wb_nod_s = BUILD_DIR / "dyn_wb_nod.s"
     wb_opt_s = BUILD_DIR / "dyn_wb_opt.s"
     wb_nod_b = BUILD_DIR / "dyn_wb_nod.bin"
@@ -532,7 +586,7 @@ def run_three_scientific_workloads() -> dict:
     }
 
     # 2D 5-pt Stencil
-    wc_src = REPO_ROOT / "experiments" / "pantomath_omega_iv" / "g02_stencil_bench.c"
+    wc_src = BUNDLE_DIR / "g02_stencil_bench.c"
     wc_nod_s = BUILD_DIR / "dyn_wc_nod.s"
     wc_opt_s = BUILD_DIR / "dyn_wc_opt.s"
     wc_nod_b = BUILD_DIR / "dyn_wc_nod.bin"
@@ -585,21 +639,37 @@ def run_mechanical_guard_suite() -> dict:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description="DYNAMIS SSA Qualification & Workload Bundle Runner")
+    ap.add_argument("--nc-workload", action="store_true", help="Run NC08 missing workload negative control (exits 1 when rejected)")
+    args = ap.parse_args()
+
+    if args.nc_workload:
+        rejected, info = run_nc_workload()
+        print(json.dumps(info, indent=2))
+        return 1 if rejected else 0
+
     guards = run_mechanical_guard_suite()
     rules = prove_all_rules()
     micro = run_micro_differential()
+    ok_bundle, bundle_info = verify_workload_bundle(BUNDLE_DIR)
+    if not ok_bundle:
+        raise RuntimeError(f"{bundle_info.get('reason_code')}: {bundle_info.get('detail')}")
     workloads = run_three_scientific_workloads()
 
-    r_tv = run_cmd(["/home/ZKAEDI/.venv/bin/python", "-O", "-B", str(REPO_ROOT / "tools" / "dynamis_tv.py")])
+    r_tv = run_cmd([sys.executable, "-O", "-B", str(REPO_ROOT / "tools" / "dynamis_tv.py")])
     if r_tv.returncode != 0:
         raise RuntimeError(f"tools/dynamis_tv.py failed: {r_tv.stderr}\n{r_tv.stdout}")
     tv_receipt = json.loads((REPO_ROOT / "DYNAMIS_TV_RECEIPT.json").read_text(encoding="utf-8"))
 
+    patch_path = REPO_ROOT / "experiments" / "pantomath_omega_iv" / "g02_dynamis_ssa_part5.patch"
+    patch_sha = sha256_file(patch_path) if patch_path.exists() else "UNTRACKED_IN_CLEAN_WORKTREE"
+
     receipt = {
         "component": "zcc_dynamis_ssa_peephole_ii",
         "source_files": ["src/x86_codegen_sse.c", "part5.c"],
+        "workload_bundle": bundle_info,
         "source_lineage_patch": "experiments/pantomath_omega_iv/g02_dynamis_ssa_part5.patch",
-        "source_lineage_patch_sha256": sha256_file(REPO_ROOT / "experiments" / "pantomath_omega_iv" / "g02_dynamis_ssa_part5.patch"),
+        "source_lineage_patch_sha256": patch_sha,
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "separate_proof_attribution": "R1..R8 proofs and Translation Validation are independent from tools/zcc_prove_01.py (which proves cmpq $imm64 and ZCC-PROVE-02..30)",
         "unproven_enabled_rewrite_preconditions": 0,

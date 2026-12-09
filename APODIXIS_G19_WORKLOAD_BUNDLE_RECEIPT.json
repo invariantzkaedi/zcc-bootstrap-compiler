@@ -1,0 +1,78 @@
+{
+  "gate": "G19",
+  "codename": "MNEMOSYNE",
+  "timestamp_utc": "2026-12-09T07:36:50Z",
+  "bundle_dir": "tests/workloads/apodixis_v1",
+  "manifest_sha256": "8fad24c645780065473ad3b35a25de38459ac26341af8ee2cd924e69faf713d9",
+  "files": {
+    "native_driver.c": {
+      "filename": "native_driver.c",
+      "bytes": 4454,
+      "sha256": "420200afbc190be40ee5b7c9bb7395a6b34bfc24fc8b07483689de038ae4c6b6",
+      "source_provenance": "experiments/quantum_aetherium/native_driver.c"
+    },
+    "quantum_aetherium_kernel.c": {
+      "filename": "quantum_aetherium_kernel.c",
+      "bytes": 27429,
+      "sha256": "df61cec1f50fa31901f9e5e41e6ebb961561fe8fd506e8ca9a798ef534ceb69f",
+      "source_provenance": "experiments/quantum_aetherium/quantum_aetherium_kernel.c"
+    },
+    "g06_topologia_nativa.c": {
+      "filename": "g06_topologia_nativa.c",
+      "bytes": 20501,
+      "sha256": "6a352e8c8b3a31800923587fd27fa9539f71857cfb7e5025f537f8ffdeba9d3e",
+      "source_provenance": "experiments/physikos_omega_iii/g06_topologia_nativa.c"
+    },
+    "zmath_metron.h": {
+      "filename": "zmath_metron.h",
+      "bytes": 11200,
+      "sha256": "2a9014532d5ab81a9e6e9e7c0a6a3574b5dcdc6ba33cf79eba235ceddda2a114",
+      "source_provenance": "experiments/physikos_omega_iii/zmath_metron.h"
+    },
+    "g02_stencil_bench.c": {
+      "filename": "g02_stencil_bench.c",
+      "bytes": 1490,
+      "sha256": "141070df79853e6a20a33743e7b889cf861a660393dcfc14835b16487b894a47",
+      "source_provenance": "experiments/pantomath_omega_iv/g02_stencil_bench.c"
+    }
+  },
+  "dynamis_ssa_verdict": "PASS",
+  "workloads_0ulp_exact": "3/3",
+  "scientific_workloads": {
+    "aetherium_v1": {
+      "static_instr_nod": 13436,
+      "static_instr_opt": 8912,
+      "static_reduction_pct": 33.671,
+      "median_nod_ms": 112.172,
+      "median_opt_ms": 46.715,
+      "median_gcc_ms": 5.945,
+      "speedup": 2.4012,
+      "parity_checked_keys": 33,
+      "parity_0ulp_exact": true
+    },
+    "topologia_v3_g06": {
+      "static_instr_nod": 13399,
+      "static_instr_opt": 9567,
+      "static_reduction_pct": 28.599,
+      "outputs_checked": 14,
+      "parity_0ulp_exact": true
+    },
+    "stencil_2d_5pt": {
+      "static_instr_nod": 662,
+      "static_instr_opt": 478,
+      "static_reduction_pct": 27.795,
+      "outputs_checked": 17,
+      "parity_0ulp_exact": true
+    }
+  },
+  "dynamis_tv_verdict": "PASS",
+  "tv_applied_rewrites_validated": 4156,
+  "tv_unsafe_rewrites": 0,
+  "negative_control_nc08": {
+    "exit_code": 1,
+    "rejected": true,
+    "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED",
+    "detail": "Missing workload source: quantum_aetherium_kernel.c"
+  },
+  "verdict": "PASS"
+}

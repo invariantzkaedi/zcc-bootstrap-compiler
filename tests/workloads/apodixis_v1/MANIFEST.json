@@ -1,0 +1,36 @@
+{
+  "bundle_id": "apodixis_v1",
+  "description": "Immutable content-addressed scientific workload C sources and local header vendored from historical untracked experiments/ for Gate G19",
+  "files": {
+    "native_driver.c": {
+      "filename": "native_driver.c",
+      "bytes": 4454,
+      "sha256": "420200afbc190be40ee5b7c9bb7395a6b34bfc24fc8b07483689de038ae4c6b6",
+      "source_provenance": "experiments/quantum_aetherium/native_driver.c"
+    },
+    "quantum_aetherium_kernel.c": {
+      "filename": "quantum_aetherium_kernel.c",
+      "bytes": 27429,
+      "sha256": "df61cec1f50fa31901f9e5e41e6ebb961561fe8fd506e8ca9a798ef534ceb69f",
+      "source_provenance": "experiments/quantum_aetherium/quantum_aetherium_kernel.c"
+    },
+    "g06_topologia_nativa.c": {
+      "filename": "g06_topologia_nativa.c",
+      "bytes": 20501,
+      "sha256": "6a352e8c8b3a31800923587fd27fa9539f71857cfb7e5025f537f8ffdeba9d3e",
+      "source_provenance": "experiments/physikos_omega_iii/g06_topologia_nativa.c"
+    },
+    "zmath_metron.h": {
+      "filename": "zmath_metron.h",
+      "bytes": 11200,
+      "sha256": "2a9014532d5ab81a9e6e9e7c0a6a3574b5dcdc6ba33cf79eba235ceddda2a114",
+      "source_provenance": "experiments/physikos_omega_iii/zmath_metron.h"
+    },
+    "g02_stencil_bench.c": {
+      "filename": "g02_stencil_bench.c",
+      "bytes": 1490,
+      "sha256": "141070df79853e6a20a33743e7b889cf861a660393dcfc14835b16487b894a47",
+      "source_provenance": "experiments/pantomath_omega_iv/g02_stencil_bench.c"
+    }
+  }
+}

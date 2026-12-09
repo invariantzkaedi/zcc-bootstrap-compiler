@@ -1298,6 +1298,19 @@ def main():
         }, indent=2))
         return 0 if ok else 1
 
+    bundle_dir = os.path.join(REPO, "tests", "workloads", "apodixis_v1")
+    manifest_path = os.path.join(bundle_dir, "MANIFEST.json")
+    if not os.path.exists(manifest_path):
+        print(json.dumps({"verdict": "FAIL", "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED", "detail": "Missing MANIFEST.json"}))
+        return 1
+    with open(manifest_path, "r", encoding="utf-8") as mf:
+        manifest = json.load(mf)
+    for fname, meta in manifest.get("files", {}).items():
+        fpath = os.path.join(bundle_dir, fname)
+        if not os.path.exists(fpath) or os.path.getsize(fpath) != meta.get("bytes") or sha256_file(fpath) != meta.get("sha256"):
+            print(json.dumps({"verdict": "FAIL", "reason_code": "WORKLOAD_BUNDLE_MISSING_OR_TAMPERED", "detail": f"Mismatch on {fname}"}))
+            return 1
+
     z3_res = prove_all_rules_z3()
     rule_counts = collections.Counter()
     unsafe = []
@@ -1308,9 +1321,9 @@ def main():
             f.write(MICRO_C)
 
         targets = [
-            ("aetherium_v1", os.path.join(REPO, "experiments/quantum_aetherium/quantum_aetherium_kernel.c")),
-            ("topologia_v3_g06", os.path.join(REPO, "experiments/physikos_omega_iii/g06_topologia_nativa.c")),
-            ("stencil_2d_5pt", os.path.join(REPO, "experiments/pantomath_omega_iv/g02_stencil_bench.c")),
+            ("aetherium_v1", os.path.join(bundle_dir, "quantum_aetherium_kernel.c")),
+            ("topologia_v3_g06", os.path.join(bundle_dir, "g06_topologia_nativa.c")),
+            ("stencil_2d_5pt", os.path.join(bundle_dir, "g02_stencil_bench.c")),
             ("dynamis_r1_r8_diff", micro_c),
         ]
 
