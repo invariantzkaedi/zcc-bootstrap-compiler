@@ -1,0 +1,125 @@
+{
+  "gate": "G30_POLYMORPHIA_II",
+  "timestamp_utc": "2026-12-09T10:41:32Z",
+  "frozen_zmath_cr_h_sha256": "2891d0d305eb64c4e0e6e2170999d9713815ca4ed3ada5fb3632569b7963e20e",
+  "frozen_zmath_cr_h_preserved": true,
+  "zmath_cr_contract_h_sha256": "b1e8f920f35aa8c0ef27609bc8468251dc929de6ec72a2243a5ec9fbda0b1069",
+  "production_call_site": "tests/workloads/apodixis_v1/zmath_contract_prod_site.c",
+  "three_way_bit_identical": true,
+  "lanes": {
+    "zcc": {
+      "stdout_sha256": "c30607793d3b3a6813f1585ca04af4f725d3945be426dce0926f210344dadec3",
+      "last_line": "ZMATH_CONTRACT_PROD_PASS csr=0x00001f80 acc=0x347ebb6f81bf4aba",
+      "vec_count": 12
+    },
+    "gcc": {
+      "stdout_sha256": "c30607793d3b3a6813f1585ca04af4f725d3945be426dce0926f210344dadec3",
+      "last_line": "ZMATH_CONTRACT_PROD_PASS csr=0x00001f80 acc=0x347ebb6f81bf4aba",
+      "vec_count": 12
+    },
+    "clang": {
+      "stdout_sha256": "c30607793d3b3a6813f1585ca04af4f725d3945be426dce0926f210344dadec3",
+      "last_line": "ZMATH_CONTRACT_PROD_PASS csr=0x00001f80 acc=0x347ebb6f81bf4aba",
+      "vec_count": 12
+    }
+  },
+  "zcc_compilation_note": "ZCC builds zmath_contract_prod_site.c via zcc -S + gcc assemble because ZCC single-TU built-in elf_emit rejects stmxcsr; gcc & clang build natively with -O2 -ffp-contract=off.",
+  "historical_certificates_applicability": {
+    "preserved_under_contract": [
+      "ALETHEIA ABSOLUTA G16 (21,474,836,480 unary RNDN evaluations)",
+      "ANTITHESIS G17 (17,179,869,184 CORE-MATH unary + 11M atan2f)"
+    ],
+    "condition": "Historical certificates remain valid strictly when FE_TONEAREST, FTZ=0, DAZ=0, no __FAST_MATH__, and no FMA contraction are enforced via zmath_cr_contract.h."
+  },
+  "negative_controls": [
+    {
+      "control": "NC17_ZM_FP_BAD_ROUNDING",
+      "rejected": true,
+      "reason_code": "ZM_FP_BAD_ROUNDING",
+      "checks": [
+        {
+          "lane": "zcc",
+          "flag": "--nc-rnd",
+          "rc": 1,
+          "out": "NC_RND err=1 rejected=1"
+        },
+        {
+          "lane": "gcc",
+          "flag": "--nc-rnd",
+          "rc": 1,
+          "out": "NC_RND err=1 rejected=1"
+        }
+      ]
+    },
+    {
+      "control": "NC18_ZM_FP_BAD_FTZ",
+      "rejected": true,
+      "reason_code": "ZM_FP_BAD_FTZ",
+      "checks": [
+        {
+          "lane": "zcc",
+          "flag": "--nc-ftz",
+          "rc": 1,
+          "out": "NC_FTZ err=2 rejected=1"
+        },
+        {
+          "lane": "zcc",
+          "flag": "--nc-daz",
+          "rc": 1,
+          "out": "NC_DAZ err=4 rejected=1"
+        },
+        {
+          "lane": "gcc",
+          "flag": "--nc-ftz",
+          "rc": 1,
+          "out": "NC_FTZ err=2 rejected=1"
+        },
+        {
+          "lane": "gcc",
+          "flag": "--nc-daz",
+          "rc": 1,
+          "out": "NC_DAZ err=4 rejected=1"
+        }
+      ]
+    },
+    {
+      "control": "NC19_ZM_EFT_ERR_UNDERFLOW_DOMAIN",
+      "rejected": true,
+      "reason_code": "ZM_EFT_ERR_UNDERFLOW_DOMAIN",
+      "checks": [
+        {
+          "lane": "zcc",
+          "flag": "--nc-underflow",
+          "rc": 1,
+          "out": "NC_UNDERFLOW err=8 rejected=1"
+        },
+        {
+          "lane": "zcc",
+          "flag": "--nc-overflow",
+          "rc": 1,
+          "out": "NC_OVERFLOW err=16 rejected=1"
+        },
+        {
+          "lane": "gcc",
+          "flag": "--nc-underflow",
+          "rc": 1,
+          "out": "NC_UNDERFLOW err=8 rejected=1"
+        },
+        {
+          "lane": "gcc",
+          "flag": "--nc-overflow",
+          "rc": 1,
+          "out": "NC_OVERFLOW err=16 rejected=1"
+        }
+      ]
+    },
+    {
+      "control": "NC20_ZMATH_CONTRACT_FMA_FAST_FORBIDDEN",
+      "rejected": true,
+      "reason_code": "ZMATH_CONTRACT_FMA_FAST_FORBIDDEN",
+      "ffast_math_rc": 1,
+      "fma_fast_rc": 1
+    }
+  ],
+  "verdict": "PASS"
+}

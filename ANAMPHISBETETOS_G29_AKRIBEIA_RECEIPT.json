@@ -1,0 +1,39 @@
+{
+  "gate": "G29_AKRIBEIA",
+  "timestamp_utc": "2026-12-09T10:41:37Z",
+  "mpfr_precision_bits": 256,
+  "mpfr_version": "4.2.2",
+  "build_info": {
+    "compile_cmd": "gcc -O2 -ffp-contract=off /mnt/h/__DOWNLOADS/zcc_github_upload/tests/test_akribeia_domains.c -Wl,--no-as-needed /usr/lib/x86_64-linux-gnu/libmpfr.so.6 -o /tmp/zcc_akribeia_e2igbmm9/test_akribeia_domains.bin",
+    "mpfr_so_path": "/usr/lib/x86_64-linux-gnu/libmpfr.so.6",
+    "mpfr_so_sha256": "1aed080b3143049fbe016cd82cdc5fb47db386386556cc1bb37cfccc133c0fae",
+    "libm_absent_verified": true,
+    "ldd_lines": [
+      "linux-vdso.so.1 (0x00007878b0047000)",
+      "libmpfr.so.6 => /usr/lib/x86_64-linux-gnu/libmpfr.so.6 (0x00007878aff70000)",
+      "libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x00007878afc00000)",
+      "libgmp.so.10 => /usr/lib/x86_64-linux-gnu/libgmp.so.10 (0x00007878afeea000)",
+      "/lib64/ld-linux-x86-64.so.2 (0x00007878b0049000)"
+    ]
+  },
+  "domain_counts": {
+    "sqrtf": 8222,
+    "expf": 8993,
+    "logf": 12319,
+    "sinf": 16415,
+    "cosf": 16415,
+    "atan2f": 10900,
+    "eft_256bit_exact": 11,
+    "total_checks": 73275
+  },
+  "mismatches": 0,
+  "rndd_rndu_bracket_failures": 0,
+  "negative_control": {
+    "control": "NC21_AKRIBEIA_DOMAIN_BOUNDARY_REJECT",
+    "rejected": true,
+    "exit_code": 1,
+    "reason_code": "AKRIBEIA_DOMAIN_BOUNDARY_REJECT",
+    "detail": "NC21_AKRIBEIA_DOMAIN_BOUNDARY_REJECT err=8 rejected=1"
+  },
+  "verdict": "PASS"
+}
