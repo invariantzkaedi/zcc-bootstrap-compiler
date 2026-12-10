@@ -74,6 +74,8 @@ jobs:
           docker history --no-trunc chimera-sandbox:latest > pilot_artifacts/diagnostics/docker_history.txt
           sha256sum Dockerfile.sandbox > pilot_artifacts/diagnostics/dockerfile.sha256
           sha256sum zcc > pilot_artifacts/diagnostics/zcc.sha256
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges --entrypoint sha256sum chimera-sandbox:latest /app/zcc > pilot_artifacts/diagnostics/zcc_container.sha256
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges --entrypoint bash chimera-sandbox:latest -c 'ldd --version | head -n 1; ldd /app/zcc; readelf --version-info -W /app/zcc | grep -E "Name: GLIBC_" || true' > pilot_artifacts/diagnostics/zcc_container_abi.txt
 
       - name: Inject Local Approvals
         run: |

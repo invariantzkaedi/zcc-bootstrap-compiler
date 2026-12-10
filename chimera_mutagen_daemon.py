@@ -457,7 +457,7 @@ def compute_baseline_checksum(policy: dict) -> int | None:
         max_stderr_bytes=policy["max_stderr_bytes"],
     )
     if code != 0:
-        logger.error(f"BASELINE COMPILE FAILED (exit {code}). Cannot pin checksum.")
+        logger.error(f"BASELINE COMPILE FAILED (exit {code}). Cannot pin checksum. {stderr.strip()[:500]}")
         return None
 
     if not scratch_out.exists():
