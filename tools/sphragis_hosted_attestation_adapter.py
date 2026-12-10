@@ -81,9 +81,10 @@ def parse_gh_attestation_verify_json(
             for s in subjects
         )
 
+        exp_repo_uri = f"https://github.com/{expected_repo}".rstrip("/")
         if (
             issuer == expected_oidc_issuer
-            and expected_repo in src_repo_uri
+            and src_repo_uri.rstrip("/") == exp_repo_uri
             and src_digest == expected_commit.lower()
             and (workflow_ref == exp_cert_prefix or workflow_ref.startswith(exp_cert_prefix + "@"))
             and pred_type == expected_predicate_type
@@ -126,6 +127,7 @@ def verify_bundle_hosted_attestations(
     errors: list[str] = []
     worst_rc = 0
 
+    subjects_to_verify: list[tuple[str, Path]] = []
     for item in artifacts:
         rel = item["path"]
         parts = Path(rel).parts
@@ -133,6 +135,10 @@ def verify_bundle_hosted_attestations(
             rel_file = resolved_bundle.joinpath(*parts[1:])
         else:
             rel_file = resolved_bundle / rel
+        subjects_to_verify.append((rel, rel_file))
+    subjects_to_verify.append((f"{resolved_bundle.name}/manifest.json", resolved_bundle / "manifest.json"))
+
+    for rel, rel_file in subjects_to_verify:
         actual_hex = hashlib.sha256(rel_file.read_bytes()).hexdigest()
 
         cmd = [
@@ -187,7 +193,11 @@ def verify_bundle_hosted_attestations(
                 }
             )
 
-    all_ok = len(verified_subjects) == len(artifacts) and all(s.get("attestation_verified") is True for s in verified_subjects) and worst_rc == 0
+    all_ok = (
+        len(verified_subjects) == len(subjects_to_verify)
+        and all(s.get("attestation_verified") is True for s in verified_subjects)
+        and worst_rc == 0
+    )
     receipt = {
         "schema": HOSTED_RECEIPT_SCHEMA_V1,
         "verifier_tool": "gh attestation verify",
@@ -197,6 +207,7 @@ def verify_bundle_hosted_attestations(
         "signer_workflow": expected_signer_workflow,
         "oidc_issuer": expected_oidc_issuer,
         "predicate_type": SLSA_PREDICATE_V1,
+        "includes_manifest_subject": True,
         "gh_exit_code": worst_rc,
         "all_subjects_verified": all_ok,
         "verified_subjects": verified_subjects,

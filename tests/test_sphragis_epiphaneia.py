@@ -82,7 +82,13 @@ def _build_synthetic_hosted_receipt(
 ) -> dict:
     manifest = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
     verified_subjects = []
-    for item in manifest["artifacts"]:
+    subjects_iter = list(manifest["artifacts"]) + [
+        {
+            "path": f"{bundle_dir.name}/manifest.json",
+            "sha256": "sha256:" + hashlib.sha256((bundle_dir / "manifest.json").read_bytes()).hexdigest(),
+        }
+    ]
+    for item in subjects_iter:
         rel = item["path"]
         if drop_subject and rel == drop_subject:
             continue
@@ -115,6 +121,7 @@ def _build_synthetic_hosted_receipt(
         "signer_workflow": workflow,
         "oidc_issuer": hosted_adapter.DEFAULT_OIDC_ISSUER,
         "predicate_type": hosted_adapter.SLSA_PREDICATE_V1,
+        "includes_manifest_subject": drop_subject != f"{bundle_dir.name}/manifest.json",
         "gh_exit_code": 0,
         "all_subjects_verified": drop_subject is None and tamper_digest_subject is None,
         "verified_subjects": verified_subjects,
@@ -292,17 +299,32 @@ class TestSphragisEpiphaneia(unittest.TestCase):
             hr = _build_synthetic_hosted_receipt(bundle_dir)
             hosted_receipt_path.write_text(json.dumps(hr, indent=2) + "\n", encoding="utf-8")
 
-            v = verifier.verify_bundle(
+            # Unauthenticated receipt MUST fail closed without explicit synthetic opt-in (`EP-01`)
+            v_unauth = verifier.verify_bundle(
                 bundle_dir=bundle_dir,
                 trust_roots_path=trust_p,
                 acceptance_policy_path=pol_p,
                 hosted_attestation_receipt_path=hosted_receipt_path,
                 reference_time_utc="2026-12-10T06:10:00Z",
             )
+            self.assertEqual(v_unauth["overall_verdict"], "FAIL")
+            self.assertTrue(any("EP01_UNAUTHENTICATED_HOSTED_RECEIPT_REJECTED" in e for e in v_unauth["errors"]))
+
+            # With explicit synthetic opt-in, verifier NEVER claims HOSTED_OPERATIONAL_AUTHENTICATED (`EP-01`)
+            v = verifier.verify_bundle(
+                bundle_dir=bundle_dir,
+                trust_roots_path=trust_p,
+                acceptance_policy_path=pol_p,
+                hosted_attestation_receipt_path=hosted_receipt_path,
+                allow_synthetic_hosted_receipt_fixture=True,
+                reference_time_utc="2026-12-10T06:10:00Z",
+            )
             self.assertEqual(v["schema"], "zkaedi.sphragis.verification_verdict.v4")
-            self.assertEqual(v["overall_verdict"], "AUTHENTICATED_PROVENANCE_PASS", v["errors"])
-            self.assertEqual(v["qualification_verdict"], "HOSTED_OPERATIONAL_AUTHENTICATED")
-            self.assertEqual(v["hosted_attestation"], "PASS")
+            self.assertEqual(v["overall_verdict"], "SYNTHETIC_FIXTURE_PASS_NOT_HOSTED_AUTHENTICATED", v["errors"])
+            self.assertEqual(v["qualification_verdict"], "SYNTHETIC_HOSTED_FIXTURE_ACCEPTED_NOT_AUTHENTICATED")
+            self.assertEqual(v["hosted_attestation"], "SYNTHETIC_FIXTURE_ONLY_NOT_CRYPTOGRAPHICALLY_VERIFIED")
+            self.assertEqual(v["hosted_cryptographic_verification"], "NOT_EXECUTED_SYNTHETIC_FIXTURE")
+            self.assertEqual(v["hosted_verification_source"], "synthetic_unauthenticated_receipt_fixture")
             self.assertEqual(v["execution_origin"], "github_hosted_runner")
             self.assertEqual(v["local_ed25519_authentication"], "PASS")
             # MT-06 verifier & policy hashes populated
@@ -326,19 +348,22 @@ class TestSphragisEpiphaneia(unittest.TestCase):
                 bundle_dir=bundle_dir,
                 acceptance_policy_path=pol_p,
                 hosted_attestation_receipt_path=hosted_receipt_path,
+                allow_synthetic_hosted_receipt_fixture=True,
                 allow_hosted_oidc_only=False,
             )
             self.assertEqual(v_reject["overall_verdict"], "FAIL")
 
-            # With --allow-hosted-oidc-only + full hosted receipt, hosted operational qualification passes
+            # With --allow-hosted-oidc-only + explicit synthetic opt-in, synthetic verdict is clearly separated
             v_ok = verifier.verify_bundle(
                 bundle_dir=bundle_dir,
                 acceptance_policy_path=pol_p,
                 hosted_attestation_receipt_path=hosted_receipt_path,
+                allow_synthetic_hosted_receipt_fixture=True,
                 allow_hosted_oidc_only=True,
             )
-            self.assertEqual(v_ok["overall_verdict"], "AUTHENTICATED_PROVENANCE_PASS", v_ok["errors"])
-            self.assertEqual(v_ok["qualification_verdict"], "HOSTED_OPERATIONAL_AUTHENTICATED")
+            self.assertEqual(v_ok["overall_verdict"], "SYNTHETIC_FIXTURE_PASS_NOT_HOSTED_AUTHENTICATED", v_ok["errors"])
+            self.assertEqual(v_ok["qualification_verdict"], "SYNTHETIC_HOSTED_FIXTURE_ACCEPTED_NOT_AUTHENTICATED")
+            self.assertEqual(v_ok["hosted_cryptographic_verification"], "NOT_EXECUTED_SYNTHETIC_FIXTURE")
             self.assertEqual(v_ok["local_ed25519_authentication"], "NOT_CONFIGURED_HOSTED_OIDC_ONLY")
             self.assertEqual(v_ok["key_class"], "hosted_oidc")
             self.assertEqual(v_ok["trust_root_key_id"], "oidc:sigstore")
@@ -474,6 +499,7 @@ class TestSphragisEpiphaneia(unittest.TestCase):
                 bundle_dir=b_mt03,
                 acceptance_policy_path=p_mt03,
                 hosted_attestation_receipt_path=hr_mt03,
+                allow_synthetic_hosted_receipt_fixture=True,
                 allow_hosted_oidc_only=True,
             )
             self.assertEqual(v_mt03["overall_verdict"], "FAIL")

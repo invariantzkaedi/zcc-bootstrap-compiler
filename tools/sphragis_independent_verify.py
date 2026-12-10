@@ -539,7 +539,96 @@ def _load_and_validate_acceptance_policy(
             errs.append(f"OPERATIONAL_ACCEPTANCE_POLICY_MISSING_EXPECTATIONS: {sorted(missing_op)}")
         if "require_independent_collector" in pol and type(pol.get("require_independent_collector")) is not bool:
             errs.append("ACCEPTANCE_POLICY_REQUIRE_COLLECTOR_MUST_BE_BOOL")
+    if pmode == "hosted_operational" or pol.get("require_hosted_attestation") is True:
+        ewf = pol.get("expected_workflow_ref")
+        if not isinstance(ewf, str) or not ewf.strip():
+            errs.append("EP03_HOSTED_POLICY_MISSING_EXPECTED_WORKFLOW_REF")
     return pol, errs
+
+
+def _verify_single_hosted_subject_via_gh(
+    *,
+    gh_bin: str,
+    subject_file: Path,
+    subject_rel: str,
+    expected_hex: str,
+    expected_repo: str,
+    expected_commit: str,
+    expected_workflow_ref: str,
+    expected_oidc_issuer: str,
+    sigstore_bundle_path: Path | None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    if _has_symlink_component(subject_file) or not subject_file.is_file():
+        return None, f"EP01_LIVE_SUBJECT_MISSING_OR_SYMLINK: {subject_rel}"
+    disk_hex = hashlib.sha256(subject_file.read_bytes()).hexdigest()
+    if disk_hex != expected_hex:
+        return None, f"EP01_LIVE_SUBJECT_TOCTOU_MISMATCH: {subject_rel}"
+
+    cmd = [
+        gh_bin,
+        "attestation",
+        "verify",
+        str(subject_file),
+        "--repo",
+        expected_repo,
+        "--signer-workflow",
+        expected_workflow_ref,
+        "--predicate-type",
+        SLSA_PROVENANCE_V1,
+        "--format",
+        "json",
+    ]
+    if sigstore_bundle_path is not None:
+        cmd.extend(["--bundle", str(sigstore_bundle_path)])
+
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if proc.returncode != 0:
+        return None, f"EP01_GH_ATTEST_VERIFY_FAILED {subject_rel}: rc={proc.returncode} {proc.stderr.strip()}"
+    try:
+        records = json.loads(proc.stdout)
+    except Exception as exc:
+        return None, f"EP01_GH_ATTEST_INVALID_JSON {subject_rel}: {exc}"
+    if not isinstance(records, list) or not records:
+        return None, f"EP01_GH_ATTEST_EMPTY_RECORDS: {subject_rel}"
+
+    exp_cert_prefix = f"https://github.com/{expected_workflow_ref}"
+    exp_repo_uri = f"https://github.com/{expected_repo}".rstrip("/")
+    for rec in records:
+        if not isinstance(rec, dict):
+            continue
+        ver_res = rec.get("verificationResult") if isinstance(rec.get("verificationResult"), dict) else {}
+        sig = ver_res.get("signature") if isinstance(ver_res.get("signature"), dict) else {}
+        cert = sig.get("certificate") if isinstance(sig.get("certificate"), dict) else {}
+        stmt = ver_res.get("statement") if isinstance(ver_res.get("statement"), dict) else {}
+        issuer = cert.get("issuer")
+        san = cert.get("subjectAlternativeName") or ""
+        src_repo_uri = (cert.get("sourceRepositoryURI") or "").rstrip("/")
+        src_digest = (cert.get("sourceRepositoryDigest") or "").lower()
+        workflow_ref = cert.get("buildSignerURI") or san
+        pred_type = stmt.get("predicateType")
+        subjects = stmt.get("subject") if isinstance(stmt.get("subject"), list) else []
+        digest_matched = any(
+            isinstance(s, dict)
+            and isinstance(s.get("digest"), dict)
+            and (s["digest"].get("sha256") or "").lower() == expected_hex
+            for s in subjects
+        )
+        if (
+            issuer == expected_oidc_issuer
+            and src_repo_uri == exp_repo_uri
+            and src_digest == expected_commit.lower()
+            and (workflow_ref == exp_cert_prefix or workflow_ref.startswith(exp_cert_prefix + "@"))
+            and pred_type == SLSA_PROVENANCE_V1
+            and digest_matched
+        ):
+            return {
+                "path": subject_rel,
+                "sha256": f"sha256:{expected_hex}",
+                "workflow_ref": workflow_ref,
+                "oidc_issuer": issuer,
+            }, None
+
+    return None, f"EP01_NO_MATCHING_LIVE_SIGSTORE_RECORD: {subject_rel}"
 
 
 def verify_bundle(
@@ -560,6 +649,10 @@ def verify_bundle(
     acceptance_policy_path: Path | None = None,
     hosted_attestation_receipt_path: Path | None = None,
     allow_hosted_oidc_only: bool = False,
+    verify_hosted_attestations_live: bool = False,
+    sigstore_bundle_path: Path | None = None,
+    gh_bin: str = "gh",
+    allow_synthetic_hosted_receipt_fixture: bool = False,
     provenance_mode: str = "operational",
     max_total_bundle_bytes: int = MAX_TOTAL_BUNDLE_BYTES,
     max_dir_depth: int = MAX_DIR_DEPTH,
@@ -581,6 +674,7 @@ def verify_bundle(
     acceptance_policy_sha256: str | None = None
     trust_roots_sha256: str | None = None
     hosted_receipt_sha256: str | None = None
+    sigstore_bundle_sha256: str | None = None
 
     # Reconcile optional external acceptance policy BEFORE building caller context
     effective_mode = provenance_mode
@@ -589,6 +683,10 @@ def verify_bundle(
         global_errors.extend(pol_errs)
         if acceptance_policy_path.exists() and acceptance_policy_path.is_file() and not acceptance_policy_path.is_symlink():
             acceptance_policy_sha256 = "sha256:" + hashlib.sha256(acceptance_policy_path.read_bytes()).hexdigest()
+        if isinstance(pol, dict):
+            pmode_raw = pol.get("mode")
+            if pol.get("require_hosted_attestation") is True or pmode_raw == "hosted_operational":
+                require_hosted_attestation = True
         if pol is not None and not pol_errs:
             pmode = pol["mode"]
             if pmode == "generic":
@@ -630,6 +728,14 @@ def verify_bundle(
             elif expected_workflows is not None and "expected_workflows" in pol and set(expected_workflows) != set(pol["expected_workflows"]):
                 global_errors.append("ACCEPTANCE_POLICY_CLI_CONFLICT: expected_workflows disagrees with policy")
 
+    if allow_hosted_oidc_only:
+        if acceptance_policy_path is None:
+            global_errors.append("EP03_HOSTED_OIDC_ONLY_REQUIRES_EXTERNAL_ACCEPTANCE_POLICY")
+        elif not require_hosted_attestation:
+            global_errors.append("EP03_HOSTED_OIDC_ONLY_REQUIRES_HOSTED_ATTESTATION_POLICY")
+    if verify_hosted_attestations_live and hosted_attestation_receipt_path is not None:
+        global_errors.append("EP01_AMBIGUOUS_HOSTED_VERIFICATION_INPUTS")
+
     evidence_reconciliation: dict[str, Any] = {
         "provenance_mode": effective_mode,
         "operational_qualification_claimed": effective_mode == "operational",
@@ -663,6 +769,8 @@ def verify_bundle(
         "provenance_consistency": "FAIL",
         "operational_evidence": "FAIL" if effective_mode == "operational" else "NOT_EVALUATED_GENERIC_MODE",
         "hosted_attestation": "NOT_EXECUTED_LOCAL_ONLY",
+        "hosted_verification_source": "none",
+        "hosted_cryptographic_verification": "NOT_EXECUTED",
         "execution_origin": "unspecified",
         "qualification_verdict": "REJECTED",
         "overall_verdict": "FAIL",
@@ -677,6 +785,7 @@ def verify_bundle(
         "acceptance_policy_sha256": acceptance_policy_sha256,
         "trust_roots_sha256": trust_roots_sha256,
         "hosted_attestation_receipt_sha256": hosted_receipt_sha256,
+        "sigstore_bundle_sha256": sigstore_bundle_sha256,
         "resource_usage": {},
         "trusted_time_limitation": (
             "Offline verification treats signed_at_utc inside manifest/signature as signer-asserted "
@@ -699,6 +808,7 @@ def verify_bundle(
         verdict["manifest_compatibility"] = manifest_compatibility
         verdict["trust_roots_sha256"] = trust_roots_sha256
         verdict["hosted_attestation_receipt_sha256"] = hosted_receipt_sha256
+        verdict["sigstore_bundle_sha256"] = sigstore_bundle_sha256
 
         v_num = verdict["manifest_version"]
         if v_num == 1 and allow_legacy_unauthenticated:
@@ -742,24 +852,47 @@ def verify_bundle(
             )
             verdict["operational_evidence"] = "PASS" if op_ok else "FAIL"
 
-        if hosted_attestation_receipt_path is None:
+        if verify_hosted_attestations_live:
+            verdict["hosted_verification_source"] = "direct_gh_sigstore_verify"
+            if len(hosted_errors) == 0:
+                verdict["hosted_attestation"] = "PASS"
+                verdict["hosted_cryptographic_verification"] = "PASS"
+            else:
+                verdict["hosted_attestation"] = "FAIL_REQUIRED_BY_POLICY" if require_hosted_attestation else "FAIL"
+                verdict["hosted_cryptographic_verification"] = "FAIL"
+        elif hosted_attestation_receipt_path is not None:
+            verdict["hosted_verification_source"] = "synthetic_unauthenticated_receipt_fixture"
+            if len(hosted_errors) == 0 and allow_synthetic_hosted_receipt_fixture:
+                verdict["hosted_attestation"] = "SYNTHETIC_FIXTURE_ONLY_NOT_CRYPTOGRAPHICALLY_VERIFIED"
+                verdict["hosted_cryptographic_verification"] = "NOT_EXECUTED_SYNTHETIC_FIXTURE"
+            else:
+                verdict["hosted_attestation"] = "FAIL_REQUIRED_BY_POLICY" if require_hosted_attestation else "FAIL"
+                verdict["hosted_cryptographic_verification"] = (
+                    "FAIL_UNAUTHENTICATED_RECEIPT" if not allow_synthetic_hosted_receipt_fixture else "FAIL"
+                )
+        else:
+            verdict["hosted_verification_source"] = "none"
+            verdict["hosted_cryptographic_verification"] = "NOT_EXECUTED"
             if require_hosted_attestation:
                 if "HOSTED_ATTESTATION_REQUIRED_BUT_UNVERIFIED" not in combined:
                     combined.append("HOSTED_ATTESTATION_REQUIRED_BUT_UNVERIFIED")
                 verdict["hosted_attestation"] = "FAIL_REQUIRED_BY_POLICY"
             else:
                 verdict["hosted_attestation"] = "NOT_EXECUTED_LOCAL_ONLY"
-        else:
-            verdict["hosted_attestation"] = "PASS" if len(hosted_errors) == 0 else (
-                "FAIL_REQUIRED_BY_POLICY" if require_hosted_attestation else "FAIL"
-            )
 
         allowed_prov_gate = {"PASS"} if effective_mode == "operational" else {"PASS", "NOT_APPLICABLE_GENERIC_MODE"}
         all_gates_ok = all(
             (val in allowed_prov_gate if g == "observed_operational_evidence_f02_f04" else val in ("PASS", "PASS_HOSTED_OIDC_ONLY"))
             for g, val in mandatory_gates.items()
         )
-        hosted_satisfied = (not require_hosted_attestation) or (verdict["hosted_attestation"] == "PASS")
+        hosted_satisfied = (
+            (not require_hosted_attestation)
+            or (verdict["hosted_attestation"] == "PASS")
+            or (
+                allow_synthetic_hosted_receipt_fixture
+                and verdict["hosted_attestation"] == "SYNTHETIC_FIXTURE_ONLY_NOT_CRYPTOGRAPHICALLY_VERIFIED"
+            )
+        )
         if (
             verdict["content_integrity"] == "PASS"
             and verdict["cryptographic_authentication"] == "PASS"
@@ -768,14 +901,20 @@ def verify_bundle(
             and len(combined) == 0
             and all_gates_ok
         ):
-            verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
             if verdict["hosted_attestation"] == "PASS":
+                verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
                 verdict["qualification_verdict"] = "HOSTED_OPERATIONAL_AUTHENTICATED"
+            elif verdict["hosted_attestation"] == "SYNTHETIC_FIXTURE_ONLY_NOT_CRYPTOGRAPHICALLY_VERIFIED":
+                verdict["overall_verdict"] = "SYNTHETIC_FIXTURE_PASS_NOT_HOSTED_AUTHENTICATED"
+                verdict["qualification_verdict"] = "SYNTHETIC_HOSTED_FIXTURE_ACCEPTED_NOT_AUTHENTICATED"
             elif manifest_compatibility == "AUTHENTIKOS_V2_LEGACY_UNSIGNED_KEY_CLASS":
+                verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
                 verdict["qualification_verdict"] = "AUTHENTIKOS_V2_LEGACY_AUTHENTICATED"
             elif effective_mode == "generic":
+                verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
                 verdict["qualification_verdict"] = "GENERIC_DOCUMENT_AUTHENTICATED"
             else:
+                verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
                 verdict["qualification_verdict"] = "LOCAL_OPERATIONAL_AUTHENTICATED"
         else:
             verdict["overall_verdict"] = "FAIL"
@@ -864,7 +1003,13 @@ def verify_bundle(
         if manifest.get("schema") != MANIFEST_SCHEMA_V2:
             integrity_errors.append(f"INVALID_MANIFEST_V2_SCHEMA: {manifest.get('schema')!r}")
         sig_alg = manifest.get("signing_algorithm")
-        if sig_alg == "HOSTED_OIDC_ONLY" and allow_hosted_oidc_only and require_hosted_attestation and trust_roots_path is None:
+        if (
+            sig_alg == "HOSTED_OIDC_ONLY"
+            and allow_hosted_oidc_only
+            and acceptance_policy_path is not None
+            and require_hosted_attestation
+            and trust_roots_path is None
+        ):
             is_hosted_oidc_only_manifest = True
             manifest_compatibility = "SPHRAGIS_V2_HOSTED_OIDC_ONLY"
             expected_excl = ["release_artifacts/manifest.json"]
@@ -1766,9 +1911,49 @@ def verify_bundle(
         else "FAIL"
     )
 
-    # External Hosted Sigstore / GitHub Attestation Receipt Verification (`M-02`, `M-05`, `MT-02`, `MT-05`)
-    if hosted_attestation_receipt_path is not None:
-        bundle_parent_h = bundle_dir.parent if bundle_dir.name == "release_artifacts" else bundle_dir
+    # External Hosted Sigstore / GitHub Attestation Verification (`M-02`, `M-05`, `MT-02`, `MT-05`, `EP-01`..`EP-05`)
+    bundle_parent_h = bundle_dir.parent if bundle_dir.name == "release_artifacts" else bundle_dir
+    resolved_sigstore_bundle: Path | None = None
+    if sigstore_bundle_path is not None:
+        if _has_symlink_component(sigstore_bundle_path) or not sigstore_bundle_path.exists() or not sigstore_bundle_path.is_file():
+            hosted_errors.append(f"EP01_INVALID_OR_SYMLINK_SIGSTORE_BUNDLE: {sigstore_bundle_path}")
+        elif _is_within(sigstore_bundle_path, bundle_dir) or _is_within(sigstore_bundle_path, bundle_parent_h):
+            hosted_errors.append(f"EP01_SIGSTORE_BUNDLE_MUST_BE_OUTSIDE_BUNDLE: {sigstore_bundle_path}")
+        else:
+            resolved_sigstore_bundle = sigstore_bundle_path
+            sigstore_bundle_sha256 = "sha256:" + hashlib.sha256(sigstore_bundle_path.read_bytes()).hexdigest()
+
+    if verify_hosted_attestations_live:
+        if not expected_repo or not expected_commit or not expected_workflow_ref:
+            hosted_errors.append("EP01_LIVE_HOSTED_VERIFY_MISSING_CONTEXT")
+        elif man_key not in snapshot:
+            hosted_errors.append("EP02_HOSTED_ATTESTATION_MISSING_MANIFEST_SUBJECT")
+        else:
+            resolved_bdir = bundle_dir.resolve()
+            live_subjects: list[tuple[str, Path, str]] = []
+            for man_p, man_hex in sorted(artifact_digests.items()):
+                parts = Path(man_p).parts
+                fpath = resolved_bdir.joinpath(*parts[1:]) if (parts and parts[0] == bname) else (resolved_bdir / man_p)
+                live_subjects.append((man_p, fpath, man_hex))
+            man_hex_actual = hashlib.sha256(snapshot[man_key]).hexdigest()
+            live_subjects.append((f"{bname}/manifest.json", resolved_bdir / "manifest.json", man_hex_actual))
+            for sub_rel, sub_path, sub_hex in live_subjects:
+                _, live_err = _verify_single_hosted_subject_via_gh(
+                    gh_bin=gh_bin,
+                    subject_file=sub_path,
+                    subject_rel=sub_rel,
+                    expected_hex=sub_hex,
+                    expected_repo=expected_repo,
+                    expected_commit=expected_commit,
+                    expected_workflow_ref=expected_workflow_ref,
+                    expected_oidc_issuer=expected_oidc_issuer,
+                    sigstore_bundle_path=resolved_sigstore_bundle,
+                )
+                if live_err:
+                    hosted_errors.append(live_err)
+    elif hosted_attestation_receipt_path is not None:
+        if not allow_synthetic_hosted_receipt_fixture:
+            hosted_errors.append("EP01_UNAUTHENTICATED_HOSTED_RECEIPT_REJECTED")
         if _has_symlink_component(hosted_attestation_receipt_path) or not hosted_attestation_receipt_path.exists() or not hosted_attestation_receipt_path.is_file():
             hosted_errors.append(f"INVALID_OR_SYMLINK_HOSTED_RECEIPT_PATH: {hosted_attestation_receipt_path}")
         elif _is_within(hosted_attestation_receipt_path, bundle_dir) or _is_within(hosted_attestation_receipt_path, bundle_parent_h):
@@ -1824,6 +2009,12 @@ def verify_bundle(
                             hosted_errors.append(f"M05_HOSTED_ATTESTATION_MISSING_SUBJECT: {man_p}")
                         elif hr_map[man_p] != man_hex:
                             hosted_errors.append(f"M05_HOSTED_SUBJECT_DIGEST_MISMATCH: {man_p}")
+                    man_sub_key = f"{bname}/manifest.json"
+                    man_hex_actual = hashlib.sha256(snapshot[man_key]).hexdigest() if man_key in snapshot else ""
+                    if man_sub_key not in hr_map:
+                        hosted_errors.append(f"EP02_HOSTED_ATTESTATION_MISSING_MANIFEST_SUBJECT: {man_sub_key}")
+                    elif hr_map[man_sub_key] != man_hex_actual:
+                        hosted_errors.append(f"EP02_HOSTED_MANIFEST_DIGEST_MISMATCH: {man_sub_key}")
     return _finalize()
 
 
@@ -1834,8 +2025,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bundle-dir", required=True, help="Path to release_artifacts directory")
     p.add_argument("--trust-roots", default=None, help="External trust_roots.json path (outside bundle)")
     p.add_argument("--acceptance-policy", default=None, help="External acceptance_policy.json path (outside bundle)")
-    p.add_argument("--hosted-attestation-receipt", default=None, help="External hosted_attestation_receipt.json path (outside bundle)")
-    p.add_argument("--allow-hosted-oidc-only", action="store_true", help="Allow OIDC-only hosted attestation mode without permanent Ed25519 keys")
+    p.add_argument("--hosted-attestation-receipt", default=None, help="External synthetic hosted_attestation_receipt.json path (requires --allow-synthetic-hosted-receipt-fixture)")
+    p.add_argument("--allow-hosted-oidc-only", action="store_true", help="Allow OIDC-only hosted attestation mode without permanent Ed25519 keys (requires external hosted acceptance policy)")
+    p.add_argument("--verify-hosted-attestations-live", action="store_true", help="Directly execute `gh attestation verify` against every manifested artifact and manifest.json")
+    p.add_argument("--sigstore-bundle", default=None, help="Optional offline Sigstore bundle path for `--verify-hosted-attestations-live`")
+    p.add_argument("--gh-bin", default="gh", help="Path to GitHub CLI binary for hosted attestation verification")
+    p.add_argument("--allow-synthetic-hosted-receipt-fixture", action="store_true", help="Explicitly allow synthetic unauthenticated hosted receipt fixtures (never produces HOSTED_OPERATIONAL_AUTHENTICATED)")
     p.add_argument("--expected-repo", default=None)
     p.add_argument("--expected-commit", default=None)
     p.add_argument("--expected-workload-contract", default=None)
@@ -1907,6 +2102,10 @@ def main(argv: list[str] | None = None) -> int:
             acceptance_policy_path=Path(args.acceptance_policy) if args.acceptance_policy else None,
             hosted_attestation_receipt_path=Path(args.hosted_attestation_receipt) if args.hosted_attestation_receipt else None,
             allow_hosted_oidc_only=args.allow_hosted_oidc_only,
+            verify_hosted_attestations_live=args.verify_hosted_attestations_live,
+            sigstore_bundle_path=Path(args.sigstore_bundle) if args.sigstore_bundle else None,
+            gh_bin=args.gh_bin,
+            allow_synthetic_hosted_receipt_fixture=args.allow_synthetic_hosted_receipt_fixture,
             provenance_mode=args.provenance_mode,
             max_total_bundle_bytes=args.max_total_bundle_bytes,
             max_dir_depth=args.max_dir_depth,
@@ -1919,12 +2118,13 @@ def main(argv: list[str] | None = None) -> int:
         if verdict["overall_verdict"] in (
             "AUTHENTICATED_PROVENANCE_PASS",
             "CONTENT_INTEGRITY_ONLY_LEGACY_UNAUTHENTICATED",
+            "SYNTHETIC_FIXTURE_PASS_NOT_HOSTED_AUTHENTICATED",
         ):
             return 0
         return 1
     except Exception as exc:
         err_verdict = {
-            "schema": "zkaedi.sphragis.verification_verdict.v3",
+            "schema": "zkaedi.sphragis.verification_verdict.v4",
             "content_integrity": "FAIL",
             "cryptographic_authentication": "FAIL",
             "build_provenance": "FAIL",
