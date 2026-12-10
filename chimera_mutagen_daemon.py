@@ -483,6 +483,9 @@ def parse_voxel_output(stdout: str):
         return None, None
     return energy, checksum
 
+_LAST_BASELINE_OBSERVATION: dict | None = None
+
+
 def compute_baseline_checksum(
     policy: dict, workload_profile: str = DEFAULT_WORKLOAD_PROFILE
 ) -> int | None:
@@ -490,6 +493,8 @@ def compute_baseline_checksum(
     Compile and run the unmutated (generation=0) harness to pin the baseline
     checksum.  Returns the checksum integer on success, None on any failure.
     """
+    global _LAST_BASELINE_OBSERVATION
+    _LAST_BASELINE_OBSERVATION = None
     scratch_c   = Path("sandbox_gen.c")
     scratch_out = Path("a.out")
 
@@ -515,25 +520,55 @@ def compute_baseline_checksum(
         logger.error("BASELINE BINARY NOT EMITTED. Cannot pin checksum.")
         return None
 
+    t_exec0 = time.monotonic()
     code, stdout, stderr = run_bounded_subprocess(
         EXEC_CMD,
         timeout_sec=policy["max_runtime_seconds"],
         max_stdout_bytes=policy["max_stdout_bytes"],
         max_stderr_bytes=policy["max_stderr_bytes"],
     )
+    wall_time_s = round(max(time.monotonic() - t_exec0, 1e-6), 6)
     if code != 0:
+        _LAST_BASELINE_OBSERVATION = {
+            "id": "baseline",
+            "status": "timeout" if code == -1 else "failed",
+            "exit_code": int(code),
+            "wall_time_s": wall_time_s,
+            "timed_out": (code == -1),
+            "checksum": None,
+            "energy": None,
+        }
         logger.error(f"BASELINE EXEC FAILED (exit {code}). Cannot pin checksum.")
         return None
 
-    _, checksum = parse_voxel_output(stdout)
+    energy, checksum = parse_voxel_output(stdout)
     if checksum is None:
+        _LAST_BASELINE_OBSERVATION = {
+            "id": "baseline",
+            "status": "output_parse_failed",
+            "exit_code": int(code),
+            "wall_time_s": wall_time_s,
+            "timed_out": False,
+            "checksum": None,
+            "energy": energy,
+        }
         logger.error("BASELINE CHECKSUM MISSING from stdout. Cannot pin checksum.")
         return None
 
+    _LAST_BASELINE_OBSERVATION = {
+        "id": "baseline",
+        "status": "ok",
+        "exit_code": 0,
+        "wall_time_s": wall_time_s,
+        "timed_out": False,
+        "checksum": int(checksum),
+        "energy": float(energy) if energy is not None else None,
+    }
     logger.info(f"Baseline checksum pinned: {checksum}")
     return checksum
 
 def orchestrate():
+    global _LAST_BASELINE_OBSERVATION
     # Production Execution Guard
     assert_sandbox_mode()
 
@@ -558,6 +593,10 @@ def orchestrate():
         "generations_completed": 0,
         "source_hashes": [],
         "baseline_checksum": None,
+        "observations": [],
+        "observation_ids": [],
+        "within_10s_policy_budget": False,
+        "timing_clock": "time.monotonic",
         "errors": [],
         "artifacts_cleaned": False,
         "duration_ms": 0,
@@ -605,7 +644,10 @@ def orchestrate():
         # No generation is scored until correctness is proven against this pin.
         # ----------------------------------------------------------------
         logger.info("--- BASELINE CHECKSUM PINNING ---")
+        _LAST_BASELINE_OBSERVATION = None
         baseline_checksum = compute_baseline_checksum(policy, workload_profile=profile_name)
+        if _LAST_BASELINE_OBSERVATION is not None:
+            report["observations"].append(dict(_LAST_BASELINE_OBSERVATION))
         if baseline_checksum is None:
             logger.error("Cannot establish baseline checksum. FAILING CLOSED.")
             report["status"] = "failed"
@@ -670,13 +712,24 @@ def orchestrate():
 
             # Gate 3: sandbox execution (timeout enforced by policy)
             report["native_execution_attempted"] = True
+            t_exec0 = time.monotonic()
             code, stdout, stderr = run_bounded_subprocess(
                 EXEC_CMD,
                 timeout_sec=policy["max_runtime_seconds"],
                 max_stdout_bytes=policy["max_stdout_bytes"],
                 max_stderr_bytes=policy["max_stderr_bytes"],
             )
+            wall_time_s = round(max(time.monotonic() - t_exec0, 1e-6), 6)
             if code != 0:
+                report["observations"].append({
+                    "id": f"gen{gen}",
+                    "status": "timeout" if code == -1 else "runtime_fault",
+                    "exit_code": int(code),
+                    "wall_time_s": wall_time_s,
+                    "timed_out": (code == -1),
+                    "checksum": None,
+                    "energy": None,
+                })
                 logger.warning(
                     f"RUNTIME FAULT Gen {gen}. Exit code: {code}. "
                     f"Genome REJECTED (non-zero exit)."
@@ -692,6 +745,15 @@ def orchestrate():
             # Gate 4: parse ENERGY + CHECKSUM
             energy, checksum = parse_voxel_output(stdout)
             if energy is None or checksum is None:
+                report["observations"].append({
+                    "id": f"gen{gen}",
+                    "status": "output_parse_failed",
+                    "exit_code": int(code),
+                    "wall_time_s": wall_time_s,
+                    "timed_out": False,
+                    "checksum": None,
+                    "energy": None,
+                })
                 logger.warning(f"MALFORMED OUTPUT Gen {gen}. Genome REJECTED (bad stdout).")
                 report["errors"].append({
                     "code": "output_parse_failed",
@@ -702,6 +764,15 @@ def orchestrate():
 
             # Gate 5: correctness – checksum must match the pinned baseline
             if checksum != baseline_checksum:
+                report["observations"].append({
+                    "id": f"gen{gen}",
+                    "status": "checksum_mismatch",
+                    "exit_code": int(code),
+                    "wall_time_s": wall_time_s,
+                    "timed_out": False,
+                    "checksum": int(checksum),
+                    "energy": float(energy),
+                })
                 logger.warning(
                     f"CHECKSUM MISMATCH Gen {gen}: got {checksum}, "
                     f"expected {baseline_checksum}. Genome REJECTED."
@@ -713,6 +784,15 @@ def orchestrate():
                 })
                 continue
 
+            report["observations"].append({
+                "id": f"gen{gen}",
+                "status": "ok",
+                "exit_code": 0,
+                "wall_time_s": wall_time_s,
+                "timed_out": False,
+                "checksum": int(checksum),
+                "energy": float(energy),
+            })
             # Accepted: correctness proven, score by median energy (lower = faster)
             logger.info(
                 f"Execution: PASSED. Correctness VERIFIED. "
@@ -778,6 +858,22 @@ def orchestrate():
 
         report["artifacts_cleaned"] = artifacts_cleaned
         report["duration_ms"] = int((time.time() - start_time) * 1000)
+        obs_list = report["observations"]
+        max_rt = float(policy["max_runtime_seconds"])
+        report["observation_ids"] = [o["id"] for o in obs_list]
+        report["within_10s_policy_budget"] = (
+            report["status"] == "ok"
+            and len(obs_list) == (1 + max_generations)
+            and all(
+                o.get("status") == "ok"
+                and not o.get("timed_out", False)
+                and isinstance(o.get("wall_time_s"), (int, float))
+                and not isinstance(o.get("wall_time_s"), bool)
+                and math.isfinite(o["wall_time_s"])
+                and 0.0 < o["wall_time_s"] <= max_rt
+                for o in obs_list
+            )
+        )
 
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
