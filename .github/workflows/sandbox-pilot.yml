@@ -134,6 +134,7 @@ jobs:
             --cpus=1 \
             --tmpfs /tmp:rw,nosuid,size=64m \
             -e CHIMERA_SANDBOX_ONLY=1 \
+            -e CHIMERA_WORKLOAD_PROFILE=ci_smoke \
             -v "$PWD/pilot_artifacts:/app/scratch:rw" \
             chimera-sandbox:latest
 
@@ -251,6 +252,19 @@ jobs:
             exit 1
           fi
 
+          REPORT_PATH="pilot_artifacts/chimera_run_report.json"
+          test -r "$REPORT_PATH"
+          python - <<'PY' "$REPORT_PATH"
+          import json, sys
+          r = json.load(open(sys.argv[1], encoding="utf-8"))
+          if r.get("workload_contract_id") != "voxel-graveyard-ci-smoke-4pass-v1":
+              raise SystemExit(f"FATAL: unexpected workload_contract_id: {r.get('workload_contract_id')!r}")
+          if r.get("evidence_classification") != "ci_smoke_operational_qualification":
+              raise SystemExit(f"FATAL: unexpected evidence_classification: {r.get('evidence_classification')!r}")
+          if r.get("total_passes_per_exec") != 4:
+              raise SystemExit(f"FATAL: unexpected total_passes_per_exec: {r.get('total_passes_per_exec')!r}")
+          PY
+
       - name: Verify Signed Manifest
         run: |
           set -euxo pipefail
@@ -341,6 +355,10 @@ jobs:
           if report_path.exists():
               r = json.loads(report_path.read_text())
               print(f"- Status: `{r.get('status')}`")
+              print(f"- Workload profile: `{r.get('workload_profile')}`")
+              print(f"- Workload contract: `{r.get('workload_contract_id')}`")
+              print(f"- Evidence classification: `{r.get('evidence_classification')}`")
+              print(f"- Passes per execution: `{r.get('total_passes_per_exec')}` (`{r.get('warmup_passes')}` warmup + `{r.get('measure_passes')}` measured)")
               print(f"- Generations completed: `{r.get('generations_completed')}`")
               print(f"- Policy hash: `{r.get('policy_hash')}`")
               print(f"- Compiler version: `{r.get('compiler_version')}`")
