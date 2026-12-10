@@ -76,4 +76,9 @@ pin_env
 run_variant base "$BASE"
 run_variant cand "$CAND"
 
-python3 scripts/bench/summarize_robust.py   --samples "$OUT/raw/samples.csv"   --trim "$TRIM"   --out "$OUT/summary.json"
+python3 scripts/bench/summarize_robust.py \
+  --samples "$OUT/raw/samples.csv" \
+  --trim "$TRIM" \
+  --suite "$SUITE" \
+  --expected-runs "$RUNS" \
+  --out "$OUT/summary.json"

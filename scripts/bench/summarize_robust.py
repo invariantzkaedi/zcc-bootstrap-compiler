@@ -5,9 +5,35 @@ import json
 import math
 import sys
 from collections import defaultdict
+from pathlib import Path
 from scipy.stats import mannwhitneyu
 
 REQUIRED_COLUMNS = ("benchmark", "variant", "compile_us", "run_us")
+
+
+def load_suite_inventory(suite_path: str) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    p = Path(suite_path)
+    if not p.exists() or not p.is_file():
+        return [], [f"suite inventory file not found: '{suite_path}'"]
+    seen: set[str] = set()
+    stems: list[str] = []
+    for line_no, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        stem = Path(line).stem
+        if not stem:
+            errors.append(f"suite '{suite_path}' line {line_no}: empty benchmark identity")
+            continue
+        if stem in seen:
+            errors.append(f"suite '{suite_path}' line {line_no}: duplicate benchmark identity '{stem}'")
+            continue
+        seen.add(stem)
+        stems.append(stem)
+    if not stems and not errors:
+        errors.append(f"suite inventory file '{suite_path}' contains zero benchmarks")
+    return stems, errors
 
 
 def trimmed_mean(xs, trim):
@@ -45,6 +71,8 @@ def main():
     ap.add_argument("--samples", required=True)
     ap.add_argument("--trim", type=float, default=0.10)
     ap.add_argument("--min-samples", type=int, default=2)
+    ap.add_argument("--suite", default=None)
+    ap.add_argument("--expected-runs", type=int, default=None)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
 
@@ -54,6 +82,15 @@ def main():
         validation_errors.append(f"invalid --trim={args.trim!r}; must be finite in [0.0, 0.5)")
     if args.min_samples < 1:
         validation_errors.append(f"invalid --min-samples={args.min_samples!r}; must be >= 1")
+    if args.expected_runs is not None and args.expected_runs < args.min_samples:
+        validation_errors.append(
+            f"invalid --expected-runs={args.expected_runs!r}; must be >= --min-samples ({args.min_samples})"
+        )
+
+    expected_benchmarks = None
+    if args.suite is not None:
+        expected_benchmarks, suite_errs = load_suite_inventory(args.suite)
+        validation_errors.extend(suite_errs)
 
     comp = defaultdict(lambda: defaultdict(list))
     run = defaultdict(lambda: defaultdict(list))
@@ -105,6 +142,11 @@ def main():
         if len(rb) < args.min_samples or len(rc) < args.min_samples:
             validation_errors.append(
                 f"benchmark '{b}': insufficient runtime samples (base={len(rb)}, cand={len(rc)}, min={args.min_samples})"
+            )
+            continue
+        if args.expected_runs is not None and (len(rb) != args.expected_runs or len(rc) != args.expected_runs):
+            validation_errors.append(
+                f"benchmark '{b}': observation count mismatch (base={len(rb)}, cand={len(rc)}, expected={args.expected_runs})"
             )
             continue
 
@@ -168,6 +210,16 @@ def main():
     if len(details) == 0:
         validation_errors.append("zero valid benchmarks evaluated")
 
+    if expected_benchmarks is not None:
+        evaluated_set = {d["benchmark"] for d in details}
+        expected_set = set(expected_benchmarks)
+        missing_benches = sorted(expected_set - evaluated_set)
+        extra_benches = sorted(evaluated_set - expected_set)
+        if missing_benches:
+            validation_errors.append(f"missing expected suite benchmarks: {missing_benches}")
+        if extra_benches:
+            validation_errors.append(f"unexpected benchmarks outside suite inventory: {extra_benches}")
+
     comp_gm_over = (geomean(comp_factors) - 1.0) * 100.0 if comp_factors else 0.0
     run_gm_speed = geomean(speedups) if speedups else 1.0
     run_gm_delta = (run_gm_speed - 1.0) * 100.0 if speedups else 0.0
@@ -186,6 +238,8 @@ def main():
         "evidence_valid": evidence_valid,
         "validation_errors": validation_errors,
         "min_samples_per_variant": args.min_samples,
+        "expected_runs_per_variant": args.expected_runs,
+        "expected_benchmarks": expected_benchmarks,
         "bench_count": len(details),
         "compile_geomean_overhead_pct": comp_gm_over,
         "runtime_geomean_delta_pct": run_gm_delta,

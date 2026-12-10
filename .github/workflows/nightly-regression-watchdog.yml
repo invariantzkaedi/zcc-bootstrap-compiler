@@ -5,6 +5,9 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   watchdog:
     runs-on: ubuntu-latest
@@ -42,6 +45,8 @@ jobs:
         run: |
           python3 scripts/bench/regression_watchdog.py \
             --summary out/bench/summary.json \
+            --suite benchmarks/list.txt \
+            --expected-runs 10 \
             --max-hard-regressions 2 \
             --hard-threshold-pct -2.0
 

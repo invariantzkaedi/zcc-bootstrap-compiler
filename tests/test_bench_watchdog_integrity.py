@@ -228,6 +228,114 @@ class TestWatchdogStatisticalIntegrity(unittest.TestCase):
             self.assertEqual(pw.returncode, 1)
             self.assertIn("EVIDENCE_INVALID", pw.stderr)
 
+    def test_13_missing_expected_benchmark_from_suite_rejected(self):
+        rows = _mk_series(["fib", "branchy"], [100 + i for i in range(10)], [100 + i for i in range(10)])
+        with tempfile.TemporaryDirectory() as td:
+            suite_p = Path(td) / "suite.txt"
+            suite_p.write_text("benchmarks/cases/fib.c\nbenchmarks/cases/branchy.c\nbenchmarks/cases/bitmix.c\n", encoding="utf-8")
+            ps, pw, summary, _ = self._run_pipeline(
+                rows,
+                extra_sum=["--suite", str(suite_p), "--expected-runs", "10"],
+                extra_wd=["--suite", str(suite_p), "--expected-runs", "10"],
+            )
+            self.assertEqual(ps.returncode, 1)
+            self.assertFalse(summary["evidence_valid"])
+            self.assertIn("bitmix", ps.stderr)
+            self.assertEqual(pw.returncode, 1)
+            self.assertIn("EVIDENCE_INVALID", pw.stderr)
+
+            # Direct regression_watchdog rejection even against an apparently valid partial summary
+            partial_ps, partial_pw, _, _ = self._run_pipeline(rows)
+            self.assertEqual(partial_ps.returncode, 0)
+            self.assertEqual(partial_pw.returncode, 0)
+            # Write partial summary and validate directly against --suite
+            csv_p = Path(td) / "p.csv"
+            out_p = Path(td) / "p.json"
+            _write_csv(csv_p, rows)
+            subprocess.run([sys.executable, str(SUMMARIZE_PY), "--samples", str(csv_p), "--out", str(out_p)], check=True)
+            pw_dir = subprocess.run([sys.executable, str(WATCHDOG_PY), "--summary", str(out_p), "--suite", str(suite_p)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(pw_dir.returncode, 1)
+            self.assertIn("missing expected suite benchmarks", pw_dir.stderr)
+
+    def test_14_unexpected_extra_benchmark_not_in_suite_rejected(self):
+        rows = _mk_series(["fib", "rogue_bench"], [100 + i for i in range(10)], [100 + i for i in range(10)])
+        with tempfile.TemporaryDirectory() as td:
+            suite_p = Path(td) / "suite.txt"
+            suite_p.write_text("benchmarks/cases/fib.c\n", encoding="utf-8")
+            ps, pw, summary, _ = self._run_pipeline(
+                rows,
+                extra_sum=["--suite", str(suite_p)],
+                extra_wd=["--suite", str(suite_p)],
+            )
+            self.assertEqual(ps.returncode, 1)
+            self.assertFalse(summary["evidence_valid"])
+            self.assertIn("rogue_bench", ps.stderr)
+            self.assertEqual(pw.returncode, 1)
+            self.assertIn("EVIDENCE_INVALID", pw.stderr)
+
+    def test_15_duplicate_benchmark_identities_in_summary_rejected(self):
+        entry = {
+            "benchmark": "fib",
+            "runtime_base_trimmed_us": 100.0,
+            "runtime_cand_trimmed_us": 100.0,
+            "runtime_speedup_x": 1.0,
+            "runtime_delta_pct": 0.0,
+            "runtime_pvalue_mannwhitney": 1.0,
+            "runtime_samples_base": 10,
+            "runtime_samples_cand": 10,
+        }
+        dup_summary = {"evidence_valid": True, "bench_count": 2, "details": [entry, dict(entry)]}
+        with tempfile.TemporaryDirectory() as td:
+            sp = Path(td) / "dup.json"
+            sp.write_text(json.dumps(dup_summary), encoding="utf-8")
+            pw = subprocess.run([sys.executable, str(WATCHDOG_PY), "--summary", str(sp)], capture_output=True, text=True, timeout=30)
+            self.assertEqual(pw.returncode, 1)
+            self.assertIn("duplicate benchmark identity", pw.stderr)
+
+    def test_16_duplicate_benchmark_identity_in_suite_file_rejected(self):
+        rows = _mk_series(["fib"], [100 + i for i in range(10)], [100 + i for i in range(10)])
+        with tempfile.TemporaryDirectory() as td:
+            suite_p = Path(td) / "dup_suite.txt"
+            suite_p.write_text("benchmarks/cases/fib.c\nbenchmarks/cases/fib.c\n", encoding="utf-8")
+            ps, pw, summary, _ = self._run_pipeline(
+                rows,
+                extra_sum=["--suite", str(suite_p)],
+                extra_wd=["--suite", str(suite_p)],
+            )
+            self.assertEqual(ps.returncode, 1)
+            self.assertFalse(summary["evidence_valid"])
+            self.assertIn("duplicate benchmark identity", ps.stderr)
+            self.assertEqual(pw.returncode, 1)
+            self.assertIn("duplicate benchmark identity", pw.stderr)
+
+    def test_17_observation_count_contract_mismatch_rejected(self):
+        rows_9 = _mk_series(["fib"], [100 + i for i in range(9)], [100 + i for i in range(10)])
+        ps, pw, summary, _ = self._run_pipeline(
+            rows_9,
+            extra_sum=["--expected-runs", "10"],
+            extra_wd=["--expected-runs", "10"],
+        )
+        self.assertEqual(ps.returncode, 1)
+        self.assertFalse(summary["evidence_valid"])
+        self.assertEqual(pw.returncode, 1)
+        self.assertIn("EVIDENCE_INVALID", pw.stderr)
+
+    def test_18_complete_5_benchmark_suite_inventory_passes(self):
+        suite_real = REPO_ROOT / "benchmarks" / "list.txt"
+        benches = ["fib", "matmul_small", "branchy", "bitmix", "loop_sum"]
+        rows = _mk_series(benches, [1000 + i for i in range(10)], [1000 + i for i in range(10)])
+        ps, pw, summary, _ = self._run_pipeline(
+            rows,
+            extra_sum=["--suite", str(suite_real), "--expected-runs", "10"],
+            extra_wd=["--suite", str(suite_real), "--expected-runs", "10"],
+        )
+        self.assertEqual(ps.returncode, 0, ps.stderr)
+        self.assertTrue(summary["evidence_valid"])
+        self.assertEqual(summary["expected_benchmarks"], benches)
+        self.assertEqual(summary["expected_runs_per_variant"], 10)
+        self.assertEqual(pw.returncode, 0, pw.stderr)
+        self.assertIn("Watchdog PASS", pw.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
