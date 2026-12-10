@@ -31,6 +31,8 @@ COPY error_handling.py /app/
 COPY production_guard.py /app/
 COPY kill_switch.py /app/
 COPY chimera_mutagen_daemon.py /app/
+COPY omnicatch.py /app/
+COPY alerting.py /app/
 COPY pq_sqlite_shim.c /app/
 COPY sandbox_attestation.py /app/
 COPY sandbox_entrypoint.py /app/
@@ -43,6 +45,8 @@ RUN set -eux; \
     test -f /app/production_guard.py; \
     test -f /app/kill_switch.py; \
     test -f /app/chimera_mutagen_daemon.py; \
+    test -f /app/omnicatch.py; \
+    test -f /app/alerting.py; \
     test -f /app/pq_sqlite_shim.c; \
     test -f /app/sandbox_attestation.py; \
     test -f /app/sandbox_entrypoint.py; \
@@ -70,7 +74,8 @@ WORKDIR /app/scratch
 RUN set -eux; \
     test -x /usr/local/bin/python3; \
     test -f /app/sandbox_entrypoint.py; \
-    test -d /app/scratch
+    test -d /app/scratch; \
+    PYTHONPATH=/app python3 -c "import omnicatch, alerting, error_handling, chimera_mutagen_daemon, sandbox_attestation"
 
 # Set default entrypoint
 ENTRYPOINT ["python3", "/app/sandbox_entrypoint.py"]
