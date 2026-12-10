@@ -432,6 +432,7 @@ def build_slsa_provenance(
     finished_on: str,
     observed_evidence_files: list[str] | None = None,
     invocation_id: str | None = None,
+    authentication_layer: str = "Ed25519-detached-manifest-v2",
 ) -> dict[str, Any]:
     if not isinstance(repository, str) or not repository or "/" not in repository:
         raise ValueError(f"Invalid repository identity: {repository!r}")
@@ -509,7 +510,7 @@ def build_slsa_provenance(
                     "expected_workflows": list(expected_workflows),
                 },
                 "internalParameters": {
-                    "authentication_layer": "Ed25519-detached-manifest-v2",
+                    "authentication_layer": authentication_layer,
                     "domain_separator": DOMAIN_SEPARATOR,
                     "observed_evidence_files": sorted(observed_evidence_files or []),
                 },
@@ -535,6 +536,126 @@ def build_slsa_provenance(
             },
         },
     }
+
+
+def _emit_provenance_and_manifest(
+    *,
+    bundle_dir: Path,
+    repository: str,
+    source_commit: str,
+    workload_contract_id: str,
+    zcc_sha256: str,
+    policy_hash: str,
+    git_ref: str,
+    workload_profile: str,
+    evidence_classification: str,
+    max_runtime_seconds: float,
+    zcc_path: str,
+    gcc_sha256: str,
+    gcc_version: str,
+    gcc_path: str,
+    expected_observations: list[str] | None,
+    expected_workflows: list[str] | None,
+    builder_id: str,
+    execution_mode: str,
+    crypto_backend: str,
+    crypto_version: str,
+    ts: str,
+    signing_algorithm: str,
+    key_id: str,
+    key_class: str,
+    non_production_key: bool,
+    excluded_from_bundle_hash: list[str],
+    authentication_layer: str,
+) -> tuple[dict[str, Any], bytes, str, str, list[dict[str, str]]]:
+    payload_files = []
+    for entry in sorted(bundle_dir.rglob("*")):
+        if entry.is_symlink():
+            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
+        if entry.is_file() and entry.name not in (
+            "manifest.json",
+            "manifest.sig.json",
+            "provenance.intoto.json",
+        ):
+            payload_files.append(entry)
+
+    if not payload_files:
+        raise ValueError("Cannot sign empty release_artifacts directory")
+
+    subjects = []
+    observed_files = []
+    for entry in payload_files:
+        rel_path = _validate_safe_bundle_file(entry, bundle_dir)
+        hex_digest = hashlib.sha256(entry.read_bytes()).hexdigest()
+        subjects.append({"name": rel_path, "digest": {"sha256": hex_digest}})
+        observed_files.append(rel_path)
+
+    provenance_obj = build_slsa_provenance(
+        subjects=subjects,
+        repository=repository,
+        source_commit=source_commit,
+        git_ref=git_ref,
+        workload_profile=workload_profile,
+        workload_contract_id=workload_contract_id,
+        evidence_classification=evidence_classification,
+        policy_hash=policy_hash,
+        max_runtime_seconds=max_runtime_seconds,
+        zcc_sha256=zcc_sha256,
+        zcc_path=zcc_path,
+        gcc_sha256=gcc_sha256,
+        gcc_version=gcc_version,
+        gcc_path=gcc_path,
+        expected_observations=expected_observations or ["baseline", "gen1", "gen2", "gen3"],
+        expected_workflows=expected_workflows or ["sandbox_execution", "sandbox_attestation", "manifest_signing"],
+        builder_id=builder_id,
+        execution_mode=execution_mode,
+        crypto_backend=crypto_backend,
+        crypto_version=crypto_version,
+        started_on=ts,
+        finished_on=ts,
+        observed_evidence_files=observed_files,
+        authentication_layer=authentication_layer,
+    )
+    prov_bytes = json.dumps(provenance_obj, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+    prov_path = bundle_dir / "provenance.intoto.json"
+    prov_path.write_bytes(prov_bytes)
+    prov_sha256 = f"sha256:{hashlib.sha256(prov_bytes).hexdigest()}"
+
+    artifacts = []
+    for entry in sorted(bundle_dir.rglob("*")):
+        if entry.is_symlink():
+            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
+        if entry.is_file() and entry.name not in ("manifest.json", "manifest.sig.json"):
+            rel_path = _validate_safe_bundle_file(entry, bundle_dir)
+            artifacts.append(
+                {
+                    "path": rel_path,
+                    "sha256": f"sha256:{hashlib.sha256(entry.read_bytes()).hexdigest()}",
+                }
+            )
+    artifacts.sort(key=lambda x: x["path"])
+
+    bundle_hash = "sha256:" + hashlib.sha256(
+        json.dumps(artifacts, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+    manifest = {
+        "version": 2,
+        "schema": MANIFEST_SCHEMA_V2,
+        "bundle_hash": bundle_hash,
+        "signing_algorithm": signing_algorithm,
+        "key_id": key_id,
+        "key_class": key_class,
+        "non_production_key": non_production_key,
+        "signed_at_utc": ts,
+        "provenance_path": "release_artifacts/provenance.intoto.json",
+        "provenance_sha256": prov_sha256,
+        "excluded_from_bundle_hash": excluded_from_bundle_hash,
+        "artifacts": artifacts,
+    }
+    manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    (bundle_dir / "manifest.json").write_bytes(manifest_bytes)
+    return manifest, manifest_bytes, bundle_hash, prov_sha256, artifacts
 
 
 def generate_authenticated_bundle(
@@ -579,97 +700,39 @@ def generate_authenticated_bundle(
     if not ISO_UTC_RE.match(ts):
         raise ValueError(f"signed_at_utc must be UTC ISO-8601 ending with Z: {ts!r}")
 
-    payload_files = []
-    for entry in sorted(bundle_dir.rglob("*")):
-        if entry.is_symlink():
-            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
-        if entry.is_file() and entry.name not in (
-            "manifest.json",
-            "manifest.sig.json",
-            "provenance.intoto.json",
-        ):
-            payload_files.append(entry)
-
-    if not payload_files:
-        raise ValueError("Cannot sign empty release_artifacts directory")
-
-    subjects = []
-    observed_files = []
-    for entry in payload_files:
-        rel_path = _validate_safe_bundle_file(entry, bundle_dir)
-        hex_digest = hashlib.sha256(entry.read_bytes()).hexdigest()
-        subjects.append({"name": rel_path, "digest": {"sha256": hex_digest}})
-        observed_files.append(rel_path)
-
-    provenance_obj = build_slsa_provenance(
-        subjects=subjects,
+    key_class = "non_production" if non_production_key else "production"
+    manifest, manifest_bytes, bundle_hash, prov_sha256, artifacts = _emit_provenance_and_manifest(
+        bundle_dir=bundle_dir,
         repository=repository,
         source_commit=source_commit,
+        workload_contract_id=workload_contract_id,
+        zcc_sha256=zcc_sha256,
+        policy_hash=policy_hash,
         git_ref=git_ref,
         workload_profile=workload_profile,
-        workload_contract_id=workload_contract_id,
         evidence_classification=evidence_classification,
-        policy_hash=policy_hash,
         max_runtime_seconds=max_runtime_seconds,
-        zcc_sha256=zcc_sha256,
         zcc_path=zcc_path,
         gcc_sha256=gcc_sha256,
         gcc_version=gcc_version,
         gcc_path=gcc_path,
-        expected_observations=expected_observations or ["baseline", "gen1", "gen2", "gen3"],
-        expected_workflows=expected_workflows or ["sandbox_execution", "sandbox_attestation", "manifest_signing"],
+        expected_observations=expected_observations,
+        expected_workflows=expected_workflows,
         builder_id=builder_id,
         execution_mode=execution_mode,
         crypto_backend=chosen_backend,
         crypto_version=backend_ver,
-        started_on=ts,
-        finished_on=ts,
-        observed_evidence_files=observed_files,
-    )
-    prov_bytes = json.dumps(provenance_obj, indent=2, sort_keys=True).encode("utf-8") + b"\n"
-    prov_path = bundle_dir / "provenance.intoto.json"
-    prov_path.write_bytes(prov_bytes)
-    prov_sha256 = f"sha256:{hashlib.sha256(prov_bytes).hexdigest()}"
-
-    artifacts = []
-    for entry in sorted(bundle_dir.rglob("*")):
-        if entry.is_symlink():
-            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
-        if entry.is_file() and entry.name not in ("manifest.json", "manifest.sig.json"):
-            rel_path = _validate_safe_bundle_file(entry, bundle_dir)
-            artifacts.append(
-                {
-                    "path": rel_path,
-                    "sha256": f"sha256:{hashlib.sha256(entry.read_bytes()).hexdigest()}",
-                }
-            )
-    artifacts.sort(key=lambda x: x["path"])
-
-    bundle_hash = "sha256:" + hashlib.sha256(
-        json.dumps(artifacts, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-
-    key_class = "non_production" if non_production_key else "production"
-    manifest = {
-        "version": 2,
-        "schema": MANIFEST_SCHEMA_V2,
-        "bundle_hash": bundle_hash,
-        "signing_algorithm": "Ed25519",
-        "key_id": key_id,
-        "key_class": key_class,
-        "non_production_key": non_production_key,
-        "signed_at_utc": ts,
-        "provenance_path": "release_artifacts/provenance.intoto.json",
-        "provenance_sha256": prov_sha256,
-        "excluded_from_bundle_hash": [
+        ts=ts,
+        signing_algorithm="Ed25519",
+        key_id=key_id,
+        key_class=key_class,
+        non_production_key=non_production_key,
+        excluded_from_bundle_hash=[
             "release_artifacts/manifest.json",
             "release_artifacts/manifest.sig.json",
         ],
-        "artifacts": artifacts,
-    }
-    manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    manifest_path = bundle_dir / "manifest.json"
-    manifest_path.write_bytes(manifest_bytes)
+        authentication_layer="Ed25519-detached-manifest-v2",
+    )
 
     canonical_manifest = canonical_json_bytes(manifest)
     signing_message = DOMAIN_SEPARATOR.encode("utf-8") + b"\n" + canonical_manifest
@@ -705,5 +768,82 @@ def generate_authenticated_bundle(
         "manifest_sha256": sig_envelope["manifest_sha256"],
         "crypto_backend": chosen_backend,
         "crypto_version": backend_ver,
+        "artifact_count": len(artifacts),
+    }
+
+
+def generate_hosted_oidc_only_bundle(
+    bundle_dir: Path,
+    repository: str,
+    source_commit: str,
+    workload_contract_id: str,
+    zcc_sha256: str,
+    policy_hash: str,
+    git_ref: str = "refs/heads/main",
+    workload_profile: str = "ci_smoke",
+    evidence_classification: str = "ci_smoke_hosted_oidc_qualification",
+    max_runtime_seconds: float = 10.0,
+    zcc_path: str = "/app/zcc",
+    gcc_sha256: str = "",
+    gcc_version: str = "",
+    gcc_path: str = "/usr/bin/gcc",
+    expected_observations: list[str] | None = None,
+    expected_workflows: list[str] | None = None,
+    builder_id: str = "https://github.com/actions/runner/github-hosted",
+    execution_mode: str = "github_hosted_runner",
+    signed_at_utc: str | None = None,
+) -> dict[str, Any]:
+    """Build v2 provenance + manifest for HOSTED_OIDC_ONLY mode (no permanent Ed25519 key)."""
+    if _has_symlink_component(bundle_dir) or not bundle_dir.exists() or not bundle_dir.is_dir():
+        raise FileNotFoundError(f"Invalid bundle_dir (missing or symlink): {bundle_dir}")
+    bundle_dir = bundle_dir.resolve()
+    scan_bundle_for_secret_keys(bundle_dir)
+
+    ts = signed_at_utc or utc_now_iso()
+    if not ISO_UTC_RE.match(ts):
+        raise ValueError(f"signed_at_utc must be UTC ISO-8601 ending with Z: {ts!r}")
+
+    sig_path = bundle_dir / "manifest.sig.json"
+    if sig_path.exists():
+        sig_path.unlink()
+
+    _, manifest_bytes, bundle_hash, prov_sha256, artifacts = _emit_provenance_and_manifest(
+        bundle_dir=bundle_dir,
+        repository=repository,
+        source_commit=source_commit,
+        workload_contract_id=workload_contract_id,
+        zcc_sha256=zcc_sha256,
+        policy_hash=policy_hash,
+        git_ref=git_ref,
+        workload_profile=workload_profile,
+        evidence_classification=evidence_classification,
+        max_runtime_seconds=max_runtime_seconds,
+        zcc_path=zcc_path,
+        gcc_sha256=gcc_sha256,
+        gcc_version=gcc_version,
+        gcc_path=gcc_path,
+        expected_observations=expected_observations,
+        expected_workflows=expected_workflows,
+        builder_id=builder_id,
+        execution_mode=execution_mode,
+        crypto_backend="hosted_oidc",
+        crypto_version="sigstore-oidc-v1",
+        ts=ts,
+        signing_algorithm="HOSTED_OIDC_ONLY",
+        key_id="oidc:sigstore",
+        key_class="hosted_oidc",
+        non_production_key=False,
+        excluded_from_bundle_hash=["release_artifacts/manifest.json"],
+        authentication_layer="GitHub-OIDC-SLSA-v1-only",
+    )
+
+    return {
+        "bundle_hash": bundle_hash,
+        "key_id": "oidc:sigstore",
+        "key_class": "hosted_oidc",
+        "provenance_sha256": prov_sha256,
+        "manifest_sha256": f"sha256:{hashlib.sha256(manifest_bytes).hexdigest()}",
+        "crypto_backend": "hosted_oidc",
+        "crypto_version": "sigstore-oidc-v1",
         "artifact_count": len(artifacts),
     }
