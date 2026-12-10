@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-ZKAEDI SPHRAGIS OMEGA II (AKRIBEIA) — Standalone Independent Artifact & Provenance Verifier.
+ZKAEDI SPHRAGIS OMEGA III (MARTYRIA) — Standalone Independent Artifact & Provenance Verifier.
 
-Strictly isolated from producer modules: imports Python stdlib (plus optional external
-`cryptography` library or `openssl` binary) ONLY. Never imports `sign_release_artifacts`
-or `sphragis_provenance`.
+Strictly isolated from producer and collector modules: imports Python stdlib (plus optional
+external `cryptography` library or `openssl` binary) ONLY. Never imports `sign_release_artifacts`,
+`sphragis_provenance`, or `sphragis_evidence_collector`.
 """
 from __future__ import annotations
 
@@ -27,12 +27,17 @@ DOMAIN_SEPARATOR = "ZKAEDI-SPHRAGIS-MANIFEST-V2"
 MANIFEST_SCHEMA_V2 = "zkaedi.sphragis.manifest.v2"
 SIGNATURE_SCHEMA_V2 = "zkaedi.sphragis.signature.v2"
 TRUST_ROOTS_SCHEMA_V1 = "zkaedi.sphragis.trust-roots.v1"
+ACCEPTANCE_POLICY_SCHEMA_V1 = "zkaedi.sphragis.acceptance-policy.v1"
+EXECUTION_RECEIPT_SCHEMA_V1 = "zkaedi.sphragis.execution_receipt.v1"
+COLLECTOR_BOUNDARY = "host_independent_of_monitored_workload"
 IN_TOTO_STATEMENT_V1 = "https://in-toto.io/Statement/v1"
 SLSA_PROVENANCE_V1 = "https://slsa.dev/provenance/v1"
 
 MAX_CONTROL_JSON_BYTES = 1_048_576
 MAX_ARTIFACT_FILE_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BUNDLE_BYTES = 128 * 1024 * 1024
 MAX_BUNDLE_FILES = 256
+MAX_DIR_DEPTH = 8
 
 ED25519_SPKI_DER_PREFIX = bytes.fromhex("302a300506032b6570032100")
 PRIVATE_KEY_HEADER_RE = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
@@ -56,6 +61,18 @@ MANIFEST_V2_REQUIRED_KEYS = {
     "excluded_from_bundle_hash",
     "artifacts",
 }
+MANIFEST_V2_AUTHENTIKOS_LEGACY_KEYS = {
+    "version",
+    "schema",
+    "bundle_hash",
+    "signing_algorithm",
+    "key_id",
+    "signed_at_utc",
+    "provenance_path",
+    "provenance_sha256",
+    "excluded_from_bundle_hash",
+    "artifacts",
+}
 SIGNATURE_V2_REQUIRED_KEYS = {
     "schema",
     "algorithm",
@@ -69,6 +86,20 @@ SIGNATURE_V2_REQUIRED_KEYS = {
     "signature_b64",
     "informational",
 }
+SIGNATURE_V2_AUTHENTIKOS_LEGACY_KEYS = {
+    "schema",
+    "algorithm",
+    "domain_separator",
+    "key_id",
+    "non_production_key",
+    "signed_at_utc",
+    "manifest_path",
+    "manifest_sha256",
+    "manifest_canonical_sha256",
+    "signature_b64",
+    "crypto_backend",
+    "crypto_version",
+}
 TRUST_ROOTS_ALLOWED_KEYS = {"schema", "trusted_keys"}
 TRUST_ROOT_ENTRY_ALLOWED_KEYS = {
     "key_id",
@@ -81,6 +112,30 @@ TRUST_ROOT_ENTRY_ALLOWED_KEYS = {
     "key_class",
     "revoked_at_utc",
     "revocation_reason",
+}
+ACCEPTANCE_POLICY_ALLOWED_KEYS = {
+    "schema",
+    "mode",
+    "repository",
+    "source_commit",
+    "workload_contract_id",
+    "policy_hash",
+    "max_runtime_seconds",
+    "executing_zcc_sha256",
+    "expected_observations",
+    "expected_workflows",
+    "require_independent_collector",
+    "require_hosted_attestation",
+    "expected_workflow_ref",
+    "expected_oidc_issuer",
+}
+ACCEPTANCE_POLICY_BASE_REQUIRED = {
+    "schema",
+    "mode",
+    "repository",
+    "source_commit",
+    "workload_contract_id",
+    "require_hosted_attestation",
 }
 PROVENANCE_ALLOWED_KEYS = {"_type", "subject", "predicateType", "predicate"}
 
@@ -305,19 +360,31 @@ def _normalize_manifest_relpath(raw_path: Any, bundle_name: str) -> str | None:
     return f"{bundle_name}/{PurePosixPath(*parts).as_posix()}"
 
 
-def _snapshot_bundle_immutable(bundle_dir: Path) -> tuple[dict[str, bytes] | None, list[str]]:
-    """Capture an immutable bounded single-pass in-memory snapshot of bundle_dir (`AK-07`)."""
+def _snapshot_bundle_immutable(
+    bundle_dir: Path,
+    max_files: int = MAX_BUNDLE_FILES,
+    max_file_bytes: int = MAX_ARTIFACT_FILE_BYTES,
+    max_total_bytes: int = MAX_TOTAL_BUNDLE_BYTES,
+    max_dir_depth: int = MAX_DIR_DEPTH,
+) -> tuple[dict[str, bytes] | None, dict[str, Any], list[str]]:
+    """Capture a bounded single-pass immutable in-memory snapshot (`AK-07`, `G03`)."""
     errs: list[str] = []
+    stats = {"file_count": 0, "total_bytes": 0, "max_observed_depth": 0}
     if _has_symlink_component(bundle_dir) or not bundle_dir.exists() or not bundle_dir.is_dir():
-        return None, [f"BUNDLE_DIR_INVALID_OR_SYMLINK: {bundle_dir}"]
+        return None, stats, [f"BUNDLE_DIR_INVALID_OR_SYMLINK: {bundle_dir}"]
 
     snapshot: dict[str, bytes] = {}
     root = bundle_dir.resolve()
-    stack = [root]
+    stack: list[tuple[Path, int]] = [(root, 0)]
     file_count = 0
+    total_bytes = 0
 
     while stack:
-        cur = stack.pop()
+        cur, depth = stack.pop()
+        stats["max_observed_depth"] = max(stats["max_observed_depth"], depth)
+        if depth > max_dir_depth:
+            errs.append(f"BUNDLE_DIR_DEPTH_EXCEEDED: depth={depth} > max_dir_depth={max_dir_depth}")
+            return snapshot, stats, errs
         try:
             entries = sorted(cur.iterdir(), key=lambda p: p.name)
         except OSError as exc:
@@ -328,27 +395,39 @@ def _snapshot_bundle_immutable(bundle_dir: Path) -> tuple[dict[str, bytes] | Non
                 errs.append(f"SYMLINK_FORBIDDEN_IN_BUNDLE: {entry.relative_to(root).as_posix()}")
                 continue
             if entry.is_dir():
-                stack.append(entry)
+                if depth + 1 > max_dir_depth:
+                    errs.append(f"BUNDLE_DIR_DEPTH_EXCEEDED: {entry.relative_to(root).as_posix()} > {max_dir_depth}")
+                    return snapshot, stats, errs
+                stack.append((entry, depth + 1))
                 continue
             if not entry.is_file():
                 errs.append(f"NON_REGULAR_FILE_FORBIDDEN_IN_BUNDLE: {entry.relative_to(root).as_posix()}")
                 continue
             file_count += 1
-            if file_count > MAX_BUNDLE_FILES:
-                errs.append(f"BUNDLE_FILE_COUNT_EXCEEDED: > {MAX_BUNDLE_FILES}")
-                return snapshot, errs
+            if file_count > max_files:
+                errs.append(f"BUNDLE_FILE_COUNT_EXCEEDED: > {max_files}")
+                return snapshot, stats, errs
             rel_posix = entry.relative_to(root).as_posix()
             key = f"{bundle_dir.name}/{rel_posix}"
             try:
                 sz = entry.stat().st_size
-                if sz > MAX_ARTIFACT_FILE_BYTES:
-                    errs.append(f"ARTIFACT_FILE_TOO_LARGE: {key} ({sz} > {MAX_ARTIFACT_FILE_BYTES})")
+                if sz > max_file_bytes:
+                    errs.append(f"ARTIFACT_FILE_TOO_LARGE: {key} ({sz} > {max_file_bytes})")
                     continue
-                snapshot[key] = entry.read_bytes()
+                if total_bytes + sz > max_total_bytes:
+                    errs.append(
+                        f"BUNDLE_TOTAL_BYTES_EXCEEDED: {total_bytes + sz} > max_total_bundle_bytes={max_total_bytes}"
+                    )
+                    return snapshot, stats, errs
+                raw = entry.read_bytes()
+                total_bytes += len(raw)
+                snapshot[key] = raw
             except OSError as exc:
                 errs.append(f"ARTIFACT_READ_ERROR: {key}: {exc}")
 
-    return snapshot, errs
+    stats["file_count"] = file_count
+    stats["total_bytes"] = total_bytes
+    return snapshot, stats, errs
 
 
 def _check_raw_timings_from_report(
@@ -416,6 +495,51 @@ def _check_raw_timings_from_report(
     return (len(errors) == 0), [t for _, t in timings], errors
 
 
+def _load_and_validate_acceptance_policy(
+    policy_path: Path, bundle_dir: Path
+) -> tuple[dict[str, Any] | None, list[str]]:
+    errs: list[str] = []
+    bundle_parent = bundle_dir.parent if bundle_dir.name == "release_artifacts" else bundle_dir
+    if _has_symlink_component(policy_path) or not policy_path.exists() or not policy_path.is_file():
+        return None, [f"INVALID_OR_SYMLINK_ACCEPTANCE_POLICY: {policy_path}"]
+    if _is_within(policy_path, bundle_dir) or _is_within(policy_path, bundle_parent):
+        return None, [f"ACCEPTANCE_POLICY_MUST_BE_OUTSIDE_BUNDLE: {policy_path}"]
+    try:
+        pol = _strict_json_loads(policy_path.read_bytes(), "acceptance_policy.json", MAX_CONTROL_JSON_BYTES)
+    except Exception as exc:
+        return None, [f"INVALID_ACCEPTANCE_POLICY_JSON: {exc}"]
+    if not isinstance(pol, dict):
+        return None, ["ACCEPTANCE_POLICY_ROOT_NOT_OBJECT"]
+    extra = set(pol.keys()) - ACCEPTANCE_POLICY_ALLOWED_KEYS
+    missing = ACCEPTANCE_POLICY_BASE_REQUIRED - set(pol.keys())
+    if extra:
+        errs.append(f"ACCEPTANCE_POLICY_UNEXPECTED_FIELDS: {sorted(extra)}")
+    if missing:
+        errs.append(f"ACCEPTANCE_POLICY_MISSING_FIELDS: {sorted(missing)}")
+    if pol.get("schema") != ACCEPTANCE_POLICY_SCHEMA_V1:
+        errs.append(f"INVALID_ACCEPTANCE_POLICY_SCHEMA: {pol.get('schema')!r}")
+    pmode = pol.get("mode")
+    if pmode not in ("generic", "operational", "hosted_operational"):
+        errs.append(f"INVALID_ACCEPTANCE_POLICY_MODE: {pmode!r}")
+    if type(pol.get("require_hosted_attestation")) is not bool:
+        errs.append("ACCEPTANCE_POLICY_REQUIRE_HOSTED_MUST_BE_BOOL")
+    if pmode in ("operational", "hosted_operational"):
+        op_req = {
+            "policy_hash",
+            "max_runtime_seconds",
+            "executing_zcc_sha256",
+            "expected_observations",
+            "expected_workflows",
+            "require_independent_collector",
+        }
+        missing_op = op_req - set(pol.keys())
+        if missing_op:
+            errs.append(f"OPERATIONAL_ACCEPTANCE_POLICY_MISSING_EXPECTATIONS: {sorted(missing_op)}")
+        if "require_independent_collector" in pol and type(pol.get("require_independent_collector")) is not bool:
+            errs.append("ACCEPTANCE_POLICY_REQUIRE_COLLECTOR_MUST_BE_BOOL")
+    return pol, errs
+
+
 def verify_bundle(
     bundle_dir: Path,
     trust_roots_path: Path | None = None,
@@ -430,7 +554,11 @@ def verify_bundle(
     reference_time_utc: str | None = None,
     allow_non_production_keys: bool = False,
     allow_legacy_unauthenticated: bool = False,
+    allow_authentikos_v2_legacy: bool = False,
+    acceptance_policy_path: Path | None = None,
     provenance_mode: str = "operational",
+    max_total_bundle_bytes: int = MAX_TOTAL_BUNDLE_BYTES,
+    max_dir_depth: int = MAX_DIR_DEPTH,
     crypto_backend: str = "auto",
 ) -> dict[str, Any]:
     integrity_errors: list[str] = []
@@ -439,9 +567,60 @@ def verify_bundle(
     global_errors: list[str] = []
     mandatory_gates: dict[str, str] = {g: "NOT_EXECUTED" for g in MANDATORY_GATE_NAMES}
     informational_metadata: dict[str, Any] = {}
+    require_independent_collector = False
+    require_hosted_attestation = False
+    manifest_compatibility = "SPHRAGIS_V2_STRICT"
+
+    # Reconcile optional external acceptance policy BEFORE building caller context
+    effective_mode = provenance_mode
+    if acceptance_policy_path is not None:
+        pol, pol_errs = _load_and_validate_acceptance_policy(acceptance_policy_path, bundle_dir)
+        global_errors.extend(pol_errs)
+        if pol is not None and not pol_errs:
+            pmode = pol["mode"]
+            if pmode == "generic":
+                if provenance_mode != "generic":
+                    # policy drives mode unless explicitly conflicting? Allow policy to set operational vs generic cleanly if default, reject explicit conflict if caller passed different? Actually operational vs generic CLI defaults to operational; let's bind from policy if operational or require matching explicit mode!
+                    effective_mode = "generic"
+            elif pmode in ("operational", "hosted_operational"):
+                if provenance_mode == "generic":
+                    global_errors.append("ACCEPTANCE_POLICY_CLI_CONFLICT: CLI provenance_mode=generic conflicts with policy")
+                effective_mode = "operational"
+            require_hosted_attestation = bool(pol.get("require_hosted_attestation")) or (pmode == "hosted_operational")
+            require_independent_collector = bool(pol.get("require_independent_collector", False))
+
+            for cli_val, pol_key in (
+                (expected_repo, "repository"),
+                (expected_commit, "source_commit"),
+                (expected_workload_contract, "workload_contract_id"),
+                (expected_zcc_sha256, "executing_zcc_sha256"),
+                (expected_policy_hash, "policy_hash"),
+            ):
+                pval = pol.get(pol_key)
+                if cli_val is not None and pval is not None and cli_val != pval:
+                    global_errors.append(f"ACCEPTANCE_POLICY_CLI_CONFLICT: {pol_key} CLI={cli_val!r} != policy={pval!r}")
+            expected_repo = expected_repo or pol.get("repository")
+            expected_commit = expected_commit or pol.get("source_commit")
+            expected_workload_contract = expected_workload_contract or pol.get("workload_contract_id")
+            expected_zcc_sha256 = expected_zcc_sha256 or pol.get("executing_zcc_sha256")
+            expected_policy_hash = expected_policy_hash or pol.get("policy_hash")
+            if "max_runtime_seconds" in pol:
+                max_runtime_seconds = pol["max_runtime_seconds"]
+            if expected_observations is None and "expected_observations" in pol:
+                expected_observations = list(pol["expected_observations"])
+            elif expected_observations is not None and "expected_observations" in pol and set(expected_observations) != set(pol["expected_observations"]):
+                global_errors.append("ACCEPTANCE_POLICY_CLI_CONFLICT: expected_observations disagrees with policy")
+            if expected_workflows is None and "expected_workflows" in pol:
+                expected_workflows = list(pol["expected_workflows"])
+            elif expected_workflows is not None and "expected_workflows" in pol and set(expected_workflows) != set(pol["expected_workflows"]):
+                global_errors.append("ACCEPTANCE_POLICY_CLI_CONFLICT: expected_workflows disagrees with policy")
+
     evidence_reconciliation: dict[str, Any] = {
-        "provenance_mode": provenance_mode,
-        "operational_qualification_claimed": provenance_mode == "operational",
+        "provenance_mode": effective_mode,
+        "operational_qualification_claimed": effective_mode == "operational",
+        "acceptance_policy_used": str(acceptance_policy_path) if acceptance_policy_path else None,
+        "require_independent_collector": require_independent_collector,
+        "require_hosted_attestation": require_hosted_attestation,
         "caller_expected_context": {
             "expected_repo": expected_repo,
             "expected_commit": expected_commit,
@@ -453,25 +632,34 @@ def verify_bundle(
             "max_runtime_seconds": max_runtime_seconds,
         },
         "signed_provenance_assertions": {},
+        "workload_self_reported_metrics": {},
+        "independently_observed_execution_facts": {},
         "observed_execution_evidence": {},
     }
 
     verdict: dict[str, Any] = {
-        "schema": "zkaedi.sphragis.verification_verdict.v2",
+        "schema": "zkaedi.sphragis.verification_verdict.v3",
         "bundle_dir": str(bundle_dir),
         "content_integrity": "FAIL",
         "cryptographic_authentication": "FAIL",
         "build_provenance": "FAIL",
+        "document_authentication": "FAIL",
+        "provenance_consistency": "FAIL",
+        "operational_evidence": "FAIL" if effective_mode == "operational" else "NOT_EVALUATED_GENERIC_MODE",
+        "hosted_attestation": "NOT_EXECUTED_LOCAL_ONLY",
+        "qualification_verdict": "REJECTED",
         "overall_verdict": "FAIL",
         "manifest_version": None,
+        "manifest_compatibility": manifest_compatibility,
         "key_class": None,
         "bundle_hash": None,
         "trust_root_key_id": None,
         "crypto_backend": None,
         "crypto_version": None,
+        "resource_usage": {},
         "trusted_time_limitation": (
             "Offline verification treats signed_at_utc inside manifest/signature as signer-asserted "
-            "(no RFC 3161 TSA or Rekor log integration active in SPHRAGIS OMEGA II)."
+            "(no RFC 3161 TSA or Rekor log integration active in SPHRAGIS OMEGA III)."
         ),
         "mandatory_gates": mandatory_gates,
         "informational_metadata": informational_metadata,
@@ -487,35 +675,83 @@ def verify_bundle(
                 seen_e.add(e)
                 combined.append(e)
         verdict["errors"] = combined
-        # AK-01 invariant: never return PASS if any error exists or any mandatory gate is non-PASS
+        verdict["manifest_compatibility"] = manifest_compatibility
+
         v_num = verdict["manifest_version"]
         if v_num == 1 and allow_legacy_unauthenticated:
+            verdict["document_authentication"] = "UNAUTHENTICATED_LEGACY"
+            verdict["provenance_consistency"] = "UNAUTHENTICATED_LEGACY"
+            verdict["operational_evidence"] = "UNAUTHENTICATED_LEGACY"
+            verdict["hosted_attestation"] = "UNAUTHENTICATED_LEGACY"
             if verdict["content_integrity"] == "PASS" and len(combined) == 0:
                 verdict["overall_verdict"] = "CONTENT_INTEGRITY_ONLY_LEGACY_UNAUTHENTICATED"
+                verdict["qualification_verdict"] = "LEGACY_UNAUTHENTICATED_CONTENT_ONLY"
             else:
                 verdict["overall_verdict"] = "FAIL"
-        elif v_num == 1:
+                verdict["qualification_verdict"] = "REJECTED"
+            return verdict
+        if v_num == 1:
+            verdict["document_authentication"] = "FAIL"
+            verdict["provenance_consistency"] = "FAIL"
+            verdict["operational_evidence"] = "FAIL"
             verdict["overall_verdict"] = "REJECTED_LEGACY_UNAUTHENTICATED"
+            verdict["qualification_verdict"] = "REJECTED"
+            return verdict
+
+        doc_auth_ok = verdict["content_integrity"] == "PASS" and verdict["cryptographic_authentication"] == "PASS"
+        verdict["document_authentication"] = "PASS" if doc_auth_ok else "FAIL"
+
+        prov_cons_ok = (
+            mandatory_gates["provenance_statement"] == "PASS"
+            and mandatory_gates["provenance_subjects"] == "PASS"
+            and mandatory_gates["provenance_bindings"] == "PASS"
+            and mandatory_gates["compiler_identity_f03"] == "PASS"
+        )
+        verdict["provenance_consistency"] = "PASS" if prov_cons_ok else "FAIL"
+
+        if effective_mode == "generic":
+            verdict["operational_evidence"] = "NOT_EVALUATED_GENERIC_MODE"
         else:
-            allowed_prov_gate = {"PASS"} if provenance_mode == "operational" else {"PASS", "NOT_APPLICABLE_GENERIC_MODE"}
-            all_gates_ok = all(
-                (val in allowed_prov_gate if g == "observed_operational_evidence_f02_f04" else val == "PASS")
-                for g, val in mandatory_gates.items()
-            )
-            if (
-                verdict["content_integrity"] == "PASS"
-                and verdict["cryptographic_authentication"] == "PASS"
+            op_ok = (
+                mandatory_gates["observed_operational_evidence_f02_f04"] == "PASS"
                 and verdict["build_provenance"] == "PASS"
-                and len(combined) == 0
-                and all_gates_ok
-            ):
-                verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
+            )
+            verdict["operational_evidence"] = "PASS" if op_ok else "FAIL"
+
+        if require_hosted_attestation:
+            if "HOSTED_ATTESTATION_REQUIRED_BUT_UNVERIFIED" not in combined:
+                combined.append("HOSTED_ATTESTATION_REQUIRED_BUT_UNVERIFIED")
+            verdict["hosted_attestation"] = "FAIL_REQUIRED_BY_POLICY"
+        else:
+            verdict["hosted_attestation"] = "NOT_EXECUTED_LOCAL_ONLY"
+
+        allowed_prov_gate = {"PASS"} if effective_mode == "operational" else {"PASS", "NOT_APPLICABLE_GENERIC_MODE"}
+        all_gates_ok = all(
+            (val in allowed_prov_gate if g == "observed_operational_evidence_f02_f04" else val == "PASS")
+            for g, val in mandatory_gates.items()
+        )
+        if (
+            verdict["content_integrity"] == "PASS"
+            and verdict["cryptographic_authentication"] == "PASS"
+            and verdict["build_provenance"] == "PASS"
+            and not require_hosted_attestation
+            and len(combined) == 0
+            and all_gates_ok
+        ):
+            verdict["overall_verdict"] = "AUTHENTICATED_PROVENANCE_PASS"
+            if manifest_compatibility == "AUTHENTIKOS_V2_LEGACY_UNSIGNED_KEY_CLASS":
+                verdict["qualification_verdict"] = "AUTHENTIKOS_V2_LEGACY_AUTHENTICATED"
+            elif effective_mode == "generic":
+                verdict["qualification_verdict"] = "GENERIC_DOCUMENT_AUTHENTICATED"
             else:
-                verdict["overall_verdict"] = "FAIL"
+                verdict["qualification_verdict"] = "LOCAL_OPERATIONAL_AUTHENTICATED"
+        else:
+            verdict["overall_verdict"] = "FAIL"
+            verdict["qualification_verdict"] = "REJECTED"
         return verdict
 
-    if provenance_mode not in ("operational", "generic"):
-        global_errors.append(f"INVALID_PROVENANCE_MODE: {provenance_mode!r}")
+    if effective_mode not in ("operational", "generic"):
+        global_errors.append(f"INVALID_PROVENANCE_MODE: {effective_mode!r}")
         return _finalize()
 
     if (
@@ -527,8 +763,15 @@ def verify_bundle(
         global_errors.append(f"INVALID_MAX_RUNTIME_SECONDS: {max_runtime_seconds!r}")
         return _finalize()
 
-    # AK-07: Take single-pass immutable snapshot (checks symlinks & size bounds)
-    snapshot, snap_errs = _snapshot_bundle_immutable(bundle_dir)
+    # G03 / AK-07: Single-pass bounded immutable snapshot
+    snapshot, res_stats, snap_errs = _snapshot_bundle_immutable(
+        bundle_dir,
+        max_files=MAX_BUNDLE_FILES,
+        max_file_bytes=MAX_ARTIFACT_FILE_BYTES,
+        max_total_bytes=max_total_bundle_bytes,
+        max_dir_depth=max_dir_depth,
+    )
+    verdict["resource_usage"] = res_stats
     if snapshot is None or snap_errs:
         integrity_errors.extend(snap_errs)
         mandatory_gates["symlink_and_custody_hygiene"] = "FAIL"
@@ -566,18 +809,25 @@ def verify_bundle(
         mandatory_gates["manifest_schema_and_version"] = "FAIL"
         return _finalize()
 
-    # Self-embedded keys forbidden (AK-01: routed directly to auth_errors + hygiene gate)
     for fk in PUBLIC_KEY_FIELD_NAMES:
         if fk in manifest:
             auth_errors.append(f"SELF_EMBEDDED_KEY_FORBIDDEN_IN_MANIFEST: {fk}")
 
+    is_authentikos_legacy = False
     if version == 2:
-        extra_man = set(manifest.keys()) - MANIFEST_V2_REQUIRED_KEYS
-        missing_man = MANIFEST_V2_REQUIRED_KEYS - set(manifest.keys())
-        if missing_man:
-            integrity_errors.append(f"MANIFEST_V2_MISSING_FIELDS: {sorted(missing_man)}")
-        if extra_man:
-            integrity_errors.append(f"MANIFEST_V2_UNEXPECTED_FIELDS: {sorted(extra_man)}")
+        man_keys = set(manifest.keys())
+        if man_keys == MANIFEST_V2_REQUIRED_KEYS:
+            manifest_compatibility = "SPHRAGIS_V2_STRICT"
+        elif allow_authentikos_v2_legacy and man_keys == MANIFEST_V2_AUTHENTIKOS_LEGACY_KEYS:
+            is_authentikos_legacy = True
+            manifest_compatibility = "AUTHENTIKOS_V2_LEGACY_UNSIGNED_KEY_CLASS"
+        else:
+            missing_man = MANIFEST_V2_REQUIRED_KEYS - man_keys
+            extra_man = man_keys - MANIFEST_V2_REQUIRED_KEYS
+            if missing_man:
+                integrity_errors.append(f"MANIFEST_V2_MISSING_FIELDS: {sorted(missing_man)}")
+            if extra_man:
+                integrity_errors.append(f"MANIFEST_V2_UNEXPECTED_FIELDS: {sorted(extra_man)}")
         if manifest.get("schema") != MANIFEST_SCHEMA_V2:
             integrity_errors.append(f"INVALID_MANIFEST_V2_SCHEMA: {manifest.get('schema')!r}")
         if manifest.get("signing_algorithm") != "Ed25519":
@@ -588,12 +838,12 @@ def verify_bundle(
                 f"INVALID_EXCLUDED_FROM_BUNDLE_HASH: expected {expected_excl!r}, got {manifest.get('excluded_from_bundle_hash')!r}"
             )
     else:
+        manifest_compatibility = "AION_V1_LEGACY_CHECKSUM_ONLY"
         if manifest.get("excluded_from_bundle_hash") != ["release_artifacts/manifest.json"]:
             integrity_errors.append("INVALID_LEGACY_V1_EXCLUDED_FROM_BUNDLE_HASH")
 
     mandatory_gates["manifest_schema_and_version"] = "PASS" if not integrity_errors else "FAIL"
 
-    # Bundle hash check (explicit gate + integrity_errors)
     artifacts = manifest.get("artifacts")
     if not isinstance(artifacts, list) or len(artifacts) == 0:
         integrity_errors.append("MANIFEST_ARTIFACTS_EMPTY_OR_INVALID")
@@ -614,7 +864,6 @@ def verify_bundle(
     else:
         mandatory_gates["bundle_hash"] = "PASS"
 
-    # Artifact inventory & digest check strictly from immutable snapshot
     inv_err_before = len(integrity_errors)
     verified_keys: set[str] = set()
     artifact_digests: dict[str, str] = {}
@@ -655,7 +904,6 @@ def verify_bundle(
 
     custody_ok = True
     for snap_key, raw_bytes in sorted(snapshot.items()):
-        fname = PurePosixPath(snap_key).name
         ext = PurePosixPath(snap_key).suffix.lower()
         if PRIVATE_KEY_HEADER_RE.search(raw_bytes):
             integrity_errors.append(f"PRIVATE_KEY_MATERIAL_FORBIDDEN_IN_BUNDLE: {snap_key}")
@@ -682,7 +930,6 @@ def verify_bundle(
         else "FAIL"
     )
 
-    # G08: Legacy AION v1 handling
     if version == 1:
         if not allow_legacy_unauthenticated:
             auth_errors.append(
@@ -695,7 +942,7 @@ def verify_bundle(
             mandatory_gates[g] = "UNAUTHENTICATED_LEGACY"
         return _finalize()
 
-    # Version 2 Cryptographic Authentication (`G01`, `G02`, `AK-03`, `AK-06`, `AK-07`)
+    # Version 2 Signature & Trust Verification
     sig_key = f"{bname}/manifest.sig.json"
     sig_obj: dict[str, Any] = {}
     if sig_key not in snapshot:
@@ -715,12 +962,30 @@ def verify_bundle(
             auth_errors.append(f"SELF_EMBEDDED_KEY_FORBIDDEN_IN_SIG: {fk}")
 
     if sig_obj:
-        missing_sig = SIGNATURE_V2_REQUIRED_KEYS - set(sig_obj.keys())
-        extra_sig = set(sig_obj.keys()) - SIGNATURE_V2_REQUIRED_KEYS
-        if missing_sig:
-            auth_errors.append(f"MANIFEST_SIG_MISSING_FIELDS: {sorted(missing_sig)}")
-        if extra_sig:
-            auth_errors.append(f"MANIFEST_SIG_UNEXPECTED_FIELDS: {sorted(extra_sig)}")
+        skeys = set(sig_obj.keys())
+        if not is_authentikos_legacy:
+            missing_sig = SIGNATURE_V2_REQUIRED_KEYS - skeys
+            extra_sig = skeys - SIGNATURE_V2_REQUIRED_KEYS
+            if missing_sig:
+                auth_errors.append(f"MANIFEST_SIG_MISSING_FIELDS: {sorted(missing_sig)}")
+            if extra_sig:
+                auth_errors.append(f"MANIFEST_SIG_UNEXPECTED_FIELDS: {sorted(extra_sig)}")
+            info_block = sig_obj.get("informational")
+            if not isinstance(info_block, dict):
+                auth_errors.append("SIG_INFORMATIONAL_BLOCK_MUST_BE_OBJECT")
+            else:
+                informational_metadata.update(info_block)
+        else:
+            if skeys != SIGNATURE_V2_AUTHENTIKOS_LEGACY_KEYS:
+                auth_errors.append("AUTHENTIKOS_LEGACY_SIG_SCHEMA_MISMATCH")
+            informational_metadata.update(
+                {
+                    "manifest_path": sig_obj.get("manifest_path"),
+                    "crypto_backend": sig_obj.get("crypto_backend"),
+                    "crypto_version": sig_obj.get("crypto_version"),
+                    "legacy_unsigned_non_production_key": sig_obj.get("non_production_key"),
+                }
+            )
         if sig_obj.get("schema") != SIGNATURE_SCHEMA_V2:
             auth_errors.append(f"INVALID_SIG_SCHEMA: {sig_obj.get('schema')!r}")
         if sig_obj.get("algorithm") != "Ed25519":
@@ -728,30 +993,26 @@ def verify_bundle(
         if sig_obj.get("domain_separator") != DOMAIN_SEPARATOR:
             auth_errors.append(f"INVALID_DOMAIN_SEPARATOR: {sig_obj.get('domain_separator')!r}")
 
-        info_block = sig_obj.get("informational")
-        if not isinstance(info_block, dict):
-            auth_errors.append("SIG_INFORMATIONAL_BLOCK_MUST_BE_OBJECT")
+    man_non_prod: bool | None = None
+    man_key_class: str | None = None
+    if not is_authentikos_legacy:
+        man_non_prod = manifest.get("non_production_key")
+        man_key_class = manifest.get("key_class")
+        if type(man_non_prod) is not bool:
+            auth_errors.append(f"AUTHENTICATED_NON_PRODUCTION_KEY_MUST_BE_BOOL: {man_non_prod!r}")
+        expected_kc = "non_production" if man_non_prod is True else "production"
+        if man_key_class != expected_kc:
+            auth_errors.append(
+                f"AUTHENTICATED_KEY_CLASS_INCONSISTENT: key_class={man_key_class!r} vs non_production_key={man_non_prod!r}"
+            )
         else:
-            informational_metadata.update(info_block)
-
-    # Authenticated metadata semantics (AK-03) inside signed manifest.json
-    man_non_prod = manifest.get("non_production_key")
-    man_key_class = manifest.get("key_class")
-    if type(man_non_prod) is not bool:
-        auth_errors.append(f"AUTHENTICATED_NON_PRODUCTION_KEY_MUST_BE_BOOL: {man_non_prod!r}")
-    expected_kc = "non_production" if man_non_prod is True else "production"
-    if man_key_class != expected_kc:
-        auth_errors.append(
-            f"AUTHENTICATED_KEY_CLASS_INCONSISTENT: key_class={man_key_class!r} vs non_production_key={man_non_prod!r}"
-        )
-    else:
-        verdict["key_class"] = man_key_class
-
-    if sig_obj:
-        if sig_obj.get("non_production_key") is not man_non_prod or sig_obj.get("key_class") != man_key_class:
+            verdict["key_class"] = man_key_class
+        if sig_obj and (sig_obj.get("non_production_key") is not man_non_prod or sig_obj.get("key_class") != man_key_class):
             auth_errors.append("SIG_ENVELOPE_KEY_CLASS_MISMATCH_VS_AUTHENTICATED_MANIFEST")
+    else:
+        verdict["key_class"] = "unauthenticated_legacy_v2"
 
-    # External trust roots boundary (`trust_roots_external_boundary`)
+    # External trust roots boundary
     trust_roots: dict[str, Any] = {}
     bundle_parent = bundle_dir.parent if bundle_dir.name == "release_artifacts" else bundle_dir
     if trust_roots_path is None:
@@ -766,8 +1027,7 @@ def verify_bundle(
     else:
         mandatory_gates["trust_roots_external_boundary"] = "PASS"
         try:
-            tr_raw = trust_roots_path.read_bytes()
-            tr_loaded = _strict_json_loads(tr_raw, "trust_roots.json", MAX_CONTROL_JSON_BYTES)
+            tr_loaded = _strict_json_loads(trust_roots_path.read_bytes(), "trust_roots.json", MAX_CONTROL_JSON_BYTES)
             if not isinstance(tr_loaded, dict):
                 auth_errors.append("TRUST_ROOTS_ROOT_NOT_OBJECT")
             else:
@@ -775,7 +1035,6 @@ def verify_bundle(
         except Exception as exc:
             auth_errors.append(f"INVALID_TRUST_ROOTS_JSON: {exc}")
 
-    # Trust roots schema validation
     key_map: dict[str, dict[str, Any]] = {}
     tr_schema_err_before = len(auth_errors)
     if trust_roots:
@@ -816,7 +1075,6 @@ def verify_bundle(
         else "FAIL"
     )
 
-    # Signature envelope digest checks
     sig_env_before = len(auth_errors)
     man_kid = manifest.get("key_id")
     sig_kid = sig_obj.get("key_id") if sig_obj else None
@@ -851,7 +1109,6 @@ def verify_bundle(
         "PASS" if (sig_obj and len(auth_errors) == sig_env_before and len(raw_sig) == 64) else "FAIL"
     )
 
-    # Key lifecycle and trust policy authorization (`AK-03`, `G06`)
     kc_before = len(auth_errors)
     matched_key = key_map.get(sig_kid) if sig_kid else None
     if sig_kid and matched_key is None:
@@ -874,13 +1131,24 @@ def verify_bundle(
         tr_key_class = matched_key.get("key_class")
         if tr_key_class is not None and tr_key_class not in ("production", "non_production"):
             auth_errors.append(f"TRUST_ROOT_INVALID_KEY_CLASS: {tr_key_class!r}")
-        if tr_non_prod_raw is False and man_non_prod is True:
-            auth_errors.append("KEY_CLASS_MISMATCH_VS_TRUST_ROOT: production trust root rejects non_production_key=true")
-        if tr_key_class is not None and tr_key_class != man_key_class:
-            auth_errors.append(f"KEY_CLASS_MISMATCH_VS_TRUST_ROOT: root={tr_key_class!r}, manifest={man_key_class!r}")
+        if tr_key_class == "production" and tr_non_prod_raw is True:
+            auth_errors.append("TRUST_ROOT_KEY_CLASS_CONFLICT: key_class='production' with non_production_allowed=true")
+        if tr_key_class == "non_production" and tr_non_prod_raw is False:
+            auth_errors.append("TRUST_ROOT_KEY_CLASS_CONFLICT: key_class='non_production' with non_production_allowed=false")
+        if acceptance_policy_path is not None and tr_key_class is None:
+            auth_errors.append("TRUST_ROOT_MISSING_EXPLICIT_KEY_CLASS")
 
-        if (man_non_prod is True or tr_non_prod_raw is True) and not allow_non_production_keys:
-            auth_errors.append("NON_PRODUCTION_KEY_REJECTED_WITHOUT_FLAG")
+        if not is_authentikos_legacy:
+            if tr_non_prod_raw is False and man_non_prod is True:
+                auth_errors.append("KEY_CLASS_MISMATCH_VS_TRUST_ROOT: production trust root rejects non_production_key=true")
+            if tr_key_class is not None and tr_key_class != man_key_class:
+                auth_errors.append(f"KEY_CLASS_MISMATCH_VS_TRUST_ROOT: root={tr_key_class!r}, manifest={man_key_class!r}")
+            if (man_non_prod is True or tr_non_prod_raw is True) and not allow_non_production_keys:
+                auth_errors.append("NON_PRODUCTION_KEY_REJECTED_WITHOUT_FLAG")
+        else:
+            sig_np = bool(sig_obj.get("non_production_key")) if sig_obj else False
+            if (sig_np or tr_non_prod_raw is True) and not allow_non_production_keys:
+                auth_errors.append("NON_PRODUCTION_KEY_REJECTED_WITHOUT_FLAG")
 
         allowed_repos = matched_key.get("allowed_repositories")
         if not isinstance(allowed_repos, list) or not allowed_repos or not all(isinstance(r, str) and r for r in allowed_repos):
@@ -905,15 +1173,11 @@ def verify_bundle(
                 auth_errors.append("SIGNED_AT_MISMATCH_MANIFEST_VS_SIG")
             signed_dt = _parse_utc_iso(signed_ts, "signed_at_utc")
             if signed_dt < nb_dt or signed_dt > na_dt:
-                auth_errors.append(
-                    f"SIGNATURE_OUTSIDE_KEY_VALIDITY_WINDOW: signed_at={signed_ts}"
-                )
+                auth_errors.append(f"SIGNATURE_OUTSIDE_KEY_VALIDITY_WINDOW: signed_at={signed_ts}")
             if signed_dt > ref_dt + datetime.timedelta(seconds=300):
                 auth_errors.append(f"SIGNATURE_FUTURE_DATED: signed_at={signed_ts}")
             if status == "active" and (ref_dt < nb_dt or ref_dt > na_dt):
-                auth_errors.append(
-                    f"ACTIVE_KEY_EXPIRED_OR_NOT_YET_VALID_AT_REF_TIME: ref={ref_dt.isoformat()}"
-                )
+                auth_errors.append(f"ACTIVE_KEY_EXPIRED_OR_NOT_YET_VALID_AT_REF_TIME: ref={ref_dt.isoformat()}")
         except ValueError as exc:
             auth_errors.append(f"INVALID_LIFECYCLE_TIMESTAMP: {exc}")
 
@@ -921,7 +1185,6 @@ def verify_bundle(
         "PASS" if (matched_key is not None and len(auth_errors) == kc_before) else "FAIL"
     )
 
-    # Cryptographic Ed25519 signature verification gate
     if matched_key is not None and len(raw_sig) == 64:
         signing_msg = DOMAIN_SEPARATOR.encode("utf-8") + b"\n" + canonical_manifest
         try:
@@ -957,7 +1220,7 @@ def verify_bundle(
         else "FAIL"
     )
 
-    # G03 + AK-04 + AK-05 + AK-06 Build Provenance & Operational Evidence Reconciliation
+    # Provenance & Operational Evidence Reconciliation
     for req_label, req_val in (
         ("expected_repo", expected_repo),
         ("expected_commit", expected_commit),
@@ -1006,7 +1269,6 @@ def verify_bundle(
         "PASS" if (prov_obj and len(provenance_errors) == prov_stmt_before) else "FAIL"
     )
 
-    # Provenance subjects gate
     subj_before = len(provenance_errors)
     if prov_obj:
         expected_subjects = {p: d for p, d in artifact_digests.items() if p != prov_rel}
@@ -1042,13 +1304,11 @@ def verify_bundle(
         "PASS" if (prov_obj and len(provenance_errors) == subj_before) else "FAIL"
     )
 
-    # Extract provenance sections & check caller/provenance bindings
     bind_before = len(provenance_errors)
     prov_zcc_hex: str | None = None
     prov_gcc_hex: str | None = None
     prov_obs: list[str] | None = None
     prov_wfs: list[str] | None = None
-    prov_policy_hash: str | None = None
 
     if prov_obj:
         pred = prov_obj.get("predicate") if isinstance(prov_obj.get("predicate"), dict) else {}
@@ -1056,7 +1316,7 @@ def verify_bundle(
         ext_p = bdef.get("externalParameters") if isinstance(bdef.get("externalParameters"), dict) else {}
         res_deps = bdef.get("resolvedDependencies") if isinstance(bdef.get("resolvedDependencies"), list) else []
 
-        evidence_reconciliation["signed_provenance_assertions"] = {
+        assertions = {
             "repository": ext_p.get("repository"),
             "source_commit": ext_p.get("source_commit"),
             "workload_contract_id": ext_p.get("workload_contract_id"),
@@ -1064,6 +1324,8 @@ def verify_bundle(
             "expected_observations": ext_p.get("expected_observations"),
             "expected_workflows": ext_p.get("expected_workflows"),
         }
+        evidence_reconciliation["signed_provenance_assertions"] = assertions
+        evidence_reconciliation["authenticated_assertions"] = assertions
 
         if expected_repo and ext_p.get("repository") != expected_repo:
             provenance_errors.append(
@@ -1115,7 +1377,6 @@ def verify_bundle(
             "PASS" if len(provenance_errors) == bind_before else "FAIL"
         )
 
-        # F03 Compiler identity gate
         comp_before = len(provenance_errors)
         zcc_deps = [d for d in res_deps if isinstance(d, dict) and d.get("role") == "executing_compiler"]
         gcc_deps = [d for d in res_deps if isinstance(d, dict) and d.get("role") == "reference_compiler"]
@@ -1146,8 +1407,8 @@ def verify_bundle(
                         provenance_errors.append("F03_EXECUTING_ZCC_CONFUSED_WITH_REFERENCE_GCC")
                 except ValueError as exc:
                     provenance_errors.append(f"F03_INVALID_REFERENCE_GCC_DIGEST: {exc}")
-        evidence_reconciliation["signed_provenance_assertions"]["executing_zcc_sha256"] = prov_zcc_hex
-        evidence_reconciliation["signed_provenance_assertions"]["reference_gcc_sha256"] = prov_gcc_hex
+        assertions["executing_zcc_sha256"] = prov_zcc_hex
+        assertions["reference_gcc_sha256"] = prov_gcc_hex
         mandatory_gates["compiler_identity_f03"] = (
             "PASS" if len(provenance_errors) == comp_before else "FAIL"
         )
@@ -1155,14 +1416,15 @@ def verify_bundle(
         mandatory_gates["provenance_bindings"] = "FAIL"
         mandatory_gates["compiler_identity_f03"] = "FAIL"
 
-    # AK-04 & AK-05 Observed operational execution evidence reconciliation
-    if provenance_mode == "generic":
+    if effective_mode == "generic":
         mandatory_gates["observed_operational_evidence_f02_f04"] = "NOT_APPLICABLE_GENERIC_MODE"
     else:
         obs_ev_before = len(provenance_errors)
         observed_summary: dict[str, Any] = {}
+        self_reported_summary: dict[str, Any] = {}
+        independent_facts_summary: dict[str, Any] = {}
 
-        # 1. chimera_run_report.json (REQUIRED in operational mode)
+        # 1. chimera_run_report.json
         ch_key = f"{bname}/chimera_run_report.json"
         if ch_key not in snapshot or ch_key not in verified_keys:
             provenance_errors.append("AK04_MISSING_OBSERVED_CHIMERA_RUN_REPORT")
@@ -1213,13 +1475,15 @@ def verify_bundle(
                     provenance_errors.append(
                         f"F04_CHIMERA_OBSERVATION_SET_MISMATCH: expected {sorted(target_obs)}, got {sorted(rep_obs)}"
                     )
-                observed_summary["chimera_run_report"] = {
+                ch_info = {
                     "status": creport.get("status"),
                     "observation_ids": rep_obs,
                     "raw_timings_s": raw_timings,
                 }
+                observed_summary["chimera_run_report"] = ch_info
+                self_reported_summary["chimera_run_report"] = ch_info
 
-        # 2. sandbox_attestation.json (REQUIRED in operational mode)
+        # 2. sandbox_attestation.json
         att_key = f"{bname}/sandbox_attestation.json"
         if att_key not in snapshot or att_key not in verified_keys:
             provenance_errors.append("AK04_MISSING_OBSERVED_SANDBOX_ATTESTATION")
@@ -1263,12 +1527,14 @@ def verify_bundle(
                     )
                 if att_gcc_hex and prov_zcc_hex and att_gcc_hex == prov_zcc_hex:
                     provenance_errors.append("F03_ATTESTATION_GCC_CONFUSED_WITH_EXECUTING_ZCC")
-                observed_summary["sandbox_attestation"] = {
+                att_info = {
                     "status": att.get("status"),
                     "reference_gcc_sha256": att_gcc_hex,
                 }
+                observed_summary["sandbox_attestation"] = att_info
+                independent_facts_summary["sandbox_attestation"] = att_info
 
-        # 3. zcc_container.sha256 (REQUIRED in operational mode -> AK-05)
+        # 3. zcc_container.sha256
         zcc_key = f"{bname}/zcc_container.sha256"
         if zcc_key not in snapshot or zcc_key not in verified_keys:
             provenance_errors.append("AK05_MISSING_OBSERVED_ZCC_CONTAINER_SHA256")
@@ -1297,12 +1563,11 @@ def verify_bundle(
                             )
                     except ValueError as exc:
                         provenance_errors.append(str(exc))
-                observed_summary["zcc_container"] = {
-                    "path": obs_zcc_path,
-                    "sha256": obs_zcc_hex,
-                }
+                zcc_info = {"path": obs_zcc_path, "sha256": obs_zcc_hex}
+                observed_summary["zcc_container"] = zcc_info
+                independent_facts_summary["zcc_container"] = zcc_info
 
-        # 4. workflow_execution_receipt.json (REQUIRED in operational mode -> AK-04 + F04)
+        # 4. workflow_execution_receipt.json (supports minimal v0 & MARTYRIA v1 collector receipt)
         wf_key = f"{bname}/workflow_execution_receipt.json"
         if wf_key not in snapshot or wf_key not in verified_keys:
             provenance_errors.append("AK04_MISSING_WORKFLOW_EXECUTION_RECEIPT")
@@ -1316,6 +1581,57 @@ def verify_bundle(
                 provenance_errors.append(f"AK04_INVALID_WORKFLOW_RECEIPT_JSON: {exc}")
                 wf_doc = {}
             if wf_doc:
+                wf_schema = wf_doc.get("schema")
+                is_v1_collector = wf_schema == EXECUTION_RECEIPT_SCHEMA_V1
+                if require_independent_collector and not is_v1_collector:
+                    provenance_errors.append(
+                        f"MARTYRIA_INDEPENDENT_COLLECTOR_REQUIRED: expected schema={EXECUTION_RECEIPT_SCHEMA_V1!r}, got {wf_schema!r}"
+                    )
+                if is_v1_collector:
+                    if wf_doc.get("collector_boundary") != COLLECTOR_BOUNDARY:
+                        provenance_errors.append(
+                            f"MARTYRIA_INVALID_COLLECTOR_BOUNDARY: {wf_doc.get('collector_boundary')!r}"
+                        )
+                    if expected_policy_hash:
+                        exp_pol_norm = "sha256:" + _normalize_sha256_hex(expected_policy_hash, "expected_policy_hash")
+                        if wf_doc.get("policy_hash") != exp_pol_norm:
+                            provenance_errors.append(
+                                f"COLLECTOR_POLICY_HASH_MISMATCH: expected {exp_pol_norm!r}, got {wf_doc.get('policy_hash')!r}"
+                            )
+                    obs_arts = wf_doc.get("observed_artifacts")
+                    if not isinstance(obs_arts, list) or not obs_arts:
+                        provenance_errors.append("MARTYRIA_COLLECTOR_MISSING_OBSERVED_ARTIFACTS")
+                    else:
+                        col_map: dict[str, str] = {}
+                        for aidx, oa in enumerate(obs_arts):
+                            if not isinstance(oa, dict) or not isinstance(oa.get("path"), str) or not isinstance(oa.get("sha256"), str):
+                                provenance_errors.append(f"MARTYRIA_COLLECTOR_ARTIFACT_INVALID: idx={aidx}")
+                                continue
+                            norm_oa = _normalize_manifest_relpath(oa["path"], bname)
+                            if norm_oa is None or norm_oa not in snapshot:
+                                provenance_errors.append(f"MARTYRIA_COLLECTOR_ARTIFACT_MISSING_IN_BUNDLE: {oa['path']!r}")
+                                continue
+                            try:
+                                oa_hex = _normalize_sha256_hex(oa["sha256"], oa["path"])
+                            except ValueError as exc:
+                                provenance_errors.append(str(exc))
+                                continue
+                            snap_hex = hashlib.sha256(snapshot[norm_oa]).hexdigest()
+                            if oa_hex != snap_hex or oa.get("bytes") != len(snapshot[norm_oa]):
+                                provenance_errors.append(
+                                    f"MARTYRIA_COLLECTOR_ARTIFACT_MISMATCH: {oa['path']}"
+                                )
+                                continue
+                            col_map[oa["path"]] = oa_hex
+                        expected_payloads = {
+                            p
+                            for p in artifact_digests
+                            if p not in (prov_rel, f"{bname}/workflow_execution_receipt.json", "release_artifacts/workflow_execution_receipt.json")
+                        }
+                        missing_col = expected_payloads - set(col_map)
+                        if missing_col:
+                            provenance_errors.append(f"MARTYRIA_COLLECTOR_MISSING_OBSERVED_PAYLOADS: {sorted(missing_col)}")
+
                 exec_wfs = wf_doc.get("executed_workflows")
                 if not isinstance(exec_wfs, list) or not exec_wfs:
                     provenance_errors.append("AK04_WORKFLOW_RECEIPT_EMPTY_OR_INVALID")
@@ -1329,6 +1645,14 @@ def verify_bundle(
                             provenance_errors.append(
                                 f"AK04_EXECUTED_WORKFLOW_NOT_OK: id={item['id']!r}, status={item.get('status')!r}"
                             )
+                        if is_v1_collector:
+                            if item.get("exit_code") != 0:
+                                provenance_errors.append(
+                                    f"MARTYRIA_COLLECTOR_STEP_NONZERO_EXIT: id={item['id']!r}, exit_code={item.get('exit_code')!r}"
+                                )
+                            wt = item.get("observed_wall_time_s")
+                            if isinstance(wt, bool) or not isinstance(wt, (int, float)) or not math.isfinite(wt) or wt <= 0.0:
+                                provenance_errors.append(f"MARTYRIA_COLLECTOR_INVALID_WALL_TIME: id={item['id']!r}, val={wt!r}")
                         obs_wf_ids.append(item["id"])
                     if len(set(obs_wf_ids)) != len(obs_wf_ids):
                         provenance_errors.append(f"AK04_DUPLICATE_EXECUTED_WORKFLOWS: {obs_wf_ids!r}")
@@ -1338,12 +1662,19 @@ def verify_bundle(
                             f"F04_EXECUTED_WORKFLOW_SET_MISMATCH: expected {sorted(target_wfs)}, got {sorted(obs_wf_ids)}"
                         )
                     observed_summary["executed_workflows"] = obs_wf_ids
+                    if is_v1_collector:
+                        independent_facts_summary["collector_receipt"] = {
+                            "schema": wf_schema,
+                            "collector_boundary": wf_doc.get("collector_boundary"),
+                            "executed_workflows": obs_wf_ids,
+                        }
 
         evidence_reconciliation["observed_execution_evidence"] = observed_summary
+        evidence_reconciliation["workload_self_reported_metrics"] = self_reported_summary
+        evidence_reconciliation["independently_observed_execution_facts"] = independent_facts_summary
         mandatory_gates["observed_operational_evidence_f02_f04"] = (
             "PASS" if len(provenance_errors) == obs_ev_before else "FAIL"
         )
-        # Re-bind F03 gate if operational observed ZCC/GCC cross-check failed
         if any("F03_" in e or "AK05_" in e for e in provenance_errors[obs_ev_before:]):
             mandatory_gates["compiler_identity_f03"] = "FAIL"
 
@@ -1364,10 +1695,11 @@ def verify_bundle(
 
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="ZKAEDI SPHRAGIS Standalone Independent Release & Provenance Verifier (AKRIBEIA)"
+        description="ZKAEDI SPHRAGIS Standalone Independent Release & Provenance Verifier (MARTYRIA)"
     )
     p.add_argument("--bundle-dir", required=True, help="Path to release_artifacts directory")
     p.add_argument("--trust-roots", default=None, help="External trust_roots.json path (outside bundle)")
+    p.add_argument("--acceptance-policy", default=None, help="External acceptance_policy.json path (outside bundle)")
     p.add_argument("--expected-repo", default=None)
     p.add_argument("--expected-commit", default=None)
     p.add_argument("--expected-workload-contract", default=None)
@@ -1379,7 +1711,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reference-time-utc", default=None)
     p.add_argument("--allow-non-production-keys", action="store_true")
     p.add_argument("--allow-legacy-unauthenticated", action="store_true")
+    p.add_argument("--allow-authentikos-v2-legacy", action="store_true")
     p.add_argument("--provenance-mode", default="operational", choices=("operational", "generic"))
+    p.add_argument("--max-total-bundle-bytes", type=int, default=MAX_TOTAL_BUNDLE_BYTES)
+    p.add_argument("--max-dir-depth", type=int, default=MAX_DIR_DEPTH)
     p.add_argument("--crypto-backend", default="auto", choices=("auto", "cryptography", "openssl"))
     p.add_argument("--json-out", default=None)
     return p
@@ -1406,11 +1741,12 @@ def main(argv: list[str] | None = None) -> int:
             bundle_parent = resolved_bundle.parent if resolved_bundle.name == "release_artifacts" else resolved_bundle
             if _is_within(json_out_path, resolved_bundle) or _is_within(json_out_path, bundle_parent):
                 verdict = {
-                    "schema": "zkaedi.sphragis.verification_verdict.v2",
+                    "schema": "zkaedi.sphragis.verification_verdict.v3",
                     "bundle_dir": str(bundle_path),
                     "content_integrity": "FAIL",
                     "cryptographic_authentication": "FAIL",
                     "build_provenance": "FAIL",
+                    "qualification_verdict": "REJECTED",
                     "overall_verdict": "FAIL",
                     "errors": [f"AK07_JSON_OUT_MUST_BE_OUTSIDE_BUNDLE: {json_out_path}"],
                 }
@@ -1431,7 +1767,11 @@ def main(argv: list[str] | None = None) -> int:
             reference_time_utc=args.reference_time_utc,
             allow_non_production_keys=args.allow_non_production_keys,
             allow_legacy_unauthenticated=args.allow_legacy_unauthenticated,
+            allow_authentikos_v2_legacy=args.allow_authentikos_v2_legacy,
+            acceptance_policy_path=Path(args.acceptance_policy) if args.acceptance_policy else None,
             provenance_mode=args.provenance_mode,
+            max_total_bundle_bytes=args.max_total_bundle_bytes,
+            max_dir_depth=args.max_dir_depth,
             crypto_backend=args.crypto_backend,
         )
         out_txt = json.dumps(verdict, indent=2, sort_keys=True) + "\n"
@@ -1446,10 +1786,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except Exception as exc:
         err_verdict = {
-            "schema": "zkaedi.sphragis.verification_verdict.v2",
+            "schema": "zkaedi.sphragis.verification_verdict.v3",
             "content_integrity": "FAIL",
             "cryptographic_authentication": "FAIL",
             "build_provenance": "FAIL",
+            "qualification_verdict": "REJECTED",
             "overall_verdict": "FAIL",
             "errors": [f"VERIFIER_EXCEPTION_FAIL_CLOSED: {exc}"],
         }
