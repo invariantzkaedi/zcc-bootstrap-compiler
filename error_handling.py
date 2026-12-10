@@ -4,6 +4,7 @@ import enum
 import logging
 import math
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -11,6 +12,22 @@ import omnicatch
 
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 logger = logging.getLogger("bonus_error_handler")
+
+_OMNI_HDR_RE = re.compile(
+    r"\A# OMNICATCH run_verified\r?\n# CMD: [^\n]*\r?\n# T0: [^\n]*\r?\n\r?\n"
+)
+_OMNI_FTR_RE = re.compile(
+    r"\r?\n# EXIT:-?\d+\s+DURATION:[0-9.]+s\s+TIMED_OUT:(?:True|False)\r?\n?\Z"
+)
+
+
+def _strip_omnicatch_envelope(raw_log: str) -> str:
+    """Separate omnicatch run_verified header/footer metadata from child output."""
+    text = raw_log
+    if text.startswith("# OMNICATCH run_verified"):
+        text = _OMNI_HDR_RE.sub("", text, count=1)
+        text = _OMNI_FTR_RE.sub("", text, count=1)
+    return text
 
 class ErrorTier(enum.Enum):
     WARNING = 1
@@ -30,21 +47,25 @@ def run_bounded_subprocess(cmd: list[str], timeout_sec: int = 5, max_stdout_byte
 
     try:
         res = omnicatch.run_verified(cmd, timeout=timeout_sec, log=log_path)
-        
-        # Read the captured stdout+stderr log
-        output = Path(log_path).read_text(encoding="utf-8", errors="replace")
-        
-        # Enforce size capping post-execution (containment check)
+
+        # Read the captured log and enforce raw + payload containment checks
+        raw_log = Path(log_path).read_text(encoding="utf-8", errors="replace")
         size = Path(log_path).stat().st_size
-        if size > (max_stdout_bytes + max_stderr_bytes):
+        envelope_budget = 4096
+        if size > (max_stdout_bytes + max_stderr_bytes + envelope_budget):
             logger.error(f"PROCESS OUTPUT LIMIT EXCEEDED: size={size}")
             return -3, "", "output_limit_exceeded"
 
         if res.timed_out:
             logger.error(f"PROCESS TIMEOUT EXCEEDED: {cmd}")
             return -1, "", "TIMEOUT_EXCEEDED"
-            
-        return res.exit_code, output, ""
+
+        output = _strip_omnicatch_envelope(raw_log)
+        if len(output.encode("utf-8", errors="replace")) > (max_stdout_bytes + max_stderr_bytes):
+            logger.error("PROCESS PAYLOAD LIMIT EXCEEDED")
+            return -3, "", "output_limit_exceeded"
+
+        return res.exit_code, output, ("" if res.exit_code == 0 else output)
 
     except Exception as e:
         logger.error(f"SUBPROCESS FAULT: {e!s}")
