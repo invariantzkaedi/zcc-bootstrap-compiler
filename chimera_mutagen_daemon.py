@@ -483,18 +483,13 @@ def parse_voxel_output(stdout: str):
         return None, None
     return energy, checksum
 
-_LAST_BASELINE_OBSERVATION: dict | None = None
-
-
-def compute_baseline_checksum(
+def _run_baseline_measurement(
     policy: dict, workload_profile: str = DEFAULT_WORKLOAD_PROFILE
-) -> int | None:
+) -> tuple[int | None, dict | None]:
     """
-    Compile and run the unmutated (generation=0) harness to pin the baseline
-    checksum.  Returns the checksum integer on success, None on any failure.
+    Compile and execute the unmutated (generation=0) harness and return
+    `(checksum_or_None, baseline_observation_or_None)` without mutable globals.
     """
-    global _LAST_BASELINE_OBSERVATION
-    _LAST_BASELINE_OBSERVATION = None
     scratch_c   = Path("sandbox_gen.c")
     scratch_out = Path("a.out")
 
@@ -504,7 +499,7 @@ def compute_baseline_checksum(
     is_valid, reason = fortify_check_file(scratch_c)
     if not is_valid:
         logger.error(f"BASELINE FORTIFY FAILED: {reason}. Cannot pin checksum.")
-        return None
+        return None, None
 
     code, stdout, stderr = run_bounded_subprocess(
         COMPILER_CMD,
@@ -514,11 +509,11 @@ def compute_baseline_checksum(
     )
     if code != 0:
         logger.error(f"BASELINE COMPILE FAILED (exit {code}). Cannot pin checksum. {stderr.strip()[:500]}")
-        return None
+        return None, None
 
     if not scratch_out.exists():
         logger.error("BASELINE BINARY NOT EMITTED. Cannot pin checksum.")
-        return None
+        return None, None
 
     t_exec0 = time.monotonic()
     code, stdout, stderr = run_bounded_subprocess(
@@ -529,7 +524,7 @@ def compute_baseline_checksum(
     )
     wall_time_s = round(max(time.monotonic() - t_exec0, 1e-6), 6)
     if code != 0:
-        _LAST_BASELINE_OBSERVATION = {
+        obs = {
             "id": "baseline",
             "status": "timeout" if code == -1 else "failed",
             "exit_code": int(code),
@@ -539,11 +534,11 @@ def compute_baseline_checksum(
             "energy": None,
         }
         logger.error(f"BASELINE EXEC FAILED (exit {code}). Cannot pin checksum.")
-        return None
+        return None, obs
 
     energy, checksum = parse_voxel_output(stdout)
     if checksum is None:
-        _LAST_BASELINE_OBSERVATION = {
+        obs = {
             "id": "baseline",
             "status": "output_parse_failed",
             "exit_code": int(code),
@@ -553,9 +548,9 @@ def compute_baseline_checksum(
             "energy": energy,
         }
         logger.error("BASELINE CHECKSUM MISSING from stdout. Cannot pin checksum.")
-        return None
+        return None, obs
 
-    _LAST_BASELINE_OBSERVATION = {
+    obs = {
         "id": "baseline",
         "status": "ok",
         "exit_code": 0,
@@ -565,10 +560,24 @@ def compute_baseline_checksum(
         "energy": float(energy) if energy is not None else None,
     }
     logger.info(f"Baseline checksum pinned: {checksum}")
+    return checksum, obs
+
+
+def compute_baseline_checksum(
+    policy: dict, workload_profile: str = DEFAULT_WORKLOAD_PROFILE
+) -> int | None:
+    """
+    Compile and run the unmutated (generation=0) harness to pin the baseline
+    checksum.  Returns the checksum integer on success, None on any failure.
+    """
+    checksum, _ = _run_baseline_measurement(policy, workload_profile=workload_profile)
     return checksum
 
+
+_DEFAULT_COMPUTE_BASELINE_CHECKSUM = compute_baseline_checksum
+
+
 def orchestrate():
-    global _LAST_BASELINE_OBSERVATION
     # Production Execution Guard
     assert_sandbox_mode()
 
@@ -595,7 +604,13 @@ def orchestrate():
         "baseline_checksum": None,
         "observations": [],
         "observation_ids": [],
+        "execution_status": "failed",
+        "observation_inventory_complete": False,
+        "all_observations_ok": False,
         "within_10s_policy_budget": False,
+        "policy_budget_compliant": False,
+        "operational_qualification_eligible": False,
+        "policy_compliance_status": "EXECUTION_FAILED",
         "timing_clock": "time.monotonic",
         "errors": [],
         "artifacts_cleaned": False,
@@ -644,10 +659,13 @@ def orchestrate():
         # No generation is scored until correctness is proven against this pin.
         # ----------------------------------------------------------------
         logger.info("--- BASELINE CHECKSUM PINNING ---")
-        _LAST_BASELINE_OBSERVATION = None
-        baseline_checksum = compute_baseline_checksum(policy, workload_profile=profile_name)
-        if _LAST_BASELINE_OBSERVATION is not None:
-            report["observations"].append(dict(_LAST_BASELINE_OBSERVATION))
+        if compute_baseline_checksum is _DEFAULT_COMPUTE_BASELINE_CHECKSUM:
+            baseline_checksum, baseline_obs = _run_baseline_measurement(policy, workload_profile=profile_name)
+        else:
+            baseline_checksum = compute_baseline_checksum(policy, workload_profile=profile_name)
+            baseline_obs = None
+        if baseline_obs is not None:
+            report["observations"].append(baseline_obs)
         if baseline_checksum is None:
             logger.error("Cannot establish baseline checksum. FAILING CLOSED.")
             report["status"] = "failed"
@@ -860,20 +878,44 @@ def orchestrate():
         report["duration_ms"] = int((time.time() - start_time) * 1000)
         obs_list = report["observations"]
         max_rt = float(policy["max_runtime_seconds"])
+        expected_ids = ["baseline"] + [f"gen{i}" for i in range(1, max_generations + 1)]
         report["observation_ids"] = [o["id"] for o in obs_list]
-        report["within_10s_policy_budget"] = (
+        report["execution_status"] = "ok" if report["status"] == "ok" else "failed"
+        inv_complete = (
+            len(obs_list) == (1 + max_generations)
+            and report["observation_ids"] == expected_ids
+        )
+        all_obs_ok = bool(obs_list) and all(
+            o.get("status") == "ok"
+            and o.get("exit_code") == 0
+            and not o.get("timed_out", False)
+            for o in obs_list
+        )
+        budget_ok = (
             report["status"] == "ok"
-            and len(obs_list) == (1 + max_generations)
+            and inv_complete
+            and all_obs_ok
             and all(
-                o.get("status") == "ok"
-                and not o.get("timed_out", False)
-                and isinstance(o.get("wall_time_s"), (int, float))
+                isinstance(o.get("wall_time_s"), (int, float))
                 and not isinstance(o.get("wall_time_s"), bool)
                 and math.isfinite(o["wall_time_s"])
                 and 0.0 < o["wall_time_s"] <= max_rt
                 for o in obs_list
             )
         )
+        report["observation_inventory_complete"] = inv_complete
+        report["all_observations_ok"] = all_obs_ok
+        report["within_10s_policy_budget"] = budget_ok
+        report["policy_budget_compliant"] = budget_ok
+        report["operational_qualification_eligible"] = budget_ok
+        if budget_ok:
+            report["policy_compliance_status"] = "PASS"
+        elif report["status"] == "ok" and inv_complete and all_obs_ok:
+            report["policy_compliance_status"] = "BUDGET_EXCEEDED"
+        elif report["status"] == "ok":
+            report["policy_compliance_status"] = "INCOMPLETE_OBSERVATIONS"
+        else:
+            report["policy_compliance_status"] = "EXECUTION_FAILED"
 
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)

@@ -38,7 +38,7 @@ class TestMetrologiaTelemetry(unittest.TestCase):
         monotonic_fn=None,
     ) -> dict:
         d = _load_daemon()
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             td_p = Path(td)
             (td_p / "fortify_policy.json").write_text(
                 (REPO_ROOT / "fortify_policy.json").read_text(encoding="utf-8"),
@@ -202,7 +202,7 @@ class TestMetrologiaTelemetry(unittest.TestCase):
         import sphragis_independent_verify as siv
 
         rep = self._run_with_fakes(profile="ci_smoke")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             rp = Path(td) / "chimera_run_report.json"
             rp.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
             rec = sec.reconcile_chimera_correctness(
@@ -214,6 +214,97 @@ class TestMetrologiaTelemetry(unittest.TestCase):
             ok, raw_timings, errs = siv._check_raw_timings_from_report(rep, 10.0)
             self.assertTrue(ok, f"Unexpected verifier timing errors: {errs}")
             self.assertEqual(len(raw_timings), 4)
+
+    def test_08_mtl02_no_mutable_global_observation_state(self):
+        d = _load_daemon()
+        self.assertFalse(hasattr(d, "_LAST_BASELINE_OBSERVATION"))
+        pol = json.loads((REPO_ROOT / "fortify_policy.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            td_p = Path(td)
+            orig_cwd = os.getcwd()
+            try:
+                os.chdir(td_p)
+
+                def fake_ok(cmd, **kwargs):
+                    if any("zcc" in arg for arg in cmd[:2]):
+                        Path("a.out").write_text("stub", encoding="utf-8")
+                        return 0, "", ""
+                    return 0, "ENERGY: 0.200000000\nCHECKSUM: 8021013079935326793\n", ""
+
+                def fake_fail(cmd, **kwargs):
+                    if any("zcc" in arg for arg in cmd[:2]):
+                        Path("a.out").write_text("stub", encoding="utf-8")
+                        return 0, "", ""
+                    return -1, "", "TIMEOUT_EXCEEDED"
+
+                with patch.object(d, "run_bounded_subprocess", side_effect=fake_ok):
+                    chk1, obs1 = d._run_baseline_measurement(pol, workload_profile="ci_smoke")
+                with patch.object(d, "run_bounded_subprocess", side_effect=fake_fail):
+                    chk2, obs2 = d._run_baseline_measurement(pol, workload_profile="ci_smoke")
+                self.assertEqual(chk1, 8021013079935326793)
+                self.assertEqual(obs1["status"], "ok")
+                self.assertIsNone(chk2)
+                self.assertEqual(obs2["status"], "timeout")
+                # First observation object remains isolated and unmutated
+                self.assertEqual(obs1["status"], "ok")
+                self.assertEqual(obs1["checksum"], 8021013079935326793)
+            finally:
+                os.chdir(orig_cwd)
+
+    def test_09_mtl03_overbudget_execution_separates_process_status_from_qualification(self):
+        clock = {"now": 100.0, "exec_n": 0}
+
+        def slow_run(cmd, **kwargs):
+            if any("zcc" in arg for arg in cmd[:2]):
+                Path("a.out").write_text("stub", encoding="utf-8")
+                return 0, "", ""
+            clock["exec_n"] += 1
+            clock["now"] += 10.25 if clock["exec_n"] == 3 else 0.5
+            return 0, "ENERGY: 0.250000000\nCHECKSUM: 8021013079935326793\n", ""
+
+        rep = self._run_with_fakes(profile="ci_smoke", run_fn=slow_run, monotonic_fn=lambda: clock["now"])
+        self.assertEqual(rep["execution_status"], "ok")
+        self.assertTrue(rep["observation_inventory_complete"])
+        self.assertTrue(rep["all_observations_ok"])
+        self.assertFalse(rep["within_10s_policy_budget"])
+        self.assertFalse(rep["policy_budget_compliant"])
+        self.assertFalse(rep["operational_qualification_eligible"])
+        self.assertEqual(rep["policy_compliance_status"], "BUDGET_EXCEEDED")
+
+    def test_10_mtl03_incomplete_observations_never_qualifies_despite_ok_status(self):
+        d = _load_daemon()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            td_p = Path(td)
+            (td_p / "fortify_policy.json").write_text(
+                (REPO_ROOT / "fortify_policy.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            rep_p = td_p / "chimera_run_report.json"
+
+            def fake_gen_only(cmd, **kwargs):
+                if any("zcc" in arg for arg in cmd[:2]):
+                    Path("a.out").write_text("stub", encoding="utf-8")
+                    return 0, "", ""
+                return 0, "ENERGY: 0.250000000\nCHECKSUM: 8021013079935326793\n", ""
+
+            orig_cwd = os.getcwd()
+            try:
+                os.chdir(td_p)
+                with (
+                    patch.dict(os.environ, {"CHIMERA_SANDBOX_ONLY": "1", "CHIMERA_WORKLOAD_PROFILE": "ci_smoke", "CHIMERA_REPORT_PATH": str(rep_p)}, clear=False),
+                    patch.object(d, "compute_baseline_checksum", return_value=8021013079935326793),
+                    patch.object(d, "run_bounded_subprocess", side_effect=fake_gen_only),
+                    patch.object(d, "get_compiler_provenance", return_value={"compiler_version": "gcc-test", "compiler_sha256": "sha256:" + ("b" * 64)}),
+                ):
+                    rep = d.orchestrate()
+            finally:
+                os.chdir(orig_cwd)
+            self.assertEqual(rep["execution_status"], "ok")
+            self.assertFalse(rep["observation_inventory_complete"])
+            self.assertFalse(rep["within_10s_policy_budget"])
+            self.assertFalse(rep["policy_budget_compliant"])
+            self.assertFalse(rep["operational_qualification_eligible"])
+            self.assertEqual(rep["policy_compliance_status"], "INCOMPLETE_OBSERVATIONS")
 
 
 if __name__ == "__main__":
