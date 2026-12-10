@@ -65,6 +65,8 @@ RUN set -eux; \
     chmod 700 /app/scratch
 
 # Switch to the non-root user
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV OMNICATCH_LEDGER=/tmp/omnicatch/prime_ledger.jsonl
 USER sandboxuser
 
 # Set working directory to scratch so generated files go there
@@ -75,6 +77,9 @@ RUN set -eux; \
     test -x /usr/local/bin/python3; \
     test -f /app/sandbox_entrypoint.py; \
     test -d /app/scratch; \
+    command -v gcc; \
+    command -v which; \
+    command -v sha256sum; \
     PYTHONPATH=/app python3 -c "import omnicatch, alerting, error_handling, chimera_mutagen_daemon, sandbox_attestation"
 
 # Set default entrypoint
