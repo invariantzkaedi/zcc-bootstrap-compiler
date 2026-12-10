@@ -1,0 +1,603 @@
+#!/usr/bin/env python3
+"""
+ZKAEDI SPHRAGIS OMEGA I — Authenticated Manifest & SLSA v1.0 Provenance Producer.
+
+Zero custom cryptographic primitives: uses PyCA cryptography Ed25519 or OpenSSL CLI
+(`pkeyutl -sign/-verify -rawin`). Private keys MUST reside outside repositories,
+container images, and artifact bundles.
+"""
+from __future__ import annotations
+
+import base64
+import datetime
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+DOMAIN_SEPARATOR = "ZKAEDI-SPHRAGIS-MANIFEST-V2"
+MANIFEST_SCHEMA_V2 = "zkaedi.sphragis.manifest.v2"
+SIGNATURE_SCHEMA_V2 = "zkaedi.sphragis.signature.v2"
+TRUST_ROOTS_SCHEMA_V1 = "zkaedi.sphragis.trust-roots.v1"
+IN_TOTO_STATEMENT_V1 = "https://in-toto.io/Statement/v1"
+SLSA_PROVENANCE_V1 = "https://slsa.dev/provenance/v1"
+ZCC_BUILD_TYPE_V1 = "https://zkaedi.org/zcc/sandbox-pilot/v1"
+
+ED25519_SPKI_DER_PREFIX = bytes.fromhex("302a300506032b6570032100")
+PRIVATE_KEY_HEADER_RE = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+SHA256_PREFIXED_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+COMMIT_HEX_RE = re.compile(r"^[0-9a-f]{40}$")
+ISO_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
+
+
+def canonical_json_bytes(obj: Any) -> bytes:
+    return json.dumps(
+        obj,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def utc_now_iso() -> str:
+    return (
+        datetime.datetime.now(datetime.timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
+
+
+def normalize_sha256_prefixed(digest: str, label: str = "digest") -> str:
+    if not isinstance(digest, str):
+        raise ValueError(f"{label} must be a string")
+    raw = digest.strip().lower()
+    if raw.startswith("sha256:"):
+        raw = raw[7:]
+    if len(raw) != 64 or any(c not in "0123456789abcdef" for c in raw):
+        raise ValueError(f"Invalid SHA-256 {label}: {digest!r}")
+    return f"sha256:{raw}"
+
+
+def _find_openssl_bin() -> str | None:
+    env_bin = os.environ.get("SPHRAGIS_OPENSSL_BIN")
+    if env_bin and Path(env_bin).is_file():
+        return env_bin
+    found = shutil.which("openssl")
+    if found:
+        return found
+    if os.name == "nt":
+        for cand in (
+            r"C:\Program Files\Git\usr\bin\openssl.exe",
+            r"C:\Program Files\OpenSSL-Win64\bin\openssl.exe",
+        ):
+            if Path(cand).is_file():
+                return cand
+    return None
+
+
+def resolve_crypto_backend(requested: str = "auto") -> tuple[str, str]:
+    req = (requested or "auto").strip().lower()
+    if req not in ("auto", "cryptography", "openssl"):
+        raise ValueError(f"Unsupported crypto backend: {requested!r}")
+
+    if req in ("auto", "cryptography"):
+        try:
+            import cryptography
+            from cryptography.hazmat.primitives.asymmetric import ed25519  # noqa: F401
+
+            return ("cryptography", f"cryptography/{cryptography.__version__}")
+        except ImportError:
+            if req == "cryptography":
+                raise RuntimeError("Requested cryptography backend is not installed")
+
+    ossl = _find_openssl_bin()
+    if ossl:
+        p = subprocess.run([ossl, "version"], capture_output=True, text=True, timeout=10)
+        if p.returncode == 0 and p.stdout.strip():
+            return ("openssl", p.stdout.strip())
+    raise RuntimeError("No supported Ed25519 cryptographic backend (cryptography or openssl) found")
+
+
+def _extract_pem_der(pem_bytes: bytes, expected_label: str) -> bytes:
+    try:
+        text = pem_bytes.decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"PEM ({expected_label}) must be ASCII") from exc
+    begin = f"-----BEGIN {expected_label}-----"
+    end = f"-----END {expected_label}-----"
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if begin not in lines or end not in lines:
+        raise ValueError(f"Missing PEM markers for {expected_label}")
+    i0 = lines.index(begin)
+    i1 = lines.index(end)
+    if i1 <= i0 + 1:
+        raise ValueError(f"Empty PEM payload for {expected_label}")
+    b64 = "".join(lines[i0 + 1 : i1])
+    return base64.b64decode(b64, validate=True)
+
+
+def derive_key_id_from_public_pem(pub_pem_bytes: bytes) -> str:
+    spki_der = _extract_pem_der(pub_pem_bytes, "PUBLIC KEY")
+    if len(spki_der) != 44 or not spki_der.startswith(ED25519_SPKI_DER_PREFIX):
+        raise ValueError("Public key is not a valid Ed25519 SPKI DER key")
+    return f"ed25519:sha256:{hashlib.sha256(spki_der).hexdigest()}"
+
+
+def derive_public_pem_from_private_pem(
+    priv_pem_bytes: bytes,
+    backend: str = "auto",
+) -> tuple[bytes, str, str]:
+    chosen, ver = resolve_crypto_backend(backend)
+    if chosen == "cryptography":
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        priv = serialization.load_pem_private_key(priv_pem_bytes, password=None)
+        if not isinstance(priv, Ed25519PrivateKey):
+            raise ValueError("Private key is not an Ed25519 private key")
+        pub_pem = priv.public_key().public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        return pub_pem, chosen, ver
+
+    ossl = _find_openssl_bin()
+    if not ossl:
+        raise RuntimeError("OpenSSL binary unavailable")
+    with tempfile.TemporaryDirectory() as td:
+        priv_p = Path(td) / "priv.pem"
+        priv_p.write_bytes(priv_pem_bytes)
+        p = subprocess.run(
+            [ossl, "pkey", "-in", str(priv_p), "-pubout"],
+            capture_output=True,
+            timeout=15,
+        )
+        if p.returncode != 0:
+            raise ValueError(
+                f"OpenSSL failed reading private key: {p.stderr.decode('utf-8', errors='replace')}"
+            )
+        pub_pem = p.stdout
+        derive_key_id_from_public_pem(pub_pem)
+        return pub_pem, chosen, ver
+
+
+def sign_ed25519_raw(
+    message: bytes,
+    priv_pem_bytes: bytes,
+    backend: str = "auto",
+) -> tuple[bytes, str, str]:
+    chosen, ver = resolve_crypto_backend(backend)
+    if chosen == "cryptography":
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        priv = serialization.load_pem_private_key(priv_pem_bytes, password=None)
+        if not isinstance(priv, Ed25519PrivateKey):
+            raise ValueError("Signing key must be Ed25519")
+        return priv.sign(message), chosen, ver
+
+    ossl = _find_openssl_bin()
+    if not ossl:
+        raise RuntimeError("OpenSSL binary unavailable")
+    with tempfile.TemporaryDirectory() as td:
+        priv_p = Path(td) / "priv.pem"
+        msg_p = Path(td) / "msg.bin"
+        sig_p = Path(td) / "sig.bin"
+        priv_p.write_bytes(priv_pem_bytes)
+        msg_p.write_bytes(message)
+        p = subprocess.run(
+            [
+                ossl,
+                "pkeyutl",
+                "-sign",
+                "-rawin",
+                "-inkey",
+                str(priv_p),
+                "-in",
+                str(msg_p),
+                "-out",
+                str(sig_p),
+            ],
+            capture_output=True,
+            timeout=15,
+        )
+        if p.returncode != 0:
+            raise RuntimeError(
+                f"OpenSSL pkeyutl -sign failed: {p.stderr.decode('utf-8', errors='replace')}"
+            )
+        sig = sig_p.read_bytes()
+        if len(sig) != 64:
+            raise RuntimeError(f"Expected 64-byte Ed25519 signature, got {len(sig)} bytes")
+        return sig, chosen, ver
+
+
+def verify_ed25519_raw(
+    message: bytes,
+    signature: bytes,
+    pub_pem_bytes: bytes,
+    backend: str = "auto",
+) -> tuple[bool, str, str]:
+    if len(signature) != 64:
+        chosen, ver = resolve_crypto_backend(backend)
+        return False, chosen, ver
+    chosen, ver = resolve_crypto_backend(backend)
+    if chosen == "cryptography":
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+        pub = serialization.load_pem_public_key(pub_pem_bytes)
+        if not isinstance(pub, Ed25519PublicKey):
+            raise ValueError("Trust root key must be Ed25519")
+        try:
+            pub.verify(signature, message)
+            return True, chosen, ver
+        except InvalidSignature:
+            return False, chosen, ver
+
+    ossl = _find_openssl_bin()
+    if not ossl:
+        raise RuntimeError("OpenSSL binary unavailable")
+    with tempfile.TemporaryDirectory() as td:
+        pub_p = Path(td) / "pub.pem"
+        msg_p = Path(td) / "msg.bin"
+        sig_p = Path(td) / "sig.bin"
+        pub_p.write_bytes(pub_pem_bytes)
+        msg_p.write_bytes(message)
+        sig_p.write_bytes(signature)
+        p = subprocess.run(
+            [
+                ossl,
+                "pkeyutl",
+                "-verify",
+                "-rawin",
+                "-pubin",
+                "-inkey",
+                str(pub_p),
+                "-sigfile",
+                str(sig_p),
+                "-in",
+                str(msg_p),
+            ],
+            capture_output=True,
+            timeout=15,
+        )
+        return (p.returncode == 0), chosen, ver
+
+
+def _is_within(child: Path, parent: Path) -> bool:
+    try:
+        child.resolve().relative_to(parent.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def assert_private_key_outside_forbidden_dirs(key_path: Path, bundle_dir: Path) -> None:
+    if not key_path.exists() or not key_path.is_file() or key_path.is_symlink():
+        raise FileNotFoundError(f"Signing key missing or invalid symlink: {key_path}")
+    resolved_key = key_path.resolve()
+    resolved_bundle = bundle_dir.resolve()
+    if _is_within(resolved_key, resolved_bundle) or _is_within(resolved_key, resolved_bundle.parent):
+        raise ValueError(
+            f"Refusing signing key inside bundle workspace: {resolved_key}"
+        )
+    # Also forbid keys inside any enclosing git repository root
+    cur = resolved_key.parent
+    for ancestor in (cur, *cur.parents):
+        if (ancestor / ".git").exists():
+            raise ValueError(f"Refusing signing key inside Git repository: {resolved_key}")
+    repo_root = Path(__file__).resolve().parent
+    if _is_within(resolved_key, repo_root):
+        raise ValueError(f"Refusing signing key inside repository root: {resolved_key}")
+
+
+def scan_bundle_for_secret_keys(bundle_dir: Path) -> None:
+    for entry in sorted(bundle_dir.rglob("*")):
+        if entry.is_symlink():
+            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
+        if entry.is_file():
+            raw = entry.read_bytes()
+            if PRIVATE_KEY_HEADER_RE.search(raw):
+                raise ValueError(f"Private key PEM material forbidden inside bundle: {entry}")
+
+
+def _validate_safe_bundle_file(entry: Path, bundle_dir: Path) -> str:
+    if entry.is_symlink():
+        raise ValueError(f"Symlink forbidden inside bundle: {entry}")
+    rel = entry.resolve().relative_to(bundle_dir.resolve())
+    posix = PurePosixPath(*rel.parts).as_posix()
+    if ".." in rel.parts or "\\" in posix:
+        raise ValueError(f"Unsafe bundle path: {posix!r}")
+    return f"release_artifacts/{posix}"
+
+
+def build_slsa_provenance(
+    subjects: list[dict[str, Any]],
+    repository: str,
+    source_commit: str,
+    git_ref: str,
+    workload_profile: str,
+    workload_contract_id: str,
+    evidence_classification: str,
+    policy_hash: str,
+    max_runtime_seconds: float,
+    zcc_sha256: str,
+    zcc_path: str,
+    gcc_sha256: str,
+    gcc_version: str,
+    gcc_path: str,
+    expected_observations: list[str],
+    expected_workflows: list[str],
+    builder_id: str,
+    execution_mode: str,
+    crypto_backend: str,
+    crypto_version: str,
+    started_on: str,
+    finished_on: str,
+    invocation_id: str | None = None,
+) -> dict[str, Any]:
+    if not repository or "/" not in repository:
+        raise ValueError(f"Invalid repository identity: {repository!r}")
+    if not COMMIT_HEX_RE.match(source_commit):
+        raise ValueError(f"source_commit must be 40-char lowercase hex git SHA: {source_commit!r}")
+    if not workload_contract_id:
+        raise ValueError("workload_contract_id is required")
+
+    norm_zcc = normalize_sha256_prefixed(zcc_sha256, "zcc_sha256")
+    norm_policy = normalize_sha256_prefixed(policy_hash, "policy_hash")
+    norm_gcc = normalize_sha256_prefixed(gcc_sha256, "gcc_sha256") if gcc_sha256 else ""
+    if norm_gcc and norm_gcc == norm_zcc:
+        raise ValueError(
+            "Executing ZCC digest matches reference GCC digest (F03 separation invariant violated)"
+        )
+
+    if len(set(expected_observations)) != len(expected_observations):
+        raise ValueError("Duplicate entries in expected_observations")
+    if len(set(expected_workflows)) != len(expected_workflows):
+        raise ValueError("Duplicate entries in expected_workflows")
+
+    inv_id = invocation_id or f"sphragis-{uuid.uuid4()}"
+
+    resolved_deps = [
+        {
+            "role": "executing_compiler",
+            "name": "zcc",
+            "uri": f"file://{zcc_path}",
+            "digest": {"sha256": norm_zcc[7:]},
+            "annotations": {"binary_identity": "executing_container_or_host_zcc"},
+        },
+        {
+            "role": "runtime_policy",
+            "name": "fortify_policy.json",
+            "uri": "repo://fortify_policy.json",
+            "digest": {"sha256": norm_policy[7:]},
+            "annotations": {"max_runtime_seconds": max_runtime_seconds},
+        },
+    ]
+    if norm_gcc:
+        resolved_deps.append(
+            {
+                "role": "reference_compiler",
+                "name": "gcc",
+                "uri": f"file://{gcc_path or 'gcc'}",
+                "digest": {"sha256": norm_gcc[7:]},
+                "annotations": {"version": gcc_version or "unknown"},
+            }
+        )
+
+    return {
+        "_type": IN_TOTO_STATEMENT_V1,
+        "subject": sorted(subjects, key=lambda x: x["name"]),
+        "predicateType": SLSA_PROVENANCE_V1,
+        "predicate": {
+            "buildDefinition": {
+                "buildType": ZCC_BUILD_TYPE_V1,
+                "externalParameters": {
+                    "repository": repository,
+                    "source_commit": source_commit,
+                    "git_ref": git_ref,
+                    "workload_profile": workload_profile,
+                    "workload_contract_id": workload_contract_id,
+                    "evidence_classification": evidence_classification,
+                    "policy_hash": norm_policy,
+                    "max_runtime_seconds": max_runtime_seconds,
+                    "expected_observations": list(expected_observations),
+                    "expected_workflows": list(expected_workflows),
+                },
+                "internalParameters": {
+                    "authentication_layer": "Ed25519-detached-manifest-v2",
+                    "domain_separator": DOMAIN_SEPARATOR,
+                },
+                "resolvedDependencies": resolved_deps,
+            },
+            "runDetails": {
+                "builder": {
+                    "id": builder_id,
+                    "environment": {
+                        "os": os.name,
+                        "platform": platform.platform(),
+                        "python_version": sys.version.split()[0],
+                        "crypto_backend": crypto_backend,
+                        "crypto_version": crypto_version,
+                        "execution_mode": execution_mode,
+                    },
+                },
+                "metadata": {
+                    "invocationId": inv_id,
+                    "startedOn": started_on,
+                    "finishedOn": finished_on,
+                },
+            },
+        },
+    }
+
+
+def generate_authenticated_bundle(
+    bundle_dir: Path,
+    private_key_path: Path,
+    repository: str,
+    source_commit: str,
+    workload_contract_id: str,
+    zcc_sha256: str,
+    policy_hash: str,
+    git_ref: str = "refs/heads/sphragis/authentikos-provenance",
+    workload_profile: str = "ci_smoke",
+    evidence_classification: str = "ci_smoke_local_qualification",
+    max_runtime_seconds: float = 10.0,
+    zcc_path: str = "/app/zcc",
+    gcc_sha256: str = "",
+    gcc_version: str = "",
+    gcc_path: str = "/usr/bin/gcc",
+    expected_observations: list[str] | None = None,
+    expected_workflows: list[str] | None = None,
+    builder_id: str = "https://zkaedi.org/builders/sphragis-local-signer/v1",
+    execution_mode: str = "local_cleanroom",
+    non_production_key: bool = True,
+    crypto_backend: str = "auto",
+    signed_at_utc: str | None = None,
+) -> dict[str, Any]:
+    bundle_dir = bundle_dir.resolve()
+    if not bundle_dir.exists() or bundle_dir.is_symlink() or not bundle_dir.is_dir():
+        raise FileNotFoundError(f"Invalid bundle_dir: {bundle_dir}")
+
+    assert_private_key_outside_forbidden_dirs(private_key_path, bundle_dir)
+    scan_bundle_for_secret_keys(bundle_dir)
+
+    priv_pem = private_key_path.read_bytes()
+    pub_pem, chosen_backend, backend_ver = derive_public_pem_from_private_pem(
+        priv_pem, backend=crypto_backend
+    )
+    key_id = derive_key_id_from_public_pem(pub_pem)
+    ts = signed_at_utc or utc_now_iso()
+    if not ISO_UTC_RE.match(ts):
+        raise ValueError(f"signed_at_utc must be UTC ISO-8601 ending with Z: {ts!r}")
+
+    payload_files = []
+    for entry in sorted(bundle_dir.rglob("*")):
+        if entry.is_symlink():
+            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
+        if entry.is_file() and entry.name not in (
+            "manifest.json",
+            "manifest.sig.json",
+            "provenance.intoto.json",
+        ):
+            payload_files.append(entry)
+
+    if not payload_files:
+        raise ValueError("Cannot sign empty release_artifacts directory")
+
+    subjects = []
+    for entry in payload_files:
+        rel_path = _validate_safe_bundle_file(entry, bundle_dir)
+        hex_digest = hashlib.sha256(entry.read_bytes()).hexdigest()
+        subjects.append({"name": rel_path, "digest": {"sha256": hex_digest}})
+
+    provenance_obj = build_slsa_provenance(
+        subjects=subjects,
+        repository=repository,
+        source_commit=source_commit,
+        git_ref=git_ref,
+        workload_profile=workload_profile,
+        workload_contract_id=workload_contract_id,
+        evidence_classification=evidence_classification,
+        policy_hash=policy_hash,
+        max_runtime_seconds=max_runtime_seconds,
+        zcc_sha256=zcc_sha256,
+        zcc_path=zcc_path,
+        gcc_sha256=gcc_sha256,
+        gcc_version=gcc_version,
+        gcc_path=gcc_path,
+        expected_observations=expected_observations or ["baseline", "gen1", "gen2", "gen3"],
+        expected_workflows=expected_workflows or ["sandbox_execution", "sandbox_attestation", "manifest_signing"],
+        builder_id=builder_id,
+        execution_mode=execution_mode,
+        crypto_backend=chosen_backend,
+        crypto_version=backend_ver,
+        started_on=ts,
+        finished_on=ts,
+    )
+    prov_bytes = json.dumps(provenance_obj, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+    prov_path = bundle_dir / "provenance.intoto.json"
+    prov_path.write_bytes(prov_bytes)
+    prov_sha256 = f"sha256:{hashlib.sha256(prov_bytes).hexdigest()}"
+
+    artifacts = []
+    for entry in sorted(bundle_dir.rglob("*")):
+        if entry.is_symlink():
+            raise ValueError(f"Symlink forbidden inside bundle: {entry}")
+        if entry.is_file() and entry.name not in ("manifest.json", "manifest.sig.json"):
+            rel_path = _validate_safe_bundle_file(entry, bundle_dir)
+            artifacts.append(
+                {
+                    "path": rel_path,
+                    "sha256": f"sha256:{hashlib.sha256(entry.read_bytes()).hexdigest()}",
+                }
+            )
+    artifacts.sort(key=lambda x: x["path"])
+
+    bundle_hash = "sha256:" + hashlib.sha256(
+        json.dumps(artifacts, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+
+    manifest = {
+        "version": 2,
+        "schema": MANIFEST_SCHEMA_V2,
+        "bundle_hash": bundle_hash,
+        "signing_algorithm": "Ed25519",
+        "key_id": key_id,
+        "signed_at_utc": ts,
+        "provenance_path": "release_artifacts/provenance.intoto.json",
+        "provenance_sha256": prov_sha256,
+        "excluded_from_bundle_hash": [
+            "release_artifacts/manifest.json",
+            "release_artifacts/manifest.sig.json",
+        ],
+        "artifacts": artifacts,
+    }
+    manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    manifest_path = bundle_dir / "manifest.json"
+    manifest_path.write_bytes(manifest_bytes)
+
+    canonical_manifest = canonical_json_bytes(manifest)
+    signing_message = DOMAIN_SEPARATOR.encode("utf-8") + b"\n" + canonical_manifest
+    sig_bytes, chosen_backend, backend_ver = sign_ed25519_raw(
+        signing_message, priv_pem, backend=crypto_backend
+    )
+
+    sig_envelope = {
+        "schema": SIGNATURE_SCHEMA_V2,
+        "algorithm": "Ed25519",
+        "domain_separator": DOMAIN_SEPARATOR,
+        "key_id": key_id,
+        "signed_at_utc": ts,
+        "manifest_path": "release_artifacts/manifest.json",
+        "manifest_sha256": f"sha256:{hashlib.sha256(manifest_bytes).hexdigest()}",
+        "manifest_canonical_sha256": f"sha256:{hashlib.sha256(canonical_manifest).hexdigest()}",
+        "signature_b64": base64.b64encode(sig_bytes).decode("ascii"),
+        "crypto_backend": chosen_backend,
+        "crypto_version": backend_ver,
+        "non_production_key": bool(non_production_key),
+    }
+    sig_bytes_out = (json.dumps(sig_envelope, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    (bundle_dir / "manifest.sig.json").write_bytes(sig_bytes_out)
+
+    return {
+        "bundle_hash": bundle_hash,
+        "key_id": key_id,
+        "provenance_sha256": prov_sha256,
+        "manifest_sha256": sig_envelope["manifest_sha256"],
+        "crypto_backend": chosen_backend,
+        "crypto_version": backend_ver,
+        "artifact_count": len(artifacts),
+    }

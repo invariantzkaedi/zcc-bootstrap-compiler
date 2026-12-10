@@ -51,6 +51,11 @@ def verify_manifest():
         print("FAIL: manifest.json root must be an object.")
         return 1
 
+    version = manifest.get("version", 1)
+    if version not in (1, 2):
+        print(f"FAIL: Unsupported manifest version: {version!r}")
+        return 1
+
     artifacts = manifest.get("artifacts")
     if not isinstance(artifacts, list) or len(artifacts) == 0:
         print("FAIL: manifest.json contains zero artifacts.")
@@ -95,13 +100,23 @@ def verify_manifest():
             continue
         verified_paths.add(resolved)
 
+    excluded_names = {"manifest.json"}
+    if version == 2:
+        excluded_names.add("manifest.sig.json")
+        if not (bundle_dir / "manifest.sig.json").is_file() or (bundle_dir / "manifest.sig.json").is_symlink():
+            print("FAIL: Missing or invalid release_artifacts/manifest.sig.json for version 2 manifest.")
+            errors += 1
+        if not (bundle_dir / "provenance.intoto.json").is_file() or (bundle_dir / "provenance.intoto.json").is_symlink():
+            print("FAIL: Missing or invalid release_artifacts/provenance.intoto.json for version 2 manifest.")
+            errors += 1
+
     # Reject symlinks and verify 100% file coverage inside release_artifacts
     for entry in sorted(bundle_dir.rglob("*")):
         if entry.is_symlink():
             print(f"FAIL: Symlink forbidden in artifact bundle: {entry}")
             errors += 1
             continue
-        if entry.is_file() and entry.name != "manifest.json":
+        if entry.is_file() and entry.name not in excluded_names:
             if entry.resolve() not in verified_paths:
                 print(f"FAIL: Unlisted artifact not covered by manifest: {entry}")
                 errors += 1
@@ -110,7 +125,13 @@ def verify_manifest():
         print(f"VERIFICATION FAILED: {errors} artifact errors found.")
         return 1
 
-    print("ALL RELEASE ARTIFACT CHECKSUMS VERIFIED SUCCESSFULLY!")
+    if version == 1:
+        print("[LEGACY_V1] ALL RELEASE ARTIFACT CHECKSUMS VERIFIED (UNAUTHENTICATED_CHECKSUM_ONLY)!")
+    else:
+        print(
+            "[SPHRAGIS_V2_INTEGRITY_ONLY] ALL RELEASE ARTIFACT CHECKSUMS VERIFIED. "
+            "Run tools/sphragis_independent_verify.py with external --trust-roots for Ed25519 & provenance authentication."
+        )
     return 0
 
 
