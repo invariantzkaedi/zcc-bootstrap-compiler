@@ -24,6 +24,36 @@ logger = logging.getLogger("chimera_daemon")
 COMPILER_CMD = (["wsl"] if os.name == "nt" else []) + ["./zcc", "sandbox_gen.c", "-lm"]
 EXEC_CMD = (["wsl"] if os.name == "nt" else []) + ["./a.out"]
 
+WORKLOAD_PROFILES = {
+    "extended": {
+        "contract_id": "voxel-graveyard-extended-7pass-v1",
+        "classification": "extended_performance_qualification",
+        "warmup_passes": 2,
+        "measure_passes": 5,
+    },
+    "ci_smoke": {
+        "contract_id": "voxel-graveyard-ci-smoke-4pass-v1",
+        "classification": "ci_smoke_operational_qualification",
+        "warmup_passes": 1,
+        "measure_passes": 3,
+    },
+}
+DEFAULT_WORKLOAD_PROFILE = "extended"
+
+
+def resolve_workload_profile(profile_name: str | None = None) -> tuple[str, dict]:
+    """Resolve and validate the explicit workload contract profile (fail closed)."""
+    if profile_name is None:
+        raw = os.environ.get("CHIMERA_WORKLOAD_PROFILE", "").strip()
+        name = raw if raw else DEFAULT_WORKLOAD_PROFILE
+    else:
+        name = profile_name.strip()
+    if name not in WORKLOAD_PROFILES:
+        raise ValueError(
+            f"Unsupported CHIMERA_WORKLOAD_PROFILE={name!r}; allowed: {sorted(WORKLOAD_PROFILES)}"
+        )
+    return name, dict(WORKLOAD_PROFILES[name])
+
 # ---------------------------------------------------------------------------
 # [PROTECTED] Immutable benchmark harness – DO NOT mutate these strings.
 # Mutation is restricted to _VOXEL_GET_CHUNK_VARIANTS and
@@ -372,14 +402,33 @@ def _make_variant_seed(generation: int, seed: str) -> int:
     digest = hashlib.sha256(combined.encode()).digest()
     return int.from_bytes(digest[:4], "little")
 
-def generate_bounded_c_template(generation: int, seed: str) -> str:
+def _render_protected_header(profile: dict) -> str:
+    """Return the protected header verbatim for extended (2+5), or parameterized for ci_smoke."""
+    warmup = profile["warmup_passes"]
+    measure = profile["measure_passes"]
+    if warmup == 2 and measure == 5:
+        return _PROTECTED_HEADER
+    hdr = _PROTECTED_HEADER.replace("#define WARMUP_PASSES  2", f"#define WARMUP_PASSES  {warmup}", 1)
+    hdr = hdr.replace("#define MEASURE_PASSES 5", f"#define MEASURE_PASSES {measure}", 1)
+    if (
+        f"#define WARMUP_PASSES  {warmup}" not in hdr
+        or f"#define MEASURE_PASSES {measure}" not in hdr
+    ):
+        raise RuntimeError("Failed to render pass-count defines cleanly in protected header")
+    return hdr
+
+
+def generate_bounded_c_template(
+    generation: int, seed: str, workload_profile: str = DEFAULT_WORKLOAD_PROFILE
+) -> str:
     """
-    Generate the full voxel benchmark C source.
+    Generate the full voxel benchmark C source for the named workload contract.
 
     generation == 0 always selects variant 0 for both mutable regions so the
     baseline checksum is reproducible regardless of seed.  Generations >= 1
     select variants deterministically from (generation, seed).
     """
+    _, profile = resolve_workload_profile(workload_profile)
     if generation == 0:
         gchunk_variant = 0
         raycast_variant = 0
@@ -390,7 +439,7 @@ def generate_bounded_c_template(generation: int, seed: str) -> str:
 
     header = (
         f"// Generation: {generation}  Seed: {seed}\n"
-        + _PROTECTED_HEADER
+        + _render_protected_header(profile)
     )
     mutable = (
         _VOXEL_GET_CHUNK_VARIANTS[gchunk_variant]
@@ -434,7 +483,9 @@ def parse_voxel_output(stdout: str):
         return None, None
     return energy, checksum
 
-def compute_baseline_checksum(policy: dict) -> int | None:
+def compute_baseline_checksum(
+    policy: dict, workload_profile: str = DEFAULT_WORKLOAD_PROFILE
+) -> int | None:
     """
     Compile and run the unmutated (generation=0) harness to pin the baseline
     checksum.  Returns the checksum integer on success, None on any failure.
@@ -442,7 +493,7 @@ def compute_baseline_checksum(policy: dict) -> int | None:
     scratch_c   = Path("sandbox_gen.c")
     scratch_out = Path("a.out")
 
-    c_code = generate_bounded_c_template(0, "baseline")
+    c_code = generate_bounded_c_template(0, "baseline", workload_profile=workload_profile)
     scratch_c.write_text(c_code, encoding="utf-8")
 
     is_valid, reason = fortify_check_file(scratch_c)
@@ -523,12 +574,38 @@ def orchestrate():
     scratch_asm = Path("a.out.s")
 
     try:
+        try:
+            profile_name, profile = resolve_workload_profile()
+        except ValueError as exc:
+            logger.error(f"WORKLOAD CONTRACT REJECTED: {exc}. FAILING CLOSED.")
+            report["status"] = "failed"
+            report["workload_profile"] = os.environ.get("CHIMERA_WORKLOAD_PROFILE", "").strip()
+            report["workload_contract_id"] = "invalid"
+            report["evidence_classification"] = "rejected"
+            report["errors"].append({
+                "code": "invalid_workload_profile",
+                "message": str(exc),
+                "generation": 0,
+            })
+            return report
+
+        report["workload_profile"] = profile_name
+        report["workload_contract_id"] = profile["contract_id"]
+        report["evidence_classification"] = profile["classification"]
+        report["warmup_passes"] = profile["warmup_passes"]
+        report["measure_passes"] = profile["measure_passes"]
+        report["total_passes_per_exec"] = profile["warmup_passes"] + profile["measure_passes"]
+        logger.info(
+            f"Workload contract: {profile['contract_id']} "
+            f"({profile['classification']}, {profile['warmup_passes']} warmup + {profile['measure_passes']} measured passes)"
+        )
+
         # ----------------------------------------------------------------
         # Step 0: Pin baseline checksum from the unmutated reference harness.
         # No generation is scored until correctness is proven against this pin.
         # ----------------------------------------------------------------
         logger.info("--- BASELINE CHECKSUM PINNING ---")
-        baseline_checksum = compute_baseline_checksum(policy)
+        baseline_checksum = compute_baseline_checksum(policy, workload_profile=profile_name)
         if baseline_checksum is None:
             logger.error("Cannot establish baseline checksum. FAILING CLOSED.")
             report["status"] = "failed"
@@ -547,7 +624,7 @@ def orchestrate():
         for gen in range(1, max_generations + 1):
             logger.info(f"--- GENERATION {gen} ---")
 
-            c_code = generate_bounded_c_template(gen, seed)
+            c_code = generate_bounded_c_template(gen, seed, workload_profile=profile_name)
             scratch_c.write_text(c_code, encoding="utf-8")
 
             source_hash = hashlib.sha256(c_code.encode()).hexdigest()
