@@ -2,14 +2,44 @@
 import hashlib
 import json
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+
+def _resolve_manifest_artifact_path(raw_path: str, bundle_dir: Path) -> Path | None:
+    if not isinstance(raw_path, str) or not raw_path or "\\" in raw_path or raw_path.startswith("/"):
+        return None
+    posix = PurePosixPath(raw_path)
+    parts = posix.parts
+    if not parts or ".." in parts or "." in parts:
+        return None
+    if parts[0] == bundle_dir.name:
+        parts = parts[1:]
+    if not parts:
+        return None
+    candidate = bundle_dir.joinpath(*parts)
+    if candidate.is_symlink():
+        return None
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to(bundle_dir)
+    except ValueError:
+        return None
+    if resolved == bundle_dir:
+        return None
+    return resolved
 
 
 def verify_manifest():
-    manifest_path = Path("release_artifacts/manifest.json")
-    if not manifest_path.exists():
-        print("No manifest.json found in release_artifacts, skipping verification.")
-        return 0
+    bundle_dir_raw = Path("release_artifacts")
+    if not bundle_dir_raw.exists() or bundle_dir_raw.is_symlink():
+        print("FAIL: Missing or invalid release_artifacts directory.")
+        return 1
+    bundle_dir = bundle_dir_raw.resolve()
+
+    manifest_path = bundle_dir / "manifest.json"
+    if not manifest_path.exists() or manifest_path.is_symlink():
+        print("FAIL: Missing release_artifacts/manifest.json.")
+        return 1
 
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -17,25 +47,68 @@ def verify_manifest():
         print(f"FAIL: Could not parse manifest.json: {e}")
         return 1
 
+    if not isinstance(manifest, dict):
+        print("FAIL: manifest.json root must be an object.")
+        return 1
+
+    artifacts = manifest.get("artifacts")
+    if not isinstance(artifacts, list) or len(artifacts) == 0:
+        print("FAIL: manifest.json contains zero artifacts.")
+        return 1
+
+    expected_bundle_hash = manifest.get("bundle_hash")
+    actual_bundle_hash = "sha256:" + hashlib.sha256(
+        json.dumps(artifacts, sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    if expected_bundle_hash != actual_bundle_hash:
+        print(
+            f"FAIL: bundle_hash mismatch (expected {expected_bundle_hash}, got {actual_bundle_hash})"
+        )
+        return 1
+
     errors = 0
-    for item in manifest.get("artifacts", []):
+    verified_paths: set[Path] = set()
+    for idx, item in enumerate(artifacts):
+        if not isinstance(item, dict):
+            print(f"FAIL: artifacts[{idx}] must be an object.")
+            errors += 1
+            continue
         name = item.get("path")
         expected_digest = item.get("sha256")
-        if not name or not expected_digest:
-            continue
-        p = Path("release_artifacts") / name
-        if not p.exists():
-            print(f"FAIL: Missing artifact {p}")
+        if not isinstance(name, str) or not name or not isinstance(expected_digest, str) or not expected_digest:
+            print(f"FAIL: artifacts[{idx}] missing path or sha256.")
             errors += 1
             continue
-        actual_digest = "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+        resolved = _resolve_manifest_artifact_path(name, bundle_dir)
+        if resolved is None:
+            print(f"FAIL: Unsafe or invalid artifact path {name!r}")
+            errors += 1
+            continue
+        if not resolved.exists() or not resolved.is_file():
+            print(f"FAIL: Missing artifact {resolved}")
+            errors += 1
+            continue
+        actual_digest = "sha256:" + hashlib.sha256(resolved.read_bytes()).hexdigest()
         if actual_digest != expected_digest:
-            print(f"FAIL: Checksum mismatch for {p} (expected {expected_digest}, got {actual_digest})")
+            print(f"FAIL: Checksum mismatch for {resolved} (expected {expected_digest}, got {actual_digest})")
             errors += 1
+            continue
+        verified_paths.add(resolved)
+
+    # Reject symlinks and verify 100% file coverage inside release_artifacts
+    for entry in sorted(bundle_dir.rglob("*")):
+        if entry.is_symlink():
+            print(f"FAIL: Symlink forbidden in artifact bundle: {entry}")
+            errors += 1
+            continue
+        if entry.is_file() and entry.name != "manifest.json":
+            if entry.resolve() not in verified_paths:
+                print(f"FAIL: Unlisted artifact not covered by manifest: {entry}")
+                errors += 1
 
     if errors > 0:
         print(f"VERIFICATION FAILED: {errors} artifact errors found.")
-        sys.exit(1)
+        return 1
 
     print("ALL RELEASE ARTIFACT CHECKSUMS VERIFIED SUCCESSFULLY!")
     return 0

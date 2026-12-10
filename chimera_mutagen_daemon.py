@@ -21,8 +21,8 @@ from sandbox_attestation import get_compiler_provenance
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')
 logger = logging.getLogger("chimera_daemon")
 
-COMPILER_CMD = ["wsl", "./zcc", "sandbox_gen.c"]
-EXEC_CMD = ["wsl", "./a.out"]
+COMPILER_CMD = (["wsl"] if os.name == "nt" else []) + ["./zcc", "sandbox_gen.c", "-lm"]
+EXEC_CMD = (["wsl"] if os.name == "nt" else []) + ["./a.out"]
 
 # ---------------------------------------------------------------------------
 # [PROTECTED] Immutable benchmark harness – DO NOT mutate these strings.
@@ -457,7 +457,7 @@ def compute_baseline_checksum(policy: dict) -> int | None:
         max_stderr_bytes=policy["max_stderr_bytes"],
     )
     if code != 0:
-        logger.error(f"BASELINE COMPILE FAILED (exit {code}). Cannot pin checksum.")
+        logger.error(f"BASELINE COMPILE FAILED (exit {code}). Cannot pin checksum. {stderr.strip()[:500]}")
         return None
 
     if not scratch_out.exists():
@@ -537,7 +537,7 @@ def orchestrate():
                 "message": "Baseline compile/run/parse failed; cannot pin correctness gate.",
                 "generation": 0,
             })
-            return  # jumps to finally
+            return report  # jumps to finally
         report["baseline_checksum"] = baseline_checksum
         logger.info(f"Baseline pinned: CHECKSUM={baseline_checksum}")
 
@@ -645,6 +645,16 @@ def orchestrate():
 
         if report["status"] == "ok" and report["generations_completed"] == max_generations:
             logger.info("Voxel Graveyard Optimizer: Tournament completed cleanly.")
+        elif report["status"] == "ok" and max_generations > 0:
+            logger.error(
+                f"Voxel Graveyard Optimizer: Only {report['generations_completed']}/{max_generations} generations passed. FAILING CLOSED."
+            )
+            report["status"] = "failed"
+            report["errors"].append({
+                "code": "incomplete_generations",
+                "message": f"Completed {report['generations_completed']} of {max_generations} required generations.",
+                "generation": report["generations_completed"],
+            })
 
     except Exception as e:
         report["status"] = "failed"
@@ -657,7 +667,8 @@ def orchestrate():
     finally:
         artifacts_cleaned = True
         quarantine_path = None
-        for f in [scratch_c, scratch_out, scratch_asm, Path("sandbox_gen_pre.c")]:
+        scratch_temps = [scratch_c, scratch_out, scratch_asm, Path("sandbox_gen_pre.c")] + sorted(Path(".").glob(".tmp_zcc_rt_*.a"))
+        for f in scratch_temps:
             if f.exists():
                 try:
                     f.unlink()
@@ -673,7 +684,7 @@ def orchestrate():
             quarantine_dir = Path("quarantine") / f"run-{uuid.uuid4().hex[:8]}"
             quarantine_dir.mkdir(parents=True, exist_ok=True)
 
-            for f in [scratch_c, scratch_out, scratch_asm, Path("sandbox_gen_pre.c")]:
+            for f in scratch_temps:
                 if f.exists():
                     try:
                         shutil.move(str(f), str(quarantine_dir / f.name))
@@ -694,5 +705,8 @@ def orchestrate():
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
 
+    return report
+
 if __name__ == "__main__":
-    orchestrate()
+    res = orchestrate()
+    sys.exit(0 if isinstance(res, dict) and res.get("status") == "ok" else 1)

@@ -8,13 +8,24 @@ import logging
 import os
 import socket
 import sys
+from pathlib import Path
 
 from error_handling import run_bounded_subprocess
 from production_guard import assert_sandbox_mode
 
 
+def resolve_policy_path() -> Path:
+    cwd_policy = Path("fortify_policy.json")
+    if cwd_policy.exists():
+        return cwd_policy
+    mod_policy = Path(__file__).resolve().parent / "fortify_policy.json"
+    if mod_policy.exists():
+        return mod_policy
+    raise FileNotFoundError("required fortify_policy.json not found in cwd or module directory")
+
+
 def get_policy_hash():
-    with open("fortify_policy.json", encoding="utf-8") as f:
+    with open(resolve_policy_path(), encoding="utf-8") as f:
         return hashlib.sha256(f.read().encode()).hexdigest()
 
 logging.basicConfig(level=logging.INFO, format='[ATTESTATION] %(message)s')
@@ -46,26 +57,27 @@ def probe_network_egress():
         return False
 
 def get_compiler_provenance():
+    cmd_prefix = ["wsl"] if os.name == "nt" else []
     prov = {
-        "compiler_command": "wsl gcc",
+        "compiler_command": "wsl gcc" if os.name == "nt" else "gcc",
         "compiler_path": "unknown",
         "compiler_version": "unknown",
         "compiler_sha256": "unknown"
     }
-    
-    code, stdout, _ = run_bounded_subprocess(["wsl", "which", "gcc"], timeout_sec=2)
+
+    code, stdout, _ = run_bounded_subprocess(cmd_prefix + ["which", "gcc"], timeout_sec=2)
     if code == 0 and stdout.strip():
-        gcc_path = stdout.strip()
+        gcc_path = stdout.strip().splitlines()[-1].strip()
         prov["compiler_path"] = gcc_path
-        
-        code, stdout, _ = run_bounded_subprocess(["wsl", "sha256sum", gcc_path], timeout_sec=5)
+
+        code, stdout, _ = run_bounded_subprocess(cmd_prefix + ["sha256sum", gcc_path], timeout_sec=5)
         if code == 0 and stdout.strip():
             prov["compiler_sha256"] = f"sha256:{stdout.split()[0]}"
-            
-    code, stdout, _ = run_bounded_subprocess(["wsl", "gcc", "--version"], timeout_sec=2)
-    if code == 0:
+
+    code, stdout, _ = run_bounded_subprocess(cmd_prefix + ["gcc", "--version"], timeout_sec=2)
+    if code == 0 and stdout.strip():
         prov["compiler_version"] = stdout.splitlines()[0]
-        
+
     return prov
 
 def run_attestation():
@@ -109,7 +121,7 @@ def run_attestation():
         "working_directory": os.getcwd(),
         "ephemeral_workspace": True,
         "python_version": sys.version.split(" ")[0],
-        "timestamp_utc": datetime.datetime.utcnow().isoformat() + "Z"
+        "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
     }
     
     with open("sandbox_attestation.json", "w", encoding="utf-8") as f:

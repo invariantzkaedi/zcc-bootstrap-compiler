@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -10,7 +11,10 @@ from error_handling import run_bounded_subprocess
 logger = logging.getLogger("fortify_gate")
 
 def load_policy():
-    with open("fortify_policy.json", encoding="utf-8") as f:
+    cwd_policy = Path("fortify_policy.json")
+    mod_policy = Path(__file__).resolve().parent / "fortify_policy.json"
+    policy_path = cwd_policy if cwd_policy.exists() else mod_policy
+    with open(policy_path, encoding="utf-8") as f:
         return json.load(f)
 
 def validate_source(source_code: str, file_path: Path) -> tuple[bool, str]:
@@ -54,8 +58,9 @@ def validate_source(source_code: str, file_path: Path) -> tuple[bool, str]:
     scratch_pre_file.write_text(stripped_source, encoding="utf-8")
         
     # Run gcc -E -P safely. We capture stdout which is the preprocessed code.
+    cmd_prefix = ["wsl"] if os.name == "nt" else []
     code, stdout, stderr = run_bounded_subprocess(
-        ["wsl", "gcc", "-E", "-P", "sandbox_gen_pre.c"],
+        cmd_prefix + ["gcc", "-E", "-P", "sandbox_gen_pre.c"],
         timeout_sec=policy["max_compile_seconds"],
         max_stdout_bytes=policy["max_preprocessed_bytes"],
         max_stderr_bytes=policy["max_stderr_bytes"]

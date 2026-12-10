@@ -1,6 +1,28 @@
 # syntax=docker/dockerfile:1
 
-# Use an official Python runtime as a parent image
+# Stage 1: Container-native compiler build against exact Debian 12 Bookworm glibc ABI
+FROM python:3.14-slim-bookworm AS zcc-builder
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN set -eux; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        gcc \
+        libc6-dev \
+        make; \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY . /build
+
+RUN set -eux; \
+    rm -f zcc zcc.c; \
+    ZCC_MUTATION_SANDBOX=1 make zcc.c; \
+    ZCC_MUTATION_SANDBOX=1 make zcc; \
+    test -x /build/zcc
+
+# Stage 2: Hardened non-root runtime image
 FROM python:3.14-slim-bookworm
 
 # Use bash with strict error handling for RUN steps
@@ -23,14 +45,16 @@ RUN set -eux; \
 # Set up workdir
 WORKDIR /app
 
-# Copy the ZCC compiler and required Python files
-COPY zcc /app/zcc
+# Copy the container-native ZCC compiler and required Python files
+COPY --from=zcc-builder /build/zcc /app/zcc
 COPY fortify_policy.json /app/
 COPY fortify_gate.py /app/
 COPY error_handling.py /app/
 COPY production_guard.py /app/
 COPY kill_switch.py /app/
 COPY chimera_mutagen_daemon.py /app/
+COPY omnicatch.py /app/
+COPY alerting.py /app/
 COPY pq_sqlite_shim.c /app/
 COPY sandbox_attestation.py /app/
 COPY sandbox_entrypoint.py /app/
@@ -43,6 +67,8 @@ RUN set -eux; \
     test -f /app/production_guard.py; \
     test -f /app/kill_switch.py; \
     test -f /app/chimera_mutagen_daemon.py; \
+    test -f /app/omnicatch.py; \
+    test -f /app/alerting.py; \
     test -f /app/pq_sqlite_shim.c; \
     test -f /app/sandbox_attestation.py; \
     test -f /app/sandbox_entrypoint.py; \
@@ -61,16 +87,24 @@ RUN set -eux; \
     chmod 700 /app/scratch
 
 # Switch to the non-root user
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV OMNICATCH_LEDGER=/tmp/omnicatch/prime_ledger.jsonl
 USER sandboxuser
 
 # Set working directory to scratch so generated files go there
 WORKDIR /app/scratch
 
-# Lightweight runtime self-check
+# Lightweight runtime self-check + benign container-native compiler smoke test
 RUN set -eux; \
     test -x /usr/local/bin/python3; \
     test -f /app/sandbox_entrypoint.py; \
-    test -d /app/scratch
+    test -d /app/scratch; \
+    command -v gcc; \
+    command -v which; \
+    command -v sha256sum; \
+    ldd /app/zcc; \
+    PYTHONPATH=/app python3 -c "import omnicatch, alerting, error_handling, chimera_mutagen_daemon, sandbox_attestation"; \
+    (cd /tmp && printf '%s\n' '#include <stdio.h>' 'extern float sqrtf(float);' 'extern float floorf(float);' 'int main(void){ float v = floorf(sqrtf(16.0f)); printf("SMOKE_OK=%d\n", (int)v); return ((int)v == 4) ? 0 : 1; }' > zcc_smoke.c && /app/zcc zcc_smoke.c -lm && ./a.out | grep -qx 'SMOKE_OK=4' && rm -f zcc_smoke.c a.out a.out.s .tmp_zcc_rt_*.a)
 
 # Set default entrypoint
 ENTRYPOINT ["python3", "/app/sandbox_entrypoint.py"]
