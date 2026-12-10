@@ -1,8 +1,41 @@
 #!/usr/bin/env python3
+"""
+Local release artifact manifest integrity checker (v1 legacy & v2 integrity pre-check).
+
+Enforces bounded strict JSON parsing (rejects duplicate keys and NaN/Infinity), explicit
+integer manifest version, and complete symlink/path traversal checks (`AK-06`, `AK-07`)
+while preserving AION v1 checksum-only compatibility (`tests/test_sandbox_integrity.py`).
+"""
 import hashlib
 import json
 import sys
 from pathlib import Path, PurePosixPath
+
+MAX_MANIFEST_BYTES = 1_048_576
+MAX_ARTIFACT_FILE_BYTES = 64 * 1024 * 1024
+
+
+def _no_dup_pairs(pairs):
+    out = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"duplicate JSON key: {k!r}")
+        out[k] = v
+    return out
+
+
+def _reject_const(val):
+    raise ValueError(f"non-finite JSON constant: {val!r}")
+
+
+def _strict_loads(raw_bytes: bytes):
+    if len(raw_bytes) > MAX_MANIFEST_BYTES:
+        raise ValueError(f"manifest exceeds {MAX_MANIFEST_BYTES} bytes")
+    return json.loads(
+        raw_bytes.decode("utf-8"),
+        object_pairs_hook=_no_dup_pairs,
+        parse_constant=_reject_const,
+    )
 
 
 def _resolve_manifest_artifact_path(raw_path: str, bundle_dir: Path) -> Path | None:
@@ -16,10 +49,12 @@ def _resolve_manifest_artifact_path(raw_path: str, bundle_dir: Path) -> Path | N
         parts = parts[1:]
     if not parts:
         return None
-    candidate = bundle_dir.joinpath(*parts)
-    if candidate.is_symlink():
-        return None
-    resolved = candidate.resolve()
+    cur = bundle_dir
+    for part in parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return None
+    resolved = cur.resolve()
     try:
         resolved.relative_to(bundle_dir)
     except ValueError:
@@ -31,18 +66,18 @@ def _resolve_manifest_artifact_path(raw_path: str, bundle_dir: Path) -> Path | N
 
 def verify_manifest():
     bundle_dir_raw = Path("release_artifacts")
-    if not bundle_dir_raw.exists() or bundle_dir_raw.is_symlink():
+    if not bundle_dir_raw.exists() or bundle_dir_raw.is_symlink() or not bundle_dir_raw.is_dir():
         print("FAIL: Missing or invalid release_artifacts directory.")
         return 1
     bundle_dir = bundle_dir_raw.resolve()
 
     manifest_path = bundle_dir / "manifest.json"
-    if not manifest_path.exists() or manifest_path.is_symlink():
+    if not manifest_path.exists() or manifest_path.is_symlink() or not manifest_path.is_file():
         print("FAIL: Missing release_artifacts/manifest.json.")
         return 1
 
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = _strict_loads(manifest_path.read_bytes())
     except Exception as e:
         print(f"FAIL: Could not parse manifest.json: {e}")
         return 1
@@ -51,8 +86,11 @@ def verify_manifest():
         print("FAIL: manifest.json root must be an object.")
         return 1
 
-    version = manifest.get("version", 1)
-    if version not in (1, 2):
+    if "version" not in manifest:
+        print("FAIL: manifest.json missing explicit integer 'version'.")
+        return 1
+    version = manifest["version"]
+    if type(version) is not int or version not in (1, 2):
         print(f"FAIL: Unsupported manifest version: {version!r}")
         return 1
 
@@ -89,8 +127,16 @@ def verify_manifest():
             print(f"FAIL: Unsafe or invalid artifact path {name!r}")
             errors += 1
             continue
+        if resolved in verified_paths:
+            print(f"FAIL: Duplicate artifact path {name!r}")
+            errors += 1
+            continue
         if not resolved.exists() or not resolved.is_file():
             print(f"FAIL: Missing artifact {resolved}")
+            errors += 1
+            continue
+        if resolved.stat().st_size > MAX_ARTIFACT_FILE_BYTES:
+            print(f"FAIL: Artifact size limit exceeded: {resolved}")
             errors += 1
             continue
         actual_digest = "sha256:" + hashlib.sha256(resolved.read_bytes()).hexdigest()
@@ -110,7 +156,6 @@ def verify_manifest():
             print("FAIL: Missing or invalid release_artifacts/provenance.intoto.json for version 2 manifest.")
             errors += 1
 
-    # Reject symlinks and verify 100% file coverage inside release_artifacts
     for entry in sorted(bundle_dir.rglob("*")):
         if entry.is_symlink():
             print(f"FAIL: Symlink forbidden in artifact bundle: {entry}")

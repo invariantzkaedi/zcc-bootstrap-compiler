@@ -75,6 +75,8 @@ def _generate_ephemeral_keypair(ext_dir: Path, name: str = "ephem") -> tuple[Pat
             timeout=15,
         )
         pub_bytes = pub_p.read_bytes()
+    if os.name == "posix":
+        os.chmod(priv_p, 0o600)
     kid = sphragis_provenance.derive_key_id_from_public_pem(pub_bytes)
     return priv_p, pub_p, kid
 
@@ -141,8 +143,10 @@ def _create_signed_fixture(root_tmp: Path) -> tuple[Path, Path, Path, Path, str]
     attestation = {
         "status": "ok",
         "sandbox_mode": True,
+        "network_probe_performed": True,
         "network_reachable": False,
         "secrets_detected": False,
+        "local_network_override_used": False,
         "policy_hash": POLICY_HASH,
         "compiler_provenance": {
             "compiler_command": "gcc",
@@ -151,8 +155,17 @@ def _create_signed_fixture(root_tmp: Path) -> tuple[Path, Path, Path, Path, str]
             "compiler_sha256": GCC_SHA,
         },
     }
+    wf_receipt = {
+        "executed_workflows": [
+            {"id": "sandbox_execution", "status": "ok"},
+            {"id": "sandbox_attestation", "status": "ok"},
+            {"id": "manifest_signing", "status": "ok"},
+        ]
+    }
     (bundle_dir / "chimera_run_report.json").write_text(json.dumps(chimera, indent=2) + "\n", encoding="utf-8")
     (bundle_dir / "sandbox_attestation.json").write_text(json.dumps(attestation, indent=2) + "\n", encoding="utf-8")
+    (bundle_dir / "zcc_container.sha256").write_text(f"{ZCC_SHA[7:]}  /app/zcc\n", encoding="utf-8")
+    (bundle_dir / "workflow_execution_receipt.json").write_text(json.dumps(wf_receipt, indent=2) + "\n", encoding="utf-8")
 
     sphragis_provenance.generate_authenticated_bundle(
         bundle_dir=bundle_dir,
@@ -447,6 +460,8 @@ class TestSphragisAuthentikos(unittest.TestCase):
             # NC-20 producer refuses private key placed inside bundle or repo
             bad_key_inside_bundle = b / "leaked.pem"
             bad_key_inside_bundle.write_text(base_priv.read_text(encoding="ascii"), encoding="ascii")
+            if os.name == "posix":
+                os.chmod(bad_key_inside_bundle, 0o600)
             with self.assertRaises(ValueError):
                 sphragis_provenance.generate_authenticated_bundle(
                     bundle_dir=b,

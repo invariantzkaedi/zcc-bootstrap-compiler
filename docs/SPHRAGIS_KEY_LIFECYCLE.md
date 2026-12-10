@@ -15,11 +15,13 @@
 
 ---
 
-## 2. Custody & Forbidden Storage Boundaries
+## 2. Custody & Forbidden Storage Boundaries (`AK-07`)
 
 1. Private keys **MUST NEVER** be committed to Git, stored inside working trees, embedded inside container images, passed via environment logs, or placed inside `release_artifacts/` or sealed evidence bundles.
-2. During local qualification (`SPHRAGIS Ω I`), **non-production ephemeral keys only** are generated in OS temporary storage outside the repository and deleted immediately after signing and fixture creation.
-3. Producer scripts (`sign_release_artifacts.py` / `sphragis_provenance.py`) enforce fail-closed path and PEM guards rejecting private keys inside the repository or bundle directory and scanning bundle payloads to reject accidental `BEGIN * PRIVATE KEY` inclusion.
+2. On POSIX hosts, external private key files MUST satisfy restrictive file permissions (`mode & 0o077 == 0`, e.g., `chmod 0600`) and zero symlink components along the key path. Temporary private keys written for OpenSSL invocation are created atomically with `0o600` (`O_CREAT | O_EXCL`) and overwritten with zeros prior to unlinking.
+3. Independent verification reads all bundle inputs as a bounded single-pass immutable snapshot and rejects `--json-out` paths resolving inside `--bundle-dir` so verification never mutates its own inputs.
+4. During local qualification (`SPHRAGIS Ω I` / `Ω II`), **non-production ephemeral keys only** (`key_class = "non_production"`, authenticated inside signed `manifest.json`) are generated in OS temporary storage outside the repository and deleted immediately after signing and fixture creation.
+5. Producer scripts (`sign_release_artifacts.py` / `sphragis_provenance.py`) enforce fail-closed path and PEM guards rejecting private keys inside the repository or bundle directory and scanning bundle payloads to reject accidental `BEGIN * PRIVATE KEY` inclusion.
 
 ---
 
