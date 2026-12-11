@@ -736,7 +736,7 @@ jobs:
           PY
 
       - name: Emit GitHub Artifact Build Provenance Attestation (SLSA v1.0)
-        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517141b2 # v2.2.3
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: subjects.sha256
 
