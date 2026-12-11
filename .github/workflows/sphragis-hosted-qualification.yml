@@ -1,0 +1,1311 @@
+# ZKAEDI SPHRAGIS Ω VI (METROLOGIA G06.3) — Successor Hosted Qualification Candidate v8 (NON-ACTIVATED)
+# Approved Merged Main Authority Commit: 757f6fa0735db78b7bc93fdf5ea1a93af3efa06e
+# Stored strictly OUTSIDE .github/workflows/ pending:
+#   1) Independent Tribunal review of G06.3 merge receipts & v8 measurement-only candidate
+#   2) Independent compiler expectation evidence & custody establishment before authoritative_operational
+#   3) Governance Model B provisioning (`sphragis-release-attestation`) & explicit owner dispatch (`G08`)
+#
+# Resolves V4-01..V4-06, K-02, MTL-03..MTL-08:
+#   MTL-06: Independent per-observation reconciliation (baseline/gen1/gen2/gen3, zero dupes, exit_code=0,
+#           timed_out=False, finite 0<wall_time_s<=10, checksum==baseline_checksum, flags+receipt consistency)
+#           in BOTH Job II pre-attestation and Job III independent consumer gate (never trusts producer flags alone).
+#   MTL-07: Strict 3-layer separation in Job III (Layer 1: Crypto Auth, Layer 2: Operational Evidence,
+#           Layer 3: Authoritative Qualification); preserves raw verifier JSON verbatim without rewriting it;
+#           measurement_only emits MEASUREMENT_ONLY_NO_INDEPENDENT_COMPILER_EXPECTATION (never claims authoritative).
+#   MTL-08: Explicit compiler expectation custody contract in Jobs I/II/III; defaults to measurement_only;
+#           authoritative_operational blocked under HOLD_UNESTABLISHED unless digest_origin is independent/reproducible,
+#           authorization_status==AUTHORIZED, non-empty evidence_references, auto_promote==false, commit matches;
+#           does not assume arbitrary digest != WSL2 is independent or forbid identical legitimately reproduced digest.
+
+name: SPHRAGIS Hosted Qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      trusted_verifier_sha:
+        description: "Approved 40-char authority commit SHA on merged main (757f6fa0735db78b7bc93fdf5ea1a93af3efa06e)"
+        required: true
+        type: string
+        default: "757f6fa0735db78b7bc93fdf5ea1a93af3efa06e"
+      qualification_mode:
+        description: "Trust mode: measurement_only (default; never claims authoritative); authoritative_operational (requires MTL-08 custody)"
+        required: true
+        type: choice
+        default: "measurement_only"
+        options:
+          - measurement_only
+          - authoritative_operational
+      expected_zcc_sha256:
+        description: "Independently established /app/zcc sha256 (sha256:... or 64 hex; REQUIRED with AUTHORIZED MTL-08 custody)"
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+env:
+  PYTHONUNBUFFERED: "1"
+  APPROVED_VERIFIER_SHA: "757f6fa0735db78b7bc93fdf5ea1a93af3efa06e"
+  PINNED_PROVENANCE_PY_SHA256: "c515088f679b8f275f0ff3f0c331ffd0534d834f88f3f906217c7e9a6eaf4c4f"
+  PINNED_COLLECTOR_PY_SHA256: "463dfda6307ea4dcd1a6b04b4c0fc8cdc6edcc2186b785587e3b5d5129428dc2"
+  PINNED_VERIFIER_PY_SHA256: "05c5bcaede92168712ff8bb04d7b86459b5a45539e741d96e06d920ff808dd3d"
+  PINNED_FORTIFY_POLICY_SHA256: "548b03136b15c24decbd755069e267d389509c166ab79370537591693693876a"
+  PINNED_CHIMERA_DAEMON_PY_SHA256: "9ff4160a10900c92cb69ece3a0cd5e8fdeaef02590682eebe533f79c670d3075"
+  # MTL-08 Independent Compiler Expectation Custody Contract (HOLD_UNESTABLISHED until genuinely established)
+  COMPILER_EXPECTATION_CUSTODY_SCHEMA: "zkaedi.sphragis.compiler_expectation_custody.v1"
+  COMPILER_EXPECTATION_SOURCE_COMMIT: "757f6fa0735db78b7bc93fdf5ea1a93af3efa06e"
+  COMPILER_EXPECTATION_BUILD_ENV: "github_hosted_ubuntu_latest_docker_dockerfile_sandbox"
+  COMPILER_EXPECTATION_BUILD_CONTRACT: "Dockerfile.sandbox (make zcc.c && make zcc -> /app/zcc)"
+  COMPILER_EXPECTATION_EXPECTED_SHA256: ""
+  COMPILER_EXPECTATION_DIGEST_ORIGIN: "UNESTABLISHED"
+  COMPILER_EXPECTATION_AUTHORIZATION_STATUS: "HOLD_UNESTABLISHED"
+  COMPILER_EXPECTATION_AUTO_PROMOTE: "false"
+  COMPILER_EXPECTATION_EVIDENCE_REFS_JSON: "[]"
+
+jobs:
+  execution-and-collection:
+    name: Job I — AION Sandbox Execution & Host Evidence Collection
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      zcc_container_sha256: ${{ steps.inspect-binaries.outputs.zcc_container_sha256 }}
+      container_gcc_sha256: ${{ steps.inspect-binaries.outputs.container_gcc_sha256 }}
+      container_gcc_version: ${{ steps.inspect-binaries.outputs.container_gcc_version }}
+      fortify_policy_sha256: ${{ steps.inspect-binaries.outputs.fortify_policy_sha256 }}
+    steps:
+      - name: Validate Dispatch Inputs, Custody Contract & Hosted Context (`V4-01`, `V4-04`, `V4-05`, `MTL-08`)
+        env:
+          INPUT_TRUSTED_VERIFIER_SHA: ${{ inputs.trusted_verifier_sha }}
+          INPUT_QUALIFICATION_MODE: ${{ inputs.qualification_mode }}
+          INPUT_EXPECTED_ZCC_SHA256: ${{ inputs.expected_zcc_sha256 }}
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ARCH: ${{ runner.arch }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+
+          def norm_opt_sha(val, label):
+              s = (val or "").strip().lower()
+              if not s:
+                  return ""
+              if s.startswith("sha256:"):
+                  s = s[7:]
+              if not re.fullmatch(r"[0-9a-f]{64}", s):
+                  raise SystemExit(f"FATAL: invalid sha256 {label}: {val!r}")
+              return s
+
+          ALLOWED_ORIGINS = {
+              "independent_clean_hosted_reproduction",
+              "independently_verified_reproducible_build",
+          }
+
+          sha = os.environ.get("INPUT_TRUSTED_VERIFIER_SHA", "").strip()
+          app = os.environ.get("APPROVED_VERIFIER_SHA", "").strip()
+          if not re.fullmatch(r"[0-9a-f]{40}", sha) or sha != app:
+              raise SystemExit(f"FATAL: trusted_verifier_sha mismatch: {sha!r} != {app!r}")
+          mode = os.environ.get("INPUT_QUALIFICATION_MODE", "").strip()
+          if mode not in ("authoritative_operational", "measurement_only"):
+              raise SystemExit(f"FATAL: invalid qualification_mode: {mode!r}")
+
+          input_exp = norm_opt_sha(os.environ.get("INPUT_EXPECTED_ZCC_SHA256", ""), "INPUT_EXPECTED_ZCC_SHA256")
+          cust_exp = norm_opt_sha(os.environ.get("COMPILER_EXPECTATION_EXPECTED_SHA256", ""), "COMPILER_EXPECTATION_EXPECTED_SHA256")
+          cust_status = os.environ.get("COMPILER_EXPECTATION_AUTHORIZATION_STATUS", "").strip()
+          cust_origin = os.environ.get("COMPILER_EXPECTATION_DIGEST_ORIGIN", "").strip()
+          cust_commit = os.environ.get("COMPILER_EXPECTATION_SOURCE_COMMIT", "").strip()
+          cust_auto = os.environ.get("COMPILER_EXPECTATION_AUTO_PROMOTE", "").strip().lower()
+          try:
+              cust_refs = json.loads(os.environ.get("COMPILER_EXPECTATION_EVIDENCE_REFS_JSON", "[]"))
+          except Exception as exc:
+              raise SystemExit(f"FATAL: malformed COMPILER_EXPECTATION_EVIDENCE_REFS_JSON: {exc}")
+
+          if cust_auto != "false":
+              raise SystemExit(f"FATAL: COMPILER_EXPECTATION_AUTO_PROMOTE must be 'false', got {cust_auto!r} (MTL-08)")
+
+          if mode == "authoritative_operational":
+              if cust_status != "AUTHORIZED":
+                  raise SystemExit(f"FATAL: authoritative_operational blocked under MTL-08 custody status {cust_status!r} (AUTHORITATIVE_COMPILER_EXPECTATION_HOLD)")
+              if cust_origin not in ALLOWED_ORIGINS:
+                  raise SystemExit(f"FATAL: authoritative_operational requires independent custody digest_origin, got {cust_origin!r} (MTL-08)")
+              if not isinstance(cust_refs, list) or len(cust_refs) == 0 or not all(isinstance(x, str) and x.strip() for x in cust_refs):
+                  raise SystemExit("FATAL: authoritative_operational requires non-empty evidence_references in MTL-08 custody contract")
+              if cust_commit != app:
+                  raise SystemExit(f"FATAL: custody source_commit {cust_commit!r} != approved {app!r} (MTL-08)")
+              if not cust_exp or not input_exp or cust_exp != input_exp:
+                  raise SystemExit("FATAL: authoritative_operational requires matching expected_zcc_sha256 and authorized custody digest (MTL-08)")
+
+          if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+              raise SystemExit(f"FATAL: requires github-hosted runner, got {os.environ.get('RUNNER_ENVIRONMENT')!r}")
+          if os.environ.get("RUNNER_OS") != "Linux":
+              raise SystemExit(f"FATAL: requires Linux runner, got {os.environ.get('RUNNER_OS')!r}")
+          if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+              raise SystemExit(f"FATAL: requires workflow_dispatch event, got {os.environ.get('GITHUB_EVENT_NAME')!r}")
+          PY
+
+      - name: Checkout target revision (zero persisted credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.11"
+
+      - name: Preflight Diagnostics (`WF-06`)
+        run: |
+          set -euxo pipefail
+          id && pwd && git rev-parse HEAD
+          python3 --version && docker --version
+
+      - name: Build ZCC binary (`WF-06`)
+        env:
+          ZCC_MUTATION_SANDBOX: "1"
+        run: |
+          set -euxo pipefail
+          make zcc.c
+          make zcc
+          test -x zcc
+          sha256sum zcc
+
+      - name: Build Sandbox Image & Measure Container ZCC + Container GCC Independently (`V4-01`, `V4-04`, `WF-05`, `MTL-08`)
+        id: inspect-binaries
+        env:
+          INPUT_QUALIFICATION_MODE: ${{ inputs.qualification_mode }}
+          INPUT_EXPECTED_ZCC_SHA256: ${{ inputs.expected_zcc_sha256 }}
+        run: |
+          set -euxo pipefail
+          mkdir -p pilot_artifacts/diagnostics pilot_artifacts/release_artifacts collector_steps
+          docker build -f Dockerfile.sandbox -t chimera-sandbox:latest .
+          IMAGE_ID=$(docker inspect --format='{{.Id}}' chimera-sandbox:latest)
+          echo "IMAGE_ID=${IMAGE_ID}" >> "$GITHUB_ENV"
+
+          docker image inspect chimera-sandbox:latest > pilot_artifacts/diagnostics/docker_image_inspect.json
+          docker history --no-trunc chimera-sandbox:latest > pilot_artifacts/diagnostics/docker_history.txt
+          sha256sum Dockerfile.sandbox > pilot_artifacts/diagnostics/dockerfile.sha256
+          sha256sum zcc > pilot_artifacts/diagnostics/zcc.sha256
+
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges \
+            --entrypoint sha256sum chimera-sandbox:latest /app/zcc > pilot_artifacts/release_artifacts/zcc_container.sha256
+          cp pilot_artifacts/release_artifacts/zcc_container.sha256 pilot_artifacts/diagnostics/zcc_container.sha256
+
+          docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges \
+            --entrypoint bash chimera-sandbox:latest -c 'ldd --version | head -n 1; ldd /app/zcc; readelf --version-info -W /app/zcc | grep -E "Name: GLIBC_" || true' \
+            > pilot_artifacts/diagnostics/zcc_container_abi.txt
+
+          CONTAINER_GCC_HEX="$(docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges \
+            --entrypoint bash chimera-sandbox:latest -c 'sha256sum "$(command -v gcc)" | awk "{print \$1}"')"
+          CONTAINER_GCC_VER="$(docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges \
+            --entrypoint bash chimera-sandbox:latest -c 'gcc --version | head -n 1')"
+          ZCC_CONT_HEX="$(awk '{print $1}' pilot_artifacts/release_artifacts/zcc_container.sha256)"
+          POLICY_HEX="$(sha256sum fortify_policy.json | awk '{print $1}')"
+
+          export ZCC_CONT_HEX CONTAINER_GCC_HEX CONTAINER_GCC_VER POLICY_HEX
+          python3 - <<'PY'
+          import os, re
+          zcc_hex = os.environ["ZCC_CONT_HEX"].strip().lower()
+          if not re.fullmatch(r"[0-9a-f]{64}", zcc_hex):
+              raise SystemExit(f"FATAL: invalid container zcc digest: {zcc_hex!r}")
+          gcc_hex = os.environ["CONTAINER_GCC_HEX"].strip().lower()
+          if not re.fullmatch(r"[0-9a-f]{64}", gcc_hex):
+              raise SystemExit(f"FATAL: invalid container gcc digest: {gcc_hex!r}")
+          pol_hex = os.environ["POLICY_HEX"].strip().lower()
+          if pol_hex != os.environ["PINNED_FORTIFY_POLICY_SHA256"]:
+              raise SystemExit(f"FATAL: fortify_policy.json digest mismatch: {pol_hex!r}")
+          mode = os.environ["INPUT_QUALIFICATION_MODE"].strip()
+          exp_raw = os.environ.get("INPUT_EXPECTED_ZCC_SHA256", "").strip().lower().removeprefix("sha256:")
+          cust_raw = os.environ.get("COMPILER_EXPECTATION_EXPECTED_SHA256", "").strip().lower().removeprefix("sha256:")
+          if mode == "authoritative_operational":
+              if os.environ.get("COMPILER_EXPECTATION_AUTHORIZATION_STATUS", "").strip() != "AUTHORIZED":
+                  raise SystemExit("FATAL: authoritative_operational custody status is not AUTHORIZED (MTL-08)")
+              if not exp_raw or not cust_raw or exp_raw != cust_raw:
+                  raise SystemExit("FATAL: authoritative_operational missing matching expected/custody SHA-256 (MTL-08)")
+              if zcc_hex != cust_raw:
+                  raise SystemExit(f"FATAL: Container /app/zcc {zcc_hex} != custody expected_zcc_sha256 {cust_raw}")
+          elif exp_raw and zcc_hex != exp_raw:
+              raise SystemExit(f"FATAL: Container /app/zcc {zcc_hex} != expected_zcc_sha256 {exp_raw}")
+          PY
+
+          echo "zcc_container_sha256=sha256:$ZCC_CONT_HEX" >> "$GITHUB_OUTPUT"
+          echo "container_gcc_sha256=sha256:$CONTAINER_GCC_HEX" >> "$GITHUB_OUTPUT"
+          echo "container_gcc_version=$CONTAINER_GCC_VER" >> "$GITHUB_OUTPUT"
+          echo "fortify_policy_sha256=sha256:$POLICY_HEX" >> "$GITHUB_OUTPUT"
+
+      - name: Inject Local Approvals (`WF-06`)
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path("policy_approvals.json")
+          app = json.loads(p.read_text(encoding="utf-8"))
+          app["approved_dockerfile_hashes"].append(os.environ["IMAGE_ID"])
+          p.write_text(json.dumps(app), encoding="utf-8")
+          PY
+
+      - name: Validate Required Inputs (`WF-06`)
+        run: |
+          set -euxo pipefail
+          test -f Dockerfile.sandbox && test -f fortify_policy.json && test -f policy_approvals.json
+          test -f sandbox_attestation.py && test -f sphragis_evidence_collector.py && test -f chimera_mutagen_daemon.py
+          CHIMERA_HEX="$(sha256sum chimera_mutagen_daemon.py | awk '{print $1}')"
+          test "$CHIMERA_HEX" = "$PINNED_CHIMERA_DAEMON_PY_SHA256"
+          python3 -m json.tool fortify_policy.json >/dev/null
+          python3 -m json.tool policy_approvals.json >/dev/null
+
+      - name: Execute Offline Sandbox Pilot Under Host Evidence Collector (`WF-06`, `V4-06`)
+        run: |
+          set -euxo pipefail
+          chmod 777 pilot_artifacts
+          host_readable() { sudo chown -R "$(id -u):$(id -g)" pilot_artifacts || true; chmod -R u+rwX,go+rX pilot_artifacts || true; }
+          container_writable() { sudo chown -R "$(id -u):$(id -g)" pilot_artifacts || true; chmod -R a+rwX pilot_artifacts || true; }
+          trap host_readable EXIT
+
+          container_writable
+          python3 sphragis_evidence_collector.py run-step \
+            --id sandbox_execution \
+            --timeout 180 \
+            --out collector_steps/sandbox_execution.json \
+            -- docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges \
+               --pids-limit=128 --memory=512m --cpus=1 --tmpfs /tmp:rw,nosuid,size=64m \
+               -e CHIMERA_SANDBOX_ONLY=1 -e CHIMERA_WORKLOAD_PROFILE=ci_smoke \
+               -v "$PWD/pilot_artifacts:/app/scratch:rw" \
+               chimera-sandbox:latest
+          host_readable
+
+          container_writable
+          python3 sphragis_evidence_collector.py run-step \
+            --id sandbox_attestation \
+            --timeout 180 \
+            --out collector_steps/sandbox_attestation.json \
+            -- docker run --rm --network=none --read-only --cap-drop=ALL --security-opt no-new-privileges \
+               --pids-limit=128 --memory=512m --cpus=1 --tmpfs /tmp:rw,nosuid,size=64m \
+               -e CHIMERA_SANDBOX_ONLY=1 -v "$PWD/pilot_artifacts:/app/scratch:rw" \
+               --entrypoint python3 chimera-sandbox:latest /app/sandbox_attestation.py
+          host_readable
+
+          cp pilot_artifacts/chimera_run_report.json pilot_artifacts/release_artifacts/chimera_run_report.json
+          cp pilot_artifacts/sandbox_attestation.json pilot_artifacts/release_artifacts/sandbox_attestation.json
+
+      - name: Validate Layout, Permissions, Symlinks, JSON & Anti-Mock Invariants (`WF-06`)
+        run: |
+          set -euxo pipefail
+          test -f pilot_artifacts/release_artifacts/chimera_run_report.json
+          test -f pilot_artifacts/release_artifacts/sandbox_attestation.json
+          test -f pilot_artifacts/release_artifacts/zcc_container.sha256
+          if find pilot_artifacts -type l | grep -q .; then
+            echo "FATAL: Symlinks detected" >&2; exit 1
+          fi
+          find pilot_artifacts -type f -name '*.json' -exec python3 -m json.tool {} \; >/dev/null
+          ATT="pilot_artifacts/release_artifacts/sandbox_attestation.json"
+          if grep -q "CHIMERA_ALLOW_LOCAL_NETWORK_DIAGNOSTIC" "$ATT" || grep -q '"network_reachable": true' "$ATT" || grep -q '"secrets_detected": true' "$ATT" || grep -q '"status": "failed"' "$ATT"; then
+            echo "FATAL: Sandbox attestation failed anti-mock checks" >&2; exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          r = json.load(open("pilot_artifacts/release_artifacts/chimera_run_report.json", encoding="utf-8"))
+          if r.get("workload_contract_id") != "voxel-graveyard-ci-smoke-4pass-v1":
+              raise SystemExit(f"FATAL: unexpected workload_contract_id: {r.get('workload_contract_id')!r}")
+          if r.get("evidence_classification") != "ci_smoke_operational_qualification":
+              raise SystemExit(f"FATAL: unexpected evidence_classification: {r.get('evidence_classification')!r}")
+          if r.get("total_passes_per_exec") != 4:
+              raise SystemExit(f"FATAL: unexpected total_passes_per_exec: {r.get('total_passes_per_exec')!r}")
+          PY
+
+      - name: Finalize Host Execution Receipt (`V4-04`, `V4-05`, `WF-01`)
+        env:
+          FORTIFY_POLICY_SHA256: ${{ steps.inspect-binaries.outputs.fortify_policy_sha256 }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ARCH: ${{ runner.arch }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          import sphragis_evidence_collector as sec
+
+          wf_ref = f"{os.environ['GITHUB_REPOSITORY']}/.github/workflows/sphragis-hosted-qualification.yml@{os.environ['GITHUB_REF']}"
+          steps = [
+              json.loads(Path("collector_steps/sandbox_execution.json").read_text(encoding="utf-8")),
+              json.loads(Path("collector_steps/sandbox_attestation.json").read_text(encoding="utf-8")),
+          ]
+          bdir = Path("pilot_artifacts/release_artifacts")
+          obs = sec.collect_observed_artifacts(bdir)
+          ctx = {
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "source_commit": os.environ["GITHUB_SHA"],
+              "workflow_ref": wf_ref,
+              "github_workflow_ref": os.environ.get("GITHUB_WORKFLOW_REF", ""),
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "runner_os": os.environ["RUNNER_OS"],
+              "runner_arch": os.environ["RUNNER_ARCH"],
+              "runner_environment": os.environ["RUNNER_ENVIRONMENT"],
+              "event_name": os.environ["GITHUB_EVENT_NAME"],
+          }
+          sec.write_execution_receipt(
+              bundle_dir=bdir,
+              executed_workflows=steps,
+              observed_artifacts=obs,
+              policy_hash=os.environ["FORTIFY_POLICY_SHA256"],
+              workload_contract_id="voxel-graveyard-ci-smoke-4pass-v1",
+              execution_origin="github_hosted_runner",
+              execution_context=ctx,
+          )
+          PY
+
+      - name: Upload Unsigned Release Bundle & Diagnostics (`M-06`)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sphragis-unsigned-bundle
+          path: pilot_artifacts/release_artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Execution Diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sphragis-execution-diagnostics-${{ github.run_id }}
+          path: pilot_artifacts/diagnostics/
+          if-no-files-found: error
+          retention-days: 30
+
+  authentication-authority:
+    name: Job II — Protected Approved-Revision Pre-Attestation & HOSTED_OIDC_ONLY Provenance
+    needs: [execution-and-collection]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: sphragis-release-attestation
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout `main` for ancestry check (`V4-02`)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+          path: main_ref_check
+
+      - name: Enforce Exact Approved Authority Revision BEFORE Issuing Attestations (`V4-02`, `V4-04`, `V4-05`)
+        env:
+          INPUT_TRUSTED_VERIFIER_SHA: ${{ inputs.trusted_verifier_sha }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import os, re, subprocess
+          sha = os.environ.get("INPUT_TRUSTED_VERIFIER_SHA", "").strip()
+          app = os.environ["APPROVED_VERIFIER_SHA"].strip()
+          if not re.fullmatch(r"[0-9a-f]{40}", sha) or sha != app:
+              raise SystemExit(f"FATAL: Job II untrusted verifier SHA {sha!r} != approved {app!r}")
+          if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+              raise SystemExit("FATAL: Job II requires github-hosted runner")
+          if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+              raise SystemExit("FATAL: Job II requires workflow_dispatch")
+          subprocess.run(["git", "-C", "main_ref_check", "merge-base", "--is-ancestor", sha, "HEAD"], check=True, timeout=15)
+          PY
+
+      - name: Checkout Exact Approved Authority Commit Only (`V4-02`)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.APPROVED_VERIFIER_SHA }}
+          persist-credentials: false
+          path: approved_authority
+
+      - name: Verify Approved Authority Script Digests (`V4-02`)
+        run: |
+          set -euxo pipefail
+          python3 - <<'PY'
+          import hashlib, os, subprocess
+          from pathlib import Path
+          head = subprocess.check_output(["git", "-C", "approved_authority", "rev-parse", "HEAD"], text=True, timeout=15).strip()
+          if head != os.environ["APPROVED_VERIFIER_SHA"]:
+              raise SystemExit(f"FATAL: checked out HEAD {head!r} != {os.environ['APPROVED_VERIFIER_SHA']!r}")
+          checks = {
+              "approved_authority/sphragis_provenance.py": os.environ["PINNED_PROVENANCE_PY_SHA256"],
+              "approved_authority/sphragis_evidence_collector.py": os.environ["PINNED_COLLECTOR_PY_SHA256"],
+              "approved_authority/fortify_policy.json": os.environ["PINNED_FORTIFY_POLICY_SHA256"],
+          }
+          for rel, exp in checks.items():
+              p = Path(rel)
+              if p.is_symlink() or not p.is_file():
+                  raise SystemExit(f"FATAL: invalid authority file {rel}")
+              act = hashlib.sha256(p.read_bytes()).hexdigest()
+              if act != exp:
+                  raise SystemExit(f"FATAL: authority digest mismatch for {rel}: {act} != {exp}")
+          PY
+
+      - name: Download unsigned bundle
+        uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+        with:
+          name: sphragis-unsigned-bundle
+          path: release_artifacts
+
+      - name: Strict Mandatory Pre-Attestation Acceptance Gate (`MTL-03`, `MTL-06`, `MTL-08`, `V4-01`, `V4-03`, `V4-04`, `V4-05`)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/approved_authority
+          INPUT_QUALIFICATION_MODE: ${{ inputs.qualification_mode }}
+          INPUT_EXPECTED_ZCC_SHA256: ${{ inputs.expected_zcc_sha256 }}
+          ZCC_CONTAINER_SHA256: ${{ needs.execution-and-collection.outputs.zcc_container_sha256 }}
+          CONTAINER_GCC_SHA256: ${{ needs.execution-and-collection.outputs.container_gcc_sha256 }}
+          FORTIFY_POLICY_SHA256: ${{ needs.execution-and-collection.outputs.fortify_policy_sha256 }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, math, os, re
+          from pathlib import Path
+          import sphragis_evidence_collector as collector
+
+          EXPECTED_IDS = ["baseline", "gen1", "gen2", "gen3"]
+          ALLOWED_ORIGINS = {
+              "independent_clean_hosted_reproduction",
+              "independently_verified_reproducible_build",
+          }
+
+          def norm_sha(val, label):
+              if not isinstance(val, str):
+                  raise SystemExit(f"FATAL: {label} must be string")
+              s = val.strip().lower()
+              if s.startswith("sha256:"):
+                  s = s[7:]
+              if not re.fullmatch(r"[0-9a-f]{64}", s):
+                  raise SystemExit(f"FATAL: invalid sha256 {label}: {val!r}")
+              return "sha256:" + s
+
+          def reconcile_observations_independent(ch, rec, bdir):
+              if not isinstance(ch, dict):
+                  raise SystemExit("FATAL: chimera_run_report.json not object")
+              if ch.get("status") != "ok" or ch.get("sandbox_mode") is not True:
+                  raise SystemExit(f"FATAL: chimera status/sandbox_mode invalid: {ch.get('status')!r}, {ch.get('sandbox_mode')!r}")
+              if ch.get("workload_contract_id") != "voxel-graveyard-ci-smoke-4pass-v1":
+                  raise SystemExit(f"FATAL: chimera workload_contract_id invalid: {ch.get('workload_contract_id')!r}")
+              if ch.get("evidence_classification") != "ci_smoke_operational_qualification":
+                  raise SystemExit(f"FATAL: chimera evidence_classification invalid: {ch.get('evidence_classification')!r}")
+              if ch.get("total_passes_per_exec") != 4 or ch.get("timing_clock") != "time.monotonic":
+                  raise SystemExit("FATAL: chimera contract passes/clock mismatch")
+              if ch.get("generations_requested") != 3 or ch.get("generations_completed") != 3:
+                  raise SystemExit("FATAL: generations_requested/completed must equal 3")
+              if ch.get("errors") != []:
+                  raise SystemExit(f"FATAL: chimera errors non-empty: {ch.get('errors')!r}")
+              base_cs = ch.get("baseline_checksum")
+              if type(base_cs) is not int:
+                  raise SystemExit(f"FATAL: missing or non-int baseline_checksum: {base_cs!r}")
+
+              obs = ch.get("observations")
+              if not isinstance(obs, list) or len(obs) != len(EXPECTED_IDS):
+                  raise SystemExit(f"FATAL: MTL-06 observations must have exact 4 entries, got {obs!r}")
+
+              seen_ids = []
+              for idx, entry in enumerate(obs):
+                  if not isinstance(entry, dict):
+                      raise SystemExit(f"FATAL: MTL-06 observation[{idx}] not dict")
+                  oid = entry.get("id")
+                  if oid != EXPECTED_IDS[idx]:
+                      raise SystemExit(f"FATAL: MTL-06 observation[{idx}].id={oid!r} != expected {EXPECTED_IDS[idx]!r}")
+                  seen_ids.append(oid)
+                  if entry.get("status") != "ok":
+                      raise SystemExit(f"FATAL: MTL-06 {oid} status={entry.get('status')!r} != 'ok'")
+                  ec = entry.get("exit_code")
+                  if type(ec) is not int or ec != 0:
+                      raise SystemExit(f"FATAL: MTL-06 {oid} exit_code={ec!r} != 0")
+                  if entry.get("timed_out") is not False:
+                      raise SystemExit(f"FATAL: MTL-06 {oid} timed_out={entry.get('timed_out')!r} != False")
+                  wt = entry.get("wall_time_s")
+                  if isinstance(wt, bool) or not isinstance(wt, (int, float)) or not math.isfinite(wt) or wt <= 0.0 or wt > 10.0:
+                      raise SystemExit(f"FATAL: MTL-06 {oid} invalid/over-budget wall_time_s={wt!r}")
+                  if "within_budget" in entry and entry.get("within_budget") is not True:
+                      raise SystemExit(f"FATAL: MTL-06 {oid} within_budget={entry.get('within_budget')!r} != True")
+                  cs = entry.get("checksum")
+                  if type(cs) is not int or cs != base_cs:
+                      raise SystemExit(f"FATAL: MTL-06 {oid} checksum={cs!r} != baseline_checksum {base_cs!r}")
+                  if "energy" in entry:
+                      en = entry["energy"]
+                      if isinstance(en, bool) or not isinstance(en, (int, float)) or not math.isfinite(en) or en <= 0.0:
+                          raise SystemExit(f"FATAL: MTL-06 {oid} non-finite/non-positive energy={en!r}")
+
+              if len(set(seen_ids)) != 4 or ch.get("observation_ids") != EXPECTED_IDS:
+                  raise SystemExit(f"FATAL: MTL-06 observation_ids mismatch: seen={seen_ids!r} vs {ch.get('observation_ids')!r}")
+
+              # Recompute aggregate flags independently and verify agreement with producer declarations
+              if (
+                  ch.get("execution_status") != "ok"
+                  or ch.get("observation_inventory_complete") is not True
+                  or ch.get("all_observations_ok") is not True
+                  or ch.get("within_10s_policy_budget") is not True
+                  or ch.get("policy_budget_compliant") is not True
+                  or ch.get("operational_qualification_eligible") is not True
+                  or ch.get("policy_compliance_status") != "PASS"
+              ):
+                  raise SystemExit("FATAL: MTL-06/MTL-03 aggregate flags disagree with qualification pass")
+
+              steps = rec.get("executed_workflows")
+              if not isinstance(steps, list) or len(steps) != 2:
+                  raise SystemExit(f"FATAL: invalid executed_workflows: {steps!r}")
+              s_ids = []
+              for st in steps:
+                  wt = st.get("observed_wall_time_s")
+                  if st.get("status") != "ok" or type(st.get("exit_code")) is not int or st.get("exit_code") != 0 or isinstance(wt, bool) or not isinstance(wt, (int, float)) or not math.isfinite(wt) or wt <= 0.0:
+                      raise SystemExit(f"FATAL: failed workflow step {st!r}")
+                  s_ids.append(st.get("id"))
+              if set(s_ids) != {"sandbox_execution", "sandbox_attestation"} or len(s_ids) != 2:
+                  raise SystemExit(f"FATAL: executed_workflows IDs mismatch: {s_ids!r}")
+
+              obs_arts = rec.get("observed_artifacts")
+              if not isinstance(obs_arts, list):
+                  raise SystemExit("FATAL: missing observed_artifacts")
+              obs_map = {}
+              for item in obs_arts:
+                  rel_path = item.get("path", "")
+                  if not rel_path.startswith("release_artifacts/"):
+                      raise SystemExit(f"FATAL: unexpected observed_artifact path: {rel_path!r}")
+                  raw_bytes = (bdir / Path(rel_path).name).read_bytes()
+                  act_h = "sha256:" + hashlib.sha256(raw_bytes).hexdigest()
+                  if not raw_bytes or item.get("sha256") != act_h or item.get("bytes") != len(raw_bytes):
+                      raise SystemExit(f"FATAL: observed_artifact mismatch: {item!r}")
+                  obs_map[rel_path] = act_h
+              expected_obs_paths = {
+                  "release_artifacts/chimera_run_report.json",
+                  "release_artifacts/sandbox_attestation.json",
+                  "release_artifacts/zcc_container.sha256",
+              }
+              if set(obs_map.keys()) != expected_obs_paths:
+                  raise SystemExit(f"FATAL: observed_artifacts set mismatch: {sorted(obs_map.keys())}")
+
+          b = Path("release_artifacts")
+          if b.is_symlink() or not b.is_dir():
+              raise SystemExit("FATAL: invalid release_artifacts directory")
+          for p in b.rglob("*"):
+              if p.is_symlink():
+                  raise SystemExit(f"FATAL: symlink in unsigned bundle: {p}")
+
+          for rf in ("chimera_run_report.json", "sandbox_attestation.json", "zcc_container.sha256", "workflow_execution_receipt.json"):
+              if not (b / rf).is_file():
+                  raise SystemExit(f"FATAL: missing mandatory payload artifact {rf}")
+
+          exp_pol = norm_sha(os.environ["FORTIFY_POLICY_SHA256"], "FORTIFY_POLICY_SHA256")
+          if exp_pol != "sha256:" + os.environ["PINNED_FORTIFY_POLICY_SHA256"]:
+              raise SystemExit(f"FATAL: fortify_policy mismatch: {exp_pol}")
+          exp_zcc_cont = norm_sha(os.environ["ZCC_CONTAINER_SHA256"], "ZCC_CONTAINER_SHA256")
+          exp_gcc_cont = norm_sha(os.environ["CONTAINER_GCC_SHA256"], "CONTAINER_GCC_SHA256")
+          if exp_gcc_cont == exp_zcc_cont:
+              raise SystemExit("FATAL: container GCC sha256 equals container ZCC sha256")
+
+          # MTL-08 custody check
+          mode = os.environ["INPUT_QUALIFICATION_MODE"].strip()
+          owner_zcc_raw = os.environ.get("INPUT_EXPECTED_ZCC_SHA256", "").strip()
+          cust_raw = os.environ.get("COMPILER_EXPECTATION_EXPECTED_SHA256", "").strip()
+          cust_status = os.environ.get("COMPILER_EXPECTATION_AUTHORIZATION_STATUS", "").strip()
+          cust_origin = os.environ.get("COMPILER_EXPECTATION_DIGEST_ORIGIN", "").strip()
+          cust_commit = os.environ.get("COMPILER_EXPECTATION_SOURCE_COMMIT", "").strip()
+          cust_auto = os.environ.get("COMPILER_EXPECTATION_AUTO_PROMOTE", "").strip().lower()
+          cust_refs = json.loads(os.environ.get("COMPILER_EXPECTATION_EVIDENCE_REFS_JSON", "[]"))
+          if cust_auto != "false":
+              raise SystemExit("FATAL: auto_promote must be false (MTL-08)")
+
+          if mode == "authoritative_operational":
+              if cust_status != "AUTHORIZED" or cust_origin not in ALLOWED_ORIGINS or not cust_refs or cust_commit != os.environ["APPROVED_VERIFIER_SHA"]:
+                  raise SystemExit("FATAL: authoritative_operational custody prerequisites unsatisfied (MTL-08)")
+              if not owner_zcc_raw or not cust_raw:
+                  raise SystemExit("FATAL: authoritative_operational missing expected_zcc_sha256 or custody digest (MTL-08)")
+              owner_zcc = norm_sha(owner_zcc_raw, "INPUT_EXPECTED_ZCC_SHA256")
+              cust_zcc = norm_sha(cust_raw, "COMPILER_EXPECTATION_EXPECTED_SHA256")
+              if owner_zcc != cust_zcc or exp_zcc_cont != cust_zcc:
+                  raise SystemExit(f"FATAL: zcc_container {exp_zcc_cont} != owner/custody {owner_zcc}/{cust_zcc}")
+          elif owner_zcc_raw:
+              owner_zcc = norm_sha(owner_zcc_raw, "INPUT_EXPECTED_ZCC_SHA256")
+              if exp_zcc_cont != owner_zcc:
+                  raise SystemExit(f"FATAL: zcc_container {exp_zcc_cont} != input expected {owner_zcc}")
+
+          ch = json.loads((b / "chimera_run_report.json").read_text(encoding="utf-8"))
+          if ch.get("policy_hash") != exp_pol:
+              raise SystemExit(f"FATAL: chimera policy_hash mismatch: {ch.get('policy_hash')!r} != {exp_pol!r}")
+          rec = json.loads((b / "workflow_execution_receipt.json").read_text(encoding="utf-8"))
+          if rec.get("schema") != "zkaedi.sphragis.execution_receipt.v1" or rec.get("collector_boundary") != "host_independent_of_monitored_workload":
+              raise SystemExit("FATAL: invalid receipt schema/boundary")
+          if rec.get("policy_hash") != exp_pol or rec.get("workload_contract_id") != "voxel-graveyard-ci-smoke-4pass-v1":
+              raise SystemExit("FATAL: receipt policy/contract mismatch")
+
+          reconcile_observations_independent(ch, rec, b)
+          collector.reconcile_chimera_correctness(
+              b / "chimera_run_report.json",
+              expected_observations=EXPECTED_IDS,
+              max_runtime_seconds=10.0,
+          )
+
+          att = json.loads((b / "sandbox_attestation.json").read_text(encoding="utf-8"))
+          if (
+              not isinstance(att, dict)
+              or att.get("status") != "ok"
+              or att.get("sandbox_mode") is not True
+              or att.get("network_probe_performed") is not True
+              or att.get("network_reachable") is not False
+              or att.get("secrets_detected") is not False
+              or att.get("local_network_override_used") is not False
+              or att.get("policy_hash") != exp_pol
+          ):
+              raise SystemExit(f"FATAL: sandbox_attestation pre-attestation failure: {att!r}")
+          att_gcc = norm_sha(att.get("compiler_provenance", {}).get("compiler_sha256"), "att.compiler_sha256")
+          if att_gcc != exp_gcc_cont:
+              raise SystemExit(f"FATAL: sandbox_attestation gcc {att_gcc} != container gcc {exp_gcc_cont}")
+
+          zline = (b / "zcc_container.sha256").read_text(encoding="utf-8").strip()
+          mz = re.fullmatch(r"([0-9a-f]{64})\s+/app/zcc", zline)
+          if not mz or ("sha256:" + mz.group(1)) != exp_zcc_cont:
+              raise SystemExit(f"FATAL: zcc_container.sha256 line mismatch: {zline!r} vs {exp_zcc_cont!r}")
+
+          ec = rec.get("execution_context") if isinstance(rec.get("execution_context"), dict) else {}
+          expected_wf_ref = f"{os.environ['GITHUB_REPOSITORY']}/.github/workflows/sphragis-hosted-qualification.yml@{os.environ['GITHUB_REF']}"
+          if (
+              ec.get("execution_origin") != "github_hosted_runner"
+              or ec.get("repository") != os.environ["GITHUB_REPOSITORY"]
+              or (ec.get("source_commit") or "").lower() != os.environ["GITHUB_SHA"].lower()
+              or str(ec.get("run_id")) != str(os.environ["GITHUB_RUN_ID"])
+              or str(ec.get("run_attempt")) != str(os.environ["GITHUB_RUN_ATTEMPT"])
+              or ec.get("workflow_ref") != expected_wf_ref
+              or ec.get("runner_environment") != "github-hosted"
+              or ec.get("event_name") != "workflow_dispatch"
+          ):
+              raise SystemExit(f"FATAL: receipt execution_context mismatch: {ec!r}")
+          PY
+
+      - name: Generate SLSA provenance & HOSTED_OIDC_ONLY v2 manifest (`V4-02`, `V4-04`)
+        env:
+          PYTHONPATH: ${{ github.workspace }}/approved_authority
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+          ZCC_CONTAINER_SHA256: ${{ needs.execution-and-collection.outputs.zcc_container_sha256 }}
+          CONTAINER_GCC_SHA256: ${{ needs.execution-and-collection.outputs.container_gcc_sha256 }}
+          CONTAINER_GCC_VERSION: ${{ needs.execution-and-collection.outputs.container_gcc_version }}
+          FORTIFY_POLICY_SHA256: ${{ needs.execution-and-collection.outputs.fortify_policy_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import sphragis_provenance as sp
+
+          sp.generate_hosted_oidc_only_bundle(
+              bundle_dir=Path("release_artifacts"),
+              repository=os.environ["GITHUB_REPOSITORY"],
+              source_commit=os.environ["GITHUB_SHA"],
+              workload_contract_id="voxel-graveyard-ci-smoke-4pass-v1",
+              zcc_sha256=os.environ["ZCC_CONTAINER_SHA256"],
+              policy_hash=os.environ["FORTIFY_POLICY_SHA256"],
+              git_ref=os.environ["GITHUB_REF"],
+              gcc_sha256=os.environ["CONTAINER_GCC_SHA256"],
+              gcc_version=os.environ["CONTAINER_GCC_VERSION"],
+              expected_observations=["baseline", "gen1", "gen2", "gen3"],
+              expected_workflows=["sandbox_execution", "sandbox_attestation"],
+          )
+          PY
+
+      - name: Build complete subject inventory (ALL manifested artifacts + release_artifacts/manifest.json) (`EP-02`)
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+
+          bundle_dir = Path("release_artifacts")
+          exclude = {"manifest.sig.json", "hosted_attestation_receipt.json"}
+          lines = []
+          for p in sorted(bundle_dir.rglob("*")):
+              if p.is_file() and p.name not in exclude:
+                  lines.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.as_posix()}")
+          Path("subjects.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+      - name: Emit GitHub Artifact Build Provenance Attestation (SLSA v1.0)
+        uses: actions/attest-build-provenance@c074443f1aee8d4aeeae555aebba3282517141b2 # v2.2.3
+        with:
+          subject-checksums: subjects.sha256
+
+      - name: Upload attested bundle (`M-06`)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sphragis-attested-bundle
+          path: release_artifacts/
+          if-no-files-found: error
+          retention-days: 30
+
+  independent-acceptance:
+    name: Job III — Trusted Revision Independent Live Verification
+    needs: [execution-and-collection, authentication-authority]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Checkout `main` for ancestry check (`WF-02`)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+          path: main_ref_check
+
+      - name: Enforce Exact Approved Verifier Revision (`G05`, `V4-02`, `V4-04`, `V4-05`)
+        env:
+          INPUT_TRUSTED_VERIFIER_SHA: ${{ inputs.trusted_verifier_sha }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          sha = os.environ.get("INPUT_TRUSTED_VERIFIER_SHA", "").strip()
+          app = os.environ["APPROVED_VERIFIER_SHA"].strip()
+          if not re.fullmatch(r"[0-9a-f]{40}", sha) or sha != app:
+              raise SystemExit(f"FATAL: untrusted verifier SHA {sha!r} != approved {app!r}")
+          if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+              raise SystemExit("FATAL: Job III requires github-hosted runner")
+          if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+              raise SystemExit("FATAL: Job III requires workflow_dispatch")
+          subprocess.run(["git", "-C", "main_ref_check", "merge-base", "--is-ancestor", sha, "HEAD"], check=True, timeout=15)
+          PY
+
+      - name: Checkout Immutable Trusted Verifier & Policy Revision (`WF-02`)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.APPROVED_VERIFIER_SHA }}
+          persist-credentials: false
+          path: trusted_verifier
+
+      - name: Verify Trusted Verifier & Policy Digests (`V4-02`)
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, subprocess
+          from pathlib import Path
+          head = subprocess.check_output(["git", "-C", "trusted_verifier", "rev-parse", "HEAD"], text=True, timeout=15).strip()
+          if head != os.environ["APPROVED_VERIFIER_SHA"]:
+              raise SystemExit(f"FATAL: trusted_verifier HEAD {head!r} != {os.environ['APPROVED_VERIFIER_SHA']!r}")
+          checks = {
+              "trusted_verifier/tools/sphragis_independent_verify.py": os.environ["PINNED_VERIFIER_PY_SHA256"],
+              "trusted_verifier/fortify_policy.json": os.environ["PINNED_FORTIFY_POLICY_SHA256"],
+          }
+          for rel, exp in checks.items():
+              p = Path(rel)
+              if p.is_symlink() or not p.is_file():
+                  raise SystemExit(f"FATAL: invalid verifier file {rel}")
+              act = hashlib.sha256(p.read_bytes()).hexdigest()
+              if act != exp:
+                  raise SystemExit(f"FATAL: digest mismatch for {rel}: {act} != {exp}")
+          PY
+
+      - name: Download attested bundle strictly outside external policy & receipts (`K-02`)
+        uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+        with:
+          name: sphragis-attested-bundle
+          path: untrusted_bundle/release_artifacts
+
+      - name: Build External Acceptance Policy, Verify Custody & Reconcile Execution Identity (`MTL-08`, `V4-01`, `V4-04`, `V4-05`, `K-02`)
+        env:
+          INPUT_QUALIFICATION_MODE: ${{ inputs.qualification_mode }}
+          INPUT_EXPECTED_ZCC_SHA256: ${{ inputs.expected_zcc_sha256 }}
+          ZCC_CONTAINER_SHA256: ${{ needs.execution-and-collection.outputs.zcc_container_sha256 }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+          RUNNER_OS: ${{ runner.os }}
+          RUNNER_ARCH: ${{ runner.arch }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+        run: |
+          mkdir -p external_policy consumer_receipts
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+
+          ALLOWED_ORIGINS = {
+              "independent_clean_hosted_reproduction",
+              "independently_verified_reproducible_build",
+          }
+
+          def norm_opt(val, label):
+              s = (val or "").strip().lower()
+              if not s:
+                  return ""
+              if s.startswith("sha256:"):
+                  s = s[7:]
+              if not re.fullmatch(r"[0-9a-f]{64}", s):
+                  raise SystemExit(f"FATAL: invalid {label}: {val!r}")
+              return "sha256:" + s
+
+          pol_sha = "sha256:" + hashlib.sha256(Path("trusted_verifier/fortify_policy.json").read_bytes()).hexdigest()
+          mode = os.environ["INPUT_QUALIFICATION_MODE"].strip()
+          owner_zcc = norm_opt(os.environ.get("INPUT_EXPECTED_ZCC_SHA256", ""), "expected_zcc_sha256")
+          cust_zcc = norm_opt(os.environ.get("COMPILER_EXPECTATION_EXPECTED_SHA256", ""), "custody_expected_sha256")
+          cust_status = os.environ.get("COMPILER_EXPECTATION_AUTHORIZATION_STATUS", "").strip()
+          cust_origin = os.environ.get("COMPILER_EXPECTATION_DIGEST_ORIGIN", "").strip()
+          cust_commit = os.environ.get("COMPILER_EXPECTATION_SOURCE_COMMIT", "").strip()
+          cust_auto = os.environ.get("COMPILER_EXPECTATION_AUTO_PROMOTE", "").strip().lower()
+          cust_refs = json.loads(os.environ.get("COMPILER_EXPECTATION_EVIDENCE_REFS_JSON", "[]"))
+          cont_zcc = norm_opt(os.environ["ZCC_CONTAINER_SHA256"], "ZCC_CONTAINER_SHA256")
+
+          custody_errors = []
+          if cust_auto != "false":
+              custody_errors.append(f"auto_promote={cust_auto!r}")
+          if cust_status != "AUTHORIZED":
+              custody_errors.append(f"authorization_status={cust_status!r}")
+          if cust_origin not in ALLOWED_ORIGINS:
+              custody_errors.append(f"digest_origin={cust_origin!r}")
+          if not isinstance(cust_refs, list) or len(cust_refs) == 0 or not all(isinstance(x, str) and x.strip() for x in cust_refs):
+              custody_errors.append("missing_evidence_references")
+          if cust_commit != os.environ["APPROVED_VERIFIER_SHA"]:
+              custody_errors.append(f"source_commit_mismatch:{cust_commit!r}")
+          if not cust_zcc:
+              custody_errors.append("missing_custody_expected_sha256")
+          if not owner_zcc:
+              custody_errors.append("missing_input_expected_zcc_sha256")
+          if cust_zcc and owner_zcc and cust_zcc != owner_zcc:
+              custody_errors.append("input_vs_custody_sha_mismatch")
+          if cust_zcc and cont_zcc != cust_zcc:
+              custody_errors.append("container_vs_custody_sha_mismatch")
+
+          custody_authorized = (len(custody_errors) == 0)
+          custody_doc = {
+              "schema": os.environ.get("COMPILER_EXPECTATION_CUSTODY_SCHEMA", "zkaedi.sphragis.compiler_expectation_custody.v1"),
+              "qualification_mode": mode,
+              "authorization_status": cust_status,
+              "digest_origin": cust_origin,
+              "expected_compiler_sha256": cust_zcc or None,
+              "source_commit": cust_commit,
+              "build_environment": os.environ.get("COMPILER_EXPECTATION_BUILD_ENV", ""),
+              "build_contract": os.environ.get("COMPILER_EXPECTATION_BUILD_CONTRACT", ""),
+              "auto_promote_first_hosted_digest": (cust_auto == "true"),
+              "evidence_references": cust_refs,
+              "custody_authorized": custody_authorized,
+              "custody_errors": custody_errors,
+          }
+          Path("consumer_receipts/compiler_expectation_custody.json").write_text(json.dumps(custody_doc, indent=2) + "\n", encoding="utf-8")
+
+          if mode == "authoritative_operational" and not custody_authorized:
+              raise SystemExit(f"FATAL: MTL-08 custody contract unsatisfied for authoritative_operational: {custody_errors}")
+
+          exp_zcc = cust_zcc if (mode == "authoritative_operational" and custody_authorized) else (owner_zcc or cont_zcc)
+          pol = {
+              "schema": "zkaedi.sphragis.acceptance-policy.v1",
+              "mode": "hosted_operational",
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "source_commit": os.environ["GITHUB_SHA"],
+              "workload_contract_id": "voxel-graveyard-ci-smoke-4pass-v1",
+              "policy_hash": pol_sha,
+              "max_runtime_seconds": 10.0,
+              "executing_zcc_sha256": exp_zcc,
+              "expected_observations": ["baseline", "gen1", "gen2", "gen3"],
+              "expected_workflows": ["sandbox_execution", "sandbox_attestation"],
+              "require_independent_collector": True,
+              "require_hosted_attestation": True,
+              "expected_workflow_ref": f"{os.environ['GITHUB_REPOSITORY']}/.github/workflows/sphragis-hosted-qualification.yml",
+          }
+          raw = json.dumps(pol, indent=2) + "\n"
+          Path("external_policy/acceptance_policy.json").write_text(raw, encoding="utf-8")
+          Path("consumer_receipts/acceptance_policy.json").write_text(raw, encoding="utf-8")
+
+          rec_path = Path("untrusted_bundle/release_artifacts/workflow_execution_receipt.json")
+          rec = json.loads(rec_path.read_text(encoding="utf-8"))
+          ec = rec.get("execution_context") if isinstance(rec.get("execution_context"), dict) else {}
+          exp_wf_full = f"{os.environ['GITHUB_REPOSITORY']}/.github/workflows/sphragis-hosted-qualification.yml@{os.environ['GITHUB_REF']}"
+          binding_errors = []
+          if ec.get("execution_origin") != "github_hosted_runner":
+              binding_errors.append(f"execution_origin={ec.get('execution_origin')!r}")
+          if ec.get("repository") != os.environ["GITHUB_REPOSITORY"]:
+              binding_errors.append(f"repository={ec.get('repository')!r}")
+          if (ec.get("source_commit") or "").lower() != os.environ["GITHUB_SHA"].lower():
+              binding_errors.append(f"source_commit={ec.get('source_commit')!r}")
+          if str(ec.get("run_id")) != str(os.environ["GITHUB_RUN_ID"]):
+              binding_errors.append(f"run_id={ec.get('run_id')!r}")
+          if str(ec.get("run_attempt")) != str(os.environ["GITHUB_RUN_ATTEMPT"]):
+              binding_errors.append(f"run_attempt={ec.get('run_attempt')!r}")
+          if ec.get("workflow_ref") != exp_wf_full:
+              binding_errors.append(f"workflow_ref={ec.get('workflow_ref')!r}")
+          if os.environ.get("GITHUB_WORKFLOW_REF") and os.environ["GITHUB_WORKFLOW_REF"] != exp_wf_full:
+              binding_errors.append(f"github_workflow_ref={os.environ['GITHUB_WORKFLOW_REF']!r}")
+          if ec.get("runner_environment") != "github-hosted" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+              binding_errors.append("runner_environment_not_github_hosted")
+          if ec.get("event_name") != "workflow_dispatch" or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+              binding_errors.append("event_name_not_workflow_dispatch")
+
+          binding_doc = {
+              "schema": "zkaedi.sphragis.hosted_execution_binding.v1",
+              "qualification_mode": mode,
+              "independent_compiler_expectation_authorized": custody_authorized,
+              "authoritative_operational_qualification_claimed": (mode == "authoritative_operational" and custody_authorized),
+              "expected_workflow_ref_full": exp_wf_full,
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "runner_environment": os.environ["RUNNER_ENVIRONMENT"],
+              "runner_os": os.environ["RUNNER_OS"],
+              "runner_arch": os.environ["RUNNER_ARCH"],
+              "event_name": os.environ["GITHUB_EVENT_NAME"],
+              "binding_ok": (len(binding_errors) == 0),
+              "binding_errors": binding_errors,
+          }
+          Path("consumer_receipts/hosted_execution_binding.json").write_text(json.dumps(binding_doc, indent=2) + "\n", encoding="utf-8")
+          if binding_errors:
+              raise SystemExit(f"FATAL: hosted execution binding failed: {binding_errors}")
+          PY
+
+      - name: Execute Verifier, Independent MTL-06 Observation Reconciliation & Layered MTL-07 Classification (`MTL-04`, `MTL-06`, `MTL-07`, `MTL-08`, `V4-06`, `K-02`)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_QUALIFICATION_MODE: ${{ inputs.qualification_mode }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, math, os, subprocess
+          from pathlib import Path
+
+          EXPECTED_IDS = ["baseline", "gen1", "gen2", "gen3"]
+          MANDATORY_GATES = (
+              "manifest_schema_and_version",
+              "bundle_hash",
+              "artifact_inventory",
+              "symlink_and_custody_hygiene",
+              "trust_roots_external_boundary",
+              "trust_roots_schema",
+              "signature_envelope",
+              "key_lifecycle_and_authorization",
+              "ed25519_signature",
+              "provenance_statement",
+              "provenance_subjects",
+              "provenance_bindings",
+              "compiler_identity_f03",
+              "observed_operational_evidence_f02_f04",
+          )
+          INFRA_LIMIT = (
+              "Abrupt GitHub Actions runner cancellation or external SIGKILL terminates the step process "
+              "immediately and cannot guarantee in-step persistence of consumer_receipts artifacts."
+          )
+
+          def mtl06_reconcile_bundle(bdir):
+              errs = []
+              ch_p = bdir / "chimera_run_report.json"
+              rec_p = bdir / "workflow_execution_receipt.json"
+              if not ch_p.is_file():
+                  return False, ["missing_chimera_run_report"]
+              if not rec_p.is_file():
+                  return False, ["missing_workflow_execution_receipt"]
+              try:
+                  ch = json.loads(ch_p.read_text(encoding="utf-8"))
+                  rec = json.loads(rec_p.read_text(encoding="utf-8"))
+              except Exception as exc:
+                  return False, [f"json_parse_error:{exc}"]
+
+              if not isinstance(ch, dict) or not isinstance(rec, dict):
+                  return False, ["report_or_receipt_not_dict"]
+              if ch.get("status") != "ok" or ch.get("sandbox_mode") is not True:
+                  errs.append("chimera_status_or_sandbox_invalid")
+              if ch.get("workload_contract_id") != "voxel-graveyard-ci-smoke-4pass-v1":
+                  errs.append("workload_contract_id_mismatch")
+              if ch.get("generations_requested") != 3 or ch.get("generations_completed") != 3:
+                  errs.append("generations_count_mismatch")
+              if ch.get("errors") != []:
+                  errs.append("errors_non_empty")
+              base_cs = ch.get("baseline_checksum")
+              if type(base_cs) is not int:
+                  errs.append("invalid_baseline_checksum")
+
+              obs = ch.get("observations")
+              if not isinstance(obs, list) or len(obs) != 4:
+                  errs.append("observations_len_not_4")
+              else:
+                  seen = []
+                  for idx, e in enumerate(obs):
+                      if not isinstance(e, dict):
+                          errs.append(f"obs_{idx}_not_dict")
+                          continue
+                      oid = e.get("id")
+                      seen.append(oid)
+                      if oid != EXPECTED_IDS[idx]:
+                          errs.append(f"obs_{idx}_id_mismatch:{oid!r}")
+                      if e.get("status") != "ok":
+                          errs.append(f"obs_{oid}_status:{e.get('status')!r}")
+                      ec = e.get("exit_code")
+                      if type(ec) is not int or ec != 0:
+                          errs.append(f"obs_{oid}_exit_code:{ec!r}")
+                      if e.get("timed_out") is not False:
+                          errs.append(f"obs_{oid}_timed_out:{e.get('timed_out')!r}")
+                      wt = e.get("wall_time_s")
+                      if isinstance(wt, bool) or not isinstance(wt, (int, float)) or not math.isfinite(wt) or wt <= 0.0 or wt > 10.0:
+                          errs.append(f"obs_{oid}_wall_time_s:{wt!r}")
+                      if "within_budget" in e and e.get("within_budget") is not True:
+                          errs.append(f"obs_{oid}_within_budget:{e.get('within_budget')!r}")
+                      cs = e.get("checksum")
+                      if type(cs) is not int or cs != base_cs:
+                          errs.append(f"obs_{oid}_checksum_mismatch")
+                      if "energy" in e:
+                          en = e["energy"]
+                          if isinstance(en, bool) or not isinstance(en, (int, float)) or not math.isfinite(en) or en <= 0.0:
+                              errs.append(f"obs_{oid}_invalid_energy")
+                  if len(set(seen)) != 4 or ch.get("observation_ids") != EXPECTED_IDS:
+                      errs.append("observation_ids_duplicate_or_mismatch")
+
+              for flag_key, exp_val in (
+                  ("execution_status", "ok"),
+                  ("observation_inventory_complete", True),
+                  ("all_observations_ok", True),
+                  ("within_10s_policy_budget", True),
+                  ("policy_budget_compliant", True),
+                  ("operational_qualification_eligible", True),
+                  ("policy_compliance_status", "PASS"),
+              ):
+                  if ch.get(flag_key) != exp_val:
+                      errs.append(f"flag_{flag_key}_mismatch")
+
+              steps = rec.get("executed_workflows")
+              if not isinstance(steps, list) or len(steps) != 2:
+                  errs.append("receipt_executed_workflows_len")
+              else:
+                  s_ids = []
+                  for st in steps:
+                      wt = st.get("observed_wall_time_s") if isinstance(st, dict) else None
+                      if (
+                          not isinstance(st, dict)
+                          or st.get("status") != "ok"
+                          or type(st.get("exit_code")) is not int
+                          or st.get("exit_code") != 0
+                          or isinstance(wt, bool)
+                          or not isinstance(wt, (int, float))
+                          or not math.isfinite(wt)
+                          or wt <= 0.0
+                      ):
+                          errs.append("receipt_step_failed")
+                      else:
+                          s_ids.append(st.get("id"))
+                  if set(s_ids) != {"sandbox_execution", "sandbox_attestation"} or len(s_ids) != 2:
+                      errs.append("receipt_step_ids_mismatch")
+
+              obs_arts = rec.get("observed_artifacts")
+              if not isinstance(obs_arts, list):
+                  errs.append("receipt_missing_observed_artifacts")
+              else:
+                  seen_arts = set()
+                  for item in obs_arts:
+                      rp = item.get("path", "") if isinstance(item, dict) else ""
+                      if not rp.startswith("release_artifacts/"):
+                          errs.append(f"receipt_bad_art_path:{rp!r}")
+                          continue
+                      fp = bdir / Path(rp).name
+                      if not fp.is_file():
+                          errs.append(f"receipt_missing_art_file:{rp!r}")
+                          continue
+                      raw_b = fp.read_bytes()
+                      act_h = "sha256:" + hashlib.sha256(raw_b).hexdigest()
+                      if item.get("sha256") != act_h or item.get("bytes") != len(raw_b):
+                          errs.append(f"receipt_art_digest_mismatch:{rp!r}")
+                      seen_arts.add(rp)
+                  if seen_arts != {
+                      "release_artifacts/chimera_run_report.json",
+                      "release_artifacts/sandbox_attestation.json",
+                      "release_artifacts/zcc_container.sha256",
+                  }:
+                      errs.append("receipt_observed_artifacts_set_mismatch")
+
+              return (len(errs) == 0), errs
+
+          verdict_path = Path("consumer_receipts/consumer_verification_verdict.json")
+          binding_path = Path("consumer_receipts/hosted_execution_binding.json")
+          custody_path = Path("consumer_receipts/compiler_expectation_custody.json")
+          term_path = Path("consumer_receipts/terminal_classification.json")
+          bdir = Path("untrusted_bundle/release_artifacts")
+
+          mode = os.environ["INPUT_QUALIFICATION_MODE"].strip()
+          cust_doc = json.loads(custody_path.read_text(encoding="utf-8")) if custody_path.is_file() else {}
+          cust_auth = (cust_doc.get("custody_authorized") is True)
+
+          cmd = [
+              "python3",
+              "trusted_verifier/tools/sphragis_independent_verify.py",
+              "--bundle-dir", str(bdir),
+              "--acceptance-policy", "external_policy/acceptance_policy.json",
+              "--verify-hosted-attestations-live",
+              "--allow-hosted-oidc-only",
+              "--provenance-mode", "operational",
+              "--json-out", str(verdict_path),
+          ]
+
+          timed_out = False
+          try:
+              proc = subprocess.run(cmd, timeout=300)
+              rc = proc.returncode
+          except subprocess.TimeoutExpired:
+              timed_out = True
+              rc = 124
+
+          verdict_exists = verdict_path.is_file()
+          vdoc = None
+          malformed = False
+          verdict_errors = []
+
+          if timed_out:
+              verdict_errors.append("VERIFIER_TIMED_OUT_AFTER_300S")
+          elif verdict_exists:
+              try:
+                  vdoc = json.loads(verdict_path.read_text(encoding="utf-8"))
+                  if not isinstance(vdoc, dict):
+                      malformed = True
+                      verdict_errors.append("VERIFIER_VERDICT_ROOT_NOT_OBJECT")
+              except Exception as exc:
+                  malformed = True
+                  Path("consumer_receipts/consumer_verification_verdict.malformed.txt").write_bytes(verdict_path.read_bytes())
+                  verdict_errors.append(f"VERIFIER_MALFORMED_VERDICT_JSON: {exc}")
+
+          mtl06_ok, mtl06_errs = mtl06_reconcile_bundle(bdir)
+          binding_ok = False
+          if binding_path.is_file():
+              try:
+                  binding_ok = json.loads(binding_path.read_text(encoding="utf-8")).get("binding_ok") is True
+              except Exception:
+                  binding_ok = False
+
+          if timed_out or not verdict_exists or malformed:
+              # Only synthesize diagnostic failure stub when verifier failed to produce valid JSON
+              stub = {
+                  "schema": "zkaedi.sphragis.verification_verdict.v4",
+                  "content_integrity": "FAIL",
+                  "cryptographic_authentication": "FAIL",
+                  "build_provenance": "FAIL",
+                  "qualification_verdict": "REJECTED",
+                  "overall_verdict": "FAIL",
+                  "errors": verdict_errors or [f"VERIFIER_EXITED_WITHOUT_VERDICT_FILE: rc={rc}"],
+              }
+              verdict_path.write_text(json.dumps(stub, indent=2) + "\n", encoding="utf-8")
+              tclass = "VERIFIER_TIMED_OUT" if timed_out else ("VERIFIER_MALFORMED_VERDICT_JSON" if malformed else "VERIFIER_CRASHED_NO_VERDICT_FILE")
+              layer1_ok = False
+              layer2_ok = False
+              layer3_ok = False
+              claimed = False
+              final_rc = rc if rc != 0 else 1
+              vdoc_snapshot = stub
+          else:
+              # MTL-07: Preserve valid verifier JSON verbatim on disk without rewriting it!
+              vdoc_snapshot = vdoc
+              mg = vdoc.get("mandatory_gates") if isinstance(vdoc.get("mandatory_gates"), dict) else {}
+              bad_gates = [g for g in MANDATORY_GATES if mg.get(g) not in ("PASS", "PASS_HOSTED_OIDC_ONLY")]
+
+              layer1_ok = (
+                  vdoc.get("schema") == "zkaedi.sphragis.verification_verdict.v4"
+                  and vdoc.get("content_integrity") == "PASS"
+                  and vdoc.get("cryptographic_authentication") == "PASS"
+                  and vdoc.get("document_authentication") == "PASS"
+                  and vdoc.get("hosted_attestation") == "PASS"
+                  and vdoc.get("hosted_cryptographic_verification") == "PASS"
+                  and vdoc.get("hosted_verification_source") == "direct_gh_sigstore_verify"
+              )
+              layer2_ok = (
+                  rc == 0
+                  and vdoc.get("build_provenance") == "PASS"
+                  and vdoc.get("provenance_consistency") == "PASS"
+                  and vdoc.get("operational_evidence") == "PASS"
+                  and vdoc.get("overall_verdict") == "AUTHENTICATED_PROVENANCE_PASS"
+                  and vdoc.get("qualification_verdict") == "HOSTED_OPERATIONAL_AUTHENTICATED"
+                  and vdoc.get("errors") == []
+                  and len(bad_gates) == 0
+                  and binding_ok
+                  and mtl06_ok
+              )
+              layer3_ok = (mode == "authoritative_operational" and cust_auth and layer1_ok and layer2_ok)
+
+              if rc != 0:
+                  tclass = "VERIFIER_FAILED_WITH_VERDICT"
+                  claimed = False
+                  final_rc = rc
+              elif not mtl06_ok:
+                  tclass = "MTL06_OBSERVATION_RECONCILIATION_FAILED"
+                  claimed = False
+                  final_rc = 1
+              elif not (layer1_ok and layer2_ok):
+                  tclass = "VERIFIER_VERDICT_INCOMPLETE_OR_NON_AUTHORITATIVE"
+                  claimed = False
+                  final_rc = 1
+              elif mode == "authoritative_operational" and not cust_auth:
+                  tclass = "MTL08_COMPILER_EXPECTATION_CUSTODY_UNSATISFIED"
+                  claimed = False
+                  final_rc = 1
+              elif layer3_ok:
+                  tclass = "AUTHORITATIVE_HOSTED_OPERATIONAL_PASS"
+                  claimed = True
+                  final_rc = 0
+              else:
+                  tclass = "MEASUREMENT_ONLY_NO_INDEPENDENT_COMPILER_EXPECTATION"
+                  claimed = False
+                  final_rc = 0
+
+          term_doc = {
+              "schema": "zkaedi.sphragis.terminal_classification.v3",
+              "raw_verifier_verdict_preserved_verbatim": (not timed_out and verdict_exists and not malformed),
+              "layer_1_cryptographic_authentication": {
+                  "passed": layer1_ok,
+                  "verifier_content_integrity": vdoc_snapshot.get("content_integrity"),
+                  "verifier_cryptographic_authentication": vdoc_snapshot.get("cryptographic_authentication"),
+                  "verifier_document_authentication": vdoc_snapshot.get("document_authentication"),
+                  "verifier_hosted_attestation": vdoc_snapshot.get("hosted_attestation"),
+                  "verifier_hosted_cryptographic_verification": vdoc_snapshot.get("hosted_cryptographic_verification"),
+                  "verifier_hosted_verification_source": vdoc_snapshot.get("hosted_verification_source"),
+              },
+              "layer_2_operational_evidence_consistency": {
+                  "passed": layer2_ok,
+                  "verifier_build_provenance": vdoc_snapshot.get("build_provenance"),
+                  "verifier_provenance_consistency": vdoc_snapshot.get("provenance_consistency"),
+                  "verifier_operational_evidence": vdoc_snapshot.get("operational_evidence"),
+                  "verifier_overall_verdict": vdoc_snapshot.get("overall_verdict"),
+                  "verifier_qualification_verdict": vdoc_snapshot.get("qualification_verdict"),
+                  "hosted_execution_binding_ok": binding_ok,
+                  "mtl06_independent_observation_reconciliation_ok": mtl06_ok,
+                  "mtl06_errors": mtl06_errs,
+              },
+              "layer_3_authoritative_qualification": {
+                  "passed": layer3_ok,
+                  "qualification_mode": mode,
+                  "custody_contract_authorized": cust_auth,
+                  "custody_authorization_status": cust_doc.get("authorization_status"),
+                  "custody_digest_origin": cust_doc.get("digest_origin"),
+                  "custody_evidence_references_count": len(cust_doc.get("evidence_references", [])),
+                  "authoritative_operational_qualification_claimed": claimed,
+                  "authoritative_compiler_expectation_status": ("AUTHORIZED" if cust_auth else "AUTHORITATIVE_COMPILER_EXPECTATION_HOLD"),
+              },
+              "verifier_exit_code": rc,
+              "verifier_timed_out": timed_out,
+              "verdict_file_produced_by_verifier": verdict_exists,
+              "verdict_json_malformed": malformed,
+              "terminal_classification": tclass,
+              "governance_model": "MODEL_B_SINGLE_MAINTAINER_NON_PRODUCTION",
+              "governance_disclosure": "SINGLE_MAINTAINER_NO_INDEPENDENT_HUMAN_APPROVAL",
+              "infrastructure_termination_limitation": INFRA_LIMIT,
+          }
+          term_path.write_text(json.dumps(term_doc, indent=2) + "\n", encoding="utf-8")
+          if final_rc != 0:
+              raise SystemExit(final_rc)
+          PY
+
+      - name: Upload Consumer Verification Receipt (`V4-06`, `WF-07`)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sphragis-consumer-verification-receipt-${{ github.run_id }}
+          path: consumer_receipts/
+          if-no-files-found: error
+          retention-days: 30
