@@ -316,7 +316,7 @@ def run_fresh_generation(seed_name: str, gen_num: int, parent_bin: Path) -> dict
     }
 
 gen_history = {"gcc": [], "clang": []}
-for seed_name, init_parent in [("gcc", Path("/out/zcc-stage1-linux-x86_64")), ("clang", Path("./zcc_seed_clang"))]:
+for seed_name, init_parent in [("gcc", Path("/out/zcc-stage1-linux-x86_64")), ("clang", Path("/build/zcc_seed_clang"))]:
     parent = init_parent
     for g in range(1, 5):
         rec = run_fresh_generation(seed_name, g, parent)
