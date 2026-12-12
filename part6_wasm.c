@@ -5501,13 +5501,13 @@ static int wasm_collect_extern_imports_walk(Compiler *cc, Node *prog, Node *fn_d
     return 0;
 }
 
+extern int zcc_wasm_export_minimal;
+extern int zcc_wasm_export_runtime;
+extern uint32_t zcc_wasm_max_pages;
+extern const char *zcc_wasm_export_list;
+
 int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
     if (!prog || !output_file) return -1;
-
-    extern int zcc_wasm_export_minimal;
-    extern int zcc_wasm_export_runtime;
-    extern uint32_t zcc_wasm_max_pages;
-    extern const char *zcc_wasm_export_list;
 
     WasmModule mod;
     wasm_module_init(&mod);
