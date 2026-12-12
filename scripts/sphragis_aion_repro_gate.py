@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""G33/G46 PHROURA & AUTARKEIA ABSOLUTE: Fail-Closed Reproducibility & Boundary Gate.
+"""G33/G46/G57 AUTOGENESIS PHROURA: Fail-Closed Reproducibility, Fresh Gen-4 & Dual Preregistration Gate.
 
-Closes AION-01 & ATH-02 by enforcing ALL mandatory predicates before attestation:
+Closes AION-01, ATH-02, and AUT-02 by enforcing ALL mandatory predicates before attestation:
   - s3_eq: pairwise raw byte & SHA-256 equality of zcc-stage3-linux-x86_64 across all slots
   - s1_eq: pairwise raw byte & SHA-256 equality of zcc-stage1-linux-x86_64 across all slots
   - locks_eq: pairwise raw byte & SHA-256 equality of container_dpkg_lock_{i}.txt across all slots
   - ddc_all_verified: all slots verify raw_unstripped_fixpoint_verified=True & identical raw/asm SHA-256
   - g35_boundary_verified: when required/present, all slots prove Clang-pass behavioral equivalence & pass-DDC parity
-  - pass_inventory_verified: when --pass-inventory is supplied, enforces exact 62/62 pass source SHAs,
-    zero undeclared exclusions, and (when required) 63/63 whole-executable self-compiled DDC + Gen-3 match
-  - preregistered_match: when preregistered SHA-256 is supplied, strict 64-hex syntax + Stage-3 match
-  - temporal_replay_requires_preregistered_sha256: when --temporal-replay is active, preregistered SHA-256 is mandatory
+  - pass_inventory_verified: when --pass-inventory is supplied, enforces exact 62/62 pass source SHAs & zero exclusions
+  - all63_eq / all63_boundary_verified: bitwise equality & boundary verification for zcc-stage3-autarkeia-all63-linux-x86_64
+  - autogenesis_gen4_verified: when inventory requires fresh Gen-4 reconstruction, verifies 0 reused objects,
+    4 fresh 63-TU generations per seed (GCC & Clang), internal convergence, and cross-seed Gen-4 identity
+  - preregistered_match: enforces expected Stage-3 raw SHA-256
+  - preregistered_all63_match: enforces expected All-63 raw SHA-256 (mandatory in temporal replay when All-63 enabled)
 
 Zero `assert` statements so behavior is identical under `python -O -B`.
 """
@@ -60,6 +62,7 @@ def evaluate_reproducibility_slots(
     metadata: dict[str, str] | None = None,
     pass_inventory_path: Path | None = None,
     temporal_replay: bool = False,
+    preregistered_all63_sha256: str = "",
 ) -> tuple[int, dict]:
     """Evaluate build slots fail-closed and return `(exit_code, receipt)`."""
     meta = dict(metadata or {})
@@ -69,20 +72,12 @@ def evaluate_reproducibility_slots(
     if len(slot_dirs) < 2:
         raise ValueError(f"Expected >= 2 build slots, got {len(slot_dirs)}")
 
-    autarkeia_mode = bool(pass_inventory_path is not None or temporal_replay)
-    schema_id = (
-        "zkaedi.sphragis.g46_autarkeia_repro.v3"
-        if autarkeia_mode
-        else "zkaedi.sphragis.g33_phroura_repro.v2"
-    )
-
-    prereg = preregistered_sha256.strip().lower()
-    if temporal_replay and not prereg:
-        failed_predicates.append("temporal_replay_requires_preregistered_sha256")
+    autarkeia_mode = bool(pass_inventory_path is not None or temporal_replay or preregistered_all63_sha256.strip())
 
     inv_doc: dict | None = None
     expected_pass_map: dict[str, str] = {}
     require_all63 = False
+    require_gen4 = False
     if pass_inventory_path is not None:
         if not pass_inventory_path.is_file():
             failed_predicates.append("pass_inventory_missing")
@@ -94,10 +89,24 @@ def evaluate_reproducibility_slots(
                     for item in inv_doc.get("pass_sources", [])
                 }
                 require_all63 = bool(inv_doc.get("require_all63_self_compiled_link", False))
+                require_gen4 = bool(inv_doc.get("require_fresh_gen4_reconstruction", False))
                 if not expected_pass_map or len(expected_pass_map) != inv_doc.get("expected_total_count"):
                     failed_predicates.append("pass_inventory_malformed")
             except Exception:
                 failed_predicates.append("pass_inventory_malformed")
+
+    schema_id = (
+        "zkaedi.sphragis.g57_autogenesis_repro.v4"
+        if require_gen4 or bool(preregistered_all63_sha256.strip())
+        else ("zkaedi.sphragis.g46_autarkeia_repro.v3" if autarkeia_mode else "zkaedi.sphragis.g33_phroura_repro.v2")
+    )
+
+    prereg = preregistered_sha256.strip().lower()
+    prereg_all63 = preregistered_all63_sha256.strip().lower()
+    if temporal_replay and not prereg:
+        failed_predicates.append("temporal_replay_requires_preregistered_sha256")
+    if temporal_replay and require_all63 and not prereg_all63:
+        failed_predicates.append("temporal_replay_requires_preregistered_all63_sha256")
 
     s3_paths: list[Path] = []
     s1_paths: list[Path] = []
@@ -105,6 +114,7 @@ def evaluate_reproducibility_slots(
     lock_paths: list[Path] = []
     ddc_paths: list[Path] = []
     g35_paths: list[Path] = []
+    gen4_paths: list[Path] = []
 
     for idx, sdir in enumerate(slot_dirs, start=1):
         p_s3 = sdir / "zcc-stage3-linux-x86_64"
@@ -113,6 +123,7 @@ def evaluate_reproducibility_slots(
         p_lock = sdir / f"container_dpkg_lock_{idx}.txt"
         p_ddc = sdir / f"ddc_in_container_receipt_{idx}.json"
         p_g35 = sdir / f"g35_ddc_boundary_receipt_{idx}.json"
+        p_gen4 = sdir / f"g52_g54_autogenesis_generational_receipt_{idx}.json"
         req_items = [
             ("zcc-stage3-linux-x86_64", p_s3),
             ("zcc-stage1-linux-x86_64", p_s1),
@@ -123,6 +134,8 @@ def evaluate_reproducibility_slots(
             req_items.append(("zcc-stage3-autarkeia-all63-linux-x86_64", p_all63))
         if pass_inventory_path is not None:
             req_items.append((f"g35_ddc_boundary_receipt_{idx}.json", p_g35))
+        if require_gen4:
+            req_items.append((f"g52_g54_autogenesis_generational_receipt_{idx}.json", p_gen4))
 
         for req_name, req_p in req_items:
             if not req_p.is_file():
@@ -134,8 +147,15 @@ def evaluate_reproducibility_slots(
         ddc_paths.append(p_ddc)
         if p_g35.is_file():
             g35_paths.append(p_g35)
+        if p_gen4.is_file():
+            gen4_paths.append(p_gen4)
 
-    if any(p.startswith("missing_slot_") or p.startswith("pass_inventory_") or p == "temporal_replay_requires_preregistered_sha256" for p in failed_predicates):
+    if any(
+        p.startswith("missing_slot_")
+        or p.startswith("pass_inventory_")
+        or p.startswith("temporal_replay_requires_")
+        for p in failed_predicates
+    ):
         receipt = {
             "schema": schema_id,
             "captured_utc": datetime.now(timezone.utc).isoformat(),
@@ -143,6 +163,7 @@ def evaluate_reproducibility_slots(
             "failed_predicates": failed_predicates,
             "temporal_replay_mode": temporal_replay,
             "pass_inventory_verified": False if pass_inventory_path is not None else None,
+            "autogenesis_gen4_verified": False if require_gen4 else None,
             "repository": meta.get("repository", ""),
             "source_commit": meta.get("source_commit", ""),
             "run_id": meta.get("run_id", ""),
@@ -207,12 +228,14 @@ def evaluate_reproducibility_slots(
     if not ddc_all_verified:
         failed_predicates.append("ddc_all_verified")
 
-    # Validate G35 boundary audit receipts when required or present
+    # Validate G35/G54 boundary audit receipts when required or present
     g35_present_all = len(g35_paths) == len(slot_dirs)
     g35_present_any = len(g35_paths) > 0
+    gen4_present_all = len(gen4_paths) == len(slot_dirs)
     g35_boundary_verified: bool | None = None
     pass_inventory_verified: bool | None = None
     all63_boundary_verified: bool | None = None
+    autogenesis_gen4_verified: bool | None = None
 
     if require_g35 or g35_present_any or pass_inventory_path is not None:
         g35_ok = g35_present_all
@@ -277,7 +300,32 @@ def evaluate_reproducibility_slots(
             if not all63_boundary_verified:
                 failed_predicates.append("all63_boundary_verified")
 
-    # Preregistered SHA-256 validation
+    # Validate G52-G54 complete fresh 4-generation reconstruction receipt
+    if require_gen4 or gen4_present_all:
+        gen4_ok = gen4_present_all and (all63_shas is not None)
+        if gen4_ok:
+            for idx, gp4 in enumerate(gen4_paths, start=1):
+                try:
+                    d4 = json.loads(gp4.read_text(encoding="utf-8"))
+                except Exception:
+                    gen4_ok = False
+                    break
+                if (
+                    d4.get("reused_object_count") != 0
+                    or d4.get("declared_tu_count") != 63
+                    or not isinstance(d4.get("fresh_generations_per_seed"), int)
+                    or d4.get("fresh_generations_per_seed", 0) < 4
+                    or d4.get("gcc_gen1_to_gen4_identical") is not True
+                    or d4.get("clang_gen1_to_gen4_identical") is not True
+                    or d4.get("cross_seed_gen4_identical") is not True
+                    or d4.get("gen4_raw_bin_sha256") != all63_shas[str(idx)]
+                ):
+                    gen4_ok = False
+        autogenesis_gen4_verified = bool(gen4_ok)
+        if not autogenesis_gen4_verified:
+            failed_predicates.append("autogenesis_gen4_verified")
+
+    # Preregistered Stage-3 SHA-256 validation
     prereg_syntax_valid = True
     prereg_match: bool | None = None
     if prereg:
@@ -290,12 +338,28 @@ def evaluate_reproducibility_slots(
             if not prereg_match:
                 failed_predicates.append("preregistered_match")
 
+    # Preregistered All-63 SHA-256 validation (AUT-02 / G57)
+    prereg_all63_syntax_valid = True
+    prereg_all63_match: bool | None = None
+    if prereg_all63:
+        if not re.fullmatch(r"[0-9a-f]{64}", prereg_all63):
+            prereg_all63_syntax_valid = False
+            prereg_all63_match = False
+            failed_predicates.append("preregistered_all63_sha256_syntax")
+        elif all63_shas is None:
+            prereg_all63_match = False
+            failed_predicates.append("preregistered_all63_match")
+        else:
+            prereg_all63_match = all(h == prereg_all63 for h in all63_shas.values())
+            if not prereg_all63_match:
+                failed_predicates.append("preregistered_all63_match")
+
     all_passed = len(failed_predicates) == 0
 
     receipt = {
         "schema": schema_id,
         "captured_utc": datetime.now(timezone.utc).isoformat(),
-        "closes_finding": "ATH-02" if autarkeia_mode else "AION-01",
+        "closes_finding": "AUT-01_AUT-02_AND_AION-01" if (require_gen4 or prereg_all63) else ("ATH-02" if autarkeia_mode else "AION-01"),
         "repository": meta.get("repository", ""),
         "source_commit": meta.get("source_commit", ""),
         "run_id": meta.get("run_id", ""),
@@ -314,11 +378,15 @@ def evaluate_reproducibility_slots(
         "all63_raw_bytes": all63_bytes,
         "all63_3x_bit_identical": all63_eq,
         "all63_boundary_verified": all63_boundary_verified,
+        "autogenesis_gen4_verified": autogenesis_gen4_verified,
         "pass_inventory_verified": pass_inventory_verified,
         "temporal_replay_mode": temporal_replay,
         "preregistered_expected_stage3_sha256": prereg or None,
         "preregistered_syntax_valid": prereg_syntax_valid,
         "preregistered_match": prereg_match,
+        "preregistered_expected_all63_sha256": prereg_all63 or None,
+        "preregistered_all63_syntax_valid": prereg_all63_syntax_valid,
+        "preregistered_all63_match": prereg_all63_match,
         "all_mandatory_predicates_passed": all_passed,
         "failed_predicates": failed_predicates,
     }
@@ -341,6 +409,8 @@ def evaluate_reproducibility_slots(
                 shutil.copy2(lock_paths[idx], diag_dir / f"dpkg_lock_{slot_num}.txt")
             if g35_present_any and idx < len(g35_paths):
                 shutil.copy2(g35_paths[idx], diag_dir / f"g35_{slot_num}.json")
+            if idx < len(gen4_paths):
+                shutil.copy2(gen4_paths[idx], diag_dir / f"g52_g54_{slot_num}.json")
         return 1, receipt
 
     attested_dir.mkdir(parents=True, exist_ok=True)
@@ -356,6 +426,8 @@ def evaluate_reproducibility_slots(
     shutil.copy2(diag_dir / "aion_reproducibility_receipt.json", attested_dir / "aion_reproducibility_receipt.json")
     if g35_present_all:
         shutil.copy2(g35_paths[0], attested_dir / "g35_ddc_boundary_receipt.json")
+    if gen4_present_all:
+        shutil.copy2(gen4_paths[0], attested_dir / "g52_g54_autogenesis_generational_receipt.json")
 
     lines = []
     subject_prefix = attested_dir.name
@@ -368,7 +440,7 @@ def evaluate_reproducibility_slots(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Fail-closed SPHRAGIS AION/ATHANASIA/AUTARKEIA reproducibility gate")
+    parser = argparse.ArgumentParser(description="Fail-closed SPHRAGIS AUTOGENESIS reproducibility gate")
     parser.add_argument("--downloads-dir", type=Path, default=Path("downloaded_builds"))
     parser.add_argument("--slot-prefix", default="aion-build-")
     parser.add_argument("--slots", type=int, default=3)
@@ -376,6 +448,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--diag-dir", type=Path, default=Path("repro_diagnostics"))
     parser.add_argument("--subjects-out", type=Path, default=Path("subjects.sha256"))
     parser.add_argument("--preregistered-sha256", default=os.environ.get("PREREG_SHA", ""))
+    parser.add_argument("--preregistered-all63-sha256", default=os.environ.get("PREREG_ALL63_SHA", ""))
     parser.add_argument("--require-g35", action="store_true")
     parser.add_argument("--pass-inventory", type=Path, default=None)
     parser.add_argument("--temporal-replay", action="store_true")
@@ -398,6 +471,7 @@ def main(argv: list[str] | None = None) -> int:
         metadata=metadata,
         pass_inventory_path=args.pass_inventory,
         temporal_replay=args.temporal_replay,
+        preregistered_all63_sha256=args.preregistered_all63_sha256,
     )
     if rc != 0:
         print(f"FATAL: SPHRAGIS reproducibility gate failed: {receipt['failed_predicates']}", file=sys.stderr)

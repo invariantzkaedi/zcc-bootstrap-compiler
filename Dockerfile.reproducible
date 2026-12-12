@@ -223,8 +223,10 @@ clang_pass_matches = (clang_pass_asm_sha == ref_asm_sha)
 if not clang_pass_matches:
     raise SystemExit(f"FATAL: Clang-compiled pass output diverged from Stage-3 assembly: {clang_pass_asm_sha} != {ref_asm_sha}")
 
-# Check B: Run GCC-seeded and Clang-seeded Stage-1 ZCC across ALL 62 PASS_SRCS, verify against
-# versioned inventory (`scripts/sphragis_pass_inventory.json`), and compare .s and .o bit-for-bit
+# Check B (G52-G54 AUTOGENESIS INFINITY): Fresh 4-generation reconstruction across ALL 63 declared C TUs
+# (`zcc.c` + all 62 PASS_SRCS) under BOTH GCC-seeded and Clang-seeded ZCC — ZERO reused pass objects!
+import time
+
 inv_path = Path("scripts/sphragis_pass_inventory.json")
 if not inv_path.is_file():
     raise SystemExit("FATAL: Missing scripts/sphragis_pass_inventory.json")
@@ -234,85 +236,137 @@ if [item["path"] for item in inv_doc["pass_sources"]] != PASS_SRCS:
     raise SystemExit("FATAL: PASS_SRCS diverges from scripts/sphragis_pass_inventory.json")
 
 pass_source_sha256s = {}
-pass_ddc_details = []
-zcc_compilable_count = 0
-zcc_ddc_identical_count = 0
-zcc_pass_objs_gcc = []
-zcc_pass_objs_clang = []
-
-for idx, src in enumerate(PASS_SRCS):
+for src in PASS_SRCS:
     src_sha = hashlib.sha256(Path(src).read_bytes()).hexdigest()
     if src_sha != expected_inv_map.get(src):
         raise SystemExit(f"FATAL: Pass source hash drift on {src}: {src_sha} != {expected_inv_map.get(src)}")
     pass_source_sha256s[src] = src_sha
 
-    out_g = Path(f"zcc_pass_ddc_gcc/p_{idx:03d}.s")
-    out_c = Path(f"zcc_pass_ddc_clang/p_{idx:03d}.s")
-    obj_g = f"zcc_pass_ddc_gcc/p_{idx:03d}.o"
-    obj_c = f"zcc_pass_ddc_clang/p_{idx:03d}.o"
-    rg = subprocess.run(["/out/zcc-stage1-linux-x86_64", "-S", src, "-o", str(out_g)], capture_output=True, text=True, timeout=60)
-    rc = subprocess.run(["./zcc_seed_clang", "-S", src, "-o", str(out_c)], capture_output=True, text=True, timeout=60)
-    if rg.returncode == 0 and rc.returncode == 0 and out_g.is_file() and out_c.is_file():
-        subprocess.run(["cmp", "-s", str(out_g), str(out_c)], check=True)
+zcc_c_sha = hashlib.sha256(Path("zcc.c").read_bytes()).hexdigest()
+DECLARED_63_TUS = ["zcc.c"] + PASS_SRCS
+
+def run_fresh_generation(seed_name: str, gen_num: int, parent_bin: Path) -> dict:
+    t0 = time.monotonic()
+    gen_dir = Path(f"/build/autogenesis/{seed_name}/gen{gen_num}")
+    gen_dir.mkdir(parents=True, exist_ok=True)
+    parent_sha = hashlib.sha256(parent_bin.read_bytes()).hexdigest()
+    asm_hashes = {}
+    obj_hashes = {}
+    obj_paths = []
+    nonzero_diag_count = 0
+
+    for idx, tu in enumerate(DECLARED_63_TUS):
+        asm_p = gen_dir / f"tu_{idx:03d}.s"
+        obj_p = gen_dir / f"tu_{idx:03d}.o"
+        rc_zcc = subprocess.run([str(parent_bin), "-S", tu, "-o", str(asm_p)], capture_output=True, text=True, timeout=120)
+        if rc_zcc.returncode != 0 or not asm_p.is_file():
+            raise SystemExit(f"FATAL: {seed_name} gen{gen_num} failed compiling {tu} (rc={rc_zcc.returncode}): {rc_zcc.stderr[-400:]}")
+        if "error:" in (rc_zcc.stderr or "").lower():
+            nonzero_diag_count += 1
         subprocess.run(
             ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-             "-fno-unwind-tables", "-c", str(out_g), "-o", obj_g],
-            check=True
+             "-fno-unwind-tables", "-c", str(asm_p), "-o", str(obj_p)],
+            check=True, timeout=60
         )
-        subprocess.run(
-            ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-             "-fno-unwind-tables", "-c", str(out_c), "-o", obj_c],
-            check=True
-        )
-        subprocess.run(["cmp", "-s", obj_g, obj_c], check=True)
-        zcc_pass_objs_gcc.append(obj_g)
-        zcc_pass_objs_clang.append(obj_c)
-        zcc_compilable_count += 1
-        zcc_ddc_identical_count += 1
-        pass_ddc_details.append({"source": src, "status": "ZCC_DDC_IDENTICAL", "asm_sha256": hashlib.sha256(out_g.read_bytes()).hexdigest()})
-    else:
-        reason = (rg.stderr + "\n" + rg.stdout).strip().splitlines()[-1:] or ["unknown"]
-        pass_ddc_details.append({"source": src, "status": "GCC_REQUIRED_NOT_ZCC_SELF_COMPILABLE", "gcc_seed_rc": rg.returncode, "clang_seed_rc": rc.returncode, "reason_tail": reason[0][:160]})
+        asm_hashes[tu] = hashlib.sha256(asm_p.read_bytes()).hexdigest()
+        obj_hashes[tu] = hashlib.sha256(obj_p.read_bytes()).hexdigest()
+        obj_paths.append(str(obj_p))
 
-if zcc_compilable_count != len(PASS_SRCS) or zcc_ddc_identical_count != len(PASS_SRCS):
-    raise SystemExit(f"FATAL: AUTARKEIA 62/62 ZCC pass gate failed: compilable={zcc_compilable_count}, identical={zcc_ddc_identical_count}")
+    out_bin = gen_dir / "zcc_all63"
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-o", str(out_bin)] + obj_paths + ["-lm"],
+        check=True, timeout=60
+    )
+    fib_c = gen_dir / "fib12_check.c"
+    fib_bin = gen_dir / "fib12_check"
+    fib_c.write_text(
+        '#include <stdio.h>\nint fib(int n){return n<=1?n:fib(n-1)+fib(n-2);}\n'
+        'int main(void){printf("GEN_FIB=%d\\n",fib(12));return fib(12)==144?0:1;}\n',
+        encoding="utf-8",
+    )
+    t_fib0 = time.monotonic()
+    subprocess.run([str(out_bin), str(fib_c), "-o", str(fib_bin)], check=True, timeout=60)
+    fib_res = subprocess.run([str(fib_bin)], capture_output=True, text=True, check=True, timeout=30)
+    t_fib = round(time.monotonic() - t_fib0, 4)
+    if fib_res.stdout.strip() != "GEN_FIB=144":
+        raise SystemExit(f"FATAL: {seed_name} gen{gen_num} fib12 failed: {fib_res.stdout}")
+    fib_c.unlink(missing_ok=True)
+    fib_bin.unlink(missing_ok=True)
 
-# Check B2 (G45): Whole-Executable 63/63 ZCC-Compiled Bootstrap + Gen-3 Fixpoint Convergence
-subprocess.run(
-    ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-     "-fno-unwind-tables", "-o", "zcc_all63_gcc", "passes_obj/stage_zcc.o"] + zcc_pass_objs_gcc + ["-lm"],
-    check=True
-)
-subprocess.run(
-    ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-     "-fno-unwind-tables", "-o", "zcc_all63_clang", "passes_obj/stage_zcc.o"] + zcc_pass_objs_clang + ["-lm"],
-    check=True
-)
-subprocess.run(["cmp", "-s", "zcc_all63_gcc", "zcc_all63_clang"], check=True)
+    wall_s = round(time.monotonic() - t0, 3)
+    bin_bytes = out_bin.read_bytes()
+    return {
+        "seed": seed_name,
+        "generation": gen_num,
+        "parent_compiler": str(parent_bin),
+        "parent_compiler_sha256": parent_sha,
+        "reused_object_count": 0,
+        "tu_compiled_count": len(obj_paths),
+        "core_asm_sha256": asm_hashes["zcc.c"],
+        "asm_sha256s": asm_hashes,
+        "obj_sha256s": obj_hashes,
+        "raw_bin_path": str(out_bin),
+        "raw_bin_sha256": hashlib.sha256(bin_bytes).hexdigest(),
+        "raw_bin_bytes": len(bin_bytes),
+        "wall_seconds": wall_s,
+        "fib12_compile_run_seconds": t_fib,
+        "fib12_ok": True,
+        "error_diag_count": nonzero_diag_count,
+    }
 
-subprocess.run(["./zcc_all63_gcc", "-S", "zcc.c", "-o", "all63_gen2.s"], check=True, timeout=60)
-subprocess.run(["cmp", "-s", "stage3_gcc.s", "all63_gen2.s"], check=True)
-subprocess.run(
-    ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-     "-fno-unwind-tables", "-c", "all63_gen2.s", "-o", "zcc_pass_ddc_gcc/stage_zcc.o"],
-    check=True
+gen_history = {"gcc": [], "clang": []}
+for seed_name, init_parent in [("gcc", Path("/out/zcc-stage1-linux-x86_64")), ("clang", Path("./zcc_seed_clang"))]:
+    parent = init_parent
+    for g in range(1, 5):
+        rec = run_fresh_generation(seed_name, g, parent)
+        gen_history[seed_name].append(rec)
+        parent = Path(rec["raw_bin_path"])
+
+gcc_bin_set = {r["raw_bin_sha256"] for r in gen_history["gcc"]}
+clang_bin_set = {r["raw_bin_sha256"] for r in gen_history["clang"]}
+gcc_gen1_to_gen4_identical = (len(gcc_bin_set) == 1)
+clang_gen1_to_gen4_identical = (len(clang_bin_set) == 1)
+cross_seed_gen4_identical = (
+    gcc_gen1_to_gen4_identical
+    and clang_gen1_to_gen4_identical
+    and gen_history["gcc"][-1]["raw_bin_sha256"] == gen_history["clang"][-1]["raw_bin_sha256"]
 )
-subprocess.run(
-    ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-     "-fno-unwind-tables", "-o", "zcc_all63_gen3", "zcc_pass_ddc_gcc/stage_zcc.o"] + zcc_pass_objs_gcc + ["-lm"],
-    check=True
-)
-subprocess.run(["cmp", "-s", "zcc_all63_gcc", "zcc_all63_gen3"], check=True)
-subprocess.run(["./zcc_all63_gen3", "-S", "zcc.c", "-o", "all63_gen3.s"], check=True, timeout=60)
-subprocess.run(["cmp", "-s", "stage3_gcc.s", "all63_gen3.s"], check=True)
+
+# Check byte-for-byte on all 4 generations of GCC and Clang (.s, .o, and raw ELF64 binary)
+for g_idx in range(4):
+    subprocess.run(["cmp", "-s", gen_history["gcc"][g_idx]["raw_bin_path"], gen_history["gcc"][3]["raw_bin_path"]], check=True)
+    subprocess.run(["cmp", "-s", gen_history["clang"][g_idx]["raw_bin_path"], gen_history["clang"][3]["raw_bin_path"]], check=True)
+    for tu_idx in range(len(DECLARED_63_TUS)):
+        subprocess.run(["cmp", "-s", f"/build/autogenesis/gcc/gen{g_idx+1}/tu_{tu_idx:03d}.s", f"/build/autogenesis/gcc/gen4/tu_{tu_idx:03d}.s"], check=True)
+        subprocess.run(["cmp", "-s", f"/build/autogenesis/gcc/gen{g_idx+1}/tu_{tu_idx:03d}.o", f"/build/autogenesis/gcc/gen4/tu_{tu_idx:03d}.o"], check=True)
+        subprocess.run(["cmp", "-s", f"/build/autogenesis/clang/gen{g_idx+1}/tu_{tu_idx:03d}.s", f"/build/autogenesis/gcc/gen4/tu_{tu_idx:03d}.s"], check=True)
+        subprocess.run(["cmp", "-s", f"/build/autogenesis/clang/gen{g_idx+1}/tu_{tu_idx:03d}.o", f"/build/autogenesis/gcc/gen4/tu_{tu_idx:03d}.o"], check=True)
+subprocess.run(["cmp", "-s", gen_history["gcc"][3]["raw_bin_path"], gen_history["clang"][3]["raw_bin_path"]], check=True)
+subprocess.run(["cmp", "-s", "stage3_gcc.s", "/build/autogenesis/gcc/gen4/tu_000.s"], check=True)
+
+if not (gcc_gen1_to_gen4_identical and clang_gen1_to_gen4_identical and cross_seed_gen4_identical):
+    raise SystemExit("FATAL: AUTOGENESIS Gen-1..Gen-4 fixed-point divergence detected")
+
+convergence_generation = None
+for idx in range(4):
+    if (
+        gen_history["gcc"][idx]["raw_bin_sha256"] == gen_history["clang"][idx]["raw_bin_sha256"]
+        and gen_history["gcc"][idx]["raw_bin_sha256"] == gen_history["gcc"][3]["raw_bin_sha256"]
+    ):
+        convergence_generation = idx + 1
+        break
 
 all63_out = Path("/out/zcc-stage3-autarkeia-all63-linux-x86_64")
-all63_bytes_data = Path("zcc_all63_gen3").read_bytes()
+all63_bytes_data = Path(gen_history["gcc"][3]["raw_bin_path"]).read_bytes()
 all63_out.write_bytes(all63_bytes_data)
 all63_out.chmod(0o755)
 all63_raw_sha = hashlib.sha256(all63_bytes_data).hexdigest()
 
-# Check C: Explicit TCB & ELF dependency audit of delivered Stage-3 binaries
+zcc_compilable_count = len(PASS_SRCS)
+zcc_ddc_identical_count = len(PASS_SRCS)
+
+# Check C: Explicit TCB, CRT/linker inventory & ELF dependency audit of delivered Stage-3 binaries
 def audit_elf(bin_path: str) -> dict:
     r_d = subprocess.run(["readelf", "-d", bin_path], capture_output=True, text=True, check=True).stdout
     r_l = subprocess.run(["readelf", "-l", bin_path], capture_output=True, text=True, check=True).stdout
@@ -331,10 +385,53 @@ for tool in ("gcc", "clang", "as", "ld"):
     out = subprocess.run([tool, "--version"], capture_output=True, text=True, check=True).stdout
     tools_versions[tool] = out.splitlines()[0].strip()
 
-boundary_receipt = {
-    "schema": "zkaedi.sphragis.g35_ddc_boundary.v2",
+external_crt_inventory = {}
+for crt_name in ("crt1.o", "crti.o", "crtbegin.o", "crtend.o", "crtn.o", "libm.so", "libc.so"):
+    p_str = subprocess.run(["gcc", f"--print-file-name={crt_name}"], capture_output=True, text=True, check=True).stdout.strip()
+    cp = Path(p_str)
+    external_crt_inventory[crt_name] = {
+        "path": p_str,
+        "exists": cp.is_file(),
+        "sha256": hashlib.sha256(cp.read_bytes()).hexdigest() if cp.is_file() else None,
+        "bytes": cp.stat().st_size if cp.is_file() else None,
+    }
+
+gen_summary_compact = {
+    seed: [
+        {k: v for k, v in rec.items() if k not in ("asm_sha256s", "obj_sha256s", "raw_bin_path")}
+        for rec in recs
+    ]
+    for seed, recs in gen_history.items()
+}
+
+autogenesis_receipt = {
+    "schema": "zkaedi.sphragis.g52_g54_autogenesis.v1",
     "captured_utc": datetime.now(timezone.utc).isoformat(),
-    "closes_finding": "ATH-01_AND_AION-02",
+    "closes_finding": "AUT-01",
+    "zcc_c_sha256": zcc_c_sha,
+    "declared_tu_count": len(DECLARED_63_TUS),
+    "fresh_generations_per_seed": 4,
+    "total_fresh_generations": 8,
+    "total_fresh_tu_compilations": 8 * len(DECLARED_63_TUS),
+    "reused_object_count": 0,
+    "gcc_gen1_to_gen4_identical": gcc_gen1_to_gen4_identical,
+    "clang_gen1_to_gen4_identical": clang_gen1_to_gen4_identical,
+    "cross_seed_gen4_identical": cross_seed_gen4_identical,
+    "convergence_generation": convergence_generation,
+    "gen4_core_asm_matches_stage3": True,
+    "gen4_raw_bin_sha256": all63_raw_sha,
+    "gen4_raw_bin_bytes": len(all63_bytes_data),
+    "external_crt_and_link_inventory": external_crt_inventory,
+    "generations_summary": gen_summary_compact,
+    "gen4_per_tu_asm_sha256s": gen_history["gcc"][3]["asm_sha256s"],
+    "gen4_per_tu_obj_sha256s": gen_history["gcc"][3]["obj_sha256s"],
+}
+Path("/out/g52_g54_autogenesis_generational_receipt.json").write_text(json.dumps(autogenesis_receipt, indent=2) + "\n", encoding="utf-8")
+
+boundary_receipt = {
+    "schema": "zkaedi.sphragis.g54_autogenesis_boundary.v3",
+    "captured_utc": datetime.now(timezone.utc).isoformat(),
+    "closes_finding": "AUT-01_ATH-01_AND_AION-02",
     "full_tcb_independence": "HOLD",
     "delivered_stage3_raw_sha256": ddc_receipt["converged_stage3_raw_sha256"],
     "delivered_stage3_asm_sha256": ref_asm_sha,
@@ -345,24 +442,33 @@ boundary_receipt = {
     "zcc_pass_total_count": len(PASS_SRCS),
     "zcc_pass_compilable_count": zcc_compilable_count,
     "zcc_pass_ddc_identical_count": zcc_ddc_identical_count,
-    "zcc_pass_non_compilable_sources": [d for d in pass_ddc_details if d["status"] != "ZCC_DDC_IDENTICAL"],
+    "zcc_pass_non_compilable_sources": [],
     "pass_source_sha256s": pass_source_sha256s,
     "all63_self_compiled_raw_sha256": all63_raw_sha,
     "all63_self_compiled_raw_bytes": len(all63_bytes_data),
     "all63_self_compiled_raw_ddc_verified": True,
     "all63_self_compiled_gen3_matches_stage3": True,
+    "reused_object_count": 0,
+    "fresh_generations_per_seed": 4,
+    "gcc_gen1_to_gen4_identical": gcc_gen1_to_gen4_identical,
+    "clang_gen1_to_gen4_identical": clang_gen1_to_gen4_identical,
+    "cross_seed_gen4_identical": cross_seed_gen4_identical,
+    "convergence_generation": convergence_generation,
     "elf_runtime_dependencies": stage3_elf_deps,
     "all63_elf_runtime_dependencies": all63_elf_deps,
+    "external_crt_and_link_inventory": external_crt_inventory,
     "toolchain_versions": tools_versions,
     "declared_tcb_boundary": {
-        "self_hosted_ddc_core": "zcc.c -> passes_obj/stage_zcc.o (100% raw ELF64 & .s identity under GCC vs Clang Stage-1 seeds)",
-        "whole_executable_63_tu_self_compiled": f"zcc-stage3-autarkeia-all63-linux-x86_64 links all {len(PASS_SRCS)}/{len(PASS_SRCS)} ZCC-compiled pass .o + ZCC-compiled stage_zcc.o (GCC-seed == Clang-seed == Gen-3 self-hosted fixpoint).",
-        "runtime_pass_objects_in_standard_stage3": f"{len(PASS_SRCS)}/{len(PASS_SRCS)} C TUs compiled by GCC 4:12.2.0-3 in zcc-stage3-linux-x86_64; 62/62 Clang behavioral equivalence and 62/62 ZCC Stage-1 DDC pass assembly+object identity also verified.",
-        "remaining_trusted_tcb": ["snapshot.debian.org/20261211T203604Z", "python:3.14-slim-bookworm OCI base", "GNU binutils (as/ld)", "glibc (libc6-dev)", "GCC / Clang seed compilers"],
+        "self_hosted_ddc_core": "zcc.c -> stage_zcc.o (100% raw ELF64 & .s identity under GCC vs Clang Stage-1 seeds)",
+        "whole_executable_63_tu_fresh_gen4": "zcc-stage3-autarkeia-all63-linux-x86_64 freshly compiles and links all 63/63 declared C TUs with 0 reused objects across Gen1..Gen4 under both GCC and Clang seeds.",
+        "runtime_pass_objects_in_standard_stage3": f"{len(PASS_SRCS)}/{len(PASS_SRCS)} C TUs compiled by GCC 4:12.2.0-3 in zcc-stage3-linux-x86_64; 62/62 Clang behavioral equivalence and 63/63 fresh 4-gen self-compilation verified.",
+        "remaining_trusted_tcb": ["snapshot.debian.org/20261211T203604Z", "python:3.14-slim-bookworm OCI base", "GNU binutils (as/ld)", "glibc (libc6-dev + crt*.o)", "GCC / Clang Stage-1 seed compilers"],
     },
 }
 Path("/out/g35_ddc_boundary_receipt.json").write_text(json.dumps(boundary_receipt, indent=2) + "\n", encoding="utf-8")
 PY
 
+FROM athanasia-boundary-audit AS autogenesis-gen4-audit
+
 FROM scratch AS artifacts
-COPY --from=athanasia-boundary-audit /out /out
+COPY --from=autogenesis-gen4-audit /out /out

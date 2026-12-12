@@ -6,6 +6,7 @@
   "expected_ddc_identical_count": 62,
   "declared_exclusions": [],
   "require_all63_self_compiled_link": true,
+  "require_fresh_gen4_reconstruction": true,
   "pass_sources": [
     {
       "path": "compiler_passes.c",

@@ -191,7 +191,7 @@ class TestSphragisAionReproGate(unittest.TestCase):
             self.assertIn("g35_boundary_verified", receipt["failed_predicates"])
 
 
-    def _make_autarkeia_slots(self, root: Path) -> tuple[list[Path], str, Path]:
+    def _make_autarkeia_slots(self, root: Path) -> tuple[list[Path], str, str, Path]:
         slots, s3_sha = _make_synthetic_slots(root, include_g35=True)
         inv_path = REPO_ROOT / "scripts" / "sphragis_pass_inventory.json"
         inv = json.loads(inv_path.read_text(encoding="utf-8"))
@@ -211,12 +211,25 @@ class TestSphragisAionReproGate(unittest.TestCase):
             gdoc["all63_self_compiled_gen3_matches_stage3"] = True
             gdoc["all63_self_compiled_raw_sha256"] = all63_sha
             (sd / f"g35_ddc_boundary_receipt_{idx}.json").write_text(json.dumps(gdoc), encoding="utf-8")
-        return slots, s3_sha, inv_path
+            (sd / f"g52_g54_autogenesis_generational_receipt_{idx}.json").write_text(
+                json.dumps({
+                    "schema": "zkaedi.sphragis.g52_g54_autogenesis.v1",
+                    "declared_tu_count": 63,
+                    "fresh_generations_per_seed": 4,
+                    "reused_object_count": 0,
+                    "gcc_gen1_to_gen4_identical": True,
+                    "clang_gen1_to_gen4_identical": True,
+                    "cross_seed_gen4_identical": True,
+                    "gen4_raw_bin_sha256": all63_sha,
+                }),
+                encoding="utf-8",
+            )
+        return slots, s3_sha, all63_sha, inv_path
 
     def test_09_autarkeia_62_pass_inventory_and_all63_happy_path(self):
         with tempfile.TemporaryDirectory(prefix="g46_ok_") as td:
             root = Path(td)
-            slots, s3_sha, inv_path = self._make_autarkeia_slots(root)
+            slots, s3_sha, all63_sha, inv_path = self._make_autarkeia_slots(root)
             rc, receipt = evaluate_reproducibility_slots(
                 slot_dirs=slots,
                 attested_dir=root / "attested_bundle",
@@ -226,21 +239,25 @@ class TestSphragisAionReproGate(unittest.TestCase):
                 require_g35=True,
                 pass_inventory_path=inv_path,
                 temporal_replay=True,
+                preregistered_all63_sha256=all63_sha,
             )
             self.assertEqual(rc, 0)
-            self.assertEqual(receipt["schema"], "zkaedi.sphragis.g46_autarkeia_repro.v3")
+            self.assertEqual(receipt["schema"], "zkaedi.sphragis.g57_autogenesis_repro.v4")
             self.assertTrue(receipt["pass_inventory_verified"])
             self.assertTrue(receipt["all63_3x_bit_identical"])
             self.assertTrue(receipt["all63_boundary_verified"])
+            self.assertTrue(receipt["autogenesis_gen4_verified"])
+            self.assertTrue(receipt["preregistered_all63_match"])
             self.assertTrue(receipt["temporal_replay_mode"])
             subjects_text = (root / "subjects.sha256").read_text(encoding="utf-8")
             self.assertIn("zcc-stage3-linux-x86_64", subjects_text)
             self.assertIn("zcc-stage3-autarkeia-all63-linux-x86_64", subjects_text)
+            self.assertIn("g52_g54_autogenesis_generational_receipt.json", subjects_text)
 
     def test_10_negative_control_60_of_62_rejected_against_inventory(self):
         with tempfile.TemporaryDirectory(prefix="g46_60_") as td:
             root = Path(td)
-            slots, _, inv_path = self._make_autarkeia_slots(root)
+            slots, _, _, inv_path = self._make_autarkeia_slots(root)
             gdoc = json.loads((slots[0] / "g35_ddc_boundary_receipt_1.json").read_text(encoding="utf-8"))
             gdoc["zcc_pass_compilable_count"] = 60
             gdoc["zcc_pass_ddc_identical_count"] = 60
@@ -260,7 +277,7 @@ class TestSphragisAionReproGate(unittest.TestCase):
     def test_11_negative_control_undeclared_exclusion_or_source_hash_drift_rejected(self):
         with tempfile.TemporaryDirectory(prefix="g46_drift_") as td:
             root = Path(td)
-            slots, _, inv_path = self._make_autarkeia_slots(root)
+            slots, _, _, inv_path = self._make_autarkeia_slots(root)
             gdoc = json.loads((slots[1] / "g35_ddc_boundary_receipt_2.json").read_text(encoding="utf-8"))
             gdoc["pass_source_sha256s"]["src/codegen.c"] = "0" * 64
             (slots[1] / "g35_ddc_boundary_receipt_2.json").write_text(json.dumps(gdoc), encoding="utf-8")
@@ -278,7 +295,7 @@ class TestSphragisAionReproGate(unittest.TestCase):
     def test_12_negative_control_all63_slot_divergence_rejected(self):
         with tempfile.TemporaryDirectory(prefix="g46_all63_") as td:
             root = Path(td)
-            slots, _, inv_path = self._make_autarkeia_slots(root)
+            slots, _, _, inv_path = self._make_autarkeia_slots(root)
             (slots[2] / "zcc-stage3-autarkeia-all63-linux-x86_64").write_bytes(b"TAMPERED_ALL63")
             rc, receipt = evaluate_reproducibility_slots(
                 slot_dirs=slots,
@@ -295,7 +312,7 @@ class TestSphragisAionReproGate(unittest.TestCase):
     def test_13_negative_control_temporal_replay_without_preregistered_rejected(self):
         with tempfile.TemporaryDirectory(prefix="g46_temp_") as td:
             root = Path(td)
-            slots, _, inv_path = self._make_autarkeia_slots(root)
+            slots, _, all63_sha, inv_path = self._make_autarkeia_slots(root)
             rc, receipt = evaluate_reproducibility_slots(
                 slot_dirs=slots,
                 attested_dir=root / "attested_bundle",
@@ -305,9 +322,111 @@ class TestSphragisAionReproGate(unittest.TestCase):
                 require_g35=True,
                 pass_inventory_path=inv_path,
                 temporal_replay=True,
+                preregistered_all63_sha256=all63_sha,
             )
             self.assertEqual(rc, 1)
             self.assertIn("temporal_replay_requires_preregistered_sha256", receipt["failed_predicates"])
+
+    def test_14_autogenesis_gen4_non_temporal_attaches_all_8_subjects(self):
+        with tempfile.TemporaryDirectory(prefix="g57_gen4_ok_") as td:
+            root = Path(td)
+            slots, s3_sha, all63_sha, inv_path = self._make_autarkeia_slots(root)
+            rc, receipt = evaluate_reproducibility_slots(
+                slot_dirs=slots,
+                attested_dir=root / "attested_bundle",
+                diag_dir=root / "repro_diagnostics",
+                subjects_path=root / "subjects.sha256",
+                preregistered_sha256=s3_sha,
+                require_g35=True,
+                pass_inventory_path=inv_path,
+                temporal_replay=False,
+                preregistered_all63_sha256=all63_sha,
+            )
+            self.assertEqual(rc, 0)
+            lines = [ln for ln in (root / "subjects.sha256").read_text(encoding="utf-8").splitlines() if ln.strip()]
+            self.assertEqual(len(lines), 8)
+            self.assertTrue(receipt["autogenesis_gen4_verified"])
+
+    def test_15_negative_control_temporal_replay_without_all63_prereg_rejected_aut_02(self):
+        with tempfile.TemporaryDirectory(prefix="g57_no_all63_") as td:
+            root = Path(td)
+            slots, s3_sha, _, inv_path = self._make_autarkeia_slots(root)
+            rc, receipt = evaluate_reproducibility_slots(
+                slot_dirs=slots,
+                attested_dir=root / "attested_bundle",
+                diag_dir=root / "repro_diagnostics",
+                subjects_path=root / "subjects.sha256",
+                preregistered_sha256=s3_sha,
+                require_g35=True,
+                pass_inventory_path=inv_path,
+                temporal_replay=True,
+                preregistered_all63_sha256="",
+            )
+            self.assertEqual(rc, 1)
+            self.assertIn("temporal_replay_requires_preregistered_all63_sha256", receipt["failed_predicates"])
+
+    def test_16_negative_control_preregistered_all63_mismatch_rejected_aut_02(self):
+        with tempfile.TemporaryDirectory(prefix="g57_mis_63_") as td:
+            root = Path(td)
+            slots, s3_sha, _, inv_path = self._make_autarkeia_slots(root)
+            rc, receipt = evaluate_reproducibility_slots(
+                slot_dirs=slots,
+                attested_dir=root / "attested_bundle",
+                diag_dir=root / "repro_diagnostics",
+                subjects_path=root / "subjects.sha256",
+                preregistered_sha256=s3_sha,
+                require_g35=True,
+                pass_inventory_path=inv_path,
+                temporal_replay=True,
+                preregistered_all63_sha256="e" * 64,
+            )
+            self.assertEqual(rc, 1)
+            self.assertFalse(receipt["preregistered_all63_match"])
+            self.assertIn("preregistered_all63_match", receipt["failed_predicates"])
+
+    def test_17_negative_control_reused_objects_rejected_aut_01(self):
+        with tempfile.TemporaryDirectory(prefix="g57_reuse_") as td:
+            root = Path(td)
+            slots, s3_sha, all63_sha, inv_path = self._make_autarkeia_slots(root)
+            d4 = json.loads((slots[0] / "g52_g54_autogenesis_generational_receipt_1.json").read_text(encoding="utf-8"))
+            d4["reused_object_count"] = 62
+            (slots[0] / "g52_g54_autogenesis_generational_receipt_1.json").write_text(json.dumps(d4), encoding="utf-8")
+            rc, receipt = evaluate_reproducibility_slots(
+                slot_dirs=slots,
+                attested_dir=root / "attested_bundle",
+                diag_dir=root / "repro_diagnostics",
+                subjects_path=root / "subjects.sha256",
+                preregistered_sha256=s3_sha,
+                require_g35=True,
+                pass_inventory_path=inv_path,
+                temporal_replay=True,
+                preregistered_all63_sha256=all63_sha,
+            )
+            self.assertEqual(rc, 1)
+            self.assertFalse(receipt["autogenesis_gen4_verified"])
+            self.assertIn("autogenesis_gen4_verified", receipt["failed_predicates"])
+
+    def test_18_negative_control_cross_seed_gen4_divergence_rejected_aut_01(self):
+        with tempfile.TemporaryDirectory(prefix="g57_seed_") as td:
+            root = Path(td)
+            slots, s3_sha, all63_sha, inv_path = self._make_autarkeia_slots(root)
+            d4 = json.loads((slots[1] / "g52_g54_autogenesis_generational_receipt_2.json").read_text(encoding="utf-8"))
+            d4["cross_seed_gen4_identical"] = False
+            (slots[1] / "g52_g54_autogenesis_generational_receipt_2.json").write_text(json.dumps(d4), encoding="utf-8")
+            rc, receipt = evaluate_reproducibility_slots(
+                slot_dirs=slots,
+                attested_dir=root / "attested_bundle",
+                diag_dir=root / "repro_diagnostics",
+                subjects_path=root / "subjects.sha256",
+                preregistered_sha256=s3_sha,
+                require_g35=True,
+                pass_inventory_path=inv_path,
+                temporal_replay=True,
+                preregistered_all63_sha256=all63_sha,
+            )
+            self.assertEqual(rc, 1)
+            self.assertFalse(receipt["autogenesis_gen4_verified"])
+            self.assertIn("autogenesis_gen4_verified", receipt["failed_predicates"])
 
 
 if __name__ == "__main__":

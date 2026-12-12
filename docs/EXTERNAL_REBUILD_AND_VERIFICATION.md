@@ -1,9 +1,9 @@
-# External Consumer Verification & Cleanroom Rebuild Guide (`G36` / `G47` ATHANASIA -> AUTARKEIA)
+# External Consumer Verification & Cleanroom Rebuild Guide (`G36` / `G47` / `G62` AUTOGENESIS INFINITY)
 
 > **Governance Notice:** Non-production / measurement-only deliverable.  
 > `MODEL_B_SINGLE_MAINTAINER_NON_PRODUCTION` · `RELEASE_AUTHORITY: NONE` · `AUTHORITATIVE_COMPILER_EXPECTATION_HOLD` · `INDEPENDENT_HUMAN_REVIEW_HOLD`
 
-This guide enables an independent consumer with **zero access to the author's workstation** to acquire the immutable source, verify pre-built binaries against Sigstore + TUF, or rebuild the raw unstripped Stage-3 and whole-executable `63/63` AUTARKEIA compilers bit-for-bit from source.
+This guide enables an independent consumer with **zero access to the author's workstation** to acquire an exact immutable commit, verify pre-built binaries against Sigstore + TUF, or rebuild BOTH the standard Stage-3 compiler and the `4`-generation `63/63` freshly reconstructed compiler bit-for-bit from source.
 
 ---
 
@@ -15,18 +15,19 @@ This guide enables an independent consumer with **zero access to the author's wo
 
 ---
 
-## 2. Historical AION/ATHANASIA Contract vs AUTARKEIA Successor Contract (`ATH-05`)
+## 2. Historical Contracts vs AUTOGENESIS Successor Contract (`G57` / `G58`)
 
 - **Repository:** `https://github.com/invariantzkaedi/zcc-bootstrap-compiler`
 - **Pinned Base Image:** `python:3.14-slim-bookworm@sha256:8113e7fe6bf6713f1db2c837e440008dee31fa8455f28f7cc9b087044436edba`
 - **Pinned Debian Snapshot:** `20261211T203604Z`
 
-| Generation | Commit / Tag | Scope | Preregistered Stage-3 SHA-256 (`zcc-stage3-linux-x86_64`) | Status |
+| Generation | Commit / Tag | Scope | Preregistered Stage-3 & All-63 Digests | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **AION / ATHANASIA Baseline (Frozen Immutable)** | Pre-Release `aion-absolute-nonprod-v0.1.0-rc0` / commit `c1be19b537dc3f41909279f0affb06fedf1f6390` | `zcc.c` self-hosted + `60/62` pass-DDC (`compiler_passes_ir.c` & `src/codegen.c` excluded) | `fb8cd5eaa080ff24a71af4a4463a3bf285d2892bdd0bba3eca26ac8b151fafad` (`3503920` B) | **IMMUTABLE HISTORICAL** |
-| **AUTARKEIA Successor (`G43`–`G50`)** | Current `HEAD` (successor commit > `c1be19b5`) | `zcc.c` + **all `62/62` pass TUs** (`63/63` self-compiled executable `zcc-stage3-autarkeia-all63-linux-x86_64`) | New digest produced from current `HEAD` container build & attested in hosted workflow runs | **ACTIVE SUCCESSOR** (`multi_calendar_date_replay: PENDING_FUTURE_CALENDAR_DATE`) |
+| **AION / ATHANASIA (Frozen Immutable)** | Pre-Release `aion-absolute-nonprod-v0.1.0-rc0` (`c1be19b537dc3f41909279f0affb06fedf1f6390`) | `zcc.c` self-hosted + `60/62` pass-DDC | Stage-3: `fb8cd5eaa080ff24a71af4a4463a3bf285d2892bdd0bba3eca26ac8b151fafad` (`3,503,920` B) | **IMMUTABLE HISTORICAL** |
+| **AUTARKEIA Historical (`G41`–`G50`)** | Commit `525215c6604b43af83efb4f6056131f80f995473` | `62/62` pass-DDC + `63/63` scoped All-63 fixpoint (reused pass `.o`s in Gen-3) | Stage-3: `1be3df58eb8fa113600677b5e51919373ef2c87b02208124a9637f4805b434fb` (`3,512,568` B)<br>All-63: `f626d87b675c72e18368287e92a35f5abe1bd6b29011b4315c8b7e2ecc8557c5` (`4,892,968` B) | **HISTORICAL BASELINE** |
+| **AUTOGENESIS INFINITY (`G51`–`G64`)** | Current `HEAD` (> `525215c6`) | **Fresh `Gen1`–`Gen4` reconstruction of all `63/63` TUs across GCC & Clang seeds (`0` reused `.o`s)** + dual preregistered replay | Both Stage-3 and Gen-4 All-63 digests preregistered & enforced together | **ACTIVE SUCCESSOR** |
 
-> Do **not** compare AUTARKEIA successor binaries against the frozen AION/ATHANASIA hash `fb8cd5eaa0...` — source changes in `part*.c` and whole-executable linking produce distinct successor digests, verified independently by preregistering the Run-1 observed digest in Run-2 (`temporal_replay_mode=true`).
+> Never mix historical expected digests with a successor commit, and always bind local replay to an isolated `git archive` tree of the requested commit (`scripts/chronos_replay_check.sh`).
 
 ---
 
@@ -63,7 +64,7 @@ info = updater.get_targetinfo("trusted_root.json")
 Path("trusted_root.json").write_bytes(Path(updater.download_target(info)).read_bytes())
 PY
 
-# 3. Verify offline in a networkless Linux user/network namespace (`unshare -rn`)
+# 3. Verify offline in a networkless Linux namespace (`unshare -rn`)
 unshare -rn python3 - <<'PY'
 from pathlib import Path
 from sigstore.models import Bundle, ClientTrustConfig
@@ -85,41 +86,31 @@ print("SIGSTORE_OFFLINE_VERIFY=PASS")
 PY
 ```
 
-For AUTARKEIA hosted workflow bundles (`aion-absolute-attested-bundle`), download both `zcc-stage3-linux-x86_64` and `zcc-stage3-autarkeia-all63-linux-x86_64` alongside their `.sigstore.json` bundles and verify with `--source-digest <AUTARKEIA_COMMIT_SHA>`.
+For AUTOGENESIS hosted workflow bundles (`aion-absolute-attested-bundle`), download `zcc-stage3-linux-x86_64`, `zcc-stage3-autarkeia-all63-linux-x86_64`, and `g52_g54_autogenesis_generational_receipt.json` alongside their `.jsonl` bundles and verify with `--source-digest <AUTOGENESIS_COMMIT_SHA>`.
 
 ---
 
-## 4. Path B — Bit-Identical Rebuild From Public Source (`G35` / `G44` / `G45`)
+## 4. Path B — Commit-Bound Cleanroom Rebuild & Dual Replay (`G52`–`G54`, `G58`)
 
 ```bash
 git clone https://github.com/invariantzkaedi/zcc-bootstrap-compiler.git
 cd zcc-bootstrap-compiler
-git checkout <PINNED_COMMIT_SHA>
 
-docker build --no-cache --target=athanasia-boundary-audit -f Dockerfile.reproducible -t zcc-autarkeia-verify .
-CID=$(docker create zcc-autarkeia-verify)
-mkdir -p extracted_out
-docker cp "${CID}:/out/zcc-stage3-linux-x86_64" extracted_out/zcc-stage3-linux-x86_64
-docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" extracted_out/zcc-stage3-autarkeia-all63-linux-x86_64
-docker cp "${CID}:/out/ddc_in_container_receipt.json" extracted_out/ddc_in_container_receipt.json
-docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" extracted_out/g35_ddc_boundary_receipt.json
-docker cp "${CID}:/out/container_dpkg_lock.txt" extracted_out/container_dpkg_lock.txt
-docker rm -f "${CID}"
-
-sha256sum extracted_out/zcc-stage3-linux-x86_64 extracted_out/zcc-stage3-autarkeia-all63-linux-x86_64
+# Isolated commit-bound rebuild & strict dual-binary verification (AUT-03 & AUT-04)
+./scripts/chronos_replay_check.sh <COMMIT_SHA> <EXPECTED_STAGE3_SHA256> <EXPECTED_ALL63_SHA256>
 ```
 
-To run the preregistered replay helper locally or dispatch hosted replay:
+Or run `docker build` manually on an exported clean tree (`git archive`):
 ```bash
-./scripts/chronos_replay_check.sh <COMMIT_SHA> <EXPECTED_STAGE3_SHA256> [EXPECTED_ALL63_SHA256]
+TMPD=$(mktemp -d)
+git archive --format=tar <COMMIT_SHA> | tar -x -C "${TMPD}"
+docker build --no-cache --target=autogenesis-gen4-audit -f "${TMPD}/Dockerfile.reproducible" -t zcc-autogenesis-verify "${TMPD}"
 ```
-Note: `multi_calendar_date_replay` remains `PENDING_FUTURE_CALENDAR_DATE` until re-executed on a distinct UTC calendar date.
 
 ---
 
-## 5. Declared Trusted Computing Base (TCB) Boundary (`AION-02` / `AUTARKEIA`)
+## 5. Declared Trusted Computing Base (TCB) Boundary (`G54`)
 
-Per `g35_ddc_boundary_receipt.json`:
-- **Self-hosted DDC core (`zcc.c` -> `stage_zcc.o`):** Identical `.s` and raw unstripped ELF64 output under GCC `4:12.2.0-3` vs Clang `1:14.0-55.7~deb12u1` Stage-1 bootstrap paths (`s2_gcc == s3_gcc == s2_clang == s3_clang`).
-- **All `62/62` Runtime Pass TUs (`PASS_SRCS`, verified against `scripts/sphragis_pass_inventory.json`):** `100%` self-compiled by both GCC-seeded and Clang-seeded ZCC with bit-identical `.s` and `.o` outputs (`0` exclusions), and linked into `zcc-stage3-autarkeia-all63-linux-x86_64` (`63/63` ZCC-compiled TUs, verified through Gen-3 self-compilation fixpoint).
-- **Remaining TCB Dependencies (`full_tcb_independence: HOLD`):** Debian Bookworm `snapshot.debian.org` (`20261211T203604Z`), OCI base image `python:3.14-slim-bookworm`, GNU `binutils` (`as`/`ld`), and `glibc` (`libc6-dev`).
+Per `g35_ddc_boundary_receipt.json` and `g52_g54_autogenesis_generational_receipt.json`:
+- **Fresh Complete Generational Reconstruction (`63/63` TUs x `4` generations x `2` seeds):** Both GCC `4:12.2.0-3` and Clang `1:14.0-55.7~deb12u1` Stage-1 seeds enter 4 full generational cycles compiling all `63/63` C TUs (`zcc.c` + `62` passes) with **`0` reused object files**, converging to byte-identical `.s`, `.o`, and raw unstripped ELF64 executables (`zcc-stage3-autarkeia-all63-linux-x86_64`).
+- **Remaining TCB Dependencies (`full_tcb_independence: HOLD`):** Debian Bookworm `snapshot.debian.org` (`20261211T203604Z`), OCI base image `python:3.14-slim-bookworm`, GNU `binutils` (`as`/`ld`), `glibc` (`libc6-dev` + CRT startup objects `crt1.o`/`crti.o`/`crtbegin.o`/`crtend.o`/`crtn.o`), and Stage-1 GCC/Clang seeds.
