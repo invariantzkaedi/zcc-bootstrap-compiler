@@ -1,0 +1,295 @@
+# ZKAEDI SPHRAGIS OMEGA X — HEKATONTAKIS ABSOLUTA (G111)
+# Non-production, non-main workflow:
+#   Reconstructs HEKATONTAKIS successor compiler (G107 ABI-guarded <fenv.h>,
+#   --target=win64 ABI forwarding, & G110 Pass 9 peephole stack-fold/cltq elision)
+#   freshly across all 63/63 declared TUs (Gen1..Gen4, GCC & Clang seeds, 0 reused objects),
+#   enforces TEL-03 independent per-compiler verification across default & ZCC_OPT=1 plus G107 targets,
+#   and emits genuine hosted SLSA v1.0 provenance (`actions/attest`).
+
+name: SPHRAGIS HEKATONTAKIS G111
+
+on:
+  push:
+    branches:
+      - sphragis/hekatontakis-g107-g110-polyglotta-opt
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  g111-hekatontakis-successor-autogenesis:
+    name: "G111 — HEKATONTAKIS 63/63 Generational Reconstruction + TEL-03 G107/ZCC_OPT=1 Gates"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout exact HEKATONTAKIS successor commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: succ_src
+          persist-credentials: false
+          clean: true
+
+      - name: Freshly reconstruct 63/63 TUs across Gen1..Gen4 & verify TEL-03 independent per-compiler gates
+        run: |
+          set -euo pipefail
+          docker build --no-cache --target=autogenesis-gen4-audit -f succ_src/Dockerfile.reproducible -t zcc-g111-hekatontakis succ_src
+          CID=$(docker create zcc-g111-hekatontakis)
+          trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
+
+          mkdir -p out_g111
+          docker cp "${CID}:/out/zcc-stage3-linux-x86_64" out_g111/zcc-stage3-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" out_g111/zcc-stage3-autarkeia-all63-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage1-linux-x86_64" out_g111/zcc-stage1-linux-x86_64
+          docker cp "${CID}:/out/ddc_in_container_receipt.json" out_g111/ddc_in_container_receipt.json
+          docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" out_g111/g35_ddc_boundary_receipt.json
+          docker cp "${CID}:/out/g52_g54_autogenesis_generational_receipt.json" out_g111/g52_g54_autogenesis_generational_receipt.json
+          docker cp "${CID}:/out/container_dpkg_lock.txt" out_g111/container_dpkg_lock.txt
+          chmod 755 out_g111/zcc-stage3-linux-x86_64 out_g111/zcc-stage3-autarkeia-all63-linux-x86_64 out_g111/zcc-stage1-linux-x86_64
+
+          docker run --rm -i --entrypoint python3 -v "$PWD/out_g111:/host_out" zcc-g111-hekatontakis - <<'PY'
+          import hashlib, json, os, subprocess, tempfile
+          from pathlib import Path
+
+          out = Path("/host_out")
+          s3_bin = Path("/out/zcc-stage3-linux-x86_64")
+          a63_bin = Path("/out/zcc-stage3-autarkeia-all63-linux-x86_64")
+          s3_sha = hashlib.sha256(s3_bin.read_bytes()).hexdigest()
+          a63_sha = hashlib.sha256(a63_bin.read_bytes()).hexdigest()
+
+          C37_SRC = """#include <stdio.h>
+          #include <stddef.h>
+          int main(void) {
+              int arr[6] = { 10, 20, 30, 40, 50, 60 };
+              int *p = &arr[1];
+              int *q = &arr[5];
+              ptrdiff_t d = q - p;
+              printf("PTR01 d=%td p2=%d qm1=%d\\n", d, *(p + 2), *(q - 1));
+              return 0;
+          }
+          """
+
+          FMT_SRC = """#include <stdio.h>
+          #include <stddef.h>
+          int main(void) {
+              ptrdiff_t d = 4;
+              printf("L1 [%8td][%-8td][%08td][%8.5td][%.0td]\\n", d, d, -d, -d, (ptrdiff_t)0);
+              printf("L2 [%+d][% d][%+ d][% +d][%+d][%+06d][% 06d][%-+6d]\\n", 42, 42, 42, 42, -7, 42, 42, 42);
+              printf("L3 [%#x][%#X][%#08x][%#-8x][%#8.4X][%#x][%#.0x]\\n", 0x2aU, 0x2aU, 0x2aU, 0x2aU, 0x2aU, 0U, 0U);
+              printf("L4 [%#o][%#o][%#.0o][%#.4o][%#5.0o]\\n", 8U, 0U, 0U, 8U, 0U);
+              printf("L5 [%+f][% f][%+f][%+.2f]\\n", 1.5, 1.5, -1.5, 0.0);
+              return 0;
+          }
+          """
+
+          FENV_SRC = """#include <stdio.h>
+          #include <string.h>
+          #include <fenv.h>
+          static unsigned long long d2u(double x) {
+              unsigned long long u = 0;
+              memcpy(&u, &x, 8);
+              return u;
+          }
+          int main(void) {
+              volatile double a = 1.0, b = 3.0, one = 1.0, eps = 1e-16, neg = -1.0;
+              int init = fegetround();
+              int r1 = fesetround(FE_DOWNWARD);
+              int g1 = fegetround();
+              volatile double d_dn = a / b;
+              volatile double s_dn = one + eps;
+              int r2 = fesetround(FE_UPWARD);
+              int g2 = fegetround();
+              volatile double d_up = a / b;
+              volatile double n_up = neg / b;
+              int r3 = fesetround(FE_TOWARDZERO);
+              int g3 = fegetround();
+              volatile double d_rz = a / b;
+              int r4 = fesetround(FE_TONEAREST);
+              int g4 = fegetround();
+              feclearexcept(FE_ALL_EXCEPT);
+              volatile double divz = a / 0.0;
+              int ex_divz = fetestexcept(FE_DIVBYZERO);
+              feclearexcept(FE_ALL_EXCEPT);
+              (void)divz;
+              printf("MODES init=%d dn=%d/%d up=%d/%d rz=%d/%d ne=%d/%d\\n", init, r1, g1, r2, g2, r3, g3, r4, g4);
+              printf("BITS %016llx %016llx %016llx %016llx %016llx ex=%d\\n",
+                     d2u(d_dn), d2u(s_dn), d2u(d_up), d2u(n_up), d2u(d_rz), ex_divz ? 1 : 0);
+              return 0;
+          }
+          """
+
+          MAT_SRC = """#include <stdio.h>
+          #include <stdint.h>
+          #define NN 96
+          static int32_t A[NN*NN], B[NN*NN], C[NN*NN];
+          static unsigned char P[50001];
+          int main(void) {
+              uint32_t r = 0x12345678U;
+              for (int i = 0; i < NN*NN; i++) {
+                  r = r * 1664525U + 1013904223U; A[i] = (int32_t)((r >> 16) & 255U) - 128;
+                  r = r * 1664525U + 1013904223U; B[i] = (int32_t)((r >> 16) & 255U) - 128;
+              }
+              for (int i = 0; i < NN; i++)
+                  for (int j = 0; j < NN; j++) {
+                      int32_t s = 0;
+                      for (int k = 0; k < NN; k++) s += A[i*NN+k] * B[k*NN+j];
+                      C[i*NN+j] = s;
+                  }
+              uint64_t h = 1469598103934665603ULL;
+              for (int i = 0; i < NN*NN; i++) { h ^= (uint32_t)C[i]; h *= 1099511628211ULL; }
+              for (int i = 0; i <= 50000; i++) P[i] = 0;
+              for (int p = 2; p*p <= 50000; p++) if (!P[p]) for (int j = p*p; j <= 50000; j += p) P[j] = 1;
+              int cnt = 0; for (int i = 2; i <= 50000; i++) if (!P[i]) cnt++;
+              printf("H=%016llx P=%d\\n", (unsigned long long)h, cnt);
+              return 0;
+          }
+          """
+
+          GUARD_NONLINUX_SRC = """#include <fenv.h>
+          #if defined(FE_DOWNWARD) || defined(FE_UPWARD) || defined(FE_TOWARDZERO)
+          #error "LEAKED Linux glibc macro"
+          #endif
+          #if __ZCC_FENV_DIRECTED_ROUNDING__ != 0
+          #error "Expected __ZCC_FENV_DIRECTED_ROUNDING__ == 0"
+          #endif
+          int main(void) {
+              if (fegetround() != 0 || fesetround(FE_TONEAREST) != 0 || fesetround(0x400) != -1) return 99;
+              return 42;
+          }
+          """
+
+          NEG_FE_DOWNWARD_SRC = """#include <fenv.h>
+          int main(void) { return FE_DOWNWARD; }
+          """
+
+          with tempfile.TemporaryDirectory() as td:
+              td_p = Path(td)
+              tests = [("c37", C37_SRC), ("fmt", FMT_SRC), ("fenv", FENV_SRC), ("mat_sieve", MAT_SRC)]
+              gcc_ref = {}
+              for tname, src_txt in tests:
+                  sp = td_p / f"gcc_{tname}.c"
+                  ep = td_p / f"gcc_{tname}.out"
+                  sp.write_text(src_txt, encoding="utf-8")
+                  subprocess.run(["gcc", "-O0", str(sp), "-lm", "-o", str(ep)], check=True, timeout=60)
+                  gcc_ref[tname] = subprocess.run([str(ep)], capture_output=True, text=True, check=True, timeout=30).stdout
+
+              if "PTR01 d=4 p2=40 qm1=50" not in gcc_ref["c37"]:
+                  raise SystemExit(f"FATAL: GCC reference c37 unexpected: {gcc_ref['c37']}")
+              if "MODES init=0 dn=0/1024 up=0/2048 rz=0/3072 ne=0/0" not in gcc_ref["fenv"]:
+                  raise SystemExit(f"FATAL: GCC reference fenv unexpected: {gcc_ref['fenv']}")
+
+              guard_c = td_p / "guard_nonlinux.c"
+              neg_c = td_p / "neg_fe_downward.c"
+              guard_c.write_text(GUARD_NONLINUX_SRC, encoding="utf-8")
+              neg_c.write_text(NEG_FE_DOWNWARD_SRC, encoding="utf-8")
+
+              base_env = {k: v for k, v in os.environ.items() if k not in ("ZCC_OPT", "ZCC_OPT_STACK_FOLD")}
+              compilers = [
+                  ("hekatontakis_stage3", s3_bin, s3_sha),
+                  ("hekatontakis_gen4_all63", a63_bin, a63_sha),
+              ]
+              gate_records = {}
+              for cname, cbin, csha in compilers:
+                  mode_outputs = {}
+                  for mname, menv in [("default", {}), ("zcc_opt1", {"ZCC_OPT": "1"})]:
+                      env = dict(base_env)
+                      env.update(menv)
+                      t_outs = {}
+                      for tname, src_txt in tests:
+                          sp = td_p / f"{cname}_{mname}_{tname}.c"
+                          ep = td_p / f"{cname}_{mname}_{tname}.out"
+                          sp.write_text(src_txt, encoding="utf-8")
+                          subprocess.run([str(cbin), str(sp), "-lm", "-o", str(ep)], env=env, check=True, timeout=60)
+                          out_txt = subprocess.run([str(ep)], capture_output=True, text=True, check=True, timeout=30).stdout
+                          if out_txt != gcc_ref[tname]:
+                              raise SystemExit(f"FATAL TEL-03: {cname}/{mname}/{tname} diverged from GCC!\nGOT:\n{out_txt}\nEXP:\n{gcc_ref[tname]}")
+                          t_outs[tname] = out_txt
+                      mode_outputs[mname] = t_outs
+
+                  # G107 polyglot non-Linux <fenv.h> guard + negative controls
+                  g107_targets = {}
+                  for tkey, flags, out_ext, neg_args in [
+                      ("win64_target", ["--target=win64", "-S"], ".s", ["--target=win64", "-S"]),
+                      ("win64_mabi", ["-mabi=win64", "-S"], ".s", ["-mabi=win64", "-S"]),
+                      ("wasm32", ["--target=wasm32"], ".wasm", ["--target=wasm32"]),
+                      ("arm64", ["--target=arm64", "-S"], ".s", ["--target=arm64", "-S"]),
+                      ("riscv64", ["--target=riscv64", "-S"], ".s", ["--target=riscv64", "-S"]),
+                  ]:
+                      pp_res = subprocess.run([str(cbin), flags[0], "--pp-only", str(guard_c)], capture_output=True, text=True, timeout=60)
+                      if pp_res.returncode != 0 or "0x400" in pp_res.stdout.split("int main", 1)[0]:
+                          raise SystemExit(f"FATAL G107 {cname}/{tkey} pp-only leaked or failed!")
+                      out_p = td_p / f"{cname}_{tkey}{out_ext}"
+                      subprocess.run([str(cbin), *flags, str(guard_c), "-o", str(out_p)], check=True, timeout=60)
+                      neg_p = td_p / f"{cname}_{tkey}_neg{out_ext}"
+                      neg_res = subprocess.run([str(cbin), *neg_args, str(neg_c), "-o", str(neg_p)], capture_output=True, text=True, timeout=60)
+                      if neg_res.returncode == 0:
+                          raise SystemExit(f"FATAL G107 NEGATIVE CONTROL FAILED: {cname}/{tkey} accepted FE_DOWNWARD!")
+                      g107_targets[tkey] = {"guard_pass": True, "negative_control_rc": neg_res.returncode}
+
+                  gate_records[cname] = {
+                      "executable_sha256": csha,
+                      "modes_exact_match_gcc": {"default": True, "zcc_opt1": True},
+                      "outputs": mode_outputs,
+                      "g107_nonlinux_fenv_targets": g107_targets,
+                  }
+                  print(f"[TEL-03 PASS] {cname} ({csha[:16]}): default+ZCC_OPT=1 exact match GCC + 5 G107 targets verified!", flush=True)
+
+          receipt = {
+              "schema": "zkaedi.sphragis.g111_hosted_compiler_gate.v1",
+              "tel03_independent_per_compiler_eval": True,
+              "gcc_reference_outputs": gcc_ref,
+              "compiler_gates": gate_records,
+          }
+          (out / "g111_hosted_compiler_gate_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+          PY
+
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          out = Path("out_g111")
+          s3_sha = hashlib.sha256((out / "zcc-stage3-linux-x86_64").read_bytes()).hexdigest()
+          a63_sha = hashlib.sha256((out / "zcc-stage3-autarkeia-all63-linux-x86_64").read_bytes()).hexdigest()
+          if s3_sha in ("1be3df58eb8fa113600677b5e51919373ef2c87b02208124a9637f4805b434fb", "915d0f48bfb3cff82dfdc671df87625f98fb095a126688bc186cb7845f96f0b5", "b9d351497fbb8d057ba9e97458d049bf0fbec514b230a01996f0fdc0940b8a4c"):
+              raise SystemExit(f"FATAL: HEKATONTAKIS Stage-3 digest collided with historical/TELEIOSIS/AKRIBEIA: {s3_sha}")
+          if a63_sha in ("285a6900e2c32ce425cc3e532fc728b88dc340eaa2fa8a8e837f87e4e396d7be", "c496f22a317967e3e77975714414a7bd518f04ef70092121619a8f191dfabdc3", "c6c9a68012a3234811cd2b38071e989a60b7d7c3fb9fddb08ad203dd08694966"):
+              raise SystemExit(f"FATAL: HEKATONTAKIS Gen-4 All-63 digest collided with historical/TELEIOSIS/AKRIBEIA: {a63_sha}")
+
+          gen = json.loads((out / "g52_g54_autogenesis_generational_receipt.json").read_bytes().decode("utf-8"))
+          if gen["reused_object_count"] != 0 or not (gen["gcc_gen1_to_gen4_identical"] and gen["clang_gen1_to_gen4_identical"] and gen["cross_seed_gen4_identical"]):
+              raise SystemExit("FATAL: G111 generational reconstruction gate failed!")
+
+          subj_lines = []
+          for name in (
+              "zcc-stage3-autarkeia-all63-linux-x86_64",
+              "zcc-stage3-linux-x86_64",
+              "zcc-stage1-linux-x86_64",
+              "g111_hosted_compiler_gate_receipt.json",
+              "g52_g54_autogenesis_generational_receipt.json",
+              "g35_ddc_boundary_receipt.json",
+              "ddc_in_container_receipt.json",
+              "container_dpkg_lock.txt",
+          ):
+              d = hashlib.sha256((out / name).read_bytes()).hexdigest()
+              subj_lines.append(f"{d}  {name}")
+          Path("g111_subjects.sha256").write_text("\n".join(subj_lines) + "\n", encoding="utf-8")
+          print(f"G111_SUBJECTS_READY: stage3={s3_sha} all63={a63_sha}")
+          PY
+
+      - name: Emit direct SLSA v1.0 attestation over G111 HEKATONTAKIS successor executables & receipts
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: g111_subjects.sha256
+
+      - name: Upload G111 HEKATONTAKIS successor compiler bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hekatontakis-g111-successor-bundle
+          path: out_g111/
+          if-no-files-found: error
+          retention-days: 30

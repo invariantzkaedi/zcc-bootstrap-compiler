@@ -80,8 +80,8 @@
     },
     {
       "path": "src/x86_codegen_sse.c",
-      "sha256": "fb911a9e965e72969cfe91a8605a65ecd618ab0cb72ba49a7d46164522bc20b7",
-      "bytes": 54599
+      "sha256": "b8c36ec100921c0887b4f5d78e9499771faa7fb31dce7c9d20fedbf00f8c0121",
+      "bytes": 60204
     },
     {
       "path": "src/evm/decompiler.c",
@@ -165,8 +165,8 @@
     },
     {
       "path": "src/codegen.c",
-      "sha256": "31427065e35f5fbe3f5c846e8ca2b5f81da62dff82854e224354bbc8a859696e",
-      "bytes": 313298
+      "sha256": "82b42d914881d81110ddc3c6e07ee3cc9c38308534ef3bd81aff481ae39405a6",
+      "bytes": 313517
     },
     {
       "path": "src/ir_serialization.c",

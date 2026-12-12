@@ -86,6 +86,34 @@ static int is_rax_rsp_disjoint_rc_insn(const char *m) {
     return 0;
 }
 
+static int is_p9_safe_rax_mid(const char *m) {
+    if (!m || m[0] == 0) return 0;
+    if (strstr(m, "%r11") || strstr(m, "%rsp") || strstr(m, "%esp") || strchr(m, ':')) {
+        return 0;
+    }
+    if (strstr(m, "push") || strstr(m, "pop") || strstr(m, "call") ||
+        strstr(m, "ret") || strstr(m, "leave") || strstr(m, "cmp") ||
+        strstr(m, "test") || strstr(m, "cmov") || strncmp(m, "    j", 5) == 0 ||
+        strncmp(m, "    set", 7) == 0) {
+        return 0;
+    }
+    if (strcmp(m, "    cltq\n") == 0 ||
+        strncmp(m, "    movq ", 9) == 0 || strncmp(m, "    movl ", 9) == 0 ||
+        strncmp(m, "    movslq ", 11) == 0 || strncmp(m, "    movsbq ", 11) == 0 ||
+        strncmp(m, "    movzbl ", 11) == 0 || strncmp(m, "    leaq ", 9) == 0 ||
+        strncmp(m, "    addq ", 9) == 0 || strncmp(m, "    addl ", 9) == 0 ||
+        strncmp(m, "    subq ", 9) == 0 || strncmp(m, "    subl ", 9) == 0 ||
+        strncmp(m, "    imulq ", 10) == 0 || strncmp(m, "    imull ", 10) == 0 ||
+        strncmp(m, "    shlq ", 9) == 0 || strncmp(m, "    shll ", 9) == 0 ||
+        strncmp(m, "    shrq ", 9) == 0 || strncmp(m, "    sarq ", 9) == 0 ||
+        strncmp(m, "    xorl ", 9) == 0 || strncmp(m, "    xorq ", 9) == 0 ||
+        strncmp(m, "    andq ", 9) == 0 || strncmp(m, "    andl ", 9) == 0 ||
+        strncmp(m, "    orq ", 8) == 0 || strncmp(m, "    orl ", 8) == 0) {
+        return 1;
+    }
+    return 0;
+}
+
 static int compact_peep_lines_ex(char **line_ptrs, int nlines, int hoist_loc) {
     int active = 0;
     for (int i = 0; i < nlines; i++) {
@@ -877,6 +905,88 @@ int zcc_x86_peephole_boost(char **line_ptrs, int *nlines_ptr) {
                 }
             }
             i++;
+        }
+    }
+
+    /* 9. Pass 9: %rax Stack-Push/Pop -> %r11 Register Fold & Redundant cltq/movsbq Elision */
+    {
+        const char *zopt9 = getenv("ZCC_OPT");
+        const char *zsf9 = getenv("ZCC_OPT_STACK_FOLD");
+        int run_p9 = (zopt9 && zopt9[0] == '1' && (zopt9[1] == '\0' || zopt9[1] == '9'));
+        if (zsf9 && strcmp(zsf9, "0") == 0) run_p9 = 0;
+        if (run_p9 && nlines >= 20) {
+            for (int p9iter = 0; p9iter < 2; p9iter++) {
+                int changed_p9 = 0;
+                nlines = compact_peep_lines_ex(line_ptrs, nlines, hoist_loc);
+                for (int i = 0; i < nlines; i++) {
+                    char *l = line_ptrs[i];
+                    if (!l || l[0] == 0) continue;
+                    if (strcmp(l, "    pushq %rax\n") == 0) {
+                        int j = i + 1;
+                        int max_j = (i + 12 < nlines) ? (i + 12) : nlines;
+                        int body_ok = 1;
+                        int found_pop = -1;
+                        while (j < max_j) {
+                            char *mj = line_ptrs[j];
+                            if (mj[0] == 0 || strncmp(mj, "    .loc ", 9) == 0 || strncmp(mj, "    .file ", 10) == 0) {
+                                j++;
+                                continue;
+                            }
+                            if (strcmp(mj, "    popq %r11\n") == 0) {
+                                found_pop = j;
+                                break;
+                            }
+                            if (!is_p9_safe_rax_mid(mj)) {
+                                body_ok = 0;
+                                break;
+                            }
+                            j++;
+                        }
+                        if (body_ok && found_pop != -1) {
+                            sprintf(line_ptrs[i], "    movq %%rax, %%r11\n");
+                            line_ptrs[found_pop][0] = 0;
+                            eliminated += 1;
+                            changed_p9 = 1;
+                            continue;
+                        }
+                    }
+                    {
+                        int is_ext_int32 = 0;
+                        int is_ext_int8 = 0;
+                        long long imm = 0;
+                        int llen = (int)strlen(l);
+                        if (strcmp(l, "    xorl %eax, %eax\n") == 0) {
+                            is_ext_int32 = 1;
+                            is_ext_int8 = 1;
+                        } else if (strcmp(l, "    movzbl %al, %eax\n") == 0 ||
+                                   strcmp(l, "    cltq\n") == 0 ||
+                                   (llen > 7 && strncmp(l, "    movslq ", 11) == 0 && strcmp(l + llen - 7, ", %rax\n") == 0)) {
+                            is_ext_int32 = 1;
+                        } else if (parse_imm_line(l, "    movq $", ", %rax\n", &imm)) {
+                            if (imm >= -2147483648LL && imm <= 2147483647LL) is_ext_int32 = 1;
+                            if (imm >= -128LL && imm <= 127LL) is_ext_int8 = 1;
+                        }
+                        if (is_ext_int32 || is_ext_int8) {
+                            int k = i + 1;
+                            while (k < nlines && (line_ptrs[k][0] == 0 || strncmp(line_ptrs[k], "    .loc ", 9) == 0 || strncmp(line_ptrs[k], "    .file ", 10) == 0)) {
+                                k++;
+                            }
+                            if (k < nlines) {
+                                if (is_ext_int32 && strcmp(line_ptrs[k], "    cltq\n") == 0) {
+                                    line_ptrs[k][0] = 0;
+                                    eliminated += 1;
+                                    changed_p9 = 1;
+                                } else if (is_ext_int8 && strcmp(line_ptrs[k], "    movsbq %al, %rax\n") == 0) {
+                                    line_ptrs[k][0] = 0;
+                                    eliminated += 1;
+                                    changed_p9 = 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!changed_p9) break;
+            }
         }
     }
 

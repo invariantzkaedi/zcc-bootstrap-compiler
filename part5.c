@@ -105,6 +105,8 @@ typedef struct {
     const char *stubs[ZCC_MAX_CLI_STUBS];
     int stub_count;
     int stub_silent;
+    int raw_glibc;
+    int target_abi;
 } PPConfig;
 #endif
 extern PPConfig zcc_pp_config;
@@ -1867,6 +1869,7 @@ int zcc_main(int argc, char **argv) {
   char *g_diff_ir_path_a = NULL;
   char *g_diff_ir_path_b = NULL;
   int g_emit_wasm = 0;
+  int g_target_win64_os = 0;
   int g_emit_ptx = 0;
   const char *g_ptx_arch = "sm_120", *g_ptx_gguf_model = NULL;
   zcc_wasm_export_minimal = 0;
@@ -1943,8 +1946,15 @@ int zcc_main(int argc, char **argv) {
           g_emit_yul = 1;
         } else if (strcmp(argv[i], "stark-proof") == 0) {
           g_emit_stark_proof = 1;
+        } else if (strcmp(argv[i], "win64") == 0 || strcmp(argv[i], "x86_64-win64") == 0 ||
+                   strcmp(argv[i], "x86_64-pc-win32") == 0 || strcmp(argv[i], "x86_64-w64-mingw32") == 0) {
+          g_target_win64_os = 1;
         }
       }
+    } else if (strcmp(argv[i], "--target=win64") == 0 || strcmp(argv[i], "-target=win64") == 0 ||
+               strcmp(argv[i], "--target=x86_64-win64") == 0 || strcmp(argv[i], "-target=x86_64-win64") == 0 ||
+               strcmp(argv[i], "--target=x86_64-pc-win32") == 0 || strcmp(argv[i], "--target=x86_64-w64-mingw32") == 0) {
+      g_target_win64_os = 1;
     } else if (strcmp(argv[i], "--target=qasm-canonical") == 0 || strcmp(argv[i], "--qasm-canonical") == 0) {
       qasm_canonical_mode = 1;
     } else if (strcmp(argv[i], "--target=qasm-validate") == 0 || strcmp(argv[i], "--qasm-validate") == 0) {
@@ -1987,6 +1997,7 @@ int zcc_main(int argc, char **argv) {
     } else if (strcmp(argv[i], "-mabi=ms") == 0 || strcmp(argv[i], "-mabi=win64") == 0 ||
                strcmp(argv[i], "--mabi=ms") == 0 || strcmp(argv[i], "--mabi=win64") == 0) {
       g_win64_abi_mode = 1;
+      g_target_win64_os = 1;
     } else if (strcmp(argv[i], "-mwindows") == 0 || strcmp(argv[i], "--subsystem=windows") == 0) {
       /* Handled by driver for PE Subsystem 2 GUI */
     } else if (strcmp(argv[i], "-shared") == 0 || strcmp(argv[i], "--shared") == 0) {
@@ -2944,6 +2955,20 @@ int zcc_main(int argc, char **argv) {
     /* PREPROCESSOR HOOK */
     {
       int pp_len;
+      if (g_emit_wasm) {
+        zcc_pp_config.target_abi = 2;
+      } else if (g_win64_abi_mode || g_target_win64_os) {
+        zcc_pp_config.target_abi = 1;
+      } else if (backend_ops == &backend_aarch64) {
+        zcc_pp_config.target_abi = 3;
+      } else if (backend_ops == &backend_riscv) {
+        zcc_pp_config.target_abi = 4;
+      } else if (g_emit_ptx || g_emit_yul || g_emit_stark_proof ||
+                 backend_ops == &backend_thumbv6m || backend_ops == &backend_cortex_m4) {
+        zcc_pp_config.target_abi = 5;
+      } else {
+        zcc_pp_config.target_abi = 0;
+      }
       char *pp_source = zcc_preprocess(source, source_len, input_file, include_paths, define_flags, &pp_len);
       if (!pp_source) {
         fprintf(stderr, "zcc: preprocessing failed\n");

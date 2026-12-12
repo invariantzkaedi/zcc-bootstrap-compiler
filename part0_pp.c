@@ -551,6 +551,7 @@ static const char *zcc_stddef_text =
 static const char *zcc_fenv_text =
     "#ifndef _ZCC_FENV_H_\n"
     "#define _ZCC_FENV_H_\n"
+    "#if defined(__ZCC_TARGET_LINUX_X86_64__)\n"
     "#define FE_INVALID 0x01\n"
     "#define FE_DIVBYZERO 0x04\n"
     "#define FE_OVERFLOW 0x08\n"
@@ -566,6 +567,21 @@ static const char *zcc_fenv_text =
     "int feclearexcept(int excepts);\n"
     "int fetestexcept(int excepts);\n"
     "int feraiseexcept(int excepts);\n"
+    "#elif defined(__ZCC_TARGET_WIN64__) || defined(__ZCC_TARGET_WASM32__)\n"
+    "#define FE_TONEAREST 0\n"
+    "#define fesetround(r) (((r) == 0) ? 0 : -1)\n"
+    "#define fegetround() (0)\n"
+    "#define feclearexcept(e) ((e) ? 0 : 0)\n"
+    "#define fetestexcept(e) ((e) ? 0 : 0)\n"
+    "#define feraiseexcept(e) (((e) == 0) ? 0 : -1)\n"
+    "#else\n"
+    "#define FE_TONEAREST 0\n"
+    "#define fesetround(r) (((r) == 0) ? 0 : -1)\n"
+    "#define fegetround() (0)\n"
+    "#define feclearexcept(e) ((e) ? 0 : 0)\n"
+    "#define fetestexcept(e) ((e) ? 0 : 0)\n"
+    "#define feraiseexcept(e) (((e) == 0) ? 0 : -1)\n"
+    "#endif\n"
     "#endif\n";
 
 static const char *zcc_simd_text =
@@ -979,6 +995,7 @@ typedef struct {
   int stub_count;
   int stub_silent;
   int raw_glibc;
+  int target_abi;
 } PPConfig;
 #endif
 
@@ -2613,6 +2630,49 @@ char *zcc_preprocess(const char *source, int source_len, const char *filename,
     strcpy(m->body, "1");
     m = pp_add_macro(state, "__ZCC__");
     strcpy(m->body, "1");
+    if (zcc_pp_config.target_abi == 1) {
+      m = pp_add_macro(state, "__ZCC_TARGET_WIN64__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "_WIN64");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "_WIN32");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__ZCC_FENV_DIRECTED_ROUNDING__");
+      strcpy(m->body, "0");
+    } else if (zcc_pp_config.target_abi == 2) {
+      m = pp_add_macro(state, "__ZCC_TARGET_WASM32__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__wasm32__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__ZCC_FENV_DIRECTED_ROUNDING__");
+      strcpy(m->body, "0");
+    } else if (zcc_pp_config.target_abi == 3) {
+      m = pp_add_macro(state, "__ZCC_TARGET_ARM64__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__aarch64__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__ZCC_FENV_DIRECTED_ROUNDING__");
+      strcpy(m->body, "0");
+    } else if (zcc_pp_config.target_abi == 4) {
+      m = pp_add_macro(state, "__ZCC_TARGET_RISCV64__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__riscv");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__ZCC_FENV_DIRECTED_ROUNDING__");
+      strcpy(m->body, "0");
+    } else if (zcc_pp_config.target_abi == 5) {
+      m = pp_add_macro(state, "__ZCC_TARGET_OTHER__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__ZCC_FENV_DIRECTED_ROUNDING__");
+      strcpy(m->body, "0");
+    } else {
+      m = pp_add_macro(state, "__ZCC_TARGET_LINUX_X86_64__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__linux__");
+      strcpy(m->body, "1");
+      m = pp_add_macro(state, "__ZCC_FENV_DIRECTED_ROUNDING__");
+      strcpy(m->body, "1");
+    }
     if (zcc_pp_config.raw_glibc || getenv("ZCC_RAW_GLIBC")) {
       zcc_glibc_init_macros(state);
     }

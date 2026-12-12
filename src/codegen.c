@@ -8986,7 +8986,7 @@ int main(int argc, char **argv) {
   }
 
   if (has_win64_target && (has_stop_at_asm || is_out_s)) {
-    char **mod_argv = (char **)malloc(sizeof(char *) * (argc + 1));
+    char **mod_argv = (char **)malloc(sizeof(char *) * (argc + 2));
     int mod_argc = 0;
     for (i = 0; i < argc; i++) {
       if ((strcmp(argv[i], "-target") == 0 ||
@@ -9009,6 +9009,7 @@ int main(int argc, char **argv) {
       }
       mod_argv[mod_argc++] = argv[i];
     }
+    mod_argv[mod_argc++] = "--target=win64";
     mod_argv[mod_argc] = NULL;
     int ret = zcc_main(mod_argc, mod_argv);
     free(mod_argv);
@@ -9304,7 +9305,7 @@ int main(int argc, char **argv) {
       }
 
       /* Construct modified argv for zcc_main to produce temporary assembly */
-      char **mod_argv = (char **)malloc(sizeof(char *) * (argc + 4));
+      char **mod_argv = (char **)malloc(sizeof(char *) * (argc + 6));
       int mod_argc = 0;
       mod_argv[mod_argc++] = argv[0];
       int has_input_in_mod = 0;
@@ -9349,6 +9350,9 @@ int main(int argc, char **argv) {
       }
       if (has_win64_abi) {
         mod_argv[mod_argc++] = "-mabi=ms";
+      }
+      if (has_win64_target) {
+        mod_argv[mod_argc++] = "--target=win64";
       }
       if (g_win64_gui_subsystem) {
         mod_argv[mod_argc++] = "-mwindows";
@@ -9564,7 +9568,7 @@ int main(int argc, char **argv) {
               sizeof(g_temp_o_to_remove) - 1);
 
       /* 1. Compile to temporary assembly (.s) */
-      char **mod_argv = (char **)malloc(sizeof(char *) * (argc + 3));
+      char **mod_argv = (char **)malloc(sizeof(char *) * (argc + 6));
       int mod_argc = 0;
       mod_argv[mod_argc++] = argv[0];
       for (i = 1; i < argc; i++) {
@@ -9607,6 +9611,9 @@ int main(int argc, char **argv) {
       }
       if (temp_multi_c_filename[0] != '\0') {
         mod_argv[mod_argc++] = temp_multi_c_filename;
+      }
+      if (has_win64_target) {
+        mod_argv[mod_argc++] = "--target=win64";
       }
       mod_argv[mod_argc++] = "-o";
       mod_argv[mod_argc++] = temp_s_filename;
