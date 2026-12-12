@@ -30,7 +30,7 @@ extern void zcc_divzero_report(int line, int is_mod);
 int zcc_eval_const_bit_builtin(const char *fname, long long arg0_bits, long long *out_bits);
 int zcc_eval_const_bit_builtin2(const char *fname, long long arg0_bits, long long arg1_bits, long long *out_bits);
 int zcc_emit_bit_builtin_call(Compiler *cc, Node *node);
-StructField *find_struct_member(Type *type, const char *name, int *out_offset);
+static StructField *find_struct_member(Type *type, const char *name, long long *out_offset);
 static Node *current_func_node = NULL;
 
 #ifdef __clang__
@@ -841,7 +841,7 @@ static void codegen_addr_checked(Compiler *cc, Node *n) {
 /* Address of lvalue into %rax                                       */
 /* ---------------------------------------------------------------- */
 
-static void ir_emit_addr_offset(int offset, int line) {
+static void ir_emit_addr_offset(long long offset, int line) {
   if (offset != 0) {
     char lhs_ir[32];
     ir_save_result(lhs_ir);
@@ -853,8 +853,8 @@ static void ir_emit_addr_offset(int offset, int line) {
   }
 }
 
-static void codegen_addr_offset(Compiler *cc, Node *node, int offset) {
-  if (offset < 0 || offset > 1073741823) {
+static void codegen_addr_offset(Compiler *cc, Node *node, long long offset) {
+  if (offset < 0) {
     error_at(cc, node ? node->line : 0, "codegen_addr_offset: offset out of range");
     if (!backend_ops) fprintf(cc->out, "    movq $0, %%rax\n");
     return;
@@ -870,12 +870,17 @@ static void codegen_addr_offset(Compiler *cc, Node *node, int offset) {
       if (off > 0)
         off = -off;
       if (off != 0 && !node->sym->is_global) {
-        int folded_off = off + offset;
+        long long folded_off = (long long)off + offset;
         if (backend_ops) {
-          if (backend_ops->emit_addr) backend_ops->emit_addr(cc, folded_off);
-          else fprintf(cc->out, "    ldr r3, =%d\n    adds r0, r7, r3\n", folded_off);
+          if (backend_ops->emit_addr) backend_ops->emit_addr(cc, (int)folded_off);
+          else fprintf(cc->out, "    ldr r3, =%lld\n    adds r0, r7, r3\n", folded_off);
         } else {
-          fprintf(cc->out, "    leaq %d(%%rbp), %%rax\n", folded_off);
+          if (folded_off >= -2147483648LL && folded_off <= 2147483647LL) {
+            fprintf(cc->out, "    leaq %lld(%%rbp), %%rax\n", folded_off);
+          } else {
+            fprintf(cc->out, "    movabsq $%lld, %%rax\n", folded_off);
+            fprintf(cc->out, "    addq %%rbp, %%rax\n");
+          }
         }
         char vname[32];
         sprintf(vname, "%%stack_%d", off);
@@ -890,7 +895,7 @@ static void codegen_addr_offset(Compiler *cc, Node *node, int offset) {
     }
     if (backend_ops) {
       if (offset != 0) {
-        fprintf(cc->out, "    ldr r0, =%s+%d\n", node->name, offset);
+        fprintf(cc->out, "    ldr r0, =%s+%lld\n", node->name, offset);
       } else {
         fprintf(cc->out, "    ldr r0, =%s\n", node->name);
       }
@@ -898,14 +903,20 @@ static void codegen_addr_offset(Compiler *cc, Node *node, int offset) {
       if (node->is_tls || (node->sym && node->sym->is_tls)) {
         if (offset != 0) {
           fprintf(cc->out, "    movq %%fs:0, %%rax\n");
-          fprintf(cc->out, "    leaq %s@tpoff+%d(%%rax), %%rax\n", node->name, offset);
+          fprintf(cc->out, "    leaq %s@tpoff+%lld(%%rax), %%rax\n", node->name, offset);
         } else {
           fprintf(cc->out, "    movq %%fs:0, %%rax\n");
           fprintf(cc->out, "    leaq %s@tpoff(%%rax), %%rax\n", node->name);
         }
       } else {
         if (offset != 0) {
-          fprintf(cc->out, "    leaq %s+%d(%%rip), %%rax\n", node->name, offset);
+          if (offset <= 2147483647LL) {
+            fprintf(cc->out, "    leaq %s+%lld(%%rip), %%rax\n", node->name, offset);
+          } else {
+            fprintf(cc->out, "    leaq %s(%%rip), %%rax\n", node->name);
+            fprintf(cc->out, "    movabsq $%lld, %%rcx\n", offset);
+            fprintf(cc->out, "    addq %%rcx, %%rax\n");
+          }
         } else {
           fprintf(cc->out, "    leaq %s(%%rip), %%rax\n", node->name);
         }
@@ -927,9 +938,14 @@ static void codegen_addr_offset(Compiler *cc, Node *node, int offset) {
     codegen_expr_checked(cc, node->lhs);
     if (offset != 0) {
       if (backend_ops) {
-        fprintf(cc->out, "    ldr r3, =%d\n    adds r0, r0, r3\n", offset);
+        fprintf(cc->out, "    ldr r3, =%lld\n    adds r0, r0, r3\n", offset);
       } else {
-        fprintf(cc->out, "    addq $%d, %%rax\n", offset);
+        if (offset <= 2147483647LL) {
+          fprintf(cc->out, "    addq $%lld, %%rax\n", offset);
+        } else {
+          fprintf(cc->out, "    movabsq $%lld, %%rcx\n", offset);
+          fprintf(cc->out, "    addq %%rcx, %%rax\n");
+        }
       }
       ir_emit_addr_offset(offset, node->line);
     }
@@ -952,9 +968,14 @@ static void codegen_addr_offset(Compiler *cc, Node *node, int offset) {
     codegen_expr_checked(cc, node);
     if (offset != 0) {
       if (backend_ops) {
-        fprintf(cc->out, "    ldr r3, =%d\n    adds r0, r0, r3\n", offset);
+        fprintf(cc->out, "    ldr r3, =%lld\n    adds r0, r0, r3\n", offset);
       } else {
-        fprintf(cc->out, "    addq $%d, %%rax\n", offset);
+        if (offset <= 2147483647LL) {
+          fprintf(cc->out, "    addq $%lld, %%rax\n", offset);
+        } else {
+          fprintf(cc->out, "    movabsq $%lld, %%rcx\n", offset);
+          fprintf(cc->out, "    addq %%rcx, %%rax\n");
+        }
       }
       ir_emit_addr_offset(offset, node->line);
     }
@@ -6352,7 +6373,7 @@ void codegen_func(Compiler *cc, Node *func) {
         fprintf(cc->out, "    .align 16\n");
       }
       if (!func->is_static) {
-        fprintf(cc->out, "    .globl %s\n", func->func_def_name);
+        fprintf(cc->out, "    %s %s\n", func->is_weak ? ".weak" : ".globl", func->func_def_name);
       }
       fprintf(cc->out, "%s:\n", func->func_def_name);
       if (!g_win64_abi_mode) {
@@ -7286,7 +7307,7 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
         if (type->kind == TY_STRUCT && init_list->num_args > 1) {
             int n = init_list->num_args, prev_off = -1, ooo = 0, has_bf = 0; StructField *cf = type->fields; s_sf = cc_alloc(cc, n * sizeof(*s_sf)); s_fo = cc_alloc(cc, n * sizeof(int)); s_el = cc_alloc(cc, n * sizeof(*s_el));
             for (int k = 0; k < n; k++) {
-                Node *el = init_list->args[k]; StructField *sf = cf; int fo = sf ? sf->offset : 0; int doff = 0;
+                Node *el = init_list->args[k]; StructField *sf = cf; long long fo = sf ? sf->offset : 0; long long doff = 0;
                 if (el && el->member_name[0]) { StructField *fn = find_struct_member(type, el->member_name, &doff); if (fn) { sf = fn; fo = doff; } }
                 if (!sf || sf->is_bitfield) { has_bf = 1; break; }
                 if (fo <= prev_off) ooo = 1; prev_off = fo; cf = sf->next;
@@ -7310,9 +7331,9 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
                 *emitted += c_sz;
                 continue;
             }
-            Node *elem = use_sorted ? s_el[i] : init_list->args[i]; int field_off = use_sorted ? s_fo[i] : f->offset;
+            Node *elem = use_sorted ? s_el[i] : init_list->args[i]; long long field_off = use_sorted ? (long long)s_fo[i] : f->offset;
             if (!use_sorted && elem && elem->member_name[0]) {
-                int dummy_off = 0;
+                long long dummy_off = 0;
                 StructField *sf = find_struct_member(type, elem->member_name, &dummy_off);
                 if (sf) {
                     f = sf;
@@ -7379,7 +7400,7 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
 }
 
 static void emit_global_var(Compiler *cc, Node *gvar) {
-  int size;
+  long long size;
 
   if (gvar->kind != ND_GLOBAL_VAR)
     return;
@@ -7414,7 +7435,7 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
     }
     fprintf(cc->out, "    .p2align %d\n", p2align);
     if (!gvar->is_static) {
-      fprintf(cc->out, "    .globl %s\n", gvar->name);
+      fprintf(cc->out, "    %s %s\n", gvar->is_weak ? ".weak" : ".globl", gvar->name);
     }
     fprintf(cc->out, "%s:\n", gvar->name);
 
@@ -7541,11 +7562,11 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
         } else if (init->kind == ND_INIT_LIST) {
             int emitted = 0;
             emit_global_init_list(cc, gvar->type, init, 0, &emitted);
-            if (emitted < size) {
-                fprintf(cc->out, "    .zero %d\n", size - emitted);
+            if ((long long)emitted < size) {
+                fprintf(cc->out, "    .zero %lld\n", size - (long long)emitted);
             }
         } else {
-            fprintf(cc->out, "    .zero %d\n", size);
+            fprintf(cc->out, "    .zero %lld\n", size);
         }
   } else {
     /* tentative definitions and uninitialized data */
@@ -7553,18 +7574,24 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
       fprintf(cc->out, "    .section .tbss,\"awT\",@nobits\n");
       fprintf(cc->out, "    .p2align %d\n", p2align);
       if (!gvar->is_static) {
-        fprintf(cc->out, "    .globl %s\n", gvar->name);
+        fprintf(cc->out, "    %s %s\n", gvar->is_weak ? ".weak" : ".globl", gvar->name);
       } else {
         fprintf(cc->out, "    .local %s\n", gvar->name);
       }
       fprintf(cc->out, "%s:\n", gvar->name);
-      fprintf(cc->out, "    .zero %d\n", size);
+      fprintf(cc->out, "    .zero %lld\n", size);
     } else {
       if (gvar->is_static) {
           fprintf(cc->out, "    .local %s\n", gvar->name);
-          fprintf(cc->out, "    .comm %s, %d, %d\n", gvar->name, size, salign >= 8 ? salign : 8);
+          fprintf(cc->out, "    .comm %s, %lld, %d\n", gvar->name, size, salign >= 8 ? salign : 8);
+      } else if (gvar->is_weak) {
+          fprintf(cc->out, "    .bss\n");
+          fprintf(cc->out, "    .p2align %d\n", p2align);
+          fprintf(cc->out, "    .weak %s\n", gvar->name);
+          fprintf(cc->out, "%s:\n", gvar->name);
+          fprintf(cc->out, "    .zero %lld\n", size);
       } else {
-          fprintf(cc->out, "    .comm %s, %d, %d\n", gvar->name, size, salign >= 8 ? salign : 8);
+          fprintf(cc->out, "    .comm %s, %lld, %d\n", gvar->name, size, salign >= 8 ? salign : 8);
       }
     }
   }

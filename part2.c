@@ -151,7 +151,7 @@ Type *type_array(Compiler *cc, Type *base, int len) {
     t = type_new(cc, TY_ARRAY);
     t->base = base;
     t->array_len = len;
-    t->size = type_size(base) * len;
+    t->size = type_size(base) * (long long)len;
     t->align = type_align(base);
     return t;
 }
@@ -167,8 +167,8 @@ Type *type_func(Compiler *cc, Type *ret) {
 
 #define TYPE_GET_PROP(t, field) ((t) ? (t)->field : 8)
 
-int type_size(Type *t) {
-    return TYPE_GET_PROP(t, size);
+long long type_size(Type *t) {
+    return (t) ? (t)->size : 8LL;
 }
 
 int type_align(Type *t) {
@@ -1032,6 +1032,8 @@ static int lex_ident(Compiler *cc) {
             if (strncmp(ident_buf, "__zcc_attr_", 11) == 0) {
                 if (strcmp(ident_buf, "__zcc_attr_packed__") == 0) {
                     cc->pending_packed = 1;
+                } else if (strcmp(ident_buf, "__zcc_attr_weak__") == 0) {
+                    cc->pending_weak = 1;
                 } else if (strncmp(ident_buf, "__zcc_attr_aligned_", 19) == 0) {
                     int len = (int)strlen(ident_buf);
                     if (len > 21 && ident_buf[len - 1] == '_' && ident_buf[len - 2] == '_') {
@@ -1086,6 +1088,8 @@ static int lex_ident(Compiler *cc) {
                         }
                         if (strcmp(an, "packed") == 0) {
                             cc->pending_packed = 1;
+                        } else if (strcmp(an, "weak") == 0) {
+                            cc->pending_weak = 1;
                         } else if (strcmp(an, "aligned") == 0) {
                             /* find (N) argument */
                             while (p < slen && src[p] != '(' && src[p] != ')') p++;

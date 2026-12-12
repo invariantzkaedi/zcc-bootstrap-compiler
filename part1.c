@@ -821,13 +821,12 @@ struct StructField {
     /* 8-byte aligned fields */
     Type *type;
     StructField *next;
+    long long offset;
     /* 4-byte aligned fields */
-    int offset;
     int requested_align; /* _Alignas override for member */
     int is_bitfield;
     int bit_offset;
     int bit_size;
-    int _pad;            /* explicit alignment padding to 8-byte boundary */
     /* 8-byte aligned character array */
     char name[MAX_IDENT];
 };
@@ -840,9 +839,9 @@ struct Type {
     Type *ret;         /* function return type */
     Type **params;     /* function parameter types */
     StructField *fields; /* struct/union fields */
+    long long size;
     /* 4-byte aligned fields (integers & flags) */
     int kind;
-    int size;
     int align;
     int array_len;
     int num_params;
@@ -971,18 +970,20 @@ struct Node {
     char **asm_clobbers;
     Node *next;             /* linked list for top-level */
 
+    /* 8-byte aligned fields (long long & offsets) */
+    long long member_offset; /* ND_MEMBER */
+    long long member_size;
     /* 4-byte aligned fields (integers & flags) */
     int str_id;             /* ND_STR */
     int num_args;
     int num_stmts;
     int num_params;
     int stack_size;
-    int member_offset;      /* ND_MEMBER */
-    int member_size;
     int num_cases;
     int compound_op;        /* ND_COMPOUND_ASSIGN */
     int is_static;          /* ND_GLOBAL_VAR */
     int is_extern;
+    int is_weak;
     int is_tls;
     int is_bitfield;        /* ND_BITFIELD (IR bridge) */
     int bit_offset;
@@ -1009,7 +1010,7 @@ char *zcc_preprocess(const char *source, int source_len, const char *filename, c
 
 /* Bridge accessors: Node* → IR bridge (Option A copy boundary). */
 int is_pointer(Type *t);
-int type_size(Type *t);
+long long type_size(Type *t);
 void validate_node(Compiler *cc, Node *node, const char *where, int line);
 void validate_type(Compiler *cc, Type *type, const char *where, int line);
 int setenv(const char *name, const char *value, int overwrite);
@@ -1254,8 +1255,9 @@ struct Compiler {
     int current_is_tls;
     int current_requested_align; /* _Alignas override for active declaration */
 
-    /* pending __attribute__ flags — set by lexer, consumed by parse_struct_or_union */
+    /* pending __attribute__ flags — set by lexer, consumed by parse_struct_or_union / top-level decl */
     int pending_packed;     /* __attribute__((packed)) seen before struct keyword */
+    int pending_weak;       /* __attribute__((weak)) seen before function or global decl */
     int pending_aligned_n;  /* __attribute__((aligned(N))) value, 0 = none */
     int pending_tbfp;       /* transparent bitfield packing flag, consumed by parse_struct_or_union */
     /* pragma pack stack state */
@@ -1465,7 +1467,7 @@ Type *type_complex(Compiler *cc, int real_kind);
 int is_complex_type(Type *t);
 Type *get_complex_real_type(Compiler *cc, Type *t);
 int is_compatible_type(Compiler *cc, Type *t1, Type *t2);
-int type_size(Type *t);
+long long type_size(Type *t);
 int type_align(Type *t);
 int is_integer(Type *t);
 int is_pointer(Type *t);

@@ -276,9 +276,9 @@ static int wasm_register_global(WasmGlobalMap *gmap, uint32_t *static_off, Node 
         StructField *f = gvar->type->fields;
         for (int i = 0; i < gvar->initializer->num_args && f; i++, f = f->next) {
             Node *elem = gvar->initializer->args[i];
-            int foff = f->offset;
+            long long foff = f->offset;
             if (elem && elem->member_name[0]) {
-                int dummy_off = 0;
+                long long dummy_off = 0;
                 StructField *sf = find_struct_member(gvar->type, elem->member_name, &dummy_off);
                 if (sf) { f = sf; foff = dummy_off; }
             }
@@ -5239,9 +5239,9 @@ static void wasm_fill_ginit(Compiler *cc, const WasmModule *mod, WasmGlobalMap *
             StructField *f = t->fields;
             for (int i = 0; i < init->num_args && f; i++, f = f->next) {
                 Node *elem = init->args[i];
-                int foff = f->offset;
+                long long foff = f->offset;
                 if (elem && elem->member_name[0]) {
-                    int dummy_off = 0;
+                    long long dummy_off = 0;
                     StructField *sf = find_struct_member(t, elem->member_name, &dummy_off);
                     if (sf) {
                         f = sf;

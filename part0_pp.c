@@ -365,6 +365,7 @@ static const char *zcc_stddef_text =
     "FILE *tmpfile(void);\n"
     "int fgetc(FILE *stream);\n"
     "char *getcwd(char *buf, size_t size);\n"
+    "int getpid(void);\n"
     "typedef long off_t;\n"
     "void *mmap(void *addr, size_t length, int prot, int flags, int fd, off_t "
     "offset);\n"

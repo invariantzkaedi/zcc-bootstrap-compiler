@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""G33 PHROURA ABSOLUTE: Fail-Closed Reproducibility & Boundary Gate.
+"""G33/G46 PHROURA & AUTARKEIA ABSOLUTE: Fail-Closed Reproducibility & Boundary Gate.
 
-Closes AION-01 by enforcing ALL mandatory predicates before attestation:
+Closes AION-01 & ATH-02 by enforcing ALL mandatory predicates before attestation:
   - s3_eq: pairwise raw byte & SHA-256 equality of zcc-stage3-linux-x86_64 across all slots
   - s1_eq: pairwise raw byte & SHA-256 equality of zcc-stage1-linux-x86_64 across all slots
   - locks_eq: pairwise raw byte & SHA-256 equality of container_dpkg_lock_{i}.txt across all slots
   - ddc_all_verified: all slots verify raw_unstripped_fixpoint_verified=True & identical raw/asm SHA-256
   - g35_boundary_verified: when required/present, all slots prove Clang-pass behavioral equivalence & pass-DDC parity
+  - pass_inventory_verified: when --pass-inventory is supplied, enforces exact 62/62 pass source SHAs,
+    zero undeclared exclusions, and (when required) 63/63 whole-executable self-compiled DDC + Gen-3 match
   - preregistered_match: when preregistered SHA-256 is supplied, strict 64-hex syntax + Stage-3 match
+  - temporal_replay_requires_preregistered_sha256: when --temporal-replay is active, preregistered SHA-256 is mandatory
 
 Zero `assert` statements so behavior is identical under `python -O -B`.
 """
@@ -55,6 +58,8 @@ def evaluate_reproducibility_slots(
     preregistered_sha256: str = "",
     require_g35: bool = False,
     metadata: dict[str, str] | None = None,
+    pass_inventory_path: Path | None = None,
+    temporal_replay: bool = False,
 ) -> tuple[int, dict]:
     """Evaluate build slots fail-closed and return `(exit_code, receipt)`."""
     meta = dict(metadata or {})
@@ -64,8 +69,39 @@ def evaluate_reproducibility_slots(
     if len(slot_dirs) < 2:
         raise ValueError(f"Expected >= 2 build slots, got {len(slot_dirs)}")
 
+    autarkeia_mode = bool(pass_inventory_path is not None or temporal_replay)
+    schema_id = (
+        "zkaedi.sphragis.g46_autarkeia_repro.v3"
+        if autarkeia_mode
+        else "zkaedi.sphragis.g33_phroura_repro.v2"
+    )
+
+    prereg = preregistered_sha256.strip().lower()
+    if temporal_replay and not prereg:
+        failed_predicates.append("temporal_replay_requires_preregistered_sha256")
+
+    inv_doc: dict | None = None
+    expected_pass_map: dict[str, str] = {}
+    require_all63 = False
+    if pass_inventory_path is not None:
+        if not pass_inventory_path.is_file():
+            failed_predicates.append("pass_inventory_missing")
+        else:
+            try:
+                inv_doc = json.loads(pass_inventory_path.read_text(encoding="utf-8"))
+                expected_pass_map = {
+                    str(item["path"]): str(item["sha256"])
+                    for item in inv_doc.get("pass_sources", [])
+                }
+                require_all63 = bool(inv_doc.get("require_all63_self_compiled_link", False))
+                if not expected_pass_map or len(expected_pass_map) != inv_doc.get("expected_total_count"):
+                    failed_predicates.append("pass_inventory_malformed")
+            except Exception:
+                failed_predicates.append("pass_inventory_malformed")
+
     s3_paths: list[Path] = []
     s1_paths: list[Path] = []
+    all63_paths: list[Path] = []
     lock_paths: list[Path] = []
     ddc_paths: list[Path] = []
     g35_paths: list[Path] = []
@@ -73,30 +109,40 @@ def evaluate_reproducibility_slots(
     for idx, sdir in enumerate(slot_dirs, start=1):
         p_s3 = sdir / "zcc-stage3-linux-x86_64"
         p_s1 = sdir / "zcc-stage1-linux-x86_64"
+        p_all63 = sdir / "zcc-stage3-autarkeia-all63-linux-x86_64"
         p_lock = sdir / f"container_dpkg_lock_{idx}.txt"
         p_ddc = sdir / f"ddc_in_container_receipt_{idx}.json"
         p_g35 = sdir / f"g35_ddc_boundary_receipt_{idx}.json"
-        for req_name, req_p in [
+        req_items = [
             ("zcc-stage3-linux-x86_64", p_s3),
             ("zcc-stage1-linux-x86_64", p_s1),
             (f"container_dpkg_lock_{idx}.txt", p_lock),
             (f"ddc_in_container_receipt_{idx}.json", p_ddc),
-        ]:
+        ]
+        if require_all63:
+            req_items.append(("zcc-stage3-autarkeia-all63-linux-x86_64", p_all63))
+        if pass_inventory_path is not None:
+            req_items.append((f"g35_ddc_boundary_receipt_{idx}.json", p_g35))
+
+        for req_name, req_p in req_items:
             if not req_p.is_file():
                 failed_predicates.append(f"missing_slot_{idx}_{req_name}")
         s3_paths.append(p_s3)
         s1_paths.append(p_s1)
+        all63_paths.append(p_all63)
         lock_paths.append(p_lock)
         ddc_paths.append(p_ddc)
         if p_g35.is_file():
             g35_paths.append(p_g35)
 
-    if failed_predicates:
+    if any(p.startswith("missing_slot_") or p.startswith("pass_inventory_") or p == "temporal_replay_requires_preregistered_sha256" for p in failed_predicates):
         receipt = {
-            "schema": "zkaedi.sphragis.g33_phroura_repro.v2",
+            "schema": schema_id,
             "captured_utc": datetime.now(timezone.utc).isoformat(),
             "all_mandatory_predicates_passed": False,
             "failed_predicates": failed_predicates,
+            "temporal_replay_mode": temporal_replay,
+            "pass_inventory_verified": False if pass_inventory_path is not None else None,
             "repository": meta.get("repository", ""),
             "source_commit": meta.get("source_commit", ""),
             "run_id": meta.get("run_id", ""),
@@ -123,6 +169,17 @@ def evaluate_reproducibility_slots(
         failed_predicates.append("s1_eq")
     if not locks_eq:
         failed_predicates.append("locks_eq")
+
+    all63_present_all = all(p.is_file() for p in all63_paths)
+    all63_shas: dict[str, str] | None = None
+    all63_bytes: dict[str, int] | None = None
+    all63_eq: bool | None = None
+    if require_all63 or all63_present_all:
+        all63_shas = {str(i): sha256_file(p) for i, p in enumerate(all63_paths, start=1)}
+        all63_bytes = {str(i): p.stat().st_size for i, p in enumerate(all63_paths, start=1)}
+        all63_eq = _all_pairwise_equal(all63_paths, all63_shas)
+        if not all63_eq:
+            failed_predicates.append("all63_eq")
 
     # Validate per-slot DDC receipts
     ddc_raw_set: set[str] = set()
@@ -154,16 +211,24 @@ def evaluate_reproducibility_slots(
     g35_present_all = len(g35_paths) == len(slot_dirs)
     g35_present_any = len(g35_paths) > 0
     g35_boundary_verified: bool | None = None
-    if require_g35 or g35_present_any:
+    pass_inventory_verified: bool | None = None
+    all63_boundary_verified: bool | None = None
+
+    if require_g35 or g35_present_any or pass_inventory_path is not None:
         g35_ok = g35_present_all
         g35_asm_set: set[str] = set()
         g35_zcc_pass_counts: set[tuple[int, int]] = set()
+        inv_ok = (inv_doc is not None and g35_present_all)
+        all63_b_ok = (require_all63 and g35_present_all and all63_shas is not None)
+
         if g35_ok:
-            for gp in g35_paths:
+            for idx, gp in enumerate(g35_paths, start=1):
                 try:
                     gdoc = json.loads(gp.read_text(encoding="utf-8"))
                 except Exception:
                     g35_ok = False
+                    inv_ok = False
+                    all63_b_ok = False
                     break
                 if gdoc.get("clang_pass_linked_asm_matches_stage3") is not True:
                     g35_ok = False
@@ -176,12 +241,43 @@ def evaluate_reproducibility_slots(
                     g35_ok = False
                 g35_asm_set.add(c_asm)
                 g35_zcc_pass_counts.add((comp_cnt, id_cnt))
+
+                if inv_doc is not None:
+                    tot_cnt = gdoc.get("zcc_pass_total_count")
+                    non_comp = gdoc.get("zcc_pass_non_compilable_sources")
+                    slot_pass_map = gdoc.get("pass_source_sha256s")
+                    if (
+                        tot_cnt != inv_doc.get("expected_total_count")
+                        or comp_cnt != inv_doc.get("expected_compilable_count")
+                        or id_cnt != inv_doc.get("expected_ddc_identical_count")
+                        or non_comp != inv_doc.get("declared_exclusions", [])
+                        or slot_pass_map != expected_pass_map
+                    ):
+                        inv_ok = False
+
+                if require_all63 and all63_shas is not None:
+                    if (
+                        gdoc.get("all63_self_compiled_raw_ddc_verified") is not True
+                        or gdoc.get("all63_self_compiled_gen3_matches_stage3") is not True
+                        or gdoc.get("all63_self_compiled_raw_sha256") != all63_shas[str(idx)]
+                    ):
+                        all63_b_ok = False
+
         g35_boundary_verified = bool(g35_ok and len(g35_asm_set) == 1 and len(g35_zcc_pass_counts) == 1)
         if not g35_boundary_verified:
             failed_predicates.append("g35_boundary_verified")
 
+        if pass_inventory_path is not None:
+            pass_inventory_verified = bool(inv_ok)
+            if not pass_inventory_verified:
+                failed_predicates.append("pass_inventory_verified")
+
+        if require_all63:
+            all63_boundary_verified = bool(all63_b_ok)
+            if not all63_boundary_verified:
+                failed_predicates.append("all63_boundary_verified")
+
     # Preregistered SHA-256 validation
-    prereg = preregistered_sha256.strip().lower()
     prereg_syntax_valid = True
     prereg_match: bool | None = None
     if prereg:
@@ -197,9 +293,9 @@ def evaluate_reproducibility_slots(
     all_passed = len(failed_predicates) == 0
 
     receipt = {
-        "schema": "zkaedi.sphragis.g33_phroura_repro.v2",
+        "schema": schema_id,
         "captured_utc": datetime.now(timezone.utc).isoformat(),
-        "closes_finding": "AION-01",
+        "closes_finding": "ATH-02" if autarkeia_mode else "AION-01",
         "repository": meta.get("repository", ""),
         "source_commit": meta.get("source_commit", ""),
         "run_id": meta.get("run_id", ""),
@@ -214,6 +310,12 @@ def evaluate_reproducibility_slots(
         "dpkg_locks_identical": locks_eq,
         "ddc_all_verified": ddc_all_verified,
         "g35_boundary_verified": g35_boundary_verified,
+        "all63_raw_sha256s": all63_shas,
+        "all63_raw_bytes": all63_bytes,
+        "all63_3x_bit_identical": all63_eq,
+        "all63_boundary_verified": all63_boundary_verified,
+        "pass_inventory_verified": pass_inventory_verified,
+        "temporal_replay_mode": temporal_replay,
         "preregistered_expected_stage3_sha256": prereg or None,
         "preregistered_syntax_valid": prereg_syntax_valid,
         "preregistered_match": prereg_match,
@@ -227,10 +329,16 @@ def evaluate_reproducibility_slots(
     if not all_passed:
         for idx in range(len(slot_dirs)):
             slot_num = idx + 1
-            shutil.copy2(s3_paths[idx], diag_dir / f"zcc-stage3.build{slot_num}")
-            shutil.copy2(s1_paths[idx], diag_dir / f"zcc-stage1.build{slot_num}")
-            shutil.copy2(ddc_paths[idx], diag_dir / f"ddc_{slot_num}.json")
-            shutil.copy2(lock_paths[idx], diag_dir / f"dpkg_lock_{slot_num}.txt")
+            if s3_paths[idx].is_file():
+                shutil.copy2(s3_paths[idx], diag_dir / f"zcc-stage3.build{slot_num}")
+            if s1_paths[idx].is_file():
+                shutil.copy2(s1_paths[idx], diag_dir / f"zcc-stage1.build{slot_num}")
+            if all63_paths[idx].is_file():
+                shutil.copy2(all63_paths[idx], diag_dir / f"zcc-stage3-autarkeia-all63.build{slot_num}")
+            if ddc_paths[idx].is_file():
+                shutil.copy2(ddc_paths[idx], diag_dir / f"ddc_{slot_num}.json")
+            if lock_paths[idx].is_file():
+                shutil.copy2(lock_paths[idx], diag_dir / f"dpkg_lock_{slot_num}.txt")
             if g35_present_any and idx < len(g35_paths):
                 shutil.copy2(g35_paths[idx], diag_dir / f"g35_{slot_num}.json")
         return 1, receipt
@@ -240,6 +348,9 @@ def evaluate_reproducibility_slots(
     shutil.copy2(s1_paths[0], attested_dir / "zcc-stage1-linux-x86_64")
     os.chmod(attested_dir / "zcc-stage3-linux-x86_64", 0o755)
     os.chmod(attested_dir / "zcc-stage1-linux-x86_64", 0o755)
+    if all63_present_all:
+        shutil.copy2(all63_paths[0], attested_dir / "zcc-stage3-autarkeia-all63-linux-x86_64")
+        os.chmod(attested_dir / "zcc-stage3-autarkeia-all63-linux-x86_64", 0o755)
     shutil.copy2(ddc_paths[0], attested_dir / "ddc_in_container_receipt.json")
     shutil.copy2(lock_paths[0], attested_dir / "container_dpkg_lock.txt")
     shutil.copy2(diag_dir / "aion_reproducibility_receipt.json", attested_dir / "aion_reproducibility_receipt.json")
@@ -257,7 +368,7 @@ def evaluate_reproducibility_slots(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Fail-closed SPHRAGIS AION/ATHANASIA reproducibility gate")
+    parser = argparse.ArgumentParser(description="Fail-closed SPHRAGIS AION/ATHANASIA/AUTARKEIA reproducibility gate")
     parser.add_argument("--downloads-dir", type=Path, default=Path("downloaded_builds"))
     parser.add_argument("--slot-prefix", default="aion-build-")
     parser.add_argument("--slots", type=int, default=3)
@@ -266,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--subjects-out", type=Path, default=Path("subjects.sha256"))
     parser.add_argument("--preregistered-sha256", default=os.environ.get("PREREG_SHA", ""))
     parser.add_argument("--require-g35", action="store_true")
+    parser.add_argument("--pass-inventory", type=Path, default=None)
+    parser.add_argument("--temporal-replay", action="store_true")
     args = parser.parse_args(argv)
 
     slot_dirs = [args.downloads_dir / f"{args.slot_prefix}{i}" for i in range(1, args.slots + 1)]
@@ -283,6 +396,8 @@ def main(argv: list[str] | None = None) -> int:
         preregistered_sha256=args.preregistered_sha256,
         require_g35=args.require_g35,
         metadata=metadata,
+        pass_inventory_path=args.pass_inventory,
+        temporal_replay=args.temporal_replay,
     )
     if rc != 0:
         print(f"FATAL: SPHRAGIS reproducibility gate failed: {receipt['failed_predicates']}", file=sys.stderr)

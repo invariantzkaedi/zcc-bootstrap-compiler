@@ -17,10 +17,15 @@ on:
         options:
           - measurement_only
       preregistered_expected_stage3_sha256:
-        description: "Optional preregistered Stage-3 raw SHA-256 to enforce in G26 PALINGENESIS"
+        description: "Optional preregistered Stage-3 raw SHA-256 to enforce in G26 PALINGENESIS / G47 temporal replay"
         required: false
         default: ""
         type: string
+      temporal_replay_mode:
+        description: "When true, fail closed unless preregistered_expected_stage3_sha256 is supplied and matched"
+        required: false
+        default: false
+        type: boolean
 
 permissions: {}
 
@@ -68,11 +73,12 @@ jobs:
           CID=$(docker create "${IMG}")
           trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
           docker cp "${CID}:/out/zcc-stage3-linux-x86_64" "out_${BUILD_ID}/zcc-stage3-linux-x86_64"
+          docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" "out_${BUILD_ID}/zcc-stage3-autarkeia-all63-linux-x86_64"
           docker cp "${CID}:/out/zcc-stage1-linux-x86_64" "out_${BUILD_ID}/zcc-stage1-linux-x86_64"
           docker cp "${CID}:/out/ddc_in_container_receipt.json" "out_${BUILD_ID}/ddc_in_container_receipt_${BUILD_ID}.json"
           docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" "out_${BUILD_ID}/g35_ddc_boundary_receipt_${BUILD_ID}.json"
           docker cp "${CID}:/out/container_dpkg_lock.txt" "out_${BUILD_ID}/container_dpkg_lock_${BUILD_ID}.txt"
-          chmod 755 "out_${BUILD_ID}/zcc-stage3-linux-x86_64" "out_${BUILD_ID}/zcc-stage1-linux-x86_64"
+          chmod 755 "out_${BUILD_ID}/zcc-stage3-linux-x86_64" "out_${BUILD_ID}/zcc-stage3-autarkeia-all63-linux-x86_64" "out_${BUILD_ID}/zcc-stage1-linux-x86_64"
 
           python3 - <<'PY'
           import json, os, platform, subprocess
@@ -104,10 +110,20 @@ jobs:
           EOF
             /out/zcc-stage3-linux-x86_64 /tmp/aion_smoke/smoke.c -o /tmp/aion_smoke/smoke_bin
             /tmp/aion_smoke/smoke_bin
+            cat > /tmp/aion_smoke/smoke63.c <<EOF
+          #include <stdio.h>
+          int main(void) { printf("AUTARKEIA_ALL63_SMOKE=%d\n", 6 * 7); return 0; }
+          EOF
+            /out/zcc-stage3-autarkeia-all63-linux-x86_64 /tmp/aion_smoke/smoke63.c -o /tmp/aion_smoke/smoke63_bin
+            /tmp/aion_smoke/smoke63_bin
             rm -rf /tmp/aion_smoke
           ')
           if ! printf '%s\n' "${SMOKE}" | grep -qx 'AION_SMOKE=42'; then
             echo "FATAL: AION_SMOKE failed: ${SMOKE}" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "${SMOKE}" | grep -qx 'AUTARKEIA_ALL63_SMOKE=42'; then
+            echo "FATAL: AUTARKEIA_ALL63_SMOKE failed: ${SMOKE}" >&2
             exit 1
           fi
 
@@ -152,7 +168,7 @@ jobs:
           pattern: aion-build-*
           path: downloaded_builds
 
-      - name: Enforce all G33/G35 mandatory predicates (`AION-01`)
+      - name: Enforce all G33/G35/G46 mandatory predicates (`AION-01` & `ATH-02`)
         env:
           GITHUB_SHA_VAL: ${{ github.sha }}
           GITHUB_RUN_ID_VAL: ${{ github.run_id }}
@@ -161,14 +177,21 @@ jobs:
           WORKFLOW_REF_VAL: ${{ github.workflow_ref }}
           QUAL_MODE: ${{ inputs.qualification_mode }}
           PREREG_SHA: ${{ inputs.preregistered_expected_stage3_sha256 }}
+          TEMPORAL_REPLAY_MODE: ${{ inputs.temporal_replay_mode }}
         run: |
           set -euo pipefail
+          EXTRA_ARGS=()
+          if [ "${TEMPORAL_REPLAY_MODE}" = "true" ]; then
+            EXTRA_ARGS+=(--temporal-replay)
+          fi
           python3 workflow_src/scripts/sphragis_aion_repro_gate.py \
             --downloads-dir downloaded_builds \
             --attested-dir attested_bundle \
             --diag-dir repro_diagnostics \
             --subjects-out subjects.sha256 \
-            --require-g35
+            --require-g35 \
+            --pass-inventory workflow_src/scripts/sphragis_pass_inventory.json \
+            ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 
       - name: Upload diagnostics on failure
         if: failure()
@@ -208,7 +231,7 @@ jobs:
           name: aion-absolute-attested-bundle
           path: consumer_bundle
 
-      - name: Live verify `zcc-stage3-linux-x86_64` & execute compiled Fibonacci test
+      - name: Live verify Stage-3 & All-63 binaries & execute compiled Fibonacci tests
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPO_VAL: ${{ github.repository }}
@@ -216,7 +239,7 @@ jobs:
           GITHUB_RUN_ID_VAL: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          chmod 755 consumer_bundle/zcc-stage3-linux-x86_64
+          chmod 755 consumer_bundle/zcc-stage3-linux-x86_64 consumer_bundle/zcc-stage3-autarkeia-all63-linux-x86_64
           SIGNER="${GITHUB_REPO_VAL}/.github/workflows/sphragis-aion-absolute.yml"
           gh attestation verify consumer_bundle/zcc-stage3-linux-x86_64 \
             --repo "${GITHUB_REPO_VAL}" \
@@ -226,6 +249,15 @@ jobs:
             --predicate-type "https://slsa.dev/provenance/v1" \
             --deny-self-hosted-runners \
             --format json > gh_verify_stage3.json
+
+          gh attestation verify consumer_bundle/zcc-stage3-autarkeia-all63-linux-x86_64 \
+            --repo "${GITHUB_REPO_VAL}" \
+            --signer-workflow "${SIGNER}" \
+            --source-digest "${GITHUB_SHA_VAL}" \
+            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --predicate-type "https://slsa.dev/provenance/v1" \
+            --deny-self-hosted-runners \
+            --format json > gh_verify_all63.json
 
           cat > /tmp/aion_fib.c <<'EOF'
           #include <stdio.h>
@@ -243,18 +275,27 @@ jobs:
             exit 1
           fi
 
+          ./consumer_bundle/zcc-stage3-autarkeia-all63-linux-x86_64 /tmp/aion_fib.c -o /tmp/all63_fib_bin
+          OUT63=$(/tmp/all63_fib_bin)
+          if [ "${OUT63}" != "AION_STAGE3_FIB12=144" ]; then
+            echo "FATAL: Unexpected all63 consumer output: ${OUT63}" >&2
+            exit 1
+          fi
+
           python3 - <<'PY'
           import hashlib, json, os
           from datetime import datetime, timezone
           from pathlib import Path
 
           doc = {
-              "schema": "zkaedi.sphragis.aion_hosted_consumer.v1",
+              "schema": "zkaedi.sphragis.aion_hosted_consumer.v2",
               "captured_utc": datetime.now(timezone.utc).isoformat(),
               "run_id": os.environ["GITHUB_RUN_ID_VAL"],
               "source_commit": os.environ["GITHUB_SHA_VAL"],
               "stage3_sha256": hashlib.sha256(Path("consumer_bundle/zcc-stage3-linux-x86_64").read_bytes()).hexdigest(),
+              "all63_stage3_sha256": hashlib.sha256(Path("consumer_bundle/zcc-stage3-autarkeia-all63-linux-x86_64").read_bytes()).hexdigest(),
               "execution_smoke": "AION_STAGE3_FIB12=144",
+              "all63_execution_smoke": "AION_STAGE3_FIB12=144",
               "governance_model": "MODEL_B_SINGLE_MAINTAINER_NON_PRODUCTION",
               "release_authority": "NONE",
           }
@@ -268,5 +309,6 @@ jobs:
           path: |
             aion_hosted_consumer_receipt.json
             gh_verify_stage3.json
+            gh_verify_all63.json
           if-no-files-found: error
           retention-days: 30
