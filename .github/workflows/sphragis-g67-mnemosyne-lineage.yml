@@ -1,0 +1,188 @@
+# ZKAEDI SPHRAGIS OMEGA VII — G67 MNEMOSYNE TOTALIS
+# Non-production 8-generation complete reconstruction lineage capture from immutable baseline a4100770660a7311ac227fa933c64aa67307104d.
+# Triggered strictly from non-main lineage branch; never modifies main or emits release authority.
+
+name: SPHRAGIS G67 Mnemosyne Lineage
+
+on:
+  push:
+    branches:
+      - sphragis/anexartesia-g67-lineage
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture-8gen-lineage:
+    name: "G67 — Capture Complete 8-Generation Reconstruction Lineage"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout EXACT immutable AUTOGENESIS baseline a4100770660a7311ac227fa933c64aa67307104d
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: a4100770660a7311ac227fa933c64aa67307104d
+          path: pinned_src
+          persist-credentials: false
+          clean: true
+
+      - name: Build & verify pinned container image (no-cache) and extract complete 8-generation lineage
+        run: |
+          set -euo pipefail
+          git -C pinned_src rev-parse HEAD
+          test "$(git -C pinned_src rev-parse HEAD)" = "a4100770660a7311ac227fa933c64aa67307104d"
+          test "$(git -C pinned_src rev-parse 'HEAD^{tree}')" = "$(git -C pinned_src rev-parse 'a4100770660a7311ac227fa933c64aa67307104d^{tree}')"
+
+          docker build --no-cache --target=autogenesis-gen4-audit -f pinned_src/Dockerfile.reproducible -t zcc-g67-lineage pinned_src
+          CID=$(docker create zcc-g67-lineage)
+          trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
+
+          mkdir -p lineage_stage/sources/src lineage_stage/receipts lineage_stage/binaries lineage_stage/generations out_g67
+          docker cp "${CID}:/build/autogenesis/." lineage_stage/generations/
+          docker cp "${CID}:/out/zcc-stage1-linux-x86_64" lineage_stage/binaries/zcc-stage1-linux-x86_64
+          docker cp "${CID}:/build/zcc_seed_clang" lineage_stage/binaries/zcc-seed-clang-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-linux-x86_64" lineage_stage/binaries/zcc-stage3-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" lineage_stage/binaries/zcc-stage3-autarkeia-all63-linux-x86_64
+          docker cp "${CID}:/out/g52_g54_autogenesis_generational_receipt.json" lineage_stage/receipts/
+          docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" lineage_stage/receipts/
+          docker cp "${CID}:/out/ddc_in_container_receipt.json" lineage_stage/receipts/
+          docker cp "${CID}:/out/container_dpkg_lock.txt" lineage_stage/receipts/
+          docker cp "${CID}:/build/zcc.c" lineage_stage/sources/zcc.c
+          docker cp "${CID}:/build/scripts/sphragis_pass_inventory.json" lineage_stage/receipts/sphragis_pass_inventory.json
+
+          python3 - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+
+          stage = Path("lineage_stage")
+          pinned = Path("pinned_src")
+          inv = json.loads((stage / "receipts" / "sphragis_pass_inventory.json").read_text(encoding="utf-8"))
+          receipt = json.loads((stage / "receipts" / "g52_g54_autogenesis_generational_receipt.json").read_text(encoding="utf-8"))
+
+          def sha256_file(p: Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1048576), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          # Copy all 62 declared pass sources preserving relative paths
+          pass_srcs = [item["path"] for item in inv["pass_sources"]]
+          if len(pass_srcs) != 62:
+              raise SystemExit(f"FATAL: expected 62 pass_sources, got {len(pass_srcs)}")
+          for rel in pass_srcs:
+              dst = stage / "sources" / rel
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(pinned / rel, dst)
+
+          # Verify executables against preregistered digests
+          s3_sha = sha256_file(stage / "binaries" / "zcc-stage3-linux-x86_64")
+          all63_sha = sha256_file(stage / "binaries" / "zcc-stage3-autarkeia-all63-linux-x86_64")
+          if s3_sha != "1be3df58eb8fa113600677b5e51919373ef2c87b02208124a9637f4805b434fb":
+              raise SystemExit(f"FATAL: Stage-3 digest mismatch: {s3_sha}")
+          if all63_sha != "285a6900e2c32ce425cc3e532fc728b88dc340eaa2fa8a8e837f87e4e396d7be":
+              raise SystemExit(f"FATAL: Gen-4 All-63 digest mismatch: {all63_sha}")
+
+          # Verify every single 8-generation .s, .o, and zcc_all63 binary
+          declared_63 = ["zcc.c"] + pass_srcs
+          exp_asm = receipt["gen4_per_tu_asm_sha256s"]
+          exp_obj = receipt["gen4_per_tu_obj_sha256s"]
+          asm_count = 0
+          obj_count = 0
+          bin_count = 0
+          gen_records = []
+
+          for seed in ("gcc", "clang"):
+              for gen in range(1, 5):
+                  gdir = stage / "generations" / seed / f"gen{gen}"
+                  zbin = gdir / "zcc_all63"
+                  zbin_sha = sha256_file(zbin)
+                  if zbin_sha != all63_sha:
+                      raise SystemExit(f"FATAL: {seed} gen{gen} binary mismatch: {zbin_sha}")
+                  bin_count += 1
+                  for idx, tu in enumerate(declared_63):
+                      asm_p = gdir / f"tu_{idx:03d}.s"
+                      obj_p = gdir / f"tu_{idx:03d}.o"
+                      a_sha = sha256_file(asm_p)
+                      o_sha = sha256_file(obj_p)
+                      if a_sha != exp_asm[tu]:
+                          raise SystemExit(f"FATAL: {seed} gen{gen} {tu} asm mismatch")
+                      if o_sha != exp_obj[tu]:
+                          raise SystemExit(f"FATAL: {seed} gen{gen} {tu} obj mismatch")
+                      asm_count += 1
+                      obj_count += 1
+                  gen_records.append({
+                      "seed": seed,
+                      "generation": gen,
+                      "zcc_all63_sha256": zbin_sha,
+                      "tu_asm_verified": len(declared_63),
+                      "tu_obj_verified": len(declared_63),
+                  })
+
+          if asm_count != 504 or obj_count != 504 or bin_count != 8:
+              raise SystemExit(f"FATAL: unexpected counts asm={asm_count} obj={obj_count} bin={bin_count}")
+
+          # Compute complete sorted LINEAGE_SHA256SUMS over all files in lineage_stage
+          lines = []
+          total_raw_bytes = 0
+          file_count = 0
+          for p in sorted(stage.rglob("*")):
+              if p.is_file():
+                  rel = p.relative_to(stage).as_posix()
+                  sz = p.stat().st_size
+                  total_raw_bytes += sz
+                  file_count += 1
+                  lines.append(f"{sha256_file(p)}  {rel}")
+          Path("out_g67/LINEAGE_SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+          manifest = {
+              "schema": "zkaedi.sphragis.g67_mnemosyne_lineage.v1",
+              "source_commit": "a4100770660a7311ac227fa933c64aa67307104d",
+              "stage3_sha256": s3_sha,
+              "gen4_all63_sha256": all63_sha,
+              "total_archived_files": file_count,
+              "total_uncompressed_bytes": total_raw_bytes,
+              "asm_files_verified": asm_count,
+              "obj_files_verified": obj_count,
+              "generation_binaries_verified": bin_count,
+              "source_tus_verified": len(declared_63),
+              "generations": gen_records,
+          }
+          Path("out_g67/mnemosyne_lineage_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          shutil.copy2(stage / "receipts" / "g52_g54_autogenesis_generational_receipt.json", "out_g67/g52_g54_autogenesis_generational_receipt.json")
+          print(f"Verified {file_count} files ({total_raw_bytes} B raw) across 8 generations")
+          PY
+
+          tar --sort=name --mtime=@1700000000 --owner=0 --group=0 --numeric-owner -cf - -C lineage_stage . | xz -9 -T0 > out_g67/mnemosyne_8gen_lineage.tar.xz
+          ls -lh out_g67/
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          tar_p = Path("out_g67/mnemosyne_8gen_lineage.tar.xz")
+          tar_bytes = tar_p.stat().st_size
+          budget_bytes = 32 * 1024 * 1024
+          if tar_bytes > budget_bytes:
+              raise SystemExit(f"FATAL: tar.xz size {tar_bytes} exceeds 32 MiB budget {budget_bytes}")
+          tar_sha = hashlib.sha256(tar_p.read_bytes()).hexdigest()
+          mp = Path("out_g67/mnemosyne_lineage_manifest.json")
+          m = json.loads(mp.read_text(encoding="utf-8"))
+          m["archive_name"] = tar_p.name
+          m["archive_compressed_bytes"] = tar_bytes
+          m["archive_sha256"] = tar_sha
+          m["storage_budget_bytes"] = budget_bytes
+          m["within_storage_budget"] = True
+          m["compression_ratio"] = round(m["total_uncompressed_bytes"] / tar_bytes, 2)
+          mp.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
+          print(f"G67_ARCHIVE_OK: {tar_bytes} B (ratio {m['compression_ratio']}x), sha256={tar_sha}")
+          PY
+
+      - name: Upload verified 8-generation lineage archive bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mnemosyne-8gen-lineage-bundle
+          path: out_g67/
+          if-no-files-found: error
+          retention-days: 30
