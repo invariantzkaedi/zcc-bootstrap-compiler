@@ -1,0 +1,276 @@
+# ZKAEDI SPHRAGIS OMEGA VIII — TELEIOSIS ABSOLUTA (G82 + G83)
+# Non-production, non-main workflow:
+#   Job 1 (G82): Reconstructs immutable historical a4100770660a7311ac227fa933c64aa67307104d 8-gen lineage
+#                and emits direct hosted SLSA v1.0 provenance (`actions/attest`) for the archive.
+#   Job 2 (G83): Reconstructs successor compiler (with G79 `%t`/`%j`/width/prec fix in `src/codegen.c`)
+#                freshly across all 63/63 declared TUs (Gen1..Gen4, GCC & Clang seeds, 0 reused objects)
+#                and emits direct hosted SLSA v1.0 provenance (`actions/attest`).
+
+name: SPHRAGIS TELEIOSIS G82-G83
+
+on:
+  push:
+    branches:
+      - sphragis/teleiosis-g79-diorthosis-format
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  g82-historical-lineage-attest:
+    name: "G82 — Attest Historical 8-Gen Lineage (a4100770)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout EXACT immutable historical commit a4100770660a7311ac227fa933c64aa67307104d
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: a4100770660a7311ac227fa933c64aa67307104d
+          path: hist_src
+          persist-credentials: false
+          clean: true
+
+      - name: Build historical lineage container, verify 1,088 artifacts, pack & emit subject checksums
+        run: |
+          set -euo pipefail
+          test "$(git -C hist_src rev-parse HEAD)" = "a4100770660a7311ac227fa933c64aa67307104d"
+          docker build --no-cache --target=autogenesis-gen4-audit -f hist_src/Dockerfile.reproducible -t zcc-g82-hist hist_src
+          CID=$(docker create zcc-g82-hist)
+          trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
+
+          mkdir -p lineage_stage/sources/src lineage_stage/receipts lineage_stage/binaries lineage_stage/generations out_g82
+          docker cp "${CID}:/build/autogenesis/." lineage_stage/generations/
+          docker cp "${CID}:/out/zcc-stage1-linux-x86_64" lineage_stage/binaries/zcc-stage1-linux-x86_64
+          docker cp "${CID}:/build/zcc_seed_clang" lineage_stage/binaries/zcc-seed-clang-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-linux-x86_64" lineage_stage/binaries/zcc-stage3-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" lineage_stage/binaries/zcc-stage3-autarkeia-all63-linux-x86_64
+          docker cp "${CID}:/out/g52_g54_autogenesis_generational_receipt.json" lineage_stage/receipts/
+          docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" lineage_stage/receipts/
+          docker cp "${CID}:/out/ddc_in_container_receipt.json" lineage_stage/receipts/
+          docker cp "${CID}:/out/container_dpkg_lock.txt" lineage_stage/receipts/
+          docker cp "${CID}:/build/zcc.c" lineage_stage/sources/zcc.c
+          docker cp "${CID}:/build/scripts/sphragis_pass_inventory.json" lineage_stage/receipts/sphragis_pass_inventory.json
+
+          python3 - <<'PY'
+          import hashlib, json, shutil
+          from pathlib import Path
+
+          stage = Path("lineage_stage")
+          pinned = Path("hist_src")
+          inv = json.loads((stage / "receipts" / "sphragis_pass_inventory.json").read_text(encoding="utf-8"))
+          receipt = json.loads((stage / "receipts" / "g52_g54_autogenesis_generational_receipt.json").read_text(encoding="utf-8"))
+
+          def sha256_file(p: Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1048576), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          pass_srcs = [item["path"] for item in inv["pass_sources"]]
+          if len(pass_srcs) != 62:
+              raise SystemExit(f"FATAL: expected 62 pass_sources, got {len(pass_srcs)}")
+          for rel in pass_srcs:
+              dst = stage / "sources" / rel
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(pinned / rel, dst)
+
+          s3_sha = sha256_file(stage / "binaries" / "zcc-stage3-linux-x86_64")
+          all63_sha = sha256_file(stage / "binaries" / "zcc-stage3-autarkeia-all63-linux-x86_64")
+          if s3_sha != "1be3df58eb8fa113600677b5e51919373ef2c87b02208124a9637f4805b434fb":
+              raise SystemExit(f"FATAL: Historical Stage-3 digest mismatch: {s3_sha}")
+          if all63_sha != "285a6900e2c32ce425cc3e532fc728b88dc340eaa2fa8a8e837f87e4e396d7be":
+              raise SystemExit(f"FATAL: Historical Gen-4 All-63 digest mismatch: {all63_sha}")
+
+          declared_63 = ["zcc.c"] + pass_srcs
+          exp_asm = receipt["gen4_per_tu_asm_sha256s"]
+          exp_obj = receipt["gen4_per_tu_obj_sha256s"]
+          lines = []
+          total_raw = 0
+          file_count = 0
+          for seed in ("gcc", "clang"):
+              for gen in range(1, 5):
+                  gdir = stage / "generations" / seed / f"gen{gen}"
+                  if sha256_file(gdir / "zcc_all63") != all63_sha:
+                      raise SystemExit(f"FATAL: {seed} gen{gen} zcc_all63 mismatch")
+                  for idx, tu in enumerate(declared_63):
+                      if sha256_file(gdir / f"tu_{idx:03d}.s") != exp_asm[tu]:
+                          raise SystemExit(f"FATAL: {seed} gen{gen} {tu} asm mismatch")
+                      if sha256_file(gdir / f"tu_{idx:03d}.o") != exp_obj[tu]:
+                          raise SystemExit(f"FATAL: {seed} gen{gen} {tu} obj mismatch")
+          for p in sorted(stage.rglob("*")):
+              if p.is_file():
+                  rel = p.relative_to(stage).as_posix()
+                  total_raw += p.stat().st_size
+                  file_count += 1
+                  lines.append(f"{sha256_file(p)}  {rel}")
+          if file_count != 1088:
+              raise SystemExit(f"FATAL: expected 1088 lineage files, got {file_count}")
+          Path("out_g82/LINEAGE_SHA256SUMS").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          shutil.copy2(stage / "receipts" / "g52_g54_autogenesis_generational_receipt.json", "out_g82/g52_g54_autogenesis_generational_receipt.json")
+          manifest = {
+              "schema": "zkaedi.sphragis.g82_attested_lineage.v1",
+              "historical_source_commit": "a4100770660a7311ac227fa933c64aa67307104d",
+              "stage3_sha256": s3_sha,
+              "gen4_all63_sha256": all63_sha,
+              "total_archived_files": file_count,
+              "total_uncompressed_bytes": total_raw,
+              "pass_inventory_sha256": sha256_file(stage / "receipts" / "sphragis_pass_inventory.json"),
+          }
+          Path("out_g82/mnemosyne_lineage_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+
+          tar --sort=name --mtime=@1700000000 --owner=0 --group=0 --numeric-owner -cf - -C lineage_stage . | xz -9 -T0 > out_g82/g82_historical_8gen_lineage.tar.xz
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          out = Path("out_g82")
+          tar_p = out / "g82_historical_8gen_lineage.tar.xz"
+          tar_bytes = tar_p.stat().st_size
+          if tar_bytes > 32 * 1024 * 1024:
+              raise SystemExit(f"FATAL: archive size {tar_bytes} exceeds 32 MiB")
+          tar_sha = hashlib.sha256(tar_p.read_bytes()).hexdigest()
+          mp = out / "mnemosyne_lineage_manifest.json"
+          m = json.loads(mp.read_text(encoding="utf-8"))
+          m["archive_name"] = tar_p.name
+          m["archive_compressed_bytes"] = tar_bytes
+          m["archive_sha256"] = tar_sha
+          mp.write_text(json.dumps(m, indent=2) + "\n", encoding="utf-8")
+
+          subj_lines = []
+          for name in ("g82_historical_8gen_lineage.tar.xz", "LINEAGE_SHA256SUMS", "mnemosyne_lineage_manifest.json", "g52_g54_autogenesis_generational_receipt.json"):
+              d = hashlib.sha256((out / name).read_bytes()).hexdigest()
+              subj_lines.append(f"{d}  {name}")
+          Path("g82_subjects.sha256").write_text("\n".join(subj_lines) + "\n", encoding="utf-8")
+          print(f"G82_ARCHIVE_READY: {tar_bytes} B sha256={tar_sha}")
+          PY
+
+      - name: Emit direct SLSA v1.0 attestation over G82 historical lineage archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: g82_subjects.sha256
+
+      - name: Upload G82 attested historical lineage bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: teleiosis-g82-attested-lineage
+          path: out_g82/
+          if-no-files-found: error
+          retention-days: 30
+
+  g83-successor-autogenesis:
+    name: "G83 — Successor 63/63 Generational Reconstruction + %td Regression Gate"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout exact successor commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: succ_src
+          persist-credentials: false
+          clean: true
+
+      - name: Freshly reconstruct 63/63 TUs across Gen1..Gen4 (GCC & Clang seeds) & verify %t formatter fix
+        run: |
+          set -euo pipefail
+          docker build --no-cache --target=autogenesis-gen4-audit -f succ_src/Dockerfile.reproducible -t zcc-g83-succ succ_src
+          CID=$(docker create zcc-g83-succ)
+          trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
+
+          mkdir -p out_g83
+          docker cp "${CID}:/out/zcc-stage3-linux-x86_64" out_g83/zcc-stage3-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" out_g83/zcc-stage3-autarkeia-all63-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage1-linux-x86_64" out_g83/zcc-stage1-linux-x86_64
+          docker cp "${CID}:/out/ddc_in_container_receipt.json" out_g83/ddc_in_container_receipt.json
+          docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" out_g83/g35_ddc_boundary_receipt.json
+          docker cp "${CID}:/out/g52_g54_autogenesis_generational_receipt.json" out_g83/g52_g54_autogenesis_generational_receipt.json
+          docker cp "${CID}:/out/container_dpkg_lock.txt" out_g83/container_dpkg_lock.txt
+          chmod 755 out_g83/zcc-stage3-linux-x86_64 out_g83/zcc-stage3-autarkeia-all63-linux-x86_64 out_g83/zcc-stage1-linux-x86_64
+
+          SMOKE=$(docker run --rm --entrypoint /bin/bash zcc-g83-succ -c '
+            set -euo pipefail
+            mkdir -p /tmp/g83_smoke
+            cat > /tmp/g83_smoke/c37.c <<EOF
+          #include <stdio.h>
+          #include <stddef.h>
+          int main(void) {
+              int arr[6] = { 10, 20, 30, 40, 50, 60 };
+              int *p = &arr[1];
+              int *q = &arr[5];
+              ptrdiff_t d = q - p;
+              printf("PTR01 d=%td p2=%d qm1=%d\n", d, *(p + 2), *(q - 1));
+              printf("EXT [%8td][%-8td][%08td][%8.5td][%.0td]\n", d, d, -d, -d, (ptrdiff_t)0);
+              return 0;
+          }
+          EOF
+            /out/zcc-stage3-linux-x86_64 /tmp/g83_smoke/c37.c -o /tmp/g83_smoke/c37_s3
+            /out/zcc-stage3-autarkeia-all63-linux-x86_64 /tmp/g83_smoke/c37.c -o /tmp/g83_smoke/c37_63
+            echo "=== S3 ==="
+            /tmp/g83_smoke/c37_s3
+            echo "=== 63 ==="
+            /tmp/g83_smoke/c37_63
+          ')
+          echo "${SMOKE}"
+          if ! printf '%s\n' "${SMOKE}" | grep -qx 'PTR01 d=4 p2=40 qm1=50'; then
+            echo "FATAL: G83 successor c37 smoke failed!" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "${SMOKE}" | grep -qx 'EXT \[       4\]\[4       \]\[-0000004\]\[  -00004\]\[\]'; then
+            echo "FATAL: G83 successor EXT formatter smoke failed!" >&2
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          out = Path("out_g83")
+          s3_sha = hashlib.sha256((out / "zcc-stage3-linux-x86_64").read_bytes()).hexdigest()
+          a63_sha = hashlib.sha256((out / "zcc-stage3-autarkeia-all63-linux-x86_64").read_bytes()).hexdigest()
+          if a63_sha == "285a6900e2c32ce425cc3e532fc728b88dc340eaa2fa8a8e837f87e4e396d7be":
+              raise SystemExit("FATAL: Successor digest unexpectedly identical to historical binary!")
+
+          gen = json.loads((out / "g52_g54_autogenesis_generational_receipt.json").read_text(encoding="utf-8"))
+          if gen["reused_object_count"] != 0 or not (gen["gcc_gen1_to_gen4_identical"] and gen["clang_gen1_to_gen4_identical"] and gen["cross_seed_gen4_identical"]):
+              raise SystemExit("FATAL: G83 generational reconstruction gate failed!")
+
+          subj_lines = []
+          for name in (
+              "zcc-stage3-autarkeia-all63-linux-x86_64",
+              "zcc-stage3-linux-x86_64",
+              "zcc-stage1-linux-x86_64",
+              "g52_g54_autogenesis_generational_receipt.json",
+              "g35_ddc_boundary_receipt.json",
+              "ddc_in_container_receipt.json",
+              "container_dpkg_lock.txt",
+          ):
+              d = hashlib.sha256((out / name).read_bytes()).hexdigest()
+              subj_lines.append(f"{d}  {name}")
+          Path("g83_subjects.sha256").write_text("\n".join(subj_lines) + "\n", encoding="utf-8")
+          print(f"G83_SUBJECTS_READY: stage3={s3_sha} all63={a63_sha}")
+          PY
+
+      - name: Emit direct SLSA v1.0 attestation over G83 successor executables & receipts
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: g83_subjects.sha256
+
+      - name: Upload G83 successor compiler bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: teleiosis-g83-successor-bundle
+          path: out_g83/
+          if-no-files-found: error
+          retention-days: 30

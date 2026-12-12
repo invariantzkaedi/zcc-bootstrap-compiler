@@ -165,8 +165,8 @@
     },
     {
       "path": "src/codegen.c",
-      "sha256": "a27a64c9d16504dd71344a59969ea8b0e761c2fe654c8465bbd188eb408570e0",
-      "bytes": 309149
+      "sha256": "a4a7d09faf08bf1c8230cd4494271ab70037997e64b87f8a63f786cae391548e",
+      "bytes": 311075
     },
     {
       "path": "src/ir_serialization.c",
