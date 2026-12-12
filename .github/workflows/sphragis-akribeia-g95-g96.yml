@@ -1,0 +1,223 @@
+# ZKAEDI SPHRAGIS OMEGA IX — AKRIBEIA ABSOLUTA (G95 + G96)
+# Non-production, non-main workflow:
+#   Reconstructs AKRIBEIA successor compiler (part0_pp.c x86_64 glibc fenv.h + src/codegen.c +/space/# flags)
+#   freshly across all 63/63 declared TUs (Gen1..Gen4, GCC & Clang seeds, 0 reused objects),
+#   enforces TEL-03 independent per-compiler verification against GCC reference outputs,
+#   and emits genuine hosted SLSA v1.0 provenance (`actions/attest`).
+
+name: SPHRAGIS AKRIBEIA G95-G96
+
+on:
+  push:
+    branches:
+      - sphragis/akribeia-g91-fenv-format
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  g95-akribeia-successor-autogenesis:
+    name: "G95/G96 — AKRIBEIA 63/63 Generational Reconstruction + Independent Per-Compiler Gates"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Checkout exact AKRIBEIA successor commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: succ_src
+          persist-credentials: false
+          clean: true
+
+      - name: Freshly reconstruct 63/63 TUs across Gen1..Gen4 & verify TEL-03 independent per-compiler gates
+        run: |
+          set -euo pipefail
+          docker build --no-cache --target=autogenesis-gen4-audit -f succ_src/Dockerfile.reproducible -t zcc-g95-akribeia succ_src
+          CID=$(docker create zcc-g95-akribeia)
+          trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
+
+          mkdir -p out_g95
+          docker cp "${CID}:/out/zcc-stage3-linux-x86_64" out_g95/zcc-stage3-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage3-autarkeia-all63-linux-x86_64" out_g95/zcc-stage3-autarkeia-all63-linux-x86_64
+          docker cp "${CID}:/out/zcc-stage1-linux-x86_64" out_g95/zcc-stage1-linux-x86_64
+          docker cp "${CID}:/out/ddc_in_container_receipt.json" out_g95/ddc_in_container_receipt.json
+          docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" out_g95/g35_ddc_boundary_receipt.json
+          docker cp "${CID}:/out/g52_g54_autogenesis_generational_receipt.json" out_g95/g52_g54_autogenesis_generational_receipt.json
+          docker cp "${CID}:/out/container_dpkg_lock.txt" out_g95/container_dpkg_lock.txt
+          chmod 755 out_g95/zcc-stage3-linux-x86_64 out_g95/zcc-stage3-autarkeia-all63-linux-x86_64 out_g95/zcc-stage1-linux-x86_64
+
+          docker run --rm --entrypoint python3 -v "$PWD/out_g95:/host_out" zcc-g95-akribeia - <<'PY'
+          import hashlib, json, subprocess, tempfile
+          from pathlib import Path
+
+          out = Path("/host_out")
+          s3_bin = Path("/out/zcc-stage3-linux-x86_64")
+          a63_bin = Path("/out/zcc-stage3-autarkeia-all63-linux-x86_64")
+          s3_sha = hashlib.sha256(s3_bin.read_bytes()).hexdigest()
+          a63_sha = hashlib.sha256(a63_bin.read_bytes()).hexdigest()
+
+          # TEL-03 closure: independent execution & exact-string verification per compiler (zero combined grep!)
+          C37_SRC = """#include <stdio.h>
+          #include <stddef.h>
+          int main(void) {
+              int arr[6] = { 10, 20, 30, 40, 50, 60 };
+              int *p = &arr[1];
+              int *q = &arr[5];
+              ptrdiff_t d = q - p;
+              printf("PTR01 d=%td p2=%d qm1=%d\\n", d, *(p + 2), *(q - 1));
+              return 0;
+          }
+          """
+
+          FMT_SRC = """#include <stdio.h>
+          #include <stddef.h>
+          int main(void) {
+              ptrdiff_t d = 4;
+              printf("L1 [%8td][%-8td][%08td][%8.5td][%.0td]\\n", d, d, -d, -d, (ptrdiff_t)0);
+              printf("L2 [%+d][% d][%+ d][% +d][%+d][%+06d][% 06d][%-+6d]\\n", 42, 42, 42, 42, -7, 42, 42, 42);
+              printf("L3 [%#x][%#X][%#08x][%#-8x][%#8.4X][%#x][%#.0x]\\n", 0x2aU, 0x2aU, 0x2aU, 0x2aU, 0x2aU, 0U, 0U);
+              printf("L4 [%#o][%#o][%#.0o][%#.4o][%#5.0o]\\n", 8U, 0U, 0U, 8U, 0U);
+              printf("L5 [%+f][% f][%+f][%+.2f]\\n", 1.5, 1.5, -1.5, 0.0);
+              return 0;
+          }
+          """
+
+          FENV_SRC = """#include <stdio.h>
+          #include <string.h>
+          #include <fenv.h>
+          static unsigned long long d2u(double x) {
+              unsigned long long u = 0;
+              memcpy(&u, &x, 8);
+              return u;
+          }
+          int main(void) {
+              volatile double a = 1.0, b = 3.0, one = 1.0, eps = 1e-16, neg = -1.0;
+              int init = fegetround();
+              int r1 = fesetround(FE_DOWNWARD);
+              int g1 = fegetround();
+              volatile double d_dn = a / b;
+              volatile double s_dn = one + eps;
+              int r2 = fesetround(FE_UPWARD);
+              int g2 = fegetround();
+              volatile double d_up = a / b;
+              volatile double n_up = neg / b;
+              int r3 = fesetround(FE_TOWARDZERO);
+              int g3 = fegetround();
+              volatile double d_rz = a / b;
+              int r4 = fesetround(FE_TONEAREST);
+              int g4 = fegetround();
+              feclearexcept(FE_ALL_EXCEPT);
+              volatile double divz = a / 0.0;
+              int ex_divz = fetestexcept(FE_DIVBYZERO);
+              feclearexcept(FE_ALL_EXCEPT);
+              (void)divz;
+              printf("MODES init=%d dn=%d/%d up=%d/%d rz=%d/%d ne=%d/%d\\n", init, r1, g1, r2, g2, r3, g3, r4, g4);
+              printf("BITS %016llx %016llx %016llx %016llx %016llx ex=%d\\n",
+                     d2u(d_dn), d2u(s_dn), d2u(d_up), d2u(n_up), d2u(d_rz), ex_divz ? 1 : 0);
+              return 0;
+          }
+          """
+
+          compilers = {
+              "gcc_reference": {"bin": "gcc", "sha256": "host_gcc"},
+              "akribeia_stage3": {"bin": str(s3_bin), "sha256": s3_sha},
+              "akribeia_gen4_all63": {"bin": str(a63_bin), "sha256": a63_sha},
+          }
+
+          results = {}
+          with tempfile.TemporaryDirectory() as td:
+              td_p = Path(td)
+              for cname, meta in compilers.items():
+                  c_res = {"executable_sha256": meta["sha256"], "tests": {}}
+                  for tname, src_txt in [("c37", C37_SRC), ("fmt", FMT_SRC), ("fenv", FENV_SRC)]:
+                      sp = td_p / f"{cname}_{tname}.c"
+                      ep = td_p / f"{cname}_{tname}.out"
+                      sp.write_text(src_txt, encoding="utf-8")
+                      cmd = [meta["bin"], str(sp), "-lm", "-o", str(ep)]
+                      if cname == "gcc_reference":
+                          cmd.insert(1, "-O0")
+                      subprocess.run(cmd, check=True, timeout=60)
+                      out_txt = subprocess.run([str(ep)], capture_output=True, text=True, check=True, timeout=30).stdout
+                      c_res["tests"][tname] = out_txt
+                  results[cname] = c_res
+
+          ref = results["gcc_reference"]["tests"]
+          if "PTR01 d=4 p2=40 qm1=50" not in ref["c37"]:
+              raise SystemExit(f"FATAL: GCC reference c37 unexpected: {ref['c37']}")
+          if "MODES init=0 dn=0/1024 up=0/2048 rz=0/3072 ne=0/0" not in ref["fenv"]:
+              raise SystemExit(f"FATAL: GCC reference fenv unexpected: {ref['fenv']}")
+
+          gate_records = {}
+          for cname in ("akribeia_stage3", "akribeia_gen4_all63"):
+              cur = results[cname]
+              for tname in ("c37", "fmt", "fenv"):
+                  if cur["tests"][tname] != ref[tname]:
+                      raise SystemExit(f"FATAL TEL-03 GATE FAILURE: {cname}/{tname} diverged from GCC!\nGOT:\n{cur['tests'][tname]}\nEXP:\n{ref[tname]}")
+              gate_records[cname] = {
+                  "executable_sha256": cur["executable_sha256"],
+                  "c37_exact_match_gcc": True,
+                  "fmt_exact_match_gcc": True,
+                  "fenv_exact_match_gcc": True,
+                  "outputs": cur["tests"],
+              }
+              print(f"[TEL-03 PASS] {cname} ({cur['executable_sha256'][:16]}): c37/fmt/fenv exact match GCC!", flush=True)
+
+          receipt = {
+              "schema": "zkaedi.sphragis.g95_hosted_compiler_gate.v1",
+              "tel03_independent_per_compiler_eval": True,
+              "gcc_reference_outputs": ref,
+              "compiler_gates": gate_records,
+          }
+          (out / "g95_hosted_compiler_gate_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+          PY
+
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+
+          out = Path("out_g95")
+          s3_sha = hashlib.sha256((out / "zcc-stage3-linux-x86_64").read_bytes()).hexdigest()
+          a63_sha = hashlib.sha256((out / "zcc-stage3-autarkeia-all63-linux-x86_64").read_bytes()).hexdigest()
+          if s3_sha in ("1be3df58eb8fa113600677b5e51919373ef2c87b02208124a9637f4805b434fb", "915d0f48bfb3cff82dfdc671df87625f98fb095a126688bc186cb7845f96f0b5"):
+              raise SystemExit(f"FATAL: AKRIBEIA Stage-3 digest collided with historical/TELEIOSIS: {s3_sha}")
+          if a63_sha in ("285a6900e2c32ce425cc3e532fc728b88dc340eaa2fa8a8e837f87e4e396d7be", "c496f22a317967e3e77975714414a7bd518f04ef70092121619a8f191dfabdc3"):
+              raise SystemExit(f"FATAL: AKRIBEIA Gen-4 All-63 digest collided with historical/TELEIOSIS: {a63_sha}")
+
+          gen = json.loads((out / "g52_g54_autogenesis_generational_receipt.json").read_text(encoding="utf-8"))
+          if gen["reused_object_count"] != 0 or not (gen["gcc_gen1_to_gen4_identical"] and gen["clang_gen1_to_gen4_identical"] and gen["cross_seed_gen4_identical"]):
+              raise SystemExit("FATAL: G95 generational reconstruction gate failed!")
+
+          subj_lines = []
+          for name in (
+              "zcc-stage3-autarkeia-all63-linux-x86_64",
+              "zcc-stage3-linux-x86_64",
+              "zcc-stage1-linux-x86_64",
+              "g95_hosted_compiler_gate_receipt.json",
+              "g52_g54_autogenesis_generational_receipt.json",
+              "g35_ddc_boundary_receipt.json",
+              "ddc_in_container_receipt.json",
+              "container_dpkg_lock.txt",
+          ):
+              d = hashlib.sha256((out / name).read_bytes()).hexdigest()
+              subj_lines.append(f"{d}  {name}")
+          Path("g95_subjects.sha256").write_text("\n".join(subj_lines) + "\n", encoding="utf-8")
+          print(f"G95_SUBJECTS_READY: stage3={s3_sha} all63={a63_sha}")
+          PY
+
+      - name: Emit direct SLSA v1.0 attestation over G95/G96 AKRIBEIA successor executables & receipts
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: g95_subjects.sha256
+
+      - name: Upload G95/G96 AKRIBEIA successor compiler bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: akribeia-g95-g96-successor-bundle
+          path: out_g95/
+          if-no-files-found: error
+          retention-days: 30

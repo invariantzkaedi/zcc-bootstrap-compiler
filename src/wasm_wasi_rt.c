@@ -2588,14 +2588,14 @@ float asinf(float x) { return (float)asin((double)x); }
 float acosf(float x) { return (float)acos((double)x); }
 
 #ifndef FE_TONEAREST
-#define FE_TONEAREST  0
-#define FE_DOWNWARD   1
-#define FE_UPWARD     2
-#define FE_TOWARDZERO 3
+#define FE_TONEAREST  0x000
+#define FE_DOWNWARD   0x400
+#define FE_UPWARD     0x800
+#define FE_TOWARDZERO 0xc00
 #endif
 
 static int fegetround(void) { return FE_TONEAREST; }
-static int fesetround(int mode) { (void)mode; return 0; }
+static int fesetround(int mode) { return (mode == FE_TONEAREST) ? 0 : -1; }
 
 static int _wasi_signbit(double x) {
     return (int)((_wasi_rt_d2u(x) >> 63) & 1ULL);

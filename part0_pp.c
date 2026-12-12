@@ -546,12 +546,26 @@ static const char *zcc_stddef_text =
     "double sinh(double x);\n"
     "double tanh(double x);\n"
     "void *alloca(size_t size);\n"
-    "#define FE_TONEAREST 0\n"
-    "#define FE_DOWNWARD 1\n"
-    "#define FE_UPWARD 2\n"
-    "#define FE_TOWARDZERO 3\n"
+    "#endif\n";
+
+static const char *zcc_fenv_text =
+    "#ifndef _ZCC_FENV_H_\n"
+    "#define _ZCC_FENV_H_\n"
+    "#define FE_INVALID 0x01\n"
+    "#define FE_DIVBYZERO 0x04\n"
+    "#define FE_OVERFLOW 0x08\n"
+    "#define FE_UNDERFLOW 0x10\n"
+    "#define FE_INEXACT 0x20\n"
+    "#define FE_ALL_EXCEPT 0x3d\n"
+    "#define FE_TONEAREST 0x000\n"
+    "#define FE_DOWNWARD 0x400\n"
+    "#define FE_UPWARD 0x800\n"
+    "#define FE_TOWARDZERO 0xc00\n"
     "int fesetround(int round);\n"
     "int fegetround(void);\n"
+    "int feclearexcept(int excepts);\n"
+    "int fetestexcept(int excepts);\n"
+    "int feraiseexcept(int excepts);\n"
     "#endif\n";
 
 static const char *zcc_simd_text =
@@ -1030,8 +1044,15 @@ static int is_stddef_stub(const char *path) {
          strcmp(base, "dirent.h") == 0 || strcmp(base, "utime.h") == 0 ||
          strcmp(base, "alloca.h") == 0 ||
          strcmp(base, "fake_csmith.h") == 0 || strcmp(base, "csmith.h") == 0 ||
-         strcmp(base, "float.h") == 0 ||
-         strcmp(base, "fenv.h") == 0;
+         strcmp(base, "float.h") == 0;
+}
+
+static int is_fenv_stub(const char *path) {
+  const char *base = path;
+  const char *slash = strrchr(path, '/');
+  if (slash)
+    base = slash + 1;
+  return strcmp(base, "fenv.h") == 0;
 }
 
 static int is_simd_stub(const char *path) {
@@ -1150,7 +1171,16 @@ static void pp_process_include(PPState *state, const char *path,
 
   /* Step 2: If disk failed, check stub whitelist */
   if (!file_src) {
-    if (is_simd_stub(path)) {
+    if (is_fenv_stub(path)) {
+      if (!zcc_pp_config.stub_silent) {
+        fprintf(stderr, "zcc: warning: using synthesized header stub for %s\n",
+                path);
+      }
+      file_src = (char *)zcc_fenv_text;
+      file_len = strlen(file_src);
+      strncpy(resolved_path, path, 1023);
+      resolved_path[1023] = '\0';
+    } else if (is_simd_stub(path)) {
       if (!zcc_pp_config.stub_silent) {
         fprintf(stderr, "zcc: warning: using synthesized header stub for %s\n",
                 path);

@@ -74,12 +74,12 @@ int _w64_fegetround(void) {
 }
 
 int _w64_fesetround(int mode) {
-    (void)mode;
-    return 0;
+    /* Win64 C99 stub supports FE_TONEAREST (0) only; report unsupported modes explicitly. */
+    return (mode == 0) ? 0 : -1;
 }
 
-int fegetround(void) { return 0; }
-int fesetround(int round) { (void)round; return 0; }
+int fegetround(void) { return _w64_fegetround(); }
+int fesetround(int round) { return _w64_fesetround(round); }
 #undef isinf
 #undef isnan
 #undef isfinite
