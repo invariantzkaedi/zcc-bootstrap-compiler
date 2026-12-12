@@ -1,0 +1,104 @@
+{
+  "schema": "polyaletheia.teleiosis.r8_qualification_receipt.v1",
+  "governing_rule_version": "1.0.0",
+  "baseline_commit": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+  "source_staging_mode": "isolated_baseline_plus_4_poly_from_git_objects",
+  "candidate_inputs_enforced": 204,
+  "toolchain": {
+    "os_release_pretty": "Ubuntu 26.04.1 LTS",
+    "uname": "Linux zkaedi 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 ",
+    "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "as": "GNU assembler (GNU Binutils for Ubuntu) 2.46",
+    "ld": "GNU ld (GNU Binutils for Ubuntu) 2.46",
+    "ldd": "ldd (Ubuntu GLIBC 2.43-2ubuntu2.8) 2.43",
+    "python": "3.14.4",
+    "jsonschema": "4.19.2",
+    "environment_pinning_class": "RECORDED_DYNAMIC_APT_INVENTORY_NOT_IMMUTABLE_CONTAINER",
+    "dpkg_packages": {
+      "gcc": "4:15.2.0-5ubuntu1",
+      "gcc-15": "15.2.0-16ubuntu1",
+      "binutils": "2.46-3ubuntu2.1",
+      "libc6": "2.43-2ubuntu2.8",
+      "libc6-dev": "2.43-2ubuntu2.8",
+      "python3": "3.14.3-0ubuntu2",
+      "python3-jsonschema": "4.19.2-6ubuntu2",
+      "coreutils": "9.5-1ubuntu2+0.0.0~ubuntu25"
+    }
+  },
+  "computational_archive_members": [
+    "wsA_zcc2",
+    "wsA_zcc3",
+    "wsB_zcc2",
+    "wsB_zcc3",
+    "zcc2.s",
+    "zcc3.s"
+  ],
+  "variable_metadata_files": [
+    "R8_QUALIFICATION_RECEIPT.json",
+    "TEST_LOGS.txt",
+    "TOOLCHAIN_INVENTORY.json"
+  ],
+  "layout_29_exact": true,
+  "unit_suites": {
+    "aparabatos": [
+      "SUMMARY pass=43 fail=0"
+    ],
+    "exomartyria": [
+      "SUMMARY pass=19 fail=0"
+    ],
+    "teleiosis": [
+      "SUMMARY pass=28 fail=0"
+    ]
+  },
+  "zxr_14_all_agreed": true,
+  "zxr_source_tamper_rejected": true,
+  "probes": {
+    "empty_statuses": {
+      "abi": "NO_OBSERVATIONS",
+      "layout": "NO_OBSERVATIONS",
+      "stack": "NO_OBSERVATIONS"
+    },
+    "rep_counts": {
+      "abi": 2,
+      "layout": 2,
+      "stack": 2
+    }
+  },
+  "mcu_host_kats_ok": true,
+  "bootstrap_ws_A": {
+    "zcc2_s_bytes": 12898080,
+    "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+    "zcc3_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+    "zcc2_elf_bytes": 3711696,
+    "zcc2_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+    "zcc3_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+    "build_id_note": [
+      "Build ID: 1a1cd4b2342029d889c558744418677cf26ed5cc"
+    ],
+    "debug_str_lines": [
+      "String dump of section '.debug_str':",
+      "[     0]  zcc.c",
+      "[     6]  /build",
+      "[     d]  GNU AS 2.46"
+    ]
+  },
+  "bootstrap_ws_B": {
+    "zcc2_s_bytes": 12898080,
+    "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+    "zcc3_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+    "zcc2_elf_bytes": 3711696,
+    "zcc2_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+    "zcc3_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+    "build_id_note": [
+      "Build ID: 1a1cd4b2342029d889c558744418677cf26ed5cc"
+    ],
+    "debug_str_lines": [
+      "String dump of section '.debug_str':",
+      "[     0]  zcc.c",
+      "[     6]  /build",
+      "[     d]  GNU AS 2.46"
+    ]
+  },
+  "cross_workspace_asm_identity": true,
+  "four_way_exact_elf_identity": true
+}

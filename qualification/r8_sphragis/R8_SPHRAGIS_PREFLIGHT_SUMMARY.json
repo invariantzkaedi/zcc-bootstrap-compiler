@@ -1,0 +1,44 @@
+{
+  "schema": "polyaletheia.teleiosis.r8_sphragis_preflight_summary.v1",
+  "governing_rule_version": "1.0.0",
+  "r7_preservation": {
+    "status": "PRESERVED_IN_QUALIFICATION_R7_HOSTED_EVIDENCE",
+    "commit_sha": "70645fff9d0cb590a222fc3dccb2acba5aaf0ace",
+    "tree_sha": "c7b3871b57e56bafd6294038f27c42f07bc94e01",
+    "workflow_run_id": "48942087248",
+    "artifact_id": 16603222316,
+    "artifact_zip_sha256": "f2941d78df866d3061f20e29c58a403189ba37c6c2d9fc3d1ac95e82f9d96048"
+  },
+  "preflight_remediations": [
+    "R8-01_strict_source_and_signer_digest_pinning",
+    "R8-02_recorded_dpkg_inventory_distinguished_from_immutable_container",
+    "R8-03_pre_reconciliation_dual_runner_attestation_verification",
+    "R8-04_deterministic_computational_tarball_separated_from_variable_metadata",
+    "R8-05_offline_bundle_and_trusted_root_preservation_plus_11_controls"
+  ],
+  "local_r8_verification": {
+    "four_way_exact_elf_identity": true,
+    "elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+    "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+    "deterministic_tarball_name": "ZCC_TELEIOSIS_R8_COMPUTATIONAL_ARTIFACTS.tar.gz",
+    "deterministic_tarball_sha256": "0481624d35cf486b062805d3f9fd03923c7f2de2254cb34f40a2e9c48e1ddf6c",
+    "deterministic_tarball_bytes": 6087297
+  },
+  "phase_iv_attestation_workflow": {
+    "template_file": "qualification/r8_sphragis/polyaletheia-teleiosis-r8-sphragis.yml",
+    "destination_on_branch": ".github/workflows/polyaletheia-teleiosis-r8-sphragis.yml",
+    "runner_count": 2,
+    "reconciles_cross_runner_whole_elf": true,
+    "verifies_both_runner_attestations_before_compare": true,
+    "attests_provenance": true,
+    "authorization_status": "AUTHORIZED_FOR_QUALIFICATION_BRANCH_ONLY"
+  },
+  "gate_status": {
+    "G53_hosted_reproduction": "PASS",
+    "G54_external_provenance": "HOLD",
+    "G01_key_custody": "HOLD",
+    "G16_G18_G51_third_party_numerics": "NOT_EXECUTED",
+    "G22_G52_physical_silicon": "HOLD",
+    "production_release_authority": "HOLD"
+  }
+}

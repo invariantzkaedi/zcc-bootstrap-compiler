@@ -1,0 +1,21 @@
+{
+  "os_release_pretty": "Ubuntu 26.04.1 LTS",
+  "uname": "Linux zkaedi 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 ",
+  "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "as": "GNU assembler (GNU Binutils for Ubuntu) 2.46",
+  "ld": "GNU ld (GNU Binutils for Ubuntu) 2.46",
+  "ldd": "ldd (Ubuntu GLIBC 2.43-2ubuntu2.8) 2.43",
+  "python": "3.14.4",
+  "jsonschema": "4.19.2",
+  "environment_pinning_class": "RECORDED_DYNAMIC_APT_INVENTORY_NOT_IMMUTABLE_CONTAINER",
+  "dpkg_packages": {
+    "gcc": "4:15.2.0-5ubuntu1",
+    "gcc-15": "15.2.0-16ubuntu1",
+    "binutils": "2.46-3ubuntu2.1",
+    "libc6": "2.43-2ubuntu2.8",
+    "libc6-dev": "2.43-2ubuntu2.8",
+    "python3": "3.14.3-0ubuntu2",
+    "python3-jsonschema": "4.19.2-6ubuntu2",
+    "coreutils": "9.5-1ubuntu2+0.0.0~ubuntu25"
+  }
+}

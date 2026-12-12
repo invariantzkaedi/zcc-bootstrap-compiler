@@ -1,0 +1,191 @@
+# POLYALETHEIA OMEGA VI — TELEIŌSIS R8 SPHRAGIS External Provenance Workflow
+# Targets .github/workflows/polyaletheia-teleiosis-r8-sphragis.yml on the isolated
+# qualification branch qual/polyaletheia-teleiosis-r6.
+# All third-party actions are pinned to immutable 40-char Node 24 commit SHAs verified in repository workflows.
+
+name: ZKAEDI POLYALETHEIA R8 SPHRAGIS Provenance & Cross-Runner ELF Witness (G54)
+
+on:
+  push:
+    branches:
+      - qual/polyaletheia-teleiosis-r6
+    paths:
+      - 'qualification/r8_sphragis/**'
+      - '.github/workflows/polyaletheia-teleiosis-r8-sphragis.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner-a:
+    name: Runner A — Ubuntu 24.04 Complete R8 Qualification & Provenance Attestation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout immutable candidate revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Provision Linux verification toolchain (inventory recorded; not immutable container)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc binutils libc6-dev python3 python3-jsonschema coreutils
+          gcc --version
+          as --version | head -n 1
+          ld --version | head -n 1
+          ldd --version | head -n 1
+          python3 --version
+          python3 -c "import importlib.metadata; print('jsonschema', importlib.metadata.version('jsonschema'))"
+
+      - name: Verify candidate preflight invariants (204 inputs, generated zcc.c, SHA pins)
+        run: |
+          python3 -O -B qualification/polyaletheia_teleiosis/DIKASTES_CANDIDATE_VERIFIER.py --verify-candidate
+          python3 -O -B qualification/r8_sphragis/verify_r8_sphragis_provenance.py --verify-workflow
+
+      - name: Run R8 cleanroom qualification and retain complete computational artifacts
+        run: |
+          mkdir -p "${{ runner.temp }}/runner_a_artifacts"
+          python3 -O -B qualification/r8_sphragis/run_r8_sphragis_qualification.py \
+            --out-dir "${{ runner.temp }}/runner_a_artifacts" \
+            > "${{ runner.temp }}/runner_a_artifacts/RUNNER_A_STDOUT.json"
+          (cd "${{ runner.temp }}/runner_a_artifacts" && sha256sum -c SHA256SUMS)
+
+      - name: Upload complete Runner A computational artifact bundle (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r8-sphragis-runner-a-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/runner_a_artifacts/
+          retention-days: 90
+
+      - name: Attest build provenance for Runner A ELF executables, assembly, tarball & receipts
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/runner_a_artifacts/wsA_zcc2
+            ${{ runner.temp }}/runner_a_artifacts/wsA_zcc3
+            ${{ runner.temp }}/runner_a_artifacts/wsB_zcc2
+            ${{ runner.temp }}/runner_a_artifacts/wsB_zcc3
+            ${{ runner.temp }}/runner_a_artifacts/zcc2.s
+            ${{ runner.temp }}/runner_a_artifacts/zcc3.s
+            ${{ runner.temp }}/runner_a_artifacts/ZCC_TELEIOSIS_R8_COMPUTATIONAL_ARTIFACTS.tar.gz
+            ${{ runner.temp }}/runner_a_artifacts/TOOLCHAIN_INVENTORY.json
+            ${{ runner.temp }}/runner_a_artifacts/R8_QUALIFICATION_RECEIPT.json
+            ${{ runner.temp }}/runner_a_artifacts/SHA256SUMS
+
+  runner-b:
+    name: Runner B — Independent Hosted Ubuntu 24.04 Reconstruction & Attestation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout immutable candidate revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Provision Linux verification toolchain on independent Runner B
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc binutils libc6-dev python3 python3-jsonschema coreutils
+
+      - name: Run independent Runner B cleanroom qualification & retain complete artifacts
+        run: |
+          mkdir -p "${{ runner.temp }}/runner_b_artifacts"
+          python3 -O -B qualification/r8_sphragis/run_r8_sphragis_qualification.py \
+            --out-dir "${{ runner.temp }}/runner_b_artifacts" \
+            > "${{ runner.temp }}/runner_b_artifacts/RUNNER_B_STDOUT.json"
+          (cd "${{ runner.temp }}/runner_b_artifacts" && sha256sum -c SHA256SUMS)
+
+      - name: Upload complete Runner B computational artifact bundle (SHA-pinned Node 24)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r8-sphragis-runner-b-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/runner_b_artifacts/
+          retention-days: 90
+
+      - name: Attest build provenance for Runner B ELF executables, assembly, tarball & receipts
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/runner_b_artifacts/wsA_zcc2
+            ${{ runner.temp }}/runner_b_artifacts/wsA_zcc3
+            ${{ runner.temp }}/runner_b_artifacts/wsB_zcc2
+            ${{ runner.temp }}/runner_b_artifacts/wsB_zcc3
+            ${{ runner.temp }}/runner_b_artifacts/zcc2.s
+            ${{ runner.temp }}/runner_b_artifacts/zcc3.s
+            ${{ runner.temp }}/runner_b_artifacts/ZCC_TELEIOSIS_R8_COMPUTATIONAL_ARTIFACTS.tar.gz
+            ${{ runner.temp }}/runner_b_artifacts/TOOLCHAIN_INVENTORY.json
+            ${{ runner.temp }}/runner_b_artifacts/R8_QUALIFICATION_RECEIPT.json
+            ${{ runner.temp }}/runner_b_artifacts/SHA256SUMS
+
+  cross-runner-reconciliation:
+    name: Authenticated Cross-Runner Whole-ELF & Toolchain Reconciliation
+    needs: [runner-a, runner-b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout immutable candidate revision (SHA-pinned Node 24)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Download Runner A and Runner B artifact bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_RUN_ID: ${{ github.run_id }}
+          GH_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh --version
+          mkdir -p cross_cmp/a cross_cmp/b
+          gh run download "$GH_RUN_ID" -R "$GH_REPO" -n "r8-sphragis-runner-a-${GH_RUN_ID}-${GH_RUN_ATTEMPT}" -D cross_cmp/a
+          gh run download "$GH_RUN_ID" -R "$GH_REPO" -n "r8-sphragis-runner-b-${GH_RUN_ID}-${GH_RUN_ATTEMPT}" -D cross_cmp/b
+          (cd cross_cmp/a && sha256sum -c SHA256SUMS)
+          (cd cross_cmp/b && sha256sum -c SHA256SUMS)
+
+      - name: Independently verify Runner A & Runner B attestations BEFORE comparing artifacts (R8-01 / R8-03)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -O -B qualification/r8_sphragis/verify_r8_sphragis_provenance.py \
+            --verify-runner-pair \
+            --runner-a-dir cross_cmp/a \
+            --runner-b-dir cross_cmp/b \
+            --expected-source-digest "${{ github.sha }}" \
+            --expected-signer-digest "${{ github.sha }}" \
+            --out CROSS_RUNNER_RECONCILIATION.json
+
+      - name: Upload & attest Cross-Runner Reconciliation receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r8-sphragis-cross-runner-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: CROSS_RUNNER_RECONCILIATION.json
+          retention-days: 90
+
+      - name: Attest build provenance for CROSS_RUNNER_RECONCILIATION.json
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: CROSS_RUNNER_RECONCILIATION.json

@@ -1,0 +1,47 @@
+{
+  "schema": "polyaletheia.teleiosis.r8_local_artifact_manifest.v1",
+  "note": "Heavy ELF and assembly binaries retained in local scratch outside git tree; lightweight cryptographic inventory committed here.",
+  "artifact_count": 10,
+  "artifacts": {
+    "R8_QUALIFICATION_RECEIPT.json": {
+      "sha256": "89672dc684c6623ae221c1019dbbc21c2832a22abb70f9bc29cb667b50e0788d",
+      "bytes": 3445
+    },
+    "TEST_LOGS.txt": {
+      "sha256": "7399e7aee480e7a351ae7a6e707b81f9809829edfd1187c3a897848bf5b1f04f",
+      "bytes": 4789
+    },
+    "TOOLCHAIN_INVENTORY.json": {
+      "sha256": "747842260af0ffd358abcf4ffbdde72ee0e0b1cb0200c258dbf2310b1f9e8938",
+      "bytes": 833
+    },
+    "ZCC_TELEIOSIS_R8_COMPUTATIONAL_ARTIFACTS.tar.gz": {
+      "sha256": "0481624d35cf486b062805d3f9fd03923c7f2de2254cb34f40a2e9c48e1ddf6c",
+      "bytes": 6087297
+    },
+    "wsA_zcc2": {
+      "sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+      "bytes": 3711696
+    },
+    "wsA_zcc3": {
+      "sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+      "bytes": 3711696
+    },
+    "wsB_zcc2": {
+      "sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+      "bytes": 3711696
+    },
+    "wsB_zcc3": {
+      "sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+      "bytes": 3711696
+    },
+    "zcc2.s": {
+      "sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+      "bytes": 12898080
+    },
+    "zcc3.s": {
+      "sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+      "bytes": 12898080
+    }
+  }
+}
