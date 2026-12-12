@@ -51,7 +51,7 @@ jobs:
           docker cp "${CID}:/out/container_dpkg_lock.txt" out_g95/container_dpkg_lock.txt
           chmod 755 out_g95/zcc-stage3-linux-x86_64 out_g95/zcc-stage3-autarkeia-all63-linux-x86_64 out_g95/zcc-stage1-linux-x86_64
 
-          docker run --rm --entrypoint python3 -v "$PWD/out_g95:/host_out" zcc-g95-akribeia - <<'PY'
+          docker run --rm -i --entrypoint python3 -v "$PWD/out_g95:/host_out" zcc-g95-akribeia - <<'PY'
           import hashlib, json, subprocess, tempfile
           from pathlib import Path
 
