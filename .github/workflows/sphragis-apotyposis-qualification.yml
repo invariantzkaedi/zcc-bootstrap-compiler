@@ -1,0 +1,406 @@
+# ZKAEDI SPHRAGIS Ω II — APOTYPŌSIS INFINITY (`G10` + `G13`)
+# Direct Compiler Executable Attestation & 3× Fresh Hosted Reproducibility Qualification
+#
+# Governance: MODEL_B_SINGLE_MAINTAINER_NON_PRODUCTION (RELEASE_AUTHORITY: NONE)
+# Trigger: workflow_dispatch ONLY (no untrusted PR entry, top-level permissions: {})
+
+name: SPHRAGIS Apotyposis Qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      qualification_mode:
+        description: "Qualification mode (non-authoritative measurement & direct executable provenance)"
+        required: true
+        default: "measurement_only"
+        type: choice
+        options:
+          - measurement_only
+
+permissions: {}
+
+jobs:
+  hosted-repro-build:
+    name: "Job I (${{ matrix.build_id }}/3) — Clean Hosted Sandbox Build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        build_id: [1, 2, 3]
+
+    steps:
+      - name: Restrict trigger and ref (`workflow_dispatch` on `main` only)
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "FATAL: Allowed only on workflow_dispatch for refs/heads/main" >&2
+            exit 1
+          fi
+
+      - name: Checkout exact commit into clean isolated directory (`build_slot_${{ matrix.build_id }}`)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: build_slot_${{ matrix.build_id }}
+          persist-credentials: false
+          clean: true
+
+      - name: Build Dockerfile.sandbox without cache and extract `/app/zcc` + telemetry
+        env:
+          BUILD_ID: ${{ matrix.build_id }}
+          GITHUB_SHA_VAL: ${{ github.sha }}
+          GITHUB_RUN_ID_VAL: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT_VAL: ${{ github.run_attempt }}
+          WORKFLOW_REF_VAL: ${{ github.workflow_ref }}
+        run: |
+          set -euo pipefail
+          SLOT="build_slot_${BUILD_ID}"
+          IMG="zcc-apotyposis-${BUILD_ID}"
+          mkdir -p out_${BUILD_ID}
+
+          docker build --no-cache -f "${SLOT}/Dockerfile.sandbox" -t "${IMG}" "${SLOT}"
+          CID=$(docker create "${IMG}")
+          trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
+          docker cp "${CID}:/app/zcc" "out_${BUILD_ID}/zcc-linux-x86_64"
+          chmod 755 "out_${BUILD_ID}/zcc-linux-x86_64"
+
+          # Collect in-container toolchain and smoke-test telemetry
+          CONTAINER_TELEMETRY=$(docker run --rm --entrypoint /bin/bash "${IMG}" -c '
+            set -euo pipefail
+            echo "GCC_VERSION=$(gcc --version | head -n 1)"
+            echo "GCC_SHA256=$(sha256sum $(command -v gcc) | cut -d" " -f1)"
+            echo "LD_VERSION=$(ld --version | head -n 1)"
+            echo "LD_SHA256=$(sha256sum $(command -v ld) | cut -d" " -f1)"
+            echo "LIBC6_PKG=$(dpkg-query -W -f="${Version}" libc6)"
+            echo "TRIPLE=$(gcc -dumpmachine)"
+            mkdir -p /tmp/ap_smoke
+            cat > /tmp/ap_smoke/smoke.c <<EOF
+          #include <stdio.h>
+          int add_mul(int a, int b) { return (a + b) * 6; }
+          int main(void) {
+              int v = add_mul(3, 4);
+              printf("APOTYPOSIS_SMOKE=%d\n", v);
+              return (v == 42) ? 0 : 1;
+          }
+          EOF
+            /app/zcc /tmp/ap_smoke/smoke.c -o /tmp/ap_smoke/smoke_bin
+            SMOKE_OUT=$(/tmp/ap_smoke/smoke_bin)
+            echo "SMOKE_OUT=${SMOKE_OUT}"
+            rm -rf /tmp/ap_smoke
+          ')
+
+          if ! printf '%s\n' "${CONTAINER_TELEMETRY}" | grep -qx 'SMOKE_OUT=APOTYPOSIS_SMOKE=42'; then
+            echo "FATAL: Container smoke test failed!" >&2
+            printf '%s\n' "${CONTAINER_TELEMETRY}" >&2
+            exit 1
+          fi
+
+          BASE_DIGEST=$(docker inspect --format='{{json .RepoDigests}}' python:3.14-slim-bookworm 2>/dev/null || echo '[]')
+          IMG_ID=$(docker inspect --format='{{.Id}}' "${IMG}")
+          ZCC_SHA=$(sha256sum "out_${BUILD_ID}/zcc-linux-x86_64" | cut -d' ' -f1)
+          ZCC_BYTES=$(wc -c < "out_${BUILD_ID}/zcc-linux-x86_64")
+          FILE_OUT=$(file -b "out_${BUILD_ID}/zcc-linux-x86_64")
+          READELF_H=$(readelf -h "out_${BUILD_ID}/zcc-linux-x86_64")
+          READELF_S=$(readelf -W -S "out_${BUILD_ID}/zcc-linux-x86_64")
+          READELF_N=$(readelf -n "out_${BUILD_ID}/zcc-linux-x86_64" || true)
+          READELF_R=$(readelf -W -r "out_${BUILD_ID}/zcc-linux-x86_64" | head -n 80 || true)
+          READELF_S_COUNT=$(readelf -W -s "out_${BUILD_ID}/zcc-linux-x86_64" 2>/dev/null | wc -l || echo 0)
+          LDD_OUT=$(ldd "out_${BUILD_ID}/zcc-linux-x86_64" || true)
+          KERNEL_OUT=$(uname -srm)
+          OS_OUT=$(grep -E '^(NAME|VERSION)=' /etc/os-release | tr '\n' ' ')
+
+          export BASE_DIGEST IMG_ID ZCC_SHA ZCC_BYTES FILE_OUT READELF_H READELF_S READELF_N READELF_R READELF_S_COUNT LDD_OUT KERNEL_OUT OS_OUT CONTAINER_TELEMETRY
+          python3 - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          bid = os.environ["BUILD_ID"]
+          telem = {}
+          for ln in os.environ["CONTAINER_TELEMETRY"].splitlines():
+              if "=" in ln:
+                  k, v = ln.split("=", 1)
+                  telem[k.strip()] = v.strip()
+
+          meta = {
+              "schema": "zkaedi.sphragis.apotyposis_build_metadata.v1",
+              "captured_utc": datetime.now(timezone.utc).isoformat(),
+              "build_id": int(bid),
+              "source_commit": os.environ["GITHUB_SHA_VAL"],
+              "workflow_ref": os.environ["WORKFLOW_REF_VAL"],
+              "run_id": os.environ["GITHUB_RUN_ID_VAL"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT_VAL"],
+              "runner_os": os.environ["OS_OUT"].strip(),
+              "runner_kernel": os.environ["KERNEL_OUT"].strip(),
+              "docker_image_id": os.environ["IMG_ID"].strip(),
+              "base_image_repodigests": json.loads(os.environ["BASE_DIGEST"]),
+              "artifact_filename": "zcc-linux-x86_64",
+              "byte_length": int(os.environ["ZCC_BYTES"]),
+              "sha256": os.environ["ZCC_SHA"],
+              "executable_format": os.environ["FILE_OUT"].strip(),
+              "target_triple": telem.get("TRIPLE", ""),
+              "container_gcc_version": telem.get("GCC_VERSION", ""),
+              "container_gcc_sha256": telem.get("GCC_SHA256", ""),
+              "container_ld_version": telem.get("LD_VERSION", ""),
+              "container_ld_sha256": telem.get("LD_SHA256", ""),
+              "container_libc6_version": telem.get("LIBC6_PKG", ""),
+              "in_container_smoke_output": telem.get("SMOKE_OUT", ""),
+              "ldd": os.environ["LDD_OUT"].splitlines(),
+              "readelf_header": os.environ["READELF_H"].splitlines(),
+              "readelf_sections": os.environ["READELF_S"].splitlines(),
+              "readelf_notes": os.environ["READELF_N"].splitlines(),
+              "readelf_relocations_head": os.environ["READELF_R"].splitlines(),
+              "readelf_symbol_lines": int(os.environ["READELF_S_COUNT"]),
+          }
+          Path(f"out_{bid}/build_metadata_{bid}.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Upload build slot artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apotyposis-build-${{ matrix.build_id }}
+          path: out_${{ matrix.build_id }}/
+          if-no-files-found: error
+          retention-days: 30
+
+  apotyposis-direct-attestation:
+    name: "Job II — Protected Reproducibility Gate & Direct Executable Attestation"
+    needs: hosted-repro-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: sphragis-release-attestation
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Enforce protected refs/heads/main dispatch contract
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ] || [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "FATAL: Protected attestation job requires workflow_dispatch on refs/heads/main" >&2
+            exit 1
+          fi
+
+      - name: Download all 3 clean hosted builds
+        uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+        with:
+          pattern: apotyposis-build-*
+          path: downloaded_builds
+
+      - name: Compare raw bytes, SHA-256s, and ELF sections across all 3 builds (`G13`)
+        env:
+          GITHUB_SHA_VAL: ${{ github.sha }}
+          GITHUB_RUN_ID_VAL: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT_VAL: ${{ github.run_attempt }}
+          GITHUB_REPO_VAL: ${{ github.repository }}
+          WORKFLOW_REF_VAL: ${{ github.workflow_ref }}
+          QUAL_MODE: ${{ inputs.qualification_mode }}
+        run: |
+          set -euo pipefail
+          mkdir -p attested_bundle repro_diagnostics
+          python3 - <<'PY'
+          import filecmp, hashlib, json, os, shutil, subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          bins = {}
+          metas = {}
+          for bid in (1, 2, 3):
+              bdir = Path(f"downloaded_builds/apotyposis-build-{bid}")
+              bpath = bdir / "zcc-linux-x86_64"
+              mpath = bdir / f"build_metadata_{bid}.json"
+              if not bpath.is_file() or not mpath.is_file():
+                  raise SystemExit(f"FATAL: Missing artifact in slot {bid}")
+              raw = bpath.read_bytes()
+              bins[bid] = {
+                  "path": bpath,
+                  "bytes": len(raw),
+                  "sha256": hashlib.sha256(raw).hexdigest(),
+              }
+              metas[bid] = json.loads(mpath.read_text(encoding="utf-8"))
+              shutil.copy2(mpath, Path(f"repro_diagnostics/build_metadata_{bid}.json"))
+              shutil.copy2(bpath, Path(f"repro_diagnostics/zcc-linux-x86_64.build{bid}"))
+
+          sha_set = {bins[i]["sha256"] for i in (1, 2, 3)}
+          cmp_12 = filecmp.cmp(bins[1]["path"], bins[2]["path"], shallow=False)
+          cmp_13 = filecmp.cmp(bins[1]["path"], bins[3]["path"], shallow=False)
+          cmp_23 = filecmp.cmp(bins[2]["path"], bins[3]["path"], shallow=False)
+          bit_identical = (len(sha_set) == 1) and cmp_12 and cmp_13 and cmp_23
+
+          repro_receipt = {
+              "schema": "zkaedi.sphragis.g13_hosted_reproducibility.v1",
+              "captured_utc": datetime.now(timezone.utc).isoformat(),
+              "source_commit": os.environ["GITHUB_SHA_VAL"],
+              "run_id": os.environ["GITHUB_RUN_ID_VAL"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT_VAL"],
+              "builds": {
+                  str(i): {
+                      "bytes": bins[i]["bytes"],
+                      "sha256": bins[i]["sha256"],
+                      "container_gcc_sha256": metas[i].get("container_gcc_sha256"),
+                      "container_libc6_version": metas[i].get("container_libc6_version"),
+                      "base_image_repodigests": metas[i].get("base_image_repodigests"),
+                  }
+                  for i in (1, 2, 3)
+              },
+              "pairwise_raw_byte_cmp": {"1_vs_2": cmp_12, "1_vs_3": cmp_13, "2_vs_3": cmp_23},
+              "bit_identical": bit_identical,
+              "classification": "BIT_IDENTICAL" if bit_identical else "DIVERGENT_RAW_BYTES",
+          }
+          Path("repro_diagnostics/reproducibility_hosted_receipt.json").write_text(
+              json.dumps(repro_receipt, indent=2) + "\n", encoding="utf-8"
+          )
+
+          if not bit_identical:
+              print("WARNING: 3x hosted builds were NOT bit-identical!", json.dumps(repro_receipt, indent=2))
+              Path("repro_diagnostics/FAILED_REPRO_MARKER").write_text("NOT_BIT_IDENTICAL\n", encoding="utf-8")
+              raise SystemExit(2)
+
+          # Populate attested_bundle with the actual compiler executable + manifests
+          out_dir = Path("attested_bundle")
+          dest_bin = out_dir / "zcc-linux-x86_64"
+          shutil.copy2(bins[1]["path"], dest_bin)
+          dest_bin.chmod(0o755)
+          shutil.copy2(Path("repro_diagnostics/reproducibility_hosted_receipt.json"), out_dir / "reproducibility_hosted_receipt.json")
+          for i in (1, 2, 3):
+              shutil.copy2(Path(f"repro_diagnostics/build_metadata_{i}.json"), out_dir / f"build_metadata_{i}.json")
+
+          subj_manifest = {
+              "schema": "zkaedi.sphragis.g10_artifact_subject_manifest.v1",
+              "captured_utc": datetime.now(timezone.utc).isoformat(),
+              "repository": os.environ["GITHUB_REPO_VAL"],
+              "source_commit": os.environ["GITHUB_SHA_VAL"],
+              "workflow_ref": os.environ["WORKFLOW_REF_VAL"],
+              "run_id": os.environ["GITHUB_RUN_ID_VAL"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT_VAL"],
+              "qualification_mode": os.environ["QUAL_MODE"],
+              "governance_model": "MODEL_B_SINGLE_MAINTAINER_NON_PRODUCTION",
+              "release_authority": "NONE",
+              "primary_compiler_subject": {
+                  "path": "attested_bundle/zcc-linux-x86_64",
+                  "filename": "zcc-linux-x86_64",
+                  "bytes": bins[1]["bytes"],
+                  "sha256": bins[1]["sha256"],
+                  "executable_format": metas[1]["executable_format"],
+                  "target_triple": metas[1]["target_triple"],
+                  "target_abi": "System V AMD64 ELF64 GNU/Linux",
+              },
+          }
+          (out_dir / "artifact_subject_manifest.json").write_text(json.dumps(subj_manifest, indent=2) + "\n", encoding="utf-8")
+
+          subj_lines = []
+          for p in sorted(out_dir.rglob("*")):
+              if p.is_file():
+                  h = hashlib.sha256(p.read_bytes()).hexdigest()
+                  subj_lines.append(f"{h}  {p.as_posix()}")
+          Path("subjects.sha256").write_text("\n".join(subj_lines) + "\n", encoding="utf-8")
+          print("=== subjects.sha256 ===")
+          print(Path("subjects.sha256").read_text(encoding="utf-8"))
+          PY
+
+      - name: Upload reproducibility diagnostics if bit-identity failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apotyposis-repro-diagnostics-${{ github.run_id }}
+          path: repro_diagnostics/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Emit Genuine SLSA v1.0 Provenance directly over `zcc-linux-x86_64` and manifests
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: subjects.sha256
+
+      - name: Upload directly attested compiler bundle (`zcc-linux-x86_64` + manifests)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apotyposis-attested-compiler-bundle
+          path: attested_bundle/
+          if-no-files-found: error
+          retention-days: 30
+
+  independent-hosted-consumer:
+    name: "Job III — Hosted Consumer Verification of `zcc-linux-x86_64`"
+    needs: apotyposis-direct-attestation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+
+    steps:
+      - name: Download directly attested compiler bundle
+        uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
+        with:
+          name: apotyposis-attested-compiler-bundle
+          path: consumer_bundle
+
+      - name: Live verify `zcc-linux-x86_64` attestation & test compiler execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPO_VAL: ${{ github.repository }}
+          GITHUB_SHA_VAL: ${{ github.sha }}
+          GITHUB_RUN_ID_VAL: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          chmod 755 consumer_bundle/zcc-linux-x86_64
+          SIGNER="${GITHUB_REPO_VAL}/.github/workflows/sphragis-apotyposis-qualification.yml"
+          gh attestation verify consumer_bundle/zcc-linux-x86_64 \
+            --repo "${GITHUB_REPO_VAL}" \
+            --signer-workflow "${SIGNER}" \
+            --source-digest "${GITHUB_SHA_VAL}" \
+            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --predicate-type "https://slsa.dev/provenance/v1" \
+            --deny-self-hosted-runners \
+            --format json > gh_verify_zcc.json
+
+          cat > /tmp/consumer_test.c <<'EOF'
+          #include <stdio.h>
+          int fib(int n) { return (n <= 1) ? n : fib(n - 1) + fib(n - 2); }
+          int main(void) {
+              int r = fib(10);
+              printf("CONSUMER_ZCC_FIB10=%d\n", r);
+              return (r == 55) ? 0 : 1;
+          }
+          EOF
+          ./consumer_bundle/zcc-linux-x86_64 /tmp/consumer_test.c -o /tmp/consumer_test_bin
+          RUN_OUT=$(/tmp/consumer_test_bin)
+          if [ "${RUN_OUT}" != "CONSUMER_ZCC_FIB10=55" ]; then
+            echo "FATAL: Executed attested binary returned unexpected output: ${RUN_OUT}" >&2
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          zcc_sha = hashlib.sha256(Path("consumer_bundle/zcc-linux-x86_64").read_bytes()).hexdigest()
+          gv = json.loads(Path("gh_verify_zcc.json").read_text(encoding="utf-8"))
+          receipt = {
+              "schema": "zkaedi.sphragis.g10_hosted_consumer_receipt.v1",
+              "captured_utc": datetime.now(timezone.utc).isoformat(),
+              "run_id": os.environ["GITHUB_RUN_ID_VAL"],
+              "source_commit": os.environ["GITHUB_SHA_VAL"],
+              "verified_executable_sha256": zcc_sha,
+              "gh_attestation_verify_count": len(gv),
+              "execution_smoke_test": "CONSUMER_ZCC_FIB10=55",
+              "governance_model": "MODEL_B_SINGLE_MAINTAINER_NON_PRODUCTION",
+              "release_authority": "NONE",
+          }
+          Path("hosted_consumer_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+          PY
+
+      - name: Upload hosted consumer verification receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apotyposis-hosted-consumer-receipt
+          path: |
+            hosted_consumer_receipt.json
+            gh_verify_zcc.json
+          if-no-files-found: error
+          retention-days: 30
