@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""G33 PHROURA ABSOLUTE: Fail-Closed Reproducibility & Boundary Gate.
+
+Closes AION-01 by enforcing ALL mandatory predicates before attestation:
+  - s3_eq: pairwise raw byte & SHA-256 equality of zcc-stage3-linux-x86_64 across all slots
+  - s1_eq: pairwise raw byte & SHA-256 equality of zcc-stage1-linux-x86_64 across all slots
+  - locks_eq: pairwise raw byte & SHA-256 equality of container_dpkg_lock_{i}.txt across all slots
+  - ddc_all_verified: all slots verify raw_unstripped_fixpoint_verified=True & identical raw/asm SHA-256
+  - g35_boundary_verified: when required/present, all slots prove Clang-pass behavioral equivalence & pass-DDC parity
+  - preregistered_match: when preregistered SHA-256 is supplied, strict 64-hex syntax + Stage-3 match
+
+Zero `assert` statements so behavior is identical under `python -O -B`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import filecmp
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        while True:
+            chunk = f.read(1024 * 1024)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _all_pairwise_equal(paths: list[Path], digests: dict[str, str]) -> bool:
+    if len(set(digests.values())) != 1:
+        return False
+    first = paths[0]
+    for other in paths[1:]:
+        if not filecmp.cmp(first, other, shallow=False):
+            return False
+    return True
+
+
+def evaluate_reproducibility_slots(
+    slot_dirs: list[Path],
+    attested_dir: Path,
+    diag_dir: Path,
+    subjects_path: Path,
+    preregistered_sha256: str = "",
+    require_g35: bool = False,
+    metadata: dict[str, str] | None = None,
+) -> tuple[int, dict]:
+    """Evaluate build slots fail-closed and return `(exit_code, receipt)`."""
+    meta = dict(metadata or {})
+    diag_dir.mkdir(parents=True, exist_ok=True)
+    failed_predicates: list[str] = []
+
+    if len(slot_dirs) < 2:
+        raise ValueError(f"Expected >= 2 build slots, got {len(slot_dirs)}")
+
+    s3_paths: list[Path] = []
+    s1_paths: list[Path] = []
+    lock_paths: list[Path] = []
+    ddc_paths: list[Path] = []
+    g35_paths: list[Path] = []
+
+    for idx, sdir in enumerate(slot_dirs, start=1):
+        p_s3 = sdir / "zcc-stage3-linux-x86_64"
+        p_s1 = sdir / "zcc-stage1-linux-x86_64"
+        p_lock = sdir / f"container_dpkg_lock_{idx}.txt"
+        p_ddc = sdir / f"ddc_in_container_receipt_{idx}.json"
+        p_g35 = sdir / f"g35_ddc_boundary_receipt_{idx}.json"
+        for req_name, req_p in [
+            ("zcc-stage3-linux-x86_64", p_s3),
+            ("zcc-stage1-linux-x86_64", p_s1),
+            (f"container_dpkg_lock_{idx}.txt", p_lock),
+            (f"ddc_in_container_receipt_{idx}.json", p_ddc),
+        ]:
+            if not req_p.is_file():
+                failed_predicates.append(f"missing_slot_{idx}_{req_name}")
+        s3_paths.append(p_s3)
+        s1_paths.append(p_s1)
+        lock_paths.append(p_lock)
+        ddc_paths.append(p_ddc)
+        if p_g35.is_file():
+            g35_paths.append(p_g35)
+
+    if failed_predicates:
+        receipt = {
+            "schema": "zkaedi.sphragis.g33_phroura_repro.v2",
+            "captured_utc": datetime.now(timezone.utc).isoformat(),
+            "all_mandatory_predicates_passed": False,
+            "failed_predicates": failed_predicates,
+            "repository": meta.get("repository", ""),
+            "source_commit": meta.get("source_commit", ""),
+            "run_id": meta.get("run_id", ""),
+            "run_attempt": meta.get("run_attempt", ""),
+        }
+        (diag_dir / "aion_reproducibility_receipt.json").write_text(
+            json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+        )
+        return 1, receipt
+
+    s3_shas = {str(i): sha256_file(p) for i, p in enumerate(s3_paths, start=1)}
+    s1_shas = {str(i): sha256_file(p) for i, p in enumerate(s1_paths, start=1)}
+    lock_shas = {str(i): sha256_file(p) for i, p in enumerate(lock_paths, start=1)}
+    s3_bytes = {str(i): p.stat().st_size for i, p in enumerate(s3_paths, start=1)}
+    s1_bytes = {str(i): p.stat().st_size for i, p in enumerate(s1_paths, start=1)}
+
+    s3_eq = _all_pairwise_equal(s3_paths, s3_shas)
+    s1_eq = _all_pairwise_equal(s1_paths, s1_shas)
+    locks_eq = _all_pairwise_equal(lock_paths, lock_shas)
+
+    if not s3_eq:
+        failed_predicates.append("s3_eq")
+    if not s1_eq:
+        failed_predicates.append("s1_eq")
+    if not locks_eq:
+        failed_predicates.append("locks_eq")
+
+    # Validate per-slot DDC receipts
+    ddc_raw_set: set[str] = set()
+    ddc_asm_set: set[str] = set()
+    ddc_ok = True
+    for idx, dp in enumerate(ddc_paths, start=1):
+        try:
+            doc = json.loads(dp.read_text(encoding="utf-8"))
+        except Exception:
+            ddc_ok = False
+            break
+        if doc.get("raw_unstripped_fixpoint_verified") is not True:
+            ddc_ok = False
+        raw_sha = doc.get("converged_stage3_raw_sha256", "")
+        asm_sha = doc.get("converged_stage3_asm_sha256", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(raw_sha)):
+            ddc_ok = False
+        if not re.fullmatch(r"[0-9a-f]{64}", str(asm_sha)):
+            ddc_ok = False
+        if str(raw_sha) != s3_shas[str(idx)]:
+            ddc_ok = False
+        ddc_raw_set.add(str(raw_sha))
+        ddc_asm_set.add(str(asm_sha))
+    ddc_all_verified = ddc_ok and len(ddc_raw_set) == 1 and len(ddc_asm_set) == 1
+    if not ddc_all_verified:
+        failed_predicates.append("ddc_all_verified")
+
+    # Validate G35 boundary audit receipts when required or present
+    g35_present_all = len(g35_paths) == len(slot_dirs)
+    g35_present_any = len(g35_paths) > 0
+    g35_boundary_verified: bool | None = None
+    if require_g35 or g35_present_any:
+        g35_ok = g35_present_all
+        g35_asm_set: set[str] = set()
+        g35_zcc_pass_counts: set[tuple[int, int]] = set()
+        if g35_ok:
+            for gp in g35_paths:
+                try:
+                    gdoc = json.loads(gp.read_text(encoding="utf-8"))
+                except Exception:
+                    g35_ok = False
+                    break
+                if gdoc.get("clang_pass_linked_asm_matches_stage3") is not True:
+                    g35_ok = False
+                c_asm = str(gdoc.get("clang_pass_linked_asm_sha256", ""))
+                if not ddc_asm_set or c_asm not in ddc_asm_set:
+                    g35_ok = False
+                comp_cnt = gdoc.get("zcc_pass_compilable_count", -1)
+                id_cnt = gdoc.get("zcc_pass_ddc_identical_count", -2)
+                if not isinstance(comp_cnt, int) or comp_cnt <= 0 or comp_cnt != id_cnt:
+                    g35_ok = False
+                g35_asm_set.add(c_asm)
+                g35_zcc_pass_counts.add((comp_cnt, id_cnt))
+        g35_boundary_verified = bool(g35_ok and len(g35_asm_set) == 1 and len(g35_zcc_pass_counts) == 1)
+        if not g35_boundary_verified:
+            failed_predicates.append("g35_boundary_verified")
+
+    # Preregistered SHA-256 validation
+    prereg = preregistered_sha256.strip().lower()
+    prereg_syntax_valid = True
+    prereg_match: bool | None = None
+    if prereg:
+        if not re.fullmatch(r"[0-9a-f]{64}", prereg):
+            prereg_syntax_valid = False
+            prereg_match = False
+            failed_predicates.append("preregistered_sha256_syntax")
+        else:
+            prereg_match = all(h == prereg for h in s3_shas.values())
+            if not prereg_match:
+                failed_predicates.append("preregistered_match")
+
+    all_passed = len(failed_predicates) == 0
+
+    receipt = {
+        "schema": "zkaedi.sphragis.g33_phroura_repro.v2",
+        "captured_utc": datetime.now(timezone.utc).isoformat(),
+        "closes_finding": "AION-01",
+        "repository": meta.get("repository", ""),
+        "source_commit": meta.get("source_commit", ""),
+        "run_id": meta.get("run_id", ""),
+        "run_attempt": meta.get("run_attempt", ""),
+        "stage3_raw_sha256s": s3_shas,
+        "stage3_raw_bytes": s3_bytes,
+        "stage1_sha256s": s1_shas,
+        "stage1_bytes": s1_bytes,
+        "dpkg_lock_sha256s": lock_shas,
+        "stage3_3x_bit_identical": s3_eq,
+        "stage1_3x_bit_identical": s1_eq,
+        "dpkg_locks_identical": locks_eq,
+        "ddc_all_verified": ddc_all_verified,
+        "g35_boundary_verified": g35_boundary_verified,
+        "preregistered_expected_stage3_sha256": prereg or None,
+        "preregistered_syntax_valid": prereg_syntax_valid,
+        "preregistered_match": prereg_match,
+        "all_mandatory_predicates_passed": all_passed,
+        "failed_predicates": failed_predicates,
+    }
+    (diag_dir / "aion_reproducibility_receipt.json").write_text(
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+    )
+
+    if not all_passed:
+        for idx in range(len(slot_dirs)):
+            slot_num = idx + 1
+            shutil.copy2(s3_paths[idx], diag_dir / f"zcc-stage3.build{slot_num}")
+            shutil.copy2(s1_paths[idx], diag_dir / f"zcc-stage1.build{slot_num}")
+            shutil.copy2(ddc_paths[idx], diag_dir / f"ddc_{slot_num}.json")
+            shutil.copy2(lock_paths[idx], diag_dir / f"dpkg_lock_{slot_num}.txt")
+            if g35_present_any and idx < len(g35_paths):
+                shutil.copy2(g35_paths[idx], diag_dir / f"g35_{slot_num}.json")
+        return 1, receipt
+
+    attested_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(s3_paths[0], attested_dir / "zcc-stage3-linux-x86_64")
+    shutil.copy2(s1_paths[0], attested_dir / "zcc-stage1-linux-x86_64")
+    os.chmod(attested_dir / "zcc-stage3-linux-x86_64", 0o755)
+    os.chmod(attested_dir / "zcc-stage1-linux-x86_64", 0o755)
+    shutil.copy2(ddc_paths[0], attested_dir / "ddc_in_container_receipt.json")
+    shutil.copy2(lock_paths[0], attested_dir / "container_dpkg_lock.txt")
+    shutil.copy2(diag_dir / "aion_reproducibility_receipt.json", attested_dir / "aion_reproducibility_receipt.json")
+    if g35_present_all:
+        shutil.copy2(g35_paths[0], attested_dir / "g35_ddc_boundary_receipt.json")
+
+    lines = []
+    subject_prefix = attested_dir.name
+    for p in sorted(attested_dir.rglob("*")):
+        if p.is_file():
+            rel = p.relative_to(attested_dir).as_posix()
+            lines.append(f"{sha256_file(p)}  {subject_prefix}/{rel}")
+    subjects_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return 0, receipt
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Fail-closed SPHRAGIS AION/ATHANASIA reproducibility gate")
+    parser.add_argument("--downloads-dir", type=Path, default=Path("downloaded_builds"))
+    parser.add_argument("--slot-prefix", default="aion-build-")
+    parser.add_argument("--slots", type=int, default=3)
+    parser.add_argument("--attested-dir", type=Path, default=Path("attested_bundle"))
+    parser.add_argument("--diag-dir", type=Path, default=Path("repro_diagnostics"))
+    parser.add_argument("--subjects-out", type=Path, default=Path("subjects.sha256"))
+    parser.add_argument("--preregistered-sha256", default=os.environ.get("PREREG_SHA", ""))
+    parser.add_argument("--require-g35", action="store_true")
+    args = parser.parse_args(argv)
+
+    slot_dirs = [args.downloads_dir / f"{args.slot_prefix}{i}" for i in range(1, args.slots + 1)]
+    metadata = {
+        "repository": os.environ.get("GITHUB_REPO_VAL", ""),
+        "source_commit": os.environ.get("GITHUB_SHA_VAL", ""),
+        "run_id": os.environ.get("GITHUB_RUN_ID_VAL", ""),
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT_VAL", ""),
+    }
+    rc, receipt = evaluate_reproducibility_slots(
+        slot_dirs=slot_dirs,
+        attested_dir=args.attested_dir,
+        diag_dir=args.diag_dir,
+        subjects_path=args.subjects_out,
+        preregistered_sha256=args.preregistered_sha256,
+        require_g35=args.require_g35,
+        metadata=metadata,
+    )
+    if rc != 0:
+        print(f"FATAL: SPHRAGIS reproducibility gate failed: {receipt['failed_predicates']}", file=sys.stderr)
+        return rc
+    print(args.subjects_out.read_text(encoding="utf-8"), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -64,14 +64,35 @@ jobs:
           IMG="zcc-aion-${BUILD_ID}"
           mkdir -p out_${BUILD_ID}
 
-          docker build --no-cache --target=aion-ddc-builder -f "${SLOT}/Dockerfile.reproducible" -t "${IMG}" "${SLOT}"
+          docker build --no-cache --target=athanasia-boundary-audit -f "${SLOT}/Dockerfile.reproducible" -t "${IMG}" "${SLOT}"
           CID=$(docker create "${IMG}")
           trap "docker rm -f ${CID} >/dev/null 2>&1 || true" EXIT
           docker cp "${CID}:/out/zcc-stage3-linux-x86_64" "out_${BUILD_ID}/zcc-stage3-linux-x86_64"
           docker cp "${CID}:/out/zcc-stage1-linux-x86_64" "out_${BUILD_ID}/zcc-stage1-linux-x86_64"
           docker cp "${CID}:/out/ddc_in_container_receipt.json" "out_${BUILD_ID}/ddc_in_container_receipt_${BUILD_ID}.json"
+          docker cp "${CID}:/out/g35_ddc_boundary_receipt.json" "out_${BUILD_ID}/g35_ddc_boundary_receipt_${BUILD_ID}.json"
           docker cp "${CID}:/out/container_dpkg_lock.txt" "out_${BUILD_ID}/container_dpkg_lock_${BUILD_ID}.txt"
           chmod 755 "out_${BUILD_ID}/zcc-stage3-linux-x86_64" "out_${BUILD_ID}/zcc-stage1-linux-x86_64"
+
+          python3 - <<'PY'
+          import json, os, platform, subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          doc_ver = subprocess.run(["docker", "version", "--format", "{{json .}}"], capture_output=True, text=True)
+          env_doc = {
+              "schema": "zkaedi.sphragis.runner_env.v1",
+              "captured_utc": datetime.now(timezone.utc).isoformat(),
+              "build_id": os.environ["BUILD_ID"],
+              "runner_os": os.environ.get("ImageOS", ""),
+              "runner_image_version": os.environ.get("ImageVersion", ""),
+              "uname": platform.uname()._asdict(),
+              "docker_version_raw": doc_ver.stdout.strip() if doc_ver.returncode == 0 else doc_ver.stderr.strip(),
+          }
+          Path(f"out_{os.environ['BUILD_ID']}/runner_env_{os.environ['BUILD_ID']}.json").write_text(
+              json.dumps(env_doc, indent=2) + "\n", encoding="utf-8"
+          )
+          PY
 
           # Execute smoke test inside the pinned container
           SMOKE=$(docker run --rm --entrypoint /bin/bash "${IMG}" -c '
@@ -117,13 +138,21 @@ jobs:
             exit 1
           fi
 
+      - name: Checkout exact commit for fail-closed G33 gate script
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          path: workflow_src
+          persist-credentials: false
+          clean: true
+
       - name: Download all 3 pinned build slots
         uses: actions/download-artifact@95815c38cf2ff2164869cbab79da8d1f422bc89e # v4.2.1
         with:
           pattern: aion-build-*
           path: downloaded_builds
 
-      - name: Compare raw bytes across all 3 builds & check preregistered SHA-256 (`G25`, `G26`, `G27`)
+      - name: Enforce all G33/G35 mandatory predicates (`AION-01`)
         env:
           GITHUB_SHA_VAL: ${{ github.sha }}
           GITHUB_RUN_ID_VAL: ${{ github.run_id }}
@@ -134,82 +163,12 @@ jobs:
           PREREG_SHA: ${{ inputs.preregistered_expected_stage3_sha256 }}
         run: |
           set -euo pipefail
-          mkdir -p attested_bundle repro_diagnostics
-          python3 - <<'PY'
-          import filecmp, hashlib, json, os, re, shutil
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          s3_paths = {i: Path(f"downloaded_builds/aion-build-{i}/zcc-stage3-linux-x86_64") for i in (1, 2, 3)}
-          s1_paths = {i: Path(f"downloaded_builds/aion-build-{i}/zcc-stage1-linux-x86_64") for i in (1, 2, 3)}
-          lock_paths = {i: Path(f"downloaded_builds/aion-build-{i}/container_dpkg_lock_{i}.txt") for i in (1, 2, 3)}
-          ddc_paths = {i: Path(f"downloaded_builds/aion-build-{i}/ddc_in_container_receipt_{i}.json") for i in (1, 2, 3)}
-
-          s3_shas = {i: hashlib.sha256(p.read_bytes()).hexdigest() for i, p in s3_paths.items()}
-          s1_shas = {i: hashlib.sha256(p.read_bytes()).hexdigest() for i, p in s1_paths.items()}
-          s3_bytes = {i: p.stat().st_size for i, p in s3_paths.items()}
-
-          s3_eq = (
-              len(set(s3_shas.values())) == 1
-              and filecmp.cmp(s3_paths[1], s3_paths[2], shallow=False)
-              and filecmp.cmp(s3_paths[1], s3_paths[3], shallow=False)
-              and filecmp.cmp(s3_paths[2], s3_paths[3], shallow=False)
-          )
-          s1_eq = (
-              len(set(s1_shas.values())) == 1
-              and filecmp.cmp(s1_paths[1], s1_paths[2], shallow=False)
-              and filecmp.cmp(s1_paths[1], s1_paths[3], shallow=False)
-          )
-          locks_eq = len({hashlib.sha256(p.read_bytes()).hexdigest() for p in lock_paths.values()}) == 1
-
-          prereg = os.environ["PREREG_SHA"].strip().lower()
-          prereg_match = None
-          if prereg:
-              if not re.fullmatch(r"[0-9a-f]{64}", prereg):
-                  raise SystemExit(f"FATAL: Invalid preregistered_expected_stage3_sha256: {prereg!r}")
-              prereg_match = (s3_shas[1] == prereg)
-
-          receipt = {
-              "schema": "zkaedi.sphragis.g25_g26_aion_repro.v1",
-              "captured_utc": datetime.now(timezone.utc).isoformat(),
-              "repository": os.environ["GITHUB_REPO_VAL"],
-              "source_commit": os.environ["GITHUB_SHA_VAL"],
-              "run_id": os.environ["GITHUB_RUN_ID_VAL"],
-              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT_VAL"],
-              "stage3_raw_sha256s": s3_shas,
-              "stage3_raw_bytes": s3_bytes,
-              "stage1_sha256s": s1_shas,
-              "stage3_3x_bit_identical": s3_eq,
-              "stage1_3x_bit_identical": s1_eq,
-              "dpkg_locks_identical": locks_eq,
-              "preregistered_expected_stage3_sha256": prereg or None,
-              "preregistered_match": prereg_match,
-          }
-          Path("repro_diagnostics/aion_reproducibility_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-
-          if not s3_eq or (prereg and not prereg_match):
-              for i in (1, 2, 3):
-                  shutil.copy2(s3_paths[i], f"repro_diagnostics/zcc-stage3.build{i}")
-                  shutil.copy2(ddc_paths[i], f"repro_diagnostics/ddc_{i}.json")
-                  shutil.copy2(lock_paths[i], f"repro_diagnostics/dpkg_lock_{i}.txt")
-              raise SystemExit(f"FATAL: AION reproducibility/palingenesis gate failed: {receipt}")
-
-          out = Path("attested_bundle")
-          shutil.copy2(s3_paths[1], out / "zcc-stage3-linux-x86_64")
-          shutil.copy2(s1_paths[1], out / "zcc-stage1-linux-x86_64")
-          (out / "zcc-stage3-linux-x86_64").chmod(0o755)
-          (out / "zcc-stage1-linux-x86_64").chmod(0o755)
-          shutil.copy2(ddc_paths[1], out / "ddc_in_container_receipt.json")
-          shutil.copy2(lock_paths[1], out / "container_dpkg_lock.txt")
-          shutil.copy2(Path("repro_diagnostics/aion_reproducibility_receipt.json"), out / "aion_reproducibility_receipt.json")
-
-          lines = []
-          for p in sorted(out.rglob("*")):
-              if p.is_file():
-                  lines.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.as_posix()}")
-          Path("subjects.sha256").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print(Path("subjects.sha256").read_text(encoding="utf-8"))
-          PY
+          python3 workflow_src/scripts/sphragis_aion_repro_gate.py \
+            --downloads-dir downloaded_builds \
+            --attested-dir attested_bundle \
+            --diag-dir repro_diagnostics \
+            --subjects-out subjects.sha256 \
+            --require-g35
 
       - name: Upload diagnostics on failure
         if: failure()

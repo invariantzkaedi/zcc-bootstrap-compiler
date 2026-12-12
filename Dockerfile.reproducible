@@ -1,6 +1,8 @@
-# syntax=docker/dockerfile:1
-# ZKAEDI SPHRAGIS OMEGA III — AION ABSOLUTE (`G25` + `G27`)
-# Time-Pinned Reproducible Container & Raw Unstripped Diverse Double-Compiling Build
+# ZKAEDI SPHRAGIS OMEGA IV — ATHANASIA ABSOLUTE (`G25` + `G27` + `G35` + `AION-05`)
+# Time-Pinned Reproducible Container, Raw Unstripped DDC Fixpoint & Complete TCB Boundary Audit
+#
+# Note: `# syntax=` BuildKit frontend directive intentionally removed (`AION-05`) to avoid
+# floating external BuildKit frontend image resolution; uses standard built-in Dockerfile parser.
 #
 # Base image pinned by immutable linux/amd64 OCI digest:
 #   python:3.14-slim-bookworm@sha256:8113e7fe6bf6713f1db2c837e440008dee31fa8455f28f7cc9b087044436edba
@@ -50,7 +52,7 @@ RUN set -eux; \
     make -s CC=clang zcc; \
     cp -p /build/zcc /build/zcc_seed_clang; \
     rm -f /build/zcc; \
-    # Pre-compile deterministic named object files for the exact 61 runtime compiler pass sources
+    # Pre-compile deterministic named object files for the exact 62 runtime compiler pass sources
     python3 - <<'PY'
 import hashlib, json, subprocess
 from datetime import datetime, timezone
@@ -88,28 +90,6 @@ for idx, src in enumerate(PASS_SRCS):
     )
     pass_objs.append(obj)
 
-def compile_raw_stage(compiler_bin: str, asm_out: str, bin_out: str):
-    subprocess.run([compiler_bin, "-S", "zcc.c", "-o", asm_out], check=True)
-    obj_out = asm_out[:-2] + ".o"
-    subprocess.run(
-        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-         "-fno-unwind-tables", "-c", "-o", obj_out, asm_out],
-        check=True
-    )
-    subprocess.run(
-        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
-         "-fno-unwind-tables", "-o", bin_out, obj_out] + pass_objs + ["-lm"],
-        check=True
-    )
-    return (
-        hashlib.sha256(Path(asm_out).read_bytes()).hexdigest(),
-        Path(asm_out).stat().st_size,
-        hashlib.sha256(Path(bin_out).read_bytes()).hexdigest(),
-        Path(bin_out).stat().st_size,
-    )
-
-# Note: rename passes_obj asm compilation using fixed stage.o name inside isolated workdir?
-# Notice gcc records `stage_fixed.o` only if filename is identical across stages, so use deterministic `stage_zcc.o` for all stages!
 def compile_raw_fixed(compiler_bin: str, asm_out: str, bin_out: str):
     subprocess.run([compiler_bin, "-S", "zcc.c", "-o", asm_out], check=True)
     subprocess.run(
@@ -141,7 +121,6 @@ if len(asm_set) != 1:
 if len(bin_set) != 1:
     raise SystemExit(f"FATAL: DDC RAW UNSTRIPPED binary divergence! {bin_set}")
 
-# Verify exact cmp byte equality directly
 for f_pair in [
     ("stage2_gcc.s", "stage3_gcc.s"),
     ("stage2_gcc.s", "stage2_clang.s"),
@@ -173,5 +152,137 @@ receipt = {
 Path("/out/ddc_in_container_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 PY
 
+FROM aion-ddc-builder AS athanasia-boundary-audit
+
+RUN set -eux; \
+    mkdir -p /build/passes_obj_clang /build/zcc_pass_ddc_gcc /build/zcc_pass_ddc_clang; \
+    python3 - <<'PY'
+import hashlib, json, re, subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+PASS_SRCS = [
+    "compiler_passes.c", "compiler_passes_ir.c", "ir_pass_manager.c", "ir_pass_warden.c",
+    "ir_pass_taint.c", "ir_pass_healer.c", "ir_symbolic_cfg.c", "ir_dominance.c",
+    "ir_ssa.c", "evm_lifter.c", "ir_vuln_tag.c", "ir_to_evm.c", "ir_evm_stack.c",
+    "src/ir_lower_float.c", "src/x86_codegen_sse.c", "src/evm/decompiler.c",
+    "src/evm/jit.c", "src/evm/symbolic.c", "src/evm/memory_v2.c", "src/evm/abi_extractor.c",
+    "src/evm/jit_memory.c", "src/evm/proof_export.c", "src/evm/ipc_bridge.c",
+    "src/evm/yul_weaver.c", "src/evm/yul_fixed_point.c", "src/evm/yul_frontend.c",
+    "src/gfx/sdf_compiler.c", "src/gfx/mesh_warden.c", "src/evm/evm_symbolic_harness.c",
+    "src/zcc_oracle_substrate.c", "src/elf_emit.c", "src/codegen.c",
+    "src/ir_serialization.c", "src/zcc_smt_prover.c", "src/gguf_emit.c", "src/zld.c",
+    "src/zcc_resource_oracle.c", "transient_state.c", "zcc_lucky_alert_injector.c",
+    "src/opt/ir_verify.c", "src/opt/zcc_ir_opt_helpers.c", "src/opt/instcombine_pass.c",
+    "src/opt/instcombine_rules.c", "src/opt/instcombine_dispatch.c", "src/opt/sccp_pass.c",
+    "src/opt/cfg_simplify_pass.c", "src/opt/clone_remap.c", "src/opt/loop_validator.c",
+    "src/opt/loop_unroll_pass.c", "src/opt/inline_pass.c", "src/opt/pointer_ssa.c",
+    "src/wasm_emit.c", "src/arm64_codegen.c", "src/riscv_codegen.c", "src/win64_pe_emit.c",
+    "src/zk/zk_stark_emit.c", "src/quantum/zcc_qasm_parser.c", "src/quantum/zcc_qasm_sim.c",
+    "src/quantum/zcc_qasm_stabilizer.c", "src/quantum/zcc_qasm_opt.c",
+    "src/quantum/zcc_qasm_c_emit.c", "src/quantum/zcc_qasm_clifford_t.c",
+]
+
+ddc_receipt = json.loads(Path("/out/ddc_in_container_receipt.json").read_text(encoding="utf-8"))
+ref_asm_sha = ddc_receipt["converged_stage3_asm_sha256"]
+
+# Check A: Compile all 62 runtime PASS_SRCS with Clang 14, link against stage_zcc.o, verify identical Stage-3 .s output
+clang_objs = []
+for idx, src in enumerate(PASS_SRCS):
+    obj = f"passes_obj_clang/p_{idx:03d}.o"
+    subprocess.run(
+        ["clang", "-O0", "-w", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-Iinclude", "-I.", "-c", src, "-o", obj],
+        check=True
+    )
+    clang_objs.append(obj)
+
+stage_asm_obj = "passes_obj_clang/stage_zcc.o"
+clang_asm_try = subprocess.run(
+    ["clang", "-O0", "-w", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+     "-fno-unwind-tables", "-c", "stage3_gcc.s", "-o", stage_asm_obj],
+    capture_output=True, text=True
+)
+stage_asm_assembler = "clang" if clang_asm_try.returncode == 0 else "gcc_gnu_as"
+if clang_asm_try.returncode != 0:
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-c", "stage3_gcc.s", "-o", stage_asm_obj],
+        check=True
+    )
+
+subprocess.run(
+    ["clang", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+     "-fno-unwind-tables", "-o", "zcc_s3_clang_passes", stage_asm_obj] + clang_objs + ["-lm"],
+    check=True
+)
+subprocess.run(["./zcc_s3_clang_passes", "-S", "zcc.c", "-o", "stage3_clang_passes.s"], check=True)
+subprocess.run(["cmp", "-s", "stage3_gcc.s", "stage3_clang_passes.s"], check=True)
+clang_pass_asm_sha = hashlib.sha256(Path("stage3_clang_passes.s").read_bytes()).hexdigest()
+clang_pass_matches = (clang_pass_asm_sha == ref_asm_sha)
+if not clang_pass_matches:
+    raise SystemExit(f"FATAL: Clang-compiled pass output diverged from Stage-3 assembly: {clang_pass_asm_sha} != {ref_asm_sha}")
+
+# Check B: Run GCC-seeded and Clang-seeded Stage-1 ZCC across all 62 PASS_SRCS & compare assembly bit-for-bit
+pass_ddc_details = []
+zcc_compilable_count = 0
+zcc_ddc_identical_count = 0
+for idx, src in enumerate(PASS_SRCS):
+    out_g = Path(f"zcc_pass_ddc_gcc/p_{idx:03d}.s")
+    out_c = Path(f"zcc_pass_ddc_clang/p_{idx:03d}.s")
+    rg = subprocess.run(["/out/zcc-stage1-linux-x86_64", "-S", src, "-o", str(out_g)], capture_output=True, text=True, timeout=30)
+    rc = subprocess.run(["./zcc_seed_clang", "-S", src, "-o", str(out_c)], capture_output=True, text=True, timeout=30)
+    if rg.returncode == 0 and rc.returncode == 0 and out_g.is_file() and out_c.is_file():
+        subprocess.run(["cmp", "-s", str(out_g), str(out_c)], check=True)
+        zcc_compilable_count += 1
+        zcc_ddc_identical_count += 1
+        pass_ddc_details.append({"source": src, "status": "ZCC_DDC_IDENTICAL", "asm_sha256": hashlib.sha256(out_g.read_bytes()).hexdigest()})
+    else:
+        reason = (rg.stderr + "\n" + rg.stdout).strip().splitlines()[-1:] or ["unknown"]
+        pass_ddc_details.append({"source": src, "status": "GCC_REQUIRED_NOT_ZCC_SELF_COMPILABLE", "gcc_seed_rc": rg.returncode, "clang_seed_rc": rc.returncode, "reason_tail": reason[0][:160]})
+
+if zcc_compilable_count <= 0 or zcc_ddc_identical_count != zcc_compilable_count:
+    raise SystemExit(f"FATAL: ZCC pass DDC mismatch: compilable={zcc_compilable_count}, identical={zcc_ddc_identical_count}")
+
+# Check C: Explicit TCB & ELF dependency audit of delivered /out/zcc-stage3-linux-x86_64
+readelf_d = subprocess.run(["readelf", "-d", "/out/zcc-stage3-linux-x86_64"], capture_output=True, text=True, check=True).stdout
+readelf_l = subprocess.run(["readelf", "-l", "/out/zcc-stage3-linux-x86_64"], capture_output=True, text=True, check=True).stdout
+needed_libs = re.findall(r"Shared library:\s+\[([^\]]+)\]", readelf_d)
+interp_m = re.search(r"Requesting program interpreter:\s+([^\]]+)\]", readelf_l)
+
+tools_versions = {}
+for tool in ("gcc", "clang", "as", "ld"):
+    out = subprocess.run([tool, "--version"], capture_output=True, text=True, check=True).stdout
+    tools_versions[tool] = out.splitlines()[0].strip()
+
+boundary_receipt = {
+    "schema": "zkaedi.sphragis.g35_ddc_boundary.v1",
+    "captured_utc": datetime.now(timezone.utc).isoformat(),
+    "closes_finding": "AION-02",
+    "full_tcb_independence": "HOLD",
+    "delivered_stage3_raw_sha256": ddc_receipt["converged_stage3_raw_sha256"],
+    "delivered_stage3_asm_sha256": ref_asm_sha,
+    "clang_pass_linked_asm_sha256": clang_pass_asm_sha,
+    "clang_pass_linked_asm_matches_stage3": clang_pass_matches,
+    "clang_pass_compiled_count": len(clang_objs),
+    "stage3_asm_assembler_used": stage_asm_assembler,
+    "zcc_pass_total_count": len(PASS_SRCS),
+    "zcc_pass_compilable_count": zcc_compilable_count,
+    "zcc_pass_ddc_identical_count": zcc_ddc_identical_count,
+    "zcc_pass_non_compilable_sources": [d for d in pass_ddc_details if d["status"] != "ZCC_DDC_IDENTICAL"],
+    "elf_runtime_dependencies": {
+        "program_interpreter": interp_m.group(1) if interp_m else "",
+        "needed_shared_libraries": needed_libs,
+    },
+    "toolchain_versions": tools_versions,
+    "declared_tcb_boundary": {
+        "self_hosted_ddc_core": "zcc.c -> passes_obj/stage_zcc.o (100% raw ELF64 & .s identity under GCC vs Clang Stage-1 seeds)",
+        "runtime_pass_objects_in_delivered_binary": f"{len(PASS_SRCS)} C translation units compiled by GCC 4:12.2.0-3 in delivered zcc-stage3-linux-x86_64; 62/62 Clang behavioral equivalence + {zcc_compilable_count}/62 ZCC Stage-1 DDC pass-assembly verified separately.",
+        "remaining_trusted_tcb": ["snapshot.debian.org/20261211T203604Z", "python:3.14-slim-bookworm OCI base", "GNU binutils (as/ld)", "glibc (libc6-dev)", "GCC / Clang seed compilers"],
+    },
+}
+Path("/out/g35_ddc_boundary_receipt.json").write_text(json.dumps(boundary_receipt, indent=2) + "\n", encoding="utf-8")
+PY
+
 FROM scratch AS artifacts
-COPY --from=aion-ddc-builder /out /out
+COPY --from=athanasia-boundary-audit /out /out
