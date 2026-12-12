@@ -291,9 +291,13 @@ class TestSphragisEpiphaneiaG06(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom) and node.module:
                 found.add(node.module.split(".")[0])
         self.assertEqual(found & forbidden, set())
-        wf_files = sorted(p.name for p in (REPO_ROOT / ".github" / "workflows").iterdir() if p.is_file())
+        from tests.test_sphragis_post_activation_contract import validate_active_sphragis_workflow
+        wf_dir = REPO_ROOT / ".github" / "workflows"
+        wf_files = sorted(p.name for p in wf_dir.iterdir() if p.is_file())
         self.assertIn("sandbox-pilot.yml", wf_files)
-        self.assertNotIn("sphragis-hosted-qualification.yml", wf_files)
+        for p in sorted(wf_dir.glob("sphragis-*.yml")):
+            errs = validate_active_sphragis_workflow(p.read_text(encoding="utf-8"), p.name)
+            self.assertEqual(errs, [], f"Post-activation Model B guardrail violation in {p.name}: {errs}")
 
 
 if __name__ == "__main__":

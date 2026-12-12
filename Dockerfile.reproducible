@@ -1,0 +1,177 @@
+# syntax=docker/dockerfile:1
+# ZKAEDI SPHRAGIS OMEGA III — AION ABSOLUTE (`G25` + `G27`)
+# Time-Pinned Reproducible Container & Raw Unstripped Diverse Double-Compiling Build
+#
+# Base image pinned by immutable linux/amd64 OCI digest:
+#   python:3.14-slim-bookworm@sha256:8113e7fe6bf6713f1db2c837e440008dee31fa8455f28f7cc9b087044436edba
+# Debian packages authenticated via debian-archive-keyring.gpg from snapshot.debian.org @ 20261211T203604Z.
+
+FROM python:3.14-slim-bookworm@sha256:8113e7fe6bf6713f1db2c837e440008dee31fa8455f28f7cc9b087044436edba AS aion-ddc-builder
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+ARG DEBIAN_SNAPSHOT=20261211T203604Z
+
+RUN set -eux; \
+    rm -rf /etc/apt/sources.list /etc/apt/sources.list.d/*; \
+    printf '%s\n' \
+      "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} bookworm main" \
+      "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT} bookworm-updates main" \
+      "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT} bookworm-security main" \
+      > /etc/apt/sources.list; \
+    apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5 update; \
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5 install -y --no-install-recommends \
+      gcc=4:12.2.0-3 \
+      clang=1:14.0-55.7~deb12u1 \
+      libc6-dev=2.36-9+deb12u15 \
+      make=4.3-4.1 \
+      binutils=2.40-2; \
+    rm -rf /var/lib/apt/lists/*
+
+ENV LC_ALL=C \
+    LANG=C \
+    TZ=UTC \
+    SOURCE_DATE_EPOCH=1700000000 \
+    ZCC_MUTATION_SANDBOX=1
+
+WORKDIR /build
+COPY . /build
+
+RUN set -eux; \
+    mkdir -p /out /build/passes_obj; \
+    dpkg-query -W -f='${Package}=${Version}\n' | LC_ALL=C sort > /out/container_dpkg_lock.txt; \
+    rm -f zcc zcc.c; \
+    make -s zcc.c; \
+    # Stage 1 Seed A: GCC 12.2.0 (Makefile target)
+    make -s CC=gcc zcc; \
+    cp -p /build/zcc /out/zcc-stage1-linux-x86_64; \
+    rm -f /build/zcc; \
+    # Stage 1 Seed B: Clang 14.0.6 (orthogonal C compiler seed)
+    make -s CC=clang zcc; \
+    cp -p /build/zcc /build/zcc_seed_clang; \
+    rm -f /build/zcc; \
+    # Pre-compile deterministic named object files for the exact 61 runtime compiler pass sources
+    python3 - <<'PY'
+import hashlib, json, subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+PASS_SRCS = [
+    "compiler_passes.c", "compiler_passes_ir.c", "ir_pass_manager.c", "ir_pass_warden.c",
+    "ir_pass_taint.c", "ir_pass_healer.c", "ir_symbolic_cfg.c", "ir_dominance.c",
+    "ir_ssa.c", "evm_lifter.c", "ir_vuln_tag.c", "ir_to_evm.c", "ir_evm_stack.c",
+    "src/ir_lower_float.c", "src/x86_codegen_sse.c", "src/evm/decompiler.c",
+    "src/evm/jit.c", "src/evm/symbolic.c", "src/evm/memory_v2.c", "src/evm/abi_extractor.c",
+    "src/evm/jit_memory.c", "src/evm/proof_export.c", "src/evm/ipc_bridge.c",
+    "src/evm/yul_weaver.c", "src/evm/yul_fixed_point.c", "src/evm/yul_frontend.c",
+    "src/gfx/sdf_compiler.c", "src/gfx/mesh_warden.c", "src/evm/evm_symbolic_harness.c",
+    "src/zcc_oracle_substrate.c", "src/elf_emit.c", "src/codegen.c",
+    "src/ir_serialization.c", "src/zcc_smt_prover.c", "src/gguf_emit.c", "src/zld.c",
+    "src/zcc_resource_oracle.c", "transient_state.c", "zcc_lucky_alert_injector.c",
+    "src/opt/ir_verify.c", "src/opt/zcc_ir_opt_helpers.c", "src/opt/instcombine_pass.c",
+    "src/opt/instcombine_rules.c", "src/opt/instcombine_dispatch.c", "src/opt/sccp_pass.c",
+    "src/opt/cfg_simplify_pass.c", "src/opt/clone_remap.c", "src/opt/loop_validator.c",
+    "src/opt/loop_unroll_pass.c", "src/opt/inline_pass.c", "src/opt/pointer_ssa.c",
+    "src/wasm_emit.c", "src/arm64_codegen.c", "src/riscv_codegen.c", "src/win64_pe_emit.c",
+    "src/zk/zk_stark_emit.c", "src/quantum/zcc_qasm_parser.c", "src/quantum/zcc_qasm_sim.c",
+    "src/quantum/zcc_qasm_stabilizer.c", "src/quantum/zcc_qasm_opt.c",
+    "src/quantum/zcc_qasm_c_emit.c", "src/quantum/zcc_qasm_clifford_t.c",
+]
+
+pass_objs = []
+for idx, src in enumerate(PASS_SRCS):
+    obj = f"passes_obj/p_{idx:03d}.o"
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-Iinclude", "-I.", "-c", src, "-o", obj],
+        check=True
+    )
+    pass_objs.append(obj)
+
+def compile_raw_stage(compiler_bin: str, asm_out: str, bin_out: str):
+    subprocess.run([compiler_bin, "-S", "zcc.c", "-o", asm_out], check=True)
+    obj_out = asm_out[:-2] + ".o"
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-c", "-o", obj_out, asm_out],
+        check=True
+    )
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-o", bin_out, obj_out] + pass_objs + ["-lm"],
+        check=True
+    )
+    return (
+        hashlib.sha256(Path(asm_out).read_bytes()).hexdigest(),
+        Path(asm_out).stat().st_size,
+        hashlib.sha256(Path(bin_out).read_bytes()).hexdigest(),
+        Path(bin_out).stat().st_size,
+    )
+
+# Note: rename passes_obj asm compilation using fixed stage.o name inside isolated workdir?
+# Notice gcc records `stage_fixed.o` only if filename is identical across stages, so use deterministic `stage_zcc.o` for all stages!
+def compile_raw_fixed(compiler_bin: str, asm_out: str, bin_out: str):
+    subprocess.run([compiler_bin, "-S", "zcc.c", "-o", asm_out], check=True)
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-c", "-o", "passes_obj/stage_zcc.o", asm_out],
+        check=True
+    )
+    subprocess.run(
+        ["gcc", "-O0", "-no-pie", "-fno-asynchronous-unwind-tables", "-Wa,--noexecstack",
+         "-fno-unwind-tables", "-o", bin_out, "passes_obj/stage_zcc.o"] + pass_objs + ["-lm"],
+        check=True
+    )
+    return {
+        "asm_sha256": hashlib.sha256(Path(asm_out).read_bytes()).hexdigest(),
+        "asm_bytes": Path(asm_out).stat().st_size,
+        "raw_bin_sha256": hashlib.sha256(Path(bin_out).read_bytes()).hexdigest(),
+        "raw_bin_bytes": Path(bin_out).stat().st_size,
+    }
+
+s2_gcc = compile_raw_fixed("/out/zcc-stage1-linux-x86_64", "stage2_gcc.s", "zcc_s2_gcc_raw")
+s3_gcc = compile_raw_fixed("./zcc_s2_gcc_raw", "stage3_gcc.s", "zcc_s3_gcc_raw")
+s2_clang = compile_raw_fixed("./zcc_seed_clang", "stage2_clang.s", "zcc_s2_clang_raw")
+s3_clang = compile_raw_fixed("./zcc_s2_clang_raw", "stage3_clang.s", "zcc_s3_clang_raw")
+
+asm_set = {s2_gcc["asm_sha256"], s3_gcc["asm_sha256"], s2_clang["asm_sha256"], s3_clang["asm_sha256"]}
+bin_set = {s2_gcc["raw_bin_sha256"], s3_gcc["raw_bin_sha256"], s2_clang["raw_bin_sha256"], s3_clang["raw_bin_sha256"]}
+if len(asm_set) != 1:
+    raise SystemExit(f"FATAL: DDC assembly divergence! {asm_set}")
+if len(bin_set) != 1:
+    raise SystemExit(f"FATAL: DDC RAW UNSTRIPPED binary divergence! {bin_set}")
+
+# Verify exact cmp byte equality directly
+for f_pair in [
+    ("stage2_gcc.s", "stage3_gcc.s"),
+    ("stage2_gcc.s", "stage2_clang.s"),
+    ("stage2_gcc.s", "stage3_clang.s"),
+    ("zcc_s2_gcc_raw", "zcc_s3_gcc_raw"),
+    ("zcc_s2_gcc_raw", "zcc_s2_clang_raw"),
+    ("zcc_s2_gcc_raw", "zcc_s3_clang_raw"),
+]:
+    subprocess.run(["cmp", "-s", f_pair[0], f_pair[1]], check=True)
+
+Path("/out/zcc-stage3-linux-x86_64").write_bytes(Path("zcc_s3_gcc_raw").read_bytes())
+Path("/out/zcc-stage3-linux-x86_64").chmod(0o755)
+
+receipt = {
+    "schema": "zkaedi.sphragis.g27_raw_ddc_in_container.v1",
+    "captured_utc": datetime.now(timezone.utc).isoformat(),
+    "debian_snapshot": "20261211T203604Z",
+    "base_image_digest": "sha256:8113e7fe6bf6713f1db2c837e440008dee31fa8455f28f7cc9b087044436edba",
+    "zcc_c_sha256": hashlib.sha256(Path("zcc.c").read_bytes()).hexdigest(),
+    "pass_sources_count": len(PASS_SRCS),
+    "stage1_gcc_seed_sha256": hashlib.sha256(Path("/out/zcc-stage1-linux-x86_64").read_bytes()).hexdigest(),
+    "stage1_clang_seed_sha256": hashlib.sha256(Path("./zcc_seed_clang").read_bytes()).hexdigest(),
+    "stages": {"s2_gcc": s2_gcc, "s3_gcc": s3_gcc, "s2_clang": s2_clang, "s3_clang": s3_clang},
+    "raw_unstripped_fixpoint_verified": True,
+    "converged_stage3_raw_sha256": s3_gcc["raw_bin_sha256"],
+    "converged_stage3_raw_bytes": s3_gcc["raw_bin_bytes"],
+    "converged_stage3_asm_sha256": s3_gcc["asm_sha256"],
+}
+Path("/out/ddc_in_container_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+PY
+
+FROM scratch AS artifacts
+COPY --from=aion-ddc-builder /out /out

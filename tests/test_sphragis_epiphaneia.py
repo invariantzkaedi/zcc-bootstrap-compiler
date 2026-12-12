@@ -520,10 +520,16 @@ class TestSphragisEpiphaneia(unittest.TestCase):
                 found_imports.add(node.module.split(".")[0])
         self.assertEqual(found_imports & forbidden, set())
 
-        # Hosted activation MUST remain non-activated inside .github/workflows/
-        wf_files = sorted(p.name for p in (REPO_ROOT / ".github" / "workflows").iterdir() if p.is_file())
-        self.assertNotIn("sphragis-hosted-qualification.yml", wf_files)
+        # Phase-aware governance check (G28 DIORTHOSIS / APO-03):
+        # Prior to G08 hosted activation, sphragis-hosted-qualification.yml was absent;
+        # post-G08, any active sphragis-*.yml workflow MUST enforce Model B least-privilege controls.
+        from tests.test_sphragis_post_activation_contract import validate_active_sphragis_workflow
+        wf_dir = REPO_ROOT / ".github" / "workflows"
+        wf_files = sorted(p.name for p in wf_dir.iterdir() if p.is_file())
         self.assertIn("sandbox-pilot.yml", wf_files)
+        for p in sorted(wf_dir.glob("sphragis-*.yml")):
+            errs = validate_active_sphragis_workflow(p.read_text(encoding="utf-8"), p.name)
+            self.assertEqual(errs, [], f"Post-activation Model B guardrail violation in {p.name}: {errs}")
 
 
 if __name__ == "__main__":
