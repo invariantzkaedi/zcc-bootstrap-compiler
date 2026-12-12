@@ -1,0 +1,94 @@
+{
+  "schema": "polyaletheia.teleiosis.elf_reproducibility_receipt.v1",
+  "governing_rule_version": "1.0.0",
+  "evidence_tier": "E2",
+  "evidence_tier_assigned_at": "2026-12-12T06:16:02Z",
+  "generated_at": "2026-12-12T06:17:38Z",
+  "baseline_uncontrolled_elf_discrepancies_preserved": {
+    "within_workspace_default_zcc2_vs_zcc3": {
+      "elf_bytes": 3711712,
+      "total_differing_bytes": 6,
+      "text_rodata_data_diffs": 0,
+      "root_cause": ".strtab offset 168 ephemeral temp object filename emitted by gcc driver when assembling .s directly (cc2xG8P4.o vs ccEOF5Qs.o)"
+    },
+    "cross_workspace_default_wsA_vs_wsB": {
+      "elf_bytes": 3711712,
+      "total_differing_bytes": 35,
+      "text_rodata_data_diffs": 0,
+      "section_breakdown": {
+        ".text": 0,
+        ".rodata": 0,
+        ".data": 0,
+        ".strtab": 6,
+        ".debug_str": 9,
+        ".note.gnu.build-id": 20
+      }
+    },
+    "intermediate_controlled_without_prefix_map": {
+      "within_workspace_diffs": 0,
+      "cross_workspace_diffs": 9,
+      "remaining_section": ".debug_str (GNU AS DW_AT_comp_dir ephemeral /tmp workspace path)"
+    }
+  },
+  "r6_deterministic_elf_qualification": {
+    "flags": {
+      "prefix_map_template": "{WS}=/build",
+      "c_flags": [
+        "-ffile-prefix-map={WS}=/build",
+        "-fdebug-prefix-map={WS}=/build",
+        "-Wa,--debug-prefix-map={WS}=/build"
+      ],
+      "asm_flags": [
+        "-Wa,--debug-prefix-map={WS}=/build"
+      ],
+      "pass_object_layout": "obj_passes/pass_NNN.o",
+      "stage_object_name": "stage.o",
+      "link_flags": [
+        "-no-pie",
+        "-Wl,--build-id=sha1",
+        "-lm",
+        "-ldl"
+      ],
+      "observed_local_reference": {
+        "zcc0_sha256": "eee2f53f6b0630374a68a01471dbb8cb7f40e4b0693380da6024d312ebea9ca4",
+        "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+        "zcc2_elf_bytes": 3711696,
+        "zcc2_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+        "gnu_build_id": "1a1cd4b2342029d889c558744418677cf26ed5cc",
+        "preserved_debug_str": [
+          "zcc.c",
+          "/build",
+          "GNU AS 2.46"
+        ]
+      }
+    },
+    "debug_info_preserved": true,
+    "gnu_build_id_retained": true,
+    "observed_local_reference": {
+      "zcc0_sha256": "eee2f53f6b0630374a68a01471dbb8cb7f40e4b0693380da6024d312ebea9ca4",
+      "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+      "zcc2_elf_bytes": 3711696,
+      "zcc2_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+      "gnu_build_id": "1a1cd4b2342029d889c558744418677cf26ed5cc",
+      "preserved_debug_str": [
+        "zcc.c",
+        "/build",
+        "GNU AS 2.46"
+      ]
+    },
+    "four_way_whole_elf_identity": true,
+    "cmp_wsA_zcc2_vs_wsA_zcc3_diffs": 0,
+    "cmp_wsB_zcc2_vs_wsB_zcc3_diffs": 0,
+    "cmp_wsA_zcc2_vs_wsB_zcc2_diffs": 0
+  },
+  "reproducibility_maturity": {
+    "R1_compiler_builds": "PASS",
+    "R2_self_hosting_compile": "PASS",
+    "R3_assembly_fixed_point": "PASS",
+    "R4_cross_workspace_assembly_identity": "PASS",
+    "R5_within_workspace_elf_identity": "PASS",
+    "R6_cross_workspace_whole_elf_identity_local_host": "PASS",
+    "R7_independent_hosted_reproduction": "HOLD",
+    "R8_externally_authenticated_release": "HOLD"
+  }
+}

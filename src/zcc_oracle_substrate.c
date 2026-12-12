@@ -3,9 +3,25 @@
 /* Pure C Logic for the Verifiable Computational Substrate          */
 /* ================================================================= */
 
+#ifndef _WIN32
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
+
 #include "zcc_oracle_substrate.h"
-#include <string.h>
+#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
+#include <string.h>
+#ifndef _WIN32
+#include <signal.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#endif
 #include "../ir.h"
 #include "../ir_dominance.h"
 
@@ -25,7 +41,9 @@ enum {
     TY_VOID = 0, TY_CHAR, TY_UCHAR, TY_SHORT, TY_USHORT,
     TY_INT, TY_UINT, TY_LONG, TY_ULONG,
     TY_LONGLONG, TY_ULONGLONG, TY_FLOAT, TY_DOUBLE,
-    TY_PTR, TY_ARRAY, TY_FUNC, TY_STRUCT, TY_UNION, TY_ENUM
+    TY_PTR, TY_ARRAY, TY_FUNC, TY_STRUCT, TY_UNION, TY_ENUM,
+    TY_LONGDOUBLE,
+    TY_FLOAT_COMPLEX, TY_DOUBLE_COMPLEX, TY_LONGDOUBLE_COMPLEX
 };
 
 enum {
@@ -51,6 +69,7 @@ enum {
     ND_COMPOUND_ASSIGN,
     ND_INIT_LIST,
     ND_ASM,
+    ND_CREAL, ND_CIMAG, ND_CONJ, ND_COMPLEX_LIT,
     ND_NOP
 };
 
@@ -60,6 +79,16 @@ typedef enum {
     CLASS_SSE,
     CLASS_MEMORY
 } abi_class_t;
+
+typedef enum {
+    SC_NONE = 0,
+    SC_TYPEDEF,
+    SC_EXTERN,
+    SC_STATIC,
+    SC_AUTO,
+    SC_REGISTER,
+    SC_THREAD_LOCAL
+} StorageClass;
 
 typedef struct Type Type;
 typedef struct Node Node;
@@ -71,6 +100,7 @@ typedef struct StringEntry StringEntry;
 typedef struct StructField StructField;
 typedef struct FuncParams FuncParams;
 
+/* Shadow structs synced byte-for-byte with part1.c */
 struct ArenaBlock {
     char *data;
     int pos;
@@ -79,33 +109,36 @@ struct ArenaBlock {
 };
 
 struct StructField {
-    char name[MAX_IDENT];
     Type *type;
-    int offset;
+    StructField *next;
+    long long offset;
+    int requested_align;
     int is_bitfield;
     int bit_offset;
     int bit_size;
-    StructField *next;
+    char name[MAX_IDENT];
 };
 
 struct Type {
     unsigned long long magic;
     unsigned long long alloc_id;
-    int kind;
-    int size;
-    int align;
     Type *base;
-    int array_len;
     Type *ret;
     Type **params;
+    StructField *fields;
+    long long size;
+    int kind;
+    int align;
+    int array_len;
     int num_params;
     int is_variadic;
-    char tag[MAX_IDENT];
-    StructField *fields;
     int is_complete;
     int is_packed;
     int explicit_align;
+    int pragma_pack;
     int is_tbfp;
+    int is_volatile;
+    char tag[MAX_IDENT];
 };
 
 struct StringEntry {
@@ -115,19 +148,24 @@ struct StringEntry {
 };
 
 struct Symbol {
-    char name[MAX_IDENT];
+    long long enum_val;
     Type *type;
+    char *assigned_reg;
+    Symbol *next;
+    int sym_id;
     int is_local;
     int is_global;
     int is_typedef;
     int is_enum_const;
-    long long enum_val;
+    int is_param;
+    int is_tls;
+    StorageClass storage_class;
     int stack_offset;
-    char asm_name[MAX_IDENT];
-    char *assigned_reg;
+    int requested_align;
     int live_start;
     int live_end;
-    Symbol *next;
+    char name[MAX_IDENT];
+    char asm_name[MAX_IDENT];
 };
 
 struct Scope {
@@ -138,7 +176,17 @@ struct Scope {
 struct FuncParams {
     char names[MAX_PARAMS][MAX_IDENT];
     Type *types[MAX_PARAMS];
+    Symbol *syms[MAX_PARAMS];
 };
+
+typedef struct AsmOperand {
+    char constraint[32];
+    char symbol_name[64];
+    Node *expr;
+    int is_output;
+    int is_rw;
+    int reg_id;
+} AsmOperand;
 
 struct Node {
     unsigned long long magic;
@@ -146,58 +194,68 @@ struct Node {
     int kind;
     int line;
     Type *type;
+
     long long int_val;
     double f_val;
-    int str_id;
-    char name[MAX_IDENT];
     Symbol *sym;
     Node *lhs;
     Node *rhs;
-    char func_name[MAX_IDENT];
     Node **args;
-    int num_args;
     Node *cond;
     Node *then_body;
     Node *else_body;
     Node *init;
     Node *inc;
     Node **stmts;
-    int num_stmts;
-    char func_def_name[MAX_IDENT];
     Type *func_type;
     struct FuncParams *func_params;
-    int num_params;
     Node *body;
-    int stack_size;
-    Type *param_types[MAX_PARAMS];
-    char param_names_buf[MAX_PARAMS][MAX_IDENT];
-    char member_name[MAX_IDENT];
-    int member_offset;
-    int member_size;
     Node **cases;
-    int num_cases;
     Node *default_case;
     long long case_val;
     Node *case_body;
-    char label_name[MAX_IDENT];
-    int compound_op;
     Type *cast_type;
+    Node *initializer;
+    char *asm_string;
+    AsmOperand *asm_operands;
+    char **asm_clobbers;
+    Node *next;
+    long long member_offset;
+
+    int str_id;
+    int num_args;
+    int num_stmts;
+    int num_params;
+    int stack_size;
+    int member_size;
+    int num_cases;
+    int compound_op;
     int is_static;
     int is_extern;
-    Node *initializer;
+    int is_tls;
     int is_bitfield;
     int bit_offset;
     int bit_size;
-    char *asm_string;
-    Node *next;
+    int asm_tier;
+    int num_asm_operands;
+    int num_asm_clobbers;
+
+    char name[MAX_IDENT];
+    char func_name[MAX_IDENT];
+    char func_def_name[MAX_IDENT];
+    char member_name[MAX_IDENT];
+    char label_name[MAX_IDENT];
 };
 
 struct Compiler {
+    ArenaBlock arena;
     int verbose;
+    int next_sym_id;
     char *source;
     int source_len;
     int pos;
     char *filename;
+
     int tk;
     long long tk_val;
     double tk_fval;
@@ -206,6 +264,7 @@ struct Compiler {
     int tk_str_len;
     int tk_line;
     int tk_col;
+
     int has_peek;
     int peek_tk;
     long long peek_val;
@@ -215,8 +274,10 @@ struct Compiler {
     int peek_str_len;
     int peek_line;
     int peek_col;
+
     int line;
     int col;
+
     Type *ty_void;
     Type *ty_char;
     Type *ty_uchar;
@@ -230,6 +291,8 @@ struct Compiler {
     Type *ty_ulonglong;
     Type *ty_float;
     Type *ty_double;
+    Type *ty_longdouble;
+
     Scope *current_scope;
     StringEntry strings[MAX_STRINGS];
     int num_strings;
@@ -237,6 +300,7 @@ struct Compiler {
     int num_structs;
     Node *globals[MAX_GLOBALS];
     int num_globals;
+
     FILE *out;
     int label_count;
     int str_label_count;
@@ -246,27 +310,403 @@ struct Compiler {
     int switch_end_label;
     char current_func[MAX_IDENT];
     int func_end_label;
-    ArenaBlock arena;
     int errors;
     int local_offset;
     int current_is_static;
+    int current_is_extern;
+    int current_is_tls;
+    int current_requested_align;
+
     int pending_packed;
     int pending_aligned_n;
     int pending_tbfp;
+    int pragma_pack_stack[64];
+    int pragma_pack_stack_ptr;
+    int current_pragma_pack;
     int debug_abi_classes;
     int abi_scratch_offset;
     int sret_offset;
     int used_regs_mask;
     int is_forced_mask;
+    int telemetry_depth;
+    int error_unsupported_asm;
+    int asm_report;
+    int asm_report_passthrough;
+    int asm_report_warn;
+    int asm_report_unsupported;
+    int safe_div;
 };
 
 extern int is_float_type(Type *t);
 extern void classify_aggregate(Type *type, abi_class_t classes[2]);
-extern int type_size(Type *t);
+extern long long type_size(Type *t);
+extern int type_align(Type *t);
 
 /* ================================================================= */
 /* ORACLE GATE AND VERDICT INTERFACES                                */
 /* ================================================================= */
+
+static int zcc_sha256_file_with_size(const char *filename, char *output_hex, size_t *out_bytes);
+
+static int zcc_is_hex64_lower(const char *s) {
+    size_t i;
+    if (!s || strlen(s) != 64) return 0;
+    for (i = 0; i < 64; i++) {
+        char ch = s[i];
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) return 0;
+    }
+    return 1;
+}
+
+void oracle_init_verdict_spec(OracleVerdict *v, const OracleGateSpec *spec) {
+    int i, j;
+    if (!v) return;
+    memset(v, 0, sizeof(*v));
+    v->constitutional_verdict = "HOLD_UNFINALIZED";
+    if (!spec || !spec->required_ids || spec->required_count < 1 || spec->required_count > ORACLE_MAX_GATES) {
+        v->invalid_config_error = 1;
+        return;
+    }
+    for (i = 0; i < spec->required_count; i++) {
+        if (!spec->required_ids[i] || spec->required_ids[i][0] == '\0' ||
+            strlen(spec->required_ids[i]) >= ORACLE_GATE_ID_MAX) {
+            v->invalid_config_error = 1;
+            return;
+        }
+        for (j = i + 1; j < spec->required_count; j++) {
+            if (spec->required_ids[j] && strcmp(spec->required_ids[i], spec->required_ids[j]) == 0) {
+                v->invalid_config_error = 1;
+                return;
+            }
+        }
+        strcpy(v->owned_required_ids[i], spec->required_ids[i]);
+    }
+    v->spec = NULL;
+    v->spec_owned_count = spec->required_count;
+    v->required_gates = spec->required_count;
+}
+
+void oracle_init_verdict_authoritative(OracleVerdict *v, const OracleGateSpec *spec) {
+    if (!v) return;
+    oracle_init_verdict_spec(v, spec);
+    v->authoritative_mode = 1;
+}
+
+void oracle_init_verdict_strict_verified(OracleVerdict *v, const OracleGateSpec *spec) {
+    if (!v) return;
+    oracle_init_verdict_authoritative(v, spec);
+    v->require_verified_evidence = 1;
+}
+
+static uint64_t zcc_fnv1a64_feed(uint64_t h, const void *data, size_t len) {
+    const unsigned char *p = (const unsigned char *)data;
+    size_t i;
+    if (!p && len > 0) return h;
+    for (i = 0; i < len; i++) {
+        h ^= (uint64_t)p[i];
+        h *= ZCC_FNV1A64_PRIME;
+    }
+    return h;
+}
+
+static uint64_t oracle_compute_evidence_seal(const OracleVerifiedEvidence *vev) {
+    static const char tag[] = "ZCC_ORACLE_VERIFIED_EV_V1";
+    uint64_t h = ZCC_FNV1A64_OFFSET_BASIS;
+    uint64_t meta[6];
+    if (!vev) return 0ULL;
+    h = zcc_fnv1a64_feed(h, tag, sizeof(tag) - 1);
+    h = zcc_fnv1a64_feed(h, vev->evidence_id, strnlen(vev->evidence_id, sizeof(vev->evidence_id)));
+    h = zcc_fnv1a64_feed(h, "\x1f", 1);
+    h = zcc_fnv1a64_feed(h, vev->artifact_path, strnlen(vev->artifact_path, sizeof(vev->artifact_path)));
+    h = zcc_fnv1a64_feed(h, "\x1f", 1);
+    h = zcc_fnv1a64_feed(h, vev->expected_sha256, strnlen(vev->expected_sha256, sizeof(vev->expected_sha256)));
+    h = zcc_fnv1a64_feed(h, "\x1f", 1);
+    h = zcc_fnv1a64_feed(h, vev->computed_sha256, strnlen(vev->computed_sha256, sizeof(vev->computed_sha256)));
+    h = zcc_fnv1a64_feed(h, "\x1f", 1);
+    h = zcc_fnv1a64_feed(h, vev->predicate_name, strnlen(vev->predicate_name, sizeof(vev->predicate_name)));
+    meta[0] = (uint64_t)vev->artifact_bytes;
+    meta[1] = (uint64_t)(unsigned int)vev->observation_count;
+    meta[2] = (uint64_t)(unsigned int)vev->digest_format_valid;
+    meta[3] = (uint64_t)(unsigned int)vev->artifact_hash_verified;
+    meta[4] = (uint64_t)(unsigned int)vev->predicate_evaluated;
+    meta[5] = (uint64_t)(unsigned int)vev->predicate_passed;
+    h = zcc_fnv1a64_feed(h, meta, sizeof(meta));
+    return h ^ 0x5A43435F54525631ULL;
+}
+
+static int oracle_copy_bounded(char *dst, size_t cap, const char *src) {
+    size_t len;
+    if (!dst || cap == 0 || !src || src[0] == '\0') return 0;
+    len = strlen(src);
+    if (len >= cap) return 0;
+    memcpy(dst, src, len + 1);
+    return 1;
+}
+
+int oracle_verify_artifact_evidence(
+    const char *evidence_id,
+    const char *artifact_path,
+    const char *expected_sha256,
+    const char *predicate_name,
+    OraclePredicateFn predicate_fn,
+    const void *predicate_ctx,
+    int observation_count,
+    OracleVerifiedEvidence *out_ev
+) {
+    char computed_hex[65];
+    size_t artifact_bytes = 0;
+    int pred_rc;
+    if (!out_ev) return 0;
+    memset(out_ev, 0, sizeof(*out_ev));
+    if (!oracle_copy_bounded(out_ev->evidence_id, sizeof(out_ev->evidence_id), evidence_id) ||
+        !oracle_copy_bounded(out_ev->artifact_path, sizeof(out_ev->artifact_path), artifact_path) ||
+        !oracle_copy_bounded(out_ev->predicate_name, sizeof(out_ev->predicate_name), predicate_name) ||
+        observation_count < 1) {
+        out_ev->verification_seal_fnv1a64 = oracle_compute_evidence_seal(out_ev);
+        return 0;
+    }
+    out_ev->observation_count = observation_count;
+    if (!zcc_is_hex64_lower(expected_sha256)) {
+        out_ev->verification_seal_fnv1a64 = oracle_compute_evidence_seal(out_ev);
+        return 0;
+    }
+    memcpy(out_ev->expected_sha256, expected_sha256, 65);
+    out_ev->digest_format_valid = 1;
+
+    if (zcc_sha256_file_with_size(artifact_path, computed_hex, &artifact_bytes) != 0) {
+        strcpy(out_ev->computed_sha256, "0000000000000000000000000000000000000000000000000000000000000000");
+        out_ev->artifact_hash_verified = 0;
+        out_ev->verification_seal_fnv1a64 = oracle_compute_evidence_seal(out_ev);
+        return 0;
+    }
+    memcpy(out_ev->computed_sha256, computed_hex, 65);
+    out_ev->artifact_bytes = artifact_bytes;
+    if (strcmp(computed_hex, expected_sha256) != 0) {
+        out_ev->artifact_hash_verified = 0;
+        out_ev->verification_seal_fnv1a64 = oracle_compute_evidence_seal(out_ev);
+        return 0;
+    }
+    out_ev->artifact_hash_verified = 1;
+
+    if (!predicate_fn) {
+        out_ev->predicate_evaluated = 0;
+        out_ev->predicate_passed = 0;
+        out_ev->verification_seal_fnv1a64 = oracle_compute_evidence_seal(out_ev);
+        return 0;
+    }
+    pred_rc = predicate_fn(predicate_ctx, out_ev->computed_sha256, out_ev->artifact_bytes);
+    out_ev->predicate_evaluated = 1;
+    out_ev->predicate_passed = (pred_rc == 1) ? 1 : 0;
+    out_ev->verification_seal_fnv1a64 = oracle_compute_evidence_seal(out_ev);
+    return (out_ev->artifact_hash_verified && out_ev->predicate_evaluated && out_ev->predicate_passed) ? 1 : 0;
+}
+
+void oracle_init_verdict(OracleVerdict *v, int required_gates) {
+    if (!v) return;
+    memset(v, 0, sizeof(*v));
+    if (required_gates < 1 || required_gates > ORACLE_MAX_GATES) {
+        v->invalid_config_error = 1;
+        v->required_gates = 0;
+    } else {
+        v->required_gates = required_gates;
+    }
+    v->constitutional_verdict = "HOLD_UNFINALIZED";
+}
+
+void oracle_add_gate_typed(
+    OracleVerdict *v,
+    const char *name,
+    OracleGateStatus status,
+    int observation_count,
+    const char *metric,
+    const char *evidence_ref
+) {
+    int i;
+    OracleGate *g;
+    if (!v) return;
+    if (!name || name[0] == '\0') {
+        v->invalid_gate_error = 1;
+        return;
+    }
+    if (status != ORACLE_GATE_FAIL && status != ORACLE_GATE_PASS &&
+        status != ORACLE_GATE_HOLD && status != ORACLE_GATE_NOT_EXECUTED) {
+        v->invalid_status_error = 1;
+        return;
+    }
+    for (i = 0; i < v->gate_count; i++) {
+        if (v->gates[i].gate_name && strcmp(v->gates[i].gate_name, name) == 0) {
+            v->duplicate_error = 1;
+            return;
+        }
+    }
+    if (v->gate_count >= ORACLE_MAX_GATES) {
+        v->overflow_error = 1;
+        return;
+    }
+    if (v->spec_owned_count > 0) {
+        int found = 0;
+        for (i = 0; i < v->spec_owned_count; i++) {
+            if (strcmp(v->owned_required_ids[i], name) == 0) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            v->unknown_gate_error = 1;
+            return;
+        }
+    }
+    if (status == ORACLE_GATE_PASS) {
+        if (observation_count <= 0 || !metric || metric[0] == '\0' || !evidence_ref || evidence_ref[0] == '\0') {
+            v->missing_evidence_error = 1;
+        }
+    }
+
+    g = &v->gates[v->gate_count++];
+    g->gate_name = name;
+    g->status = status;
+    g->passed = (status == ORACLE_GATE_PASS) ? 1 : 0;
+    g->observation_count = observation_count;
+    g->metric = metric ? metric : "";
+    g->evidence_ref = evidence_ref ? evidence_ref : "";
+    g->evidence_sha256[0] = '\0';
+    g->evidence_digest_format_valid = 0;
+    g->artifact_hash_independently_verified = 0;
+    g->predicate_independently_evaluated = 0;
+}
+
+static int oracle_gate_common_precheck(OracleVerdict *v, const char *name, OracleGateStatus status) {
+    int i;
+    if (!v) return 0;
+    if (!name || name[0] == '\0') {
+        v->invalid_gate_error = 1;
+        return 0;
+    }
+    if (status != ORACLE_GATE_FAIL && status != ORACLE_GATE_PASS &&
+        status != ORACLE_GATE_HOLD && status != ORACLE_GATE_NOT_EXECUTED) {
+        v->invalid_status_error = 1;
+        return 0;
+    }
+    for (i = 0; i < v->gate_count; i++) {
+        if (v->gates[i].gate_name && strcmp(v->gates[i].gate_name, name) == 0) {
+            v->duplicate_error = 1;
+            return 0;
+        }
+    }
+    if (v->gate_count >= ORACLE_MAX_GATES) {
+        v->overflow_error = 1;
+        return 0;
+    }
+    if (v->spec_owned_count > 0) {
+        int found = 0;
+        for (i = 0; i < v->spec_owned_count; i++) {
+            if (strcmp(v->owned_required_ids[i], name) == 0) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) {
+            v->unknown_gate_error = 1;
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void oracle_add_gate_authoritative(
+    OracleVerdict *v,
+    const char *name,
+    OracleGateStatus status,
+    const char *metric,
+    const OracleEvidenceRef *ev
+) {
+    OracleGate *g;
+    if (!oracle_gate_common_precheck(v, name, status)) return;
+    if (status == ORACLE_GATE_PASS) {
+        if (!ev || !ev->evidence_id || ev->evidence_id[0] == '\0' ||
+            !ev->predicate || ev->predicate[0] == '\0' ||
+            ev->observation_count < 1 || !metric || metric[0] == '\0') {
+            v->missing_evidence_error = 1;
+            return;
+        }
+        if (!zcc_is_hex64_lower(ev->artifact_sha256)) {
+            v->invalid_evidence_digest_error = 1;
+            return;
+        }
+    }
+
+    g = &v->gates[v->gate_count++];
+    g->gate_name = name;
+    g->status = status;
+    g->passed = (status == ORACLE_GATE_PASS) ? 1 : 0;
+    g->observation_count = ev ? ev->observation_count : 0;
+    g->metric = metric ? metric : "";
+    g->evidence_ref = (ev && ev->evidence_id) ? ev->evidence_id : "";
+    g->artifact_hash_independently_verified = 0;
+    g->predicate_independently_evaluated = 0;
+    if (status == ORACLE_GATE_PASS && ev) {
+        strcpy(g->evidence_sha256, ev->artifact_sha256);
+        /* TR-V-01: authoritative string API validates 64-hex syntax ONLY; does NOT hash artifact or run predicate */
+        g->evidence_digest_format_valid = 1;
+    } else {
+        g->evidence_sha256[0] = '\0';
+        g->evidence_digest_format_valid = 0;
+    }
+}
+
+void oracle_add_gate_verified(
+    OracleVerdict *v,
+    const char *name,
+    OracleGateStatus status,
+    const char *metric,
+    const OracleVerifiedEvidence *vev
+) {
+    OracleGate *g;
+    if (!oracle_gate_common_precheck(v, name, status)) return;
+    if (status == ORACLE_GATE_PASS) {
+        if (!vev || !metric || metric[0] == '\0' || vev->observation_count < 1 ||
+            vev->evidence_id[0] == '\0' || vev->predicate_name[0] == '\0') {
+            v->missing_evidence_error = 1;
+            return;
+        }
+        if (vev->verification_seal_fnv1a64 == 0ULL ||
+            vev->verification_seal_fnv1a64 != oracle_compute_evidence_seal(vev)) {
+            v->forged_evidence_error = 1;
+            return;
+        }
+        if (!vev->digest_format_valid || !zcc_is_hex64_lower(vev->computed_sha256)) {
+            v->invalid_evidence_digest_error = 1;
+            return;
+        }
+        if (!vev->artifact_hash_verified) {
+            v->unverified_artifact_error = 1;
+            return;
+        }
+        if (!vev->predicate_evaluated || !vev->predicate_passed) {
+            v->unevaluated_predicate_error = 1;
+            return;
+        }
+    }
+
+    g = &v->gates[v->gate_count++];
+    g->gate_name = name;
+    g->status = status;
+    g->passed = (status == ORACLE_GATE_PASS) ? 1 : 0;
+    g->observation_count = vev ? vev->observation_count : 0;
+    g->metric = metric ? metric : "";
+    g->evidence_ref = (vev && vev->evidence_id[0] != '\0') ? "verified_evidence_object" : "";
+    if (status == ORACLE_GATE_PASS && vev) {
+        memcpy(g->evidence_sha256, vev->computed_sha256, 65);
+        g->evidence_digest_format_valid = 1;
+        g->artifact_hash_independently_verified = 1;
+        g->predicate_independently_evaluated = 1;
+    } else {
+        g->evidence_sha256[0] = '\0';
+        g->evidence_digest_format_valid = 0;
+        g->artifact_hash_independently_verified = 0;
+        g->predicate_independently_evaluated = 0;
+    }
+}
 
 void oracle_add_gate(
     OracleVerdict *v,
@@ -274,25 +714,196 @@ void oracle_add_gate(
     int passed,
     const char *metric
 ) {
-    OracleGate *g;
-    if (v->gate_count >= 16) {
-        return; /* Lattice capacity reached */
+    if (!v) return;
+    v->legacy_compat_used = 1;
+    if (passed != 0 && passed != 1) {
+        v->invalid_status_error = 1;
+        return;
     }
-
-    g = &v->gates[v->gate_count++];
-    g->gate_name = name;
-    g->passed = passed;
-    g->metric = metric;
+    if (passed == 1) {
+        oracle_add_gate_typed(v, name, ORACLE_GATE_PASS, 1, metric, metric);
+    } else {
+        oracle_add_gate_typed(v, name, ORACLE_GATE_FAIL, 0, metric, metric);
+    }
 }
 
-const char *oracle_finalize(OracleVerdict *v) {
-    int i;
-
+static const char *oracle_finalize_authoritative_common(OracleVerdict *v, int strict_verified) {
+    int i, j;
+    int has_hold_or_ne = 0;
+    if (!v) {
+        return "RED_NULL_VERDICT";
+    }
+    if (v->invalid_config_error) {
+        v->constitutional_verdict = "RED_INVALID_CONFIG";
+        return v->constitutional_verdict;
+    }
+    if (v->overflow_error) {
+        v->constitutional_verdict = "RED_CAPACITY_EXHAUSTED";
+        return v->constitutional_verdict;
+    }
+    if (v->legacy_compat_used) {
+        v->constitutional_verdict = "RED_LEGACY_COMPAT_PROHIBITED";
+        return v->constitutional_verdict;
+    }
+    if (v->spec_owned_count < 1) {
+        v->constitutional_verdict = "RED_MISSING_AUTHORITATIVE_SPEC";
+        return v->constitutional_verdict;
+    }
+    if (v->invalid_gate_error || v->duplicate_error || v->unknown_gate_error) {
+        v->constitutional_verdict = "RED_INVALID_GATE_REGISTRY";
+        return v->constitutional_verdict;
+    }
+    if (v->invalid_status_error) {
+        v->constitutional_verdict = "RED_INVALID_GATE_STATUS";
+        return v->constitutional_verdict;
+    }
+    if (strict_verified && v->forged_evidence_error) {
+        v->constitutional_verdict = "RED_FORGED_EVIDENCE_OBJECT";
+        return v->constitutional_verdict;
+    }
+    if (v->invalid_evidence_digest_error) {
+        v->constitutional_verdict = "RED_INVALID_EVIDENCE_DIGEST";
+        return v->constitutional_verdict;
+    }
+    if (strict_verified && v->unverified_artifact_error) {
+        v->constitutional_verdict = "RED_ARTIFACT_DIGEST_UNVERIFIED";
+        return v->constitutional_verdict;
+    }
+    if (strict_verified && v->unevaluated_predicate_error) {
+        v->constitutional_verdict = "RED_PREDICATE_NOT_EVALUATED";
+        return v->constitutional_verdict;
+    }
+    if (v->missing_evidence_error) {
+        v->constitutional_verdict = "RED_MISSING_GATE_EVIDENCE";
+        return v->constitutional_verdict;
+    }
+    if (v->gate_count <= 0) {
+        v->constitutional_verdict = "HOLD_EMPTY_REGISTRY";
+        return v->constitutional_verdict;
+    }
+    for (i = 0; i < v->spec_owned_count; i++) {
+        int present = 0;
+        for (j = 0; j < v->gate_count; j++) {
+            if (v->gates[j].gate_name && strcmp(v->gates[j].gate_name, v->owned_required_ids[i]) == 0) {
+                present = 1;
+                break;
+            }
+        }
+        if (!present) {
+            v->constitutional_verdict = "HOLD_INCOMPLETE_MANDATORY_GATES";
+            return v->constitutional_verdict;
+        }
+    }
     for (i = 0; i < v->gate_count; i++) {
-        if (!v->gates[i].passed) {
+        if (v->gates[i].status == ORACLE_GATE_FAIL) {
             v->constitutional_verdict = "RED";
             return "RED";
         }
+        if (v->gates[i].status == ORACLE_GATE_HOLD || v->gates[i].status == ORACLE_GATE_NOT_EXECUTED) {
+            has_hold_or_ne = 1;
+        }
+        if (v->gates[i].status == ORACLE_GATE_PASS &&
+            (!v->gates[i].evidence_digest_format_valid || v->gates[i].observation_count < 1)) {
+            v->constitutional_verdict = "RED_UNVALIDATED_EVIDENCE";
+            return v->constitutional_verdict;
+        }
+        if (strict_verified && v->gates[i].status == ORACLE_GATE_PASS &&
+            (!v->gates[i].artifact_hash_independently_verified ||
+             !v->gates[i].predicate_independently_evaluated)) {
+            v->constitutional_verdict = "RED_UNVERIFIED_SYNTHETIC_EVIDENCE";
+            return v->constitutional_verdict;
+        }
+    }
+    if (has_hold_or_ne) {
+        v->constitutional_verdict = "HOLD_UNQUALIFIED_GATES";
+        return v->constitutional_verdict;
+    }
+    v->constitutional_verdict = strict_verified ? "GREEN_VERIFIED" : "GREEN";
+    return v->constitutional_verdict;
+}
+
+const char *oracle_finalize_authoritative(OracleVerdict *v) {
+    if (!v) return "RED_NULL_VERDICT";
+    if (v->require_verified_evidence) {
+        return oracle_finalize_authoritative_common(v, 1);
+    }
+    return oracle_finalize_authoritative_common(v, 0);
+}
+
+const char *oracle_finalize_strict_verified(OracleVerdict *v) {
+    if (!v) return "RED_NULL_VERDICT";
+    if (!v->authoritative_mode || !v->require_verified_evidence) {
+        v->constitutional_verdict = "RED_STRICT_MODE_REQUIRED";
+        return v->constitutional_verdict;
+    }
+    return oracle_finalize_authoritative_common(v, 1);
+}
+
+const char *oracle_finalize(OracleVerdict *v) {
+    int i, j;
+    int has_hold_or_ne = 0;
+    if (!v) {
+        return "RED_NULL_VERDICT";
+    }
+    if (v->authoritative_mode) {
+        return oracle_finalize_authoritative(v);
+    }
+    if (v->invalid_config_error) {
+        v->constitutional_verdict = "RED_INVALID_CONFIG";
+        return v->constitutional_verdict;
+    }
+    if (v->overflow_error) {
+        v->constitutional_verdict = "RED_CAPACITY_EXHAUSTED";
+        return v->constitutional_verdict;
+    }
+    if (v->invalid_gate_error || v->duplicate_error || v->unknown_gate_error) {
+        v->constitutional_verdict = "RED_INVALID_GATE_REGISTRY";
+        return v->constitutional_verdict;
+    }
+    if (v->invalid_status_error) {
+        v->constitutional_verdict = "RED_INVALID_GATE_STATUS";
+        return v->constitutional_verdict;
+    }
+    if (v->missing_evidence_error) {
+        v->constitutional_verdict = "RED_MISSING_GATE_EVIDENCE";
+        return v->constitutional_verdict;
+    }
+    if (v->gate_count <= 0) {
+        v->constitutional_verdict = "HOLD_EMPTY_REGISTRY";
+        return v->constitutional_verdict;
+    }
+    if (v->spec_owned_count > 0) {
+        for (i = 0; i < v->spec_owned_count; i++) {
+            int present = 0;
+            for (j = 0; j < v->gate_count; j++) {
+                if (v->gates[j].gate_name && strcmp(v->gates[j].gate_name, v->owned_required_ids[i]) == 0) {
+                    present = 1;
+                    break;
+                }
+            }
+            if (!present) {
+                v->constitutional_verdict = "HOLD_INCOMPLETE_MANDATORY_GATES";
+                return v->constitutional_verdict;
+            }
+        }
+    }
+    if (v->gate_count < v->required_gates) {
+        v->constitutional_verdict = "HOLD_INCOMPLETE_MANDATORY_GATES";
+        return v->constitutional_verdict;
+    }
+
+    for (i = 0; i < v->gate_count; i++) {
+        if (v->gates[i].status == ORACLE_GATE_FAIL) {
+            v->constitutional_verdict = "RED";
+            return "RED";
+        }
+        if (v->gates[i].status == ORACLE_GATE_HOLD || v->gates[i].status == ORACLE_GATE_NOT_EXECUTED) {
+            has_hold_or_ne = 1;
+        }
+    }
+    if (has_hold_or_ne) {
+        v->constitutional_verdict = "HOLD_UNQUALIFIED_GATES";
+        return v->constitutional_verdict;
     }
 
     v->constitutional_verdict = "GREEN";
@@ -303,14 +914,25 @@ const char *oracle_finalize(OracleVerdict *v) {
 /* CANONICAL PASS EVENT RECORDER (ZXR FINGERPRINTING)                */
 /* ================================================================= */
 
-unsigned long stable_hash_string(const char *s) {
-    unsigned long h = 1469598103934665603ULL;
-
-    while (*s) {
-        h ^= (unsigned char)*s++;
-        h *= 1099511628211ULL;
+uint64_t zcc_fnv1a64_bytes(const void *data, size_t len) {
+    uint64_t h = ZCC_FNV1A64_OFFSET_BASIS;
+    const unsigned char *p = (const unsigned char *)data;
+    size_t i;
+    if (!p && len > 0) return h;
+    for (i = 0; i < len; i++) {
+        h ^= (uint64_t)p[i];
+        h *= ZCC_FNV1A64_PRIME;
     }
+    return h;
+}
 
+uint64_t stable_hash_string(const char *s) {
+    uint64_t h = ZCC_FNV1A64_OFFSET_BASIS;
+    if (!s) return h;
+    while (*s) {
+        h ^= (uint64_t)(unsigned char)*s++;
+        h *= ZCC_FNV1A64_PRIME;
+    }
     return h;
 }
 
@@ -325,64 +947,99 @@ typedef struct {
 static ZxrEvent *g_zxr_events = NULL;
 static int g_zxr_event_cap = 0;
 static int g_zxr_event_count = 0;
+static int g_zxr_events_dropped = 0;
 
 #define MAX_ZXR_PROOFS 65536
 static ZXRProof *g_zxr_proofs = NULL;
 static int g_zxr_proof_cap = 0;
 static int g_zxr_proof_count = 0;
+static int g_zxr_proofs_dropped = 0;
+static int g_zxr_oom_error = 0;
 
-static void ensure_zxr_event_slot(void) {
+int zxr_evidence_is_complete(void) {
+    return (g_zxr_events_dropped == 0 && g_zxr_proofs_dropped == 0 && g_zxr_oom_error == 0) ? 1 : 0;
+}
+
+void zxr_get_recorder_stats(int *events_recorded, int *events_dropped, int *proofs_recorded, int *proofs_dropped, int *oom_error) {
+    if (events_recorded) *events_recorded = g_zxr_event_count;
+    if (events_dropped) *events_dropped = g_zxr_events_dropped;
+    if (proofs_recorded) *proofs_recorded = g_zxr_proof_count;
+    if (proofs_dropped) *proofs_dropped = g_zxr_proofs_dropped;
+    if (oom_error) *oom_error = g_zxr_oom_error;
+}
+
+void zxr_reset_recorders(void) {
+    g_zxr_event_count = 0;
+    g_zxr_events_dropped = 0;
+    g_zxr_proof_count = 0;
+    g_zxr_proofs_dropped = 0;
+    g_zxr_oom_error = 0;
+}
+
+static int ensure_zxr_event_slot(void) {
+    if (g_zxr_event_count >= MAX_ZXR_EVENTS) {
+        g_zxr_events_dropped++;
+        return 0;
+    }
     if (g_zxr_event_count >= g_zxr_event_cap) {
         int ncap = g_zxr_event_cap ? g_zxr_event_cap * 2 : 1024;
+        ZxrEvent *tmp;
         if (ncap > MAX_ZXR_EVENTS) ncap = MAX_ZXR_EVENTS;
-        g_zxr_events = (ZxrEvent *)realloc(g_zxr_events, (size_t)ncap * sizeof(ZxrEvent));
+        tmp = (ZxrEvent *)realloc(g_zxr_events, (size_t)ncap * sizeof(ZxrEvent));
+        if (!tmp) {
+            g_zxr_oom_error = 1;
+            g_zxr_events_dropped++;
+            return 0;
+        }
+        g_zxr_events = tmp;
         g_zxr_event_cap = ncap;
     }
+    return 1;
 }
 
 void record_pass_begin(const char *pass_name) {
-    if (g_zxr_event_count >= MAX_ZXR_EVENTS) return;
-    ensure_zxr_event_slot();
-    ZxrEvent *ev = &g_zxr_events[g_zxr_event_count++];
+    ZxrEvent *ev;
+    if (!ensure_zxr_event_slot()) return;
+    ev = &g_zxr_events[g_zxr_event_count++];
     strcpy(ev->event_type, "pass_begin");
-    strncpy(ev->pass_name, pass_name, 63);
+    strncpy(ev->pass_name, pass_name ? pass_name : "", 63);
     ev->pass_name[63] = '\0';
     ev->node_id = 0;
     ev->details[0] = '\0';
 }
 
 void record_pass_end(const char *pass_name) {
-    if (g_zxr_event_count >= MAX_ZXR_EVENTS) return;
-    ensure_zxr_event_slot();
-    ZxrEvent *ev = &g_zxr_events[g_zxr_event_count++];
+    ZxrEvent *ev;
+    if (!ensure_zxr_event_slot()) return;
+    ev = &g_zxr_events[g_zxr_event_count++];
     strcpy(ev->event_type, "pass_end");
-    strncpy(ev->pass_name, pass_name, 63);
+    strncpy(ev->pass_name, pass_name ? pass_name : "", 63);
     ev->pass_name[63] = '\0';
     ev->node_id = 0;
     ev->details[0] = '\0';
 }
 
 void record_transform(const char *pass_name, uint64_t node_id, const char *transform_details) {
-    if (g_zxr_event_count >= MAX_ZXR_EVENTS) return;
-    ensure_zxr_event_slot();
-    ZxrEvent *ev = &g_zxr_events[g_zxr_event_count++];
+    ZxrEvent *ev;
+    if (!ensure_zxr_event_slot()) return;
+    ev = &g_zxr_events[g_zxr_event_count++];
     strcpy(ev->event_type, "transform");
-    strncpy(ev->pass_name, pass_name, 63);
+    strncpy(ev->pass_name, pass_name ? pass_name : "", 63);
     ev->pass_name[63] = '\0';
     ev->node_id = node_id;
-    strncpy(ev->details, transform_details, 255);
+    strncpy(ev->details, transform_details ? transform_details : "", 255);
     ev->details[255] = '\0';
 }
 
 void zcc_oracle_log_event(const char *context, const char *title, const char *body) {
-    if (g_zxr_event_count >= MAX_ZXR_EVENTS) return;
-    ensure_zxr_event_slot();
-    ZxrEvent *ev = &g_zxr_events[g_zxr_event_count++];
+    ZxrEvent *ev;
+    if (!ensure_zxr_event_slot()) return;
+    ev = &g_zxr_events[g_zxr_event_count++];
     strcpy(ev->event_type, "alert");
-    strncpy(ev->pass_name, context, 63);
+    strncpy(ev->pass_name, context ? context : "", 63);
     ev->pass_name[63] = '\0';
     ev->node_id = 0;
-    snprintf(ev->details, 255, "%s: %s", title, body);
+    snprintf(ev->details, 255, "%s: %s", title ? title : "", body ? body : "");
     ev->details[255] = '\0';
 }
 
@@ -395,17 +1052,28 @@ void record_proof(
     int preserves_register,
     int preserves_flags
 ) {
-    if (g_zxr_proof_count >= MAX_ZXR_PROOFS) return;
+    ZXRProof *p;
+    if (g_zxr_proof_count >= MAX_ZXR_PROOFS) {
+        g_zxr_proofs_dropped++;
+        return;
+    }
     if (g_zxr_proof_count >= g_zxr_proof_cap) {
         int ncap = g_zxr_proof_cap ? g_zxr_proof_cap * 2 : 512;
+        ZXRProof *tmp;
         if (ncap > MAX_ZXR_PROOFS) ncap = MAX_ZXR_PROOFS;
-        g_zxr_proofs = (ZXRProof *)realloc(g_zxr_proofs, (size_t)ncap * sizeof(ZXRProof));
+        tmp = (ZXRProof *)realloc(g_zxr_proofs, (size_t)ncap * sizeof(ZXRProof));
+        if (!tmp) {
+            g_zxr_oom_error = 1;
+            g_zxr_proofs_dropped++;
+            return;
+        }
+        g_zxr_proofs = tmp;
         g_zxr_proof_cap = ncap;
     }
-    ZXRProof *p = &g_zxr_proofs[g_zxr_proof_count++];
-    strncpy(p->theorem_name, theorem_name, 63);
+    p = &g_zxr_proofs[g_zxr_proof_count++];
+    strncpy(p->theorem_name, theorem_name ? theorem_name : "", 63);
     p->theorem_name[63] = '\0';
-    strncpy(p->target_pass, target_pass, 63);
+    strncpy(p->target_pass, target_pass ? target_pass : "", 63);
     p->target_pass[63] = '\0';
     p->node_id = node_id;
     p->verified = verified;
@@ -509,26 +1177,85 @@ static void zcc_sha256_final(ZccSHA256_CTX *ctx, uint8_t hash[]) {
     }
 }
 
-static void get_file_sha256(const char *filename, char *output_hex) {
-    FILE *f = fopen(filename, "rb");
-    if (!f) {
-        strcpy(output_hex, "0000000000000000000000000000000000000000000000000000000000000000");
-        return;
+static int zxr_is_hex_lower(const char *s, size_t n) {
+    size_t i;
+    if (!s || strlen(s) != n) return 0;
+    for (i = 0; i < n; i++) {
+        char ch = s[i];
+        if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) return 0;
     }
+    return 1;
+}
+
+static int zxr_parse_0x_u64(const char *s, uint64_t *out) {
+    char *endp = NULL;
+    unsigned long long val;
+    if (!s || s[0] != '0' || (s[1] != 'x' && s[1] != 'X') || !isxdigit((unsigned char)s[2])) return 0;
+    errno = 0;
+    val = strtoull(s + 2, &endp, 16);
+    if (errno != 0 || !endp || *endp != '\0') return 0;
+    *out = (uint64_t)val;
+    return 1;
+}
+
+static int zcc_sha256_file_with_size(const char *filename, char *output_hex, size_t *out_bytes) {
+    FILE *f;
     ZccSHA256_CTX ctx;
-    zcc_sha256_init(&ctx);
     uint8_t buf[4096];
+    uint8_t hash[32];
     size_t bytes;
+    size_t total = 0;
+#ifndef _WIN32
+    struct stat st;
+    if (!filename || !filename[0]) goto fail;
+    if (stat(filename, &st) != 0 || !S_ISREG(st.st_mode)) goto fail;
+#else
+    if (!filename || !filename[0]) goto fail;
+#endif
+    f = fopen(filename, "rb");
+    if (!f) goto fail;
+    zcc_sha256_init(&ctx);
     while ((bytes = fread(buf, 1, sizeof(buf), f)) > 0) {
         zcc_sha256_update(&ctx, buf, bytes);
+        total += bytes;
+    }
+    if (ferror(f) || !feof(f)) {
+        fclose(f);
+        goto fail;
     }
     fclose(f);
-    uint8_t hash[32];
+#ifndef _WIN32
+    if (total != (size_t)st.st_size) goto fail;
+#endif
+    if (out_bytes) *out_bytes = total;
     zcc_sha256_final(&ctx, hash);
     for (int i = 0; i < 32; i++) {
         sprintf(output_hex + i * 2, "%02x", hash[i]);
     }
     output_hex[64] = '\0';
+    return 0;
+fail:
+    if (out_bytes) *out_bytes = 0;
+    strcpy(output_hex, "0000000000000000000000000000000000000000000000000000000000000000");
+    return -1;
+}
+
+static int get_file_sha256_checked(const char *filename, char *output_hex) {
+    return zcc_sha256_file_with_size(filename, output_hex, NULL);
+}
+
+static void zxr_fprint_json_escaped(FILE *f, const char *s) {
+    if (!s) return;
+    while (*s) {
+        unsigned char ch = (unsigned char)*s++;
+        if (ch == '"') fprintf(f, "\\\"");
+        else if (ch == '\\') fprintf(f, "\\\\");
+        else if (ch == '\n') fprintf(f, "\\n");
+        else if (ch == '\r') fprintf(f, "\\r");
+        else if (ch == '\t') fprintf(f, "\\t");
+        else if (ch < 0x20) fprintf(f, "\\u%04x", ch);
+        else fputc(ch, f);
+    }
 }
 
 void zxr_emit_record(const char *source_filename, const char *zxr_output_filename) {
@@ -538,47 +1265,55 @@ void zxr_emit_record(const char *source_filename, const char *zxr_output_filenam
         return;
     }
     char sha_hex[65];
-    get_file_sha256(source_filename, sha_hex);
+    (void)get_file_sha256_checked(source_filename, sha_hex);
+
+    uint64_t pipeline_fp = ZCC_FNV1A64_OFFSET_BASIS;
+    for (int i = 0; i < g_zxr_event_count; i++) {
+        uint64_t h1 = stable_hash_string(g_zxr_events[i].event_type);
+        uint64_t h2 = stable_hash_string(g_zxr_events[i].pass_name);
+        pipeline_fp ^= h1 ^ h2 ^ g_zxr_events[i].node_id;
+        pipeline_fp *= ZCC_FNV1A64_PRIME;
+    }
+    int complete = zxr_evidence_is_complete();
 
     fprintf(f, "{\n");
-    fprintf(f, "  \"zxr_version\": \"1.0.0\",\n");
+    fprintf(f, "  \"zxr_version\": \"2.0.0\",\n");
     fprintf(f, "  \"deterministic_epoch\": 1,\n");
     fprintf(f, "  \"compiler_version\": \"zcc_prime_1.1.0\",\n");
+    fprintf(f, "  \"proof_authority\": \"internal_compiler_record_not_external_proof\",\n");
+    fprintf(f, "  \"evidence_complete\": %s,\n", complete ? "true" : "false");
+    fprintf(f, "  \"events_dropped\": %d,\n", g_zxr_events_dropped);
+    fprintf(f, "  \"proofs_dropped\": %d,\n", g_zxr_proofs_dropped);
+    fprintf(f, "  \"oom_error\": %d,\n", g_zxr_oom_error);
     fprintf(f, "  \"source_identity\": {\n");
-    fprintf(f, "    \"filename\": \"%s\",\n", source_filename);
+    fprintf(f, "    \"filename\": \"");
+    zxr_fprint_json_escaped(f, source_filename ? source_filename : "");
+    fprintf(f, "\",\n");
     fprintf(f, "    \"sha256\": \"%s\"\n", sha_hex);
     fprintf(f, "  },\n");
     fprintf(f, "  \"fingerprint\": {\n");
-    fprintf(f, "    \"cfg_topology_hash\": \"0x8fa372eb001a\",\n");
-    fprintf(f, "    \"abi_lowering_hash\": \"0xd320be44ac81\",\n");
-    fprintf(f, "    \"stack_geometry_hash\": \"0x2849de748b0a\",\n");
-    fprintf(f, "    \"regalloc_sequence_hash\": \"0xefcc7a88998b\",\n");
-    fprintf(f, "    \"pass_pipeline_hash\": \"0x0db56e7f8fa3\"\n");
+    fprintf(f, "    \"cfg_topology_hash\": \"NOT_COMPUTED\",\n");
+    fprintf(f, "    \"abi_lowering_hash\": \"NOT_COMPUTED\",\n");
+    fprintf(f, "    \"stack_geometry_hash\": \"NOT_COMPUTED\",\n");
+    fprintf(f, "    \"regalloc_sequence_hash\": \"NOT_COMPUTED\",\n");
+    fprintf(f, "    \"pass_pipeline_hash\": \"0x%016llx\"\n", (unsigned long long)pipeline_fp);
     fprintf(f, "  },\n");
     fprintf(f, "  \"pass_records\": [\n");
 
     for (int i = 0; i < g_zxr_event_count; i++) {
         ZxrEvent *ev = &g_zxr_events[i];
         fprintf(f, "    {\n");
-        fprintf(f, "      \"event\": \"%s\",\n", ev->event_type);
-        fprintf(f, "      \"pass\": \"%s\"", ev->pass_name);
+        fprintf(f, "      \"event\": \"");
+        zxr_fprint_json_escaped(f, ev->event_type);
+        fprintf(f, "\",\n");
+        fprintf(f, "      \"pass\": \"");
+        zxr_fprint_json_escaped(f, ev->pass_name);
+        fprintf(f, "\"");
         if (strcmp(ev->event_type, "transform") == 0 || strcmp(ev->event_type, "alert") == 0) {
             fprintf(f, ",\n");
             fprintf(f, "      \"node_id\": %llu,\n", (unsigned long long)ev->node_id);
             fprintf(f, "      \"details\": \"");
-            const char *d = ev->details;
-            while (*d) {
-                if (*d == '"') {
-                    fprintf(f, "\\\"");
-                } else if (*d == '\\') {
-                    fprintf(f, "\\\\");
-                } else if (*d == '\n') {
-                    fprintf(f, "\\n");
-                } else {
-                    fputc(*d, f);
-                }
-                d++;
-            }
+            zxr_fprint_json_escaped(f, ev->details);
             fprintf(f, "\"\n");
         } else {
             fprintf(f, "\n");
@@ -594,13 +1329,16 @@ void zxr_emit_record(const char *source_filename, const char *zxr_output_filenam
         if (strcmp(p->theorem_name, "cfg_topology_invariance") == 0) {
             fprintf(f, "      \"theorem\": \"%s\",\n", p->theorem_name);
             fprintf(f, "      \"pass\": \"%s\",\n", p->target_pass);
-            fprintf(f, "      \"status\": \"VERIFIED\",\n");
+            fprintf(f, "      \"authority\": \"internal_compiler_record\",\n");
+            fprintf(f, "      \"status\": \"%s\",\n", (p->verified == 1) ? "INTERNAL_RECORD_MATCH" : "UNVERIFIED");
+            fprintf(f, "      \"verified\": %d,\n", p->verified);
             fprintf(f, "      \"pre_hash\": \"0x%llx\",\n", (unsigned long long)p->node_id);
             fprintf(f, "      \"post_hash\": \"0x%llx\",\n", (unsigned long long)p->node_id);
-            fprintf(f, "      \"equivalent\": true\n");
+            fprintf(f, "      \"equivalent\": %s\n", (p->verified == 1) ? "true" : "false");
         } else {
             fprintf(f, "      \"theorem\": \"%s\",\n", p->theorem_name);
             fprintf(f, "      \"pass\": \"%s\",\n", p->target_pass);
+            fprintf(f, "      \"authority\": \"internal_compiler_record\",\n");
             fprintf(f, "      \"node_id\": %llu,\n", (unsigned long long)p->node_id);
             fprintf(f, "      \"verified\": %d,\n", p->verified);
             fprintf(f, "      \"delta_rsp\": %d,\n", p->delta_rsp);
@@ -615,194 +1353,534 @@ void zxr_emit_record(const char *source_filename, const char *zxr_output_filenam
     fprintf(stderr, "[ZXR] Successfully wrote %d events and %d proofs to %s\n", g_zxr_event_count, g_zxr_proof_count, zxr_output_filename);
 }
 
+/* Bounded recursive-descent JSON parser for strict ZXR v2.0.0 verification */
+#define ZXR_JSON_MAX_DEPTH 32
+
+typedef struct {
+    const char *p;
+    int depth;
+} ZxrJsonCur;
+
+static void zxr_skip_ws(ZxrJsonCur *c) {
+    while (*c->p == ' ' || *c->p == '\t' || *c->p == '\n' || *c->p == '\r') {
+        c->p++;
+    }
+}
+
+static int zxr_parse_json_string(ZxrJsonCur *c, char *out, size_t cap) {
+    size_t idx = 0;
+    zxr_skip_ws(c);
+    if (*c->p != '"') return -1;
+    c->p++;
+    while (*c->p && *c->p != '"') {
+        unsigned char ch = (unsigned char)*c->p++;
+        if (ch < 0x20) return -1;
+        if (ch == '\\') {
+            char esc = *c->p++;
+            if (!esc) return -1;
+            if (esc == '"' || esc == '\\' || esc == '/') ch = (unsigned char)esc;
+            else if (esc == 'b') ch = '\b';
+            else if (esc == 'f') ch = '\f';
+            else if (esc == 'n') ch = '\n';
+            else if (esc == 'r') ch = '\r';
+            else if (esc == 't') ch = '\t';
+            else if (esc == 'u') {
+                unsigned int code = 0;
+                for (int k = 0; k < 4; k++) {
+                    char hx = c->p[k];
+                    if (!isxdigit((unsigned char)hx)) return -1;
+                    code <<= 4;
+                    if (hx >= '0' && hx <= '9') code |= (unsigned int)(hx - '0');
+                    else if (hx >= 'a' && hx <= 'f') code |= (unsigned int)(hx - 'a' + 10);
+                    else code |= (unsigned int)(hx - 'A' + 10);
+                }
+                c->p += 4;
+                ch = (code < 128) ? (unsigned char)code : '?';
+            } else {
+                return -1;
+            }
+        }
+        if (out && idx + 1 >= cap) return -1;
+        if (out) out[idx++] = (char)ch;
+    }
+    if (*c->p != '"') return -1;
+    c->p++;
+    if (out) out[idx] = '\0';
+    return 0;
+}
+
+static int zxr_parse_json_bool(ZxrJsonCur *c, int *out) {
+    zxr_skip_ws(c);
+    if (strncmp(c->p, "true", 4) == 0 &&
+        (c->p[4] == '\0' || c->p[4] == ',' || c->p[4] == '}' || c->p[4] == ']' ||
+         c->p[4] == ' ' || c->p[4] == '\t' || c->p[4] == '\n' || c->p[4] == '\r')) {
+        c->p += 4;
+        *out = 1;
+        return 0;
+    }
+    if (strncmp(c->p, "false", 5) == 0 &&
+        (c->p[5] == '\0' || c->p[5] == ',' || c->p[5] == '}' || c->p[5] == ']' ||
+         c->p[5] == ' ' || c->p[5] == '\t' || c->p[5] == '\n' || c->p[5] == '\r')) {
+        c->p += 5;
+        *out = 0;
+        return 0;
+    }
+    return -1;
+}
+
+static int zxr_parse_json_i64(ZxrJsonCur *c, long long *out) {
+    char *endp = NULL;
+    long long val;
+    zxr_skip_ws(c);
+    if (*c->p != '-' && !isdigit((unsigned char)*c->p)) return -1;
+    errno = 0;
+    val = strtoll(c->p, &endp, 10);
+    if (errno != 0 || !endp || endp == c->p) return -1;
+    if (*endp == '.' || *endp == 'e' || *endp == 'E') return -1;
+    c->p = endp;
+    *out = val;
+    return 0;
+}
+
+static int zxr_parse_json_u64(ZxrJsonCur *c, uint64_t *out) {
+    char *endp = NULL;
+    unsigned long long val;
+    zxr_skip_ws(c);
+    if (!isdigit((unsigned char)*c->p)) return -1;
+    errno = 0;
+    val = strtoull(c->p, &endp, 10);
+    if (errno != 0 || !endp || endp == c->p) return -1;
+    if (*endp == '.' || *endp == 'e' || *endp == 'E') return -1;
+    c->p = endp;
+    *out = (uint64_t)val;
+    return 0;
+}
+
+static int zxr_skip_json_value(ZxrJsonCur *c) {
+    int dummy;
+    zxr_skip_ws(c);
+    if (c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+    if (*c->p == '"') {
+        return zxr_parse_json_string(c, NULL, 0);
+    }
+    if (*c->p == 't' || *c->p == 'f') {
+        return zxr_parse_json_bool(c, &dummy);
+    }
+    if (*c->p == 'n') {
+        if (strncmp(c->p, "null", 4) == 0) { c->p += 4; return 0; }
+        return -1;
+    }
+    if (*c->p == '-' || isdigit((unsigned char)*c->p)) {
+        long long iv;
+        return zxr_parse_json_i64(c, &iv);
+    }
+    if (*c->p == '[') {
+        c->p++;
+        c->depth++;
+        zxr_skip_ws(c);
+        if (*c->p == ']') { c->p++; c->depth--; return 0; }
+        for (;;) {
+            if (zxr_skip_json_value(c) != 0) return -1;
+            zxr_skip_ws(c);
+            if (*c->p == ',') { c->p++; continue; }
+            if (*c->p == ']') { c->p++; c->depth--; return 0; }
+            return -1;
+        }
+    }
+    if (*c->p == '{') {
+        c->p++;
+        c->depth++;
+        zxr_skip_ws(c);
+        if (*c->p == '}') { c->p++; c->depth--; return 0; }
+        for (;;) {
+            char keybuf[128];
+            if (zxr_parse_json_string(c, keybuf, sizeof(keybuf)) != 0) return -1;
+            zxr_skip_ws(c);
+            if (*c->p != ':') return -1;
+            c->p++;
+            if (zxr_skip_json_value(c) != 0) return -1;
+            zxr_skip_ws(c);
+            if (*c->p == ',') { c->p++; continue; }
+            if (*c->p == '}') { c->p++; c->depth--; return 0; }
+            return -1;
+        }
+    }
+    return -1;
+}
+
+static int zxr_parse_source_identity(ZxrJsonCur *c, char *out_file, size_t fcap, char *out_sha, size_t scap) {
+    unsigned int seen = 0;
+    zxr_skip_ws(c);
+    if (*c->p != '{' || c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+    c->p++; c->depth++;
+    zxr_skip_ws(c);
+    if (*c->p == '}') return -1;
+    for (;;) {
+        char k[64];
+        if (zxr_parse_json_string(c, k, sizeof(k)) != 0) return -1;
+        zxr_skip_ws(c);
+        if (*c->p != ':') return -1;
+        c->p++;
+        if (strcmp(k, "filename") == 0) {
+            if (seen & 1U) return -1;
+            if (zxr_parse_json_string(c, out_file, fcap) != 0) return -1;
+            seen |= 1U;
+        } else if (strcmp(k, "sha256") == 0) {
+            if (seen & 2U) return -1;
+            if (zxr_parse_json_string(c, out_sha, scap) != 0) return -1;
+            seen |= 2U;
+        } else {
+            return -1;
+        }
+        zxr_skip_ws(c);
+        if (*c->p == ',') { c->p++; continue; }
+        if (*c->p == '}') { c->p++; c->depth--; break; }
+        return -1;
+    }
+    if ((seen & 3U) != 3U) return -1;
+    if (!out_file[0] || !zxr_is_hex_lower(out_sha, 64)) return -1;
+    return 0;
+}
+
+static int zxr_parse_fingerprint(ZxrJsonCur *c, uint64_t *out_pipeline_fp) {
+    unsigned int seen = 0;
+    char sbuf[64];
+    zxr_skip_ws(c);
+    if (*c->p != '{' || c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+    c->p++; c->depth++;
+    zxr_skip_ws(c);
+    if (*c->p == '}') return -1;
+    for (;;) {
+        char k[64];
+        if (zxr_parse_json_string(c, k, sizeof(k)) != 0) return -1;
+        zxr_skip_ws(c);
+        if (*c->p != ':') return -1;
+        c->p++;
+        if (strcmp(k, "cfg_topology_hash") == 0) {
+            if ((seen & 1U) || zxr_parse_json_string(c, sbuf, sizeof(sbuf)) != 0) return -1;
+            seen |= 1U;
+        } else if (strcmp(k, "abi_lowering_hash") == 0) {
+            if ((seen & 2U) || zxr_parse_json_string(c, sbuf, sizeof(sbuf)) != 0) return -1;
+            seen |= 2U;
+        } else if (strcmp(k, "stack_geometry_hash") == 0) {
+            if ((seen & 4U) || zxr_parse_json_string(c, sbuf, sizeof(sbuf)) != 0) return -1;
+            seen |= 4U;
+        } else if (strcmp(k, "regalloc_sequence_hash") == 0) {
+            if ((seen & 8U) || zxr_parse_json_string(c, sbuf, sizeof(sbuf)) != 0) return -1;
+            seen |= 8U;
+        } else if (strcmp(k, "pass_pipeline_hash") == 0) {
+            if ((seen & 16U) || zxr_parse_json_string(c, sbuf, sizeof(sbuf)) != 0) return -1;
+            if (strlen(sbuf) != 18 || !zxr_parse_0x_u64(sbuf, out_pipeline_fp)) return -1;
+            seen |= 16U;
+        } else {
+            return -1;
+        }
+        zxr_skip_ws(c);
+        if (*c->p == ',') { c->p++; continue; }
+        if (*c->p == '}') { c->p++; c->depth--; break; }
+        return -1;
+    }
+    return ((seen & 31U) == 31U) ? 0 : -1;
+}
+
+static int zxr_parse_pass_records(ZxrJsonCur *c, ZxrEvent *out_events, int *out_count) {
+    *out_count = 0;
+    zxr_skip_ws(c);
+    if (*c->p != '[' || c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+    c->p++; c->depth++;
+    zxr_skip_ws(c);
+    if (*c->p == ']') { c->p++; c->depth--; return 0; }
+    for (;;) {
+        ZxrEvent ev;
+        unsigned int seen = 0;
+        memset(&ev, 0, sizeof(ev));
+        zxr_skip_ws(c);
+        if (*c->p != '{' || c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+        c->p++; c->depth++;
+        zxr_skip_ws(c);
+        if (*c->p == '}') return -1;
+        for (;;) {
+            char k[64];
+            if (zxr_parse_json_string(c, k, sizeof(k)) != 0) return -1;
+            zxr_skip_ws(c);
+            if (*c->p != ':') return -1;
+            c->p++;
+            if (strcmp(k, "event") == 0) {
+                if ((seen & 1U) || zxr_parse_json_string(c, ev.event_type, sizeof(ev.event_type)) != 0) return -1;
+                seen |= 1U;
+            } else if (strcmp(k, "pass") == 0) {
+                if ((seen & 2U) || zxr_parse_json_string(c, ev.pass_name, sizeof(ev.pass_name)) != 0) return -1;
+                seen |= 2U;
+            } else if (strcmp(k, "node_id") == 0) {
+                if ((seen & 4U) || zxr_parse_json_u64(c, &ev.node_id) != 0) return -1;
+                seen |= 4U;
+            } else if (strcmp(k, "details") == 0) {
+                if ((seen & 8U) || zxr_parse_json_string(c, ev.details, sizeof(ev.details)) != 0) return -1;
+                seen |= 8U;
+            } else {
+                return -1;
+            }
+            zxr_skip_ws(c);
+            if (*c->p == ',') { c->p++; continue; }
+            if (*c->p == '}') { c->p++; c->depth--; break; }
+            return -1;
+        }
+        if ((seen & 3U) != 3U) return -1;
+        if (strcmp(ev.event_type, "pass_begin") != 0 && strcmp(ev.event_type, "pass_end") != 0 &&
+            strcmp(ev.event_type, "transform") != 0 && strcmp(ev.event_type, "alert") != 0) return -1;
+        if ((strcmp(ev.event_type, "transform") == 0 || strcmp(ev.event_type, "alert") == 0) &&
+            (seen & 12U) != 12U) return -1;
+        if (*out_count >= MAX_ZXR_EVENTS) return -1;
+        out_events[(*out_count)++] = ev;
+        zxr_skip_ws(c);
+        if (*c->p == ',') { c->p++; continue; }
+        if (*c->p == ']') { c->p++; c->depth--; break; }
+        return -1;
+    }
+    return 0;
+}
+
+static int zxr_parse_proofs_array(ZxrJsonCur *c, ZXRProof *out_proofs, int *out_count) {
+    *out_count = 0;
+    zxr_skip_ws(c);
+    if (*c->p != '[' || c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+    c->p++; c->depth++;
+    zxr_skip_ws(c);
+    if (*c->p == ']') { c->p++; c->depth--; return 0; }
+    for (;;) {
+        ZXRProof pr;
+        unsigned int seen = 0;
+        char auth[64] = {0}, status[64] = {0}, pre_h[64] = {0}, post_h[64] = {0};
+        int equiv = -1;
+        long long iv;
+        memset(&pr, 0, sizeof(pr));
+        zxr_skip_ws(c);
+        if (*c->p != '{' || c->depth >= ZXR_JSON_MAX_DEPTH) return -1;
+        c->p++; c->depth++;
+        zxr_skip_ws(c);
+        if (*c->p == '}') return -1;
+        for (;;) {
+            char k[64];
+            if (zxr_parse_json_string(c, k, sizeof(k)) != 0) return -1;
+            zxr_skip_ws(c);
+            if (*c->p != ':') return -1;
+            c->p++;
+            if (strcmp(k, "theorem") == 0) {
+                if ((seen & 1U) || zxr_parse_json_string(c, pr.theorem_name, sizeof(pr.theorem_name)) != 0) return -1;
+                seen |= 1U;
+            } else if (strcmp(k, "pass") == 0) {
+                if ((seen & 2U) || zxr_parse_json_string(c, pr.target_pass, sizeof(pr.target_pass)) != 0) return -1;
+                seen |= 2U;
+            } else if (strcmp(k, "authority") == 0) {
+                if ((seen & 4U) || zxr_parse_json_string(c, auth, sizeof(auth)) != 0) return -1;
+                seen |= 4U;
+            } else if (strcmp(k, "verified") == 0) {
+                if ((seen & 8U) || zxr_parse_json_i64(c, &iv) != 0) return -1;
+                pr.verified = (int)iv;
+                seen |= 8U;
+            } else if (strcmp(k, "status") == 0) {
+                if ((seen & 16U) || zxr_parse_json_string(c, status, sizeof(status)) != 0) return -1;
+                seen |= 16U;
+            } else if (strcmp(k, "pre_hash") == 0) {
+                if ((seen & 32U) || zxr_parse_json_string(c, pre_h, sizeof(pre_h)) != 0) return -1;
+                seen |= 32U;
+            } else if (strcmp(k, "post_hash") == 0) {
+                if ((seen & 64U) || zxr_parse_json_string(c, post_h, sizeof(post_h)) != 0) return -1;
+                seen |= 64U;
+            } else if (strcmp(k, "equivalent") == 0) {
+                if ((seen & 128U) || zxr_parse_json_bool(c, &equiv) != 0) return -1;
+                seen |= 128U;
+            } else if (strcmp(k, "node_id") == 0) {
+                if ((seen & 256U) || zxr_parse_json_u64(c, &pr.node_id) != 0) return -1;
+                seen |= 256U;
+            } else if (strcmp(k, "delta_rsp") == 0) {
+                if ((seen & 512U) || zxr_parse_json_i64(c, &iv) != 0) return -1;
+                pr.delta_rsp = (int)iv;
+                seen |= 512U;
+            } else if (strcmp(k, "preserves_register") == 0) {
+                if ((seen & 1024U) || zxr_parse_json_i64(c, &iv) != 0) return -1;
+                pr.preserves_register = (int)iv;
+                seen |= 1024U;
+            } else if (strcmp(k, "preserves_flags") == 0) {
+                if ((seen & 2048U) || zxr_parse_json_i64(c, &iv) != 0) return -1;
+                pr.preserves_flags = (int)iv;
+                seen |= 2048U;
+            } else {
+                return -1;
+            }
+            zxr_skip_ws(c);
+            if (*c->p == ',') { c->p++; continue; }
+            if (*c->p == '}') { c->p++; c->depth--; break; }
+            return -1;
+        }
+        if ((seen & 15U) != 15U) return -1;
+        if (strcmp(auth, "internal_compiler_record") != 0) return -1;
+        if (strcmp(pr.theorem_name, "cfg_topology_invariance") == 0) {
+            uint64_t hpre = 0, hpost = 0;
+            if ((seen & 240U) != 240U) return -1;
+            if (!zxr_parse_0x_u64(pre_h, &hpre) || !zxr_parse_0x_u64(post_h, &hpost)) return -1;
+            if (hpre != hpost || equiv != 1 || strcmp(status, "INTERNAL_RECORD_MATCH") != 0) return -1;
+            pr.node_id = hpre;
+            pr.delta_rsp = 0;
+            pr.preserves_register = 1;
+            pr.preserves_flags = 1;
+        } else {
+            if ((seen & 3840U) != 3840U) return -1;
+        }
+        if (*out_count >= MAX_ZXR_PROOFS) return -1;
+        out_proofs[(*out_count)++] = pr;
+        zxr_skip_ws(c);
+        if (*c->p == ',') { c->p++; continue; }
+        if (*c->p == ']') { c->p++; c->depth--; break; }
+        return -1;
+    }
+    return 0;
+}
+
 int zxr_replay_record(const char *zxr_input_filename) {
-    FILE *f = fopen(zxr_input_filename, "r");
+    FILE *f = fopen(zxr_input_filename, "rb");
     if (!f) {
         fprintf(stderr, "[ZXR] ERROR: Failed to open replay record %s\n", zxr_input_filename);
         return 0;
     }
-    
-    fseek(f, 0, SEEK_END);
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return 0; }
     long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    char *buf = (char *)malloc(size + 1);
+    if (size <= 0 || size > 64L * 1024L * 1024L) {
+        fprintf(stderr, "[ZXR-REPLAY] ERROR: Invalid record size (%ld)\n", size);
+        fclose(f);
+        return 0;
+    }
+    if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); return 0; }
+    char *buf = (char *)malloc((size_t)size + 1);
     if (!buf) {
         fclose(f);
         return 0;
     }
-    size_t read_bytes = fread(buf, 1, size, f);
-    buf[read_bytes] = '\0';
+    size_t read_bytes = fread(buf, 1, (size_t)size, f);
+    int io_bad = ferror(f) || (read_bytes != (size_t)size);
     fclose(f);
+    if (io_bad) {
+        fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: Incomplete ZXR file read\n");
+        free(buf);
+        return 0;
+    }
+    buf[read_bytes] = '\0';
 
-    int expected_count = 0;
+    if (!zxr_evidence_is_complete()) {
+        fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: In-memory recorder dropped evidence or hit OOM\n");
+        free(buf);
+        return 0;
+    }
+
     static ZxrEvent *expected_events = NULL;
     static ZXRProof *expected_proofs = NULL;
     if (!expected_events) {
         void *slab = calloc(1, MAX_ZXR_EVENTS * sizeof(ZxrEvent) + MAX_ZXR_PROOFS * sizeof(ZXRProof));
+        if (!slab) { free(buf); return 0; }
         expected_events = (ZxrEvent *)slab;
         expected_proofs = (ZXRProof *)((char *)slab + MAX_ZXR_EVENTS * sizeof(ZxrEvent));
     }
 
-    char *p = buf;
-    while (*p) {
-        p = strstr(p, "\"event\":");
-        if (!p) break;
-        p += 8;
-        while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '"' || *p == ':')) p++;
-        char ev_type[32] = {0};
-        int idx = 0;
-        while (*p && *p != '"' && idx < 31) ev_type[idx++] = *p++;
-        ev_type[idx] = '\0';
-
-        p = strstr(p, "\"pass\":");
-        if (!p) break;
-        p += 7;
-        while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '"' || *p == ':')) p++;
-        char pass_name[64] = {0};
-        idx = 0;
-        while (*p && *p != '"' && idx < 63) pass_name[idx++] = *p++;
-        pass_name[idx] = '\0';
-
-        uint64_t node_id = 0;
-        char details[256] = {0};
-
-        if (strcmp(ev_type, "transform") == 0 || strcmp(ev_type, "alert") == 0) {
-            p = strstr(p, "\"node_id\":");
-            if (p) {
-                p += 10;
-                while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == ':')) p++;
-                node_id = strtoull(p, &p, 10);
-            }
-            p = strstr(p, "\"details\":");
-            if (p) {
-                p += 10;
-                while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == '"' || *p == ':')) p++;
-                idx = 0;
-                while (*p && idx < 255) {
-                    if (*p == '\\' && *(p+1) == '"') {
-                        details[idx++] = '"';
-                        p += 2;
-                    } else if (*p == '\\' && *(p+1) == '\\') {
-                        details[idx++] = '\\';
-                        p += 2;
-                    } else if (*p == '\\' && *(p+1) == 'n') {
-                        details[idx++] = '\n';
-                        p += 2;
-                    } else if (*p == '"') {
-                        break;
-                    } else {
-                        details[idx++] = *p++;
-                    }
-                }
-                details[idx] = '\0';
-            }
-        }
-
-        if (expected_count < MAX_ZXR_EVENTS) {
-            ZxrEvent *ev = &expected_events[expected_count++];
-            strcpy(ev->event_type, ev_type);
-            strcpy(ev->pass_name, pass_name);
-            ev->node_id = node_id;
-            strcpy(ev->details, details);
-        }
-    }
-
+    int expected_count = 0;
     int expected_proof_count = 0;
+    char zxr_ver[32] = {0}, comp_ver[128] = {0}, proof_auth[128] = {0};
+    char src_file[1024] = {0}, src_sha[65] = {0};
+    long long epoch = -1, ev_drop = -1, pr_drop = -1, oom_err = -1;
+    int ev_complete = -1;
+    uint64_t parsed_pipeline_fp = 0;
+    unsigned int top_seen = 0;
 
-    char *proofs_start = strstr(buf, "\"proofs\":");
-    if (proofs_start) {
-        char *p_proof = proofs_start;
-        while (*p_proof) {
-            p_proof = strstr(p_proof, "\"theorem\":");
-            if (!p_proof) break;
-            p_proof += 10;
-            while (*p_proof && (*p_proof == ' ' || *p_proof == '\t' || *p_proof == '\n' || *p_proof == '\r' || *p_proof == '"' || *p_proof == ':')) p_proof++;
-            char th_name[64] = {0};
-            int idx = 0;
-            while (*p_proof && *p_proof != '"' && idx < 63) th_name[idx++] = *p_proof++;
-            th_name[idx] = '\0';
-
-            p_proof = strstr(p_proof, "\"pass\":");
-            if (!p_proof) break;
-            p_proof += 7;
-            while (*p_proof && (*p_proof == ' ' || *p_proof == '\t' || *p_proof == '\n' || *p_proof == '\r' || *p_proof == '"' || *p_proof == ':')) p_proof++;
-            char tgt_pass[64] = {0};
-            idx = 0;
-            while (*p_proof && *p_proof != '"' && idx < 63) tgt_pass[idx++] = *p_proof++;
-            tgt_pass[idx] = '\0';
-
-            uint64_t node_id = 0;
-            int verified = 0;
-            int delta_rsp = 0;
-            int preserves_register = 0;
-            int preserves_flags = 0;
-
-            char *next_obj = strstr(p_proof, "\"theorem\":");
-            #define FIELD_IN_BLOCK(field_ptr) (field_ptr && (!next_obj || field_ptr < next_obj))
-
-            if (strcmp(th_name, "cfg_topology_invariance") == 0) {
-                char *h_ptr = strstr(p_proof, "\"pre_hash\":");
-                if (FIELD_IN_BLOCK(h_ptr)) {
-                    h_ptr += 11;
-                    while (*h_ptr && (*h_ptr == ' ' || *h_ptr == '\t' || *h_ptr == '\n' || *h_ptr == '\r' || *h_ptr == '"' || *h_ptr == ':')) h_ptr++;
-                    if (h_ptr[0] == '0' && h_ptr[1] == 'x') {
-                        node_id = strtoull(h_ptr + 2, NULL, 16);
-                    } else {
-                        node_id = strtoull(h_ptr, NULL, 10);
-                    }
-                }
-                verified = 1;
-                delta_rsp = 0;
-                preserves_register = 1;
-                preserves_flags = 1;
-            } else {
-                char *nid_ptr = strstr(p_proof, "\"node_id\":");
-                if (FIELD_IN_BLOCK(nid_ptr)) {
-                    nid_ptr += 10;
-                    while (*nid_ptr && (*nid_ptr == ' ' || *nid_ptr == '\t' || *nid_ptr == '\n' || *nid_ptr == '\r' || *nid_ptr == ':')) nid_ptr++;
-                    node_id = strtoull(nid_ptr, NULL, 10);
-                }
-                char *ver_ptr = strstr(p_proof, "\"verified\":");
-                if (FIELD_IN_BLOCK(ver_ptr)) {
-                    ver_ptr += 11;
-                    while (*ver_ptr && (*ver_ptr == ' ' || *ver_ptr == '\t' || *ver_ptr == '\n' || *ver_ptr == '\r' || *ver_ptr == ':')) ver_ptr++;
-                    verified = atoi(ver_ptr);
-                }
-                char *drsp_ptr = strstr(p_proof, "\"delta_rsp\":");
-                if (FIELD_IN_BLOCK(drsp_ptr)) {
-                    drsp_ptr += 12;
-                    while (*drsp_ptr && (*drsp_ptr == ' ' || *drsp_ptr == '\t' || *drsp_ptr == '\n' || *drsp_ptr == '\r' || *drsp_ptr == ':')) drsp_ptr++;
-                    delta_rsp = atoi(drsp_ptr);
-                }
-                char *preg_ptr = strstr(p_proof, "\"preserves_register\":");
-                if (FIELD_IN_BLOCK(preg_ptr)) {
-                    preg_ptr += 21;
-                    while (*preg_ptr && (*preg_ptr == ' ' || *preg_ptr == '\t' || *preg_ptr == '\n' || *preg_ptr == '\r' || *preg_ptr == ':')) preg_ptr++;
-                    preserves_register = atoi(preg_ptr);
-                }
-                char *pflg_ptr = strstr(p_proof, "\"preserves_flags\":");
-                if (FIELD_IN_BLOCK(pflg_ptr)) {
-                    pflg_ptr += 18;
-                    while (*pflg_ptr && (*pflg_ptr == ' ' || *pflg_ptr == '\t' || *pflg_ptr == '\n' || *pflg_ptr == '\r' || *pflg_ptr == ':')) pflg_ptr++;
-                    preserves_flags = atoi(pflg_ptr);
-                }
-            }
-            #undef FIELD_IN_BLOCK
-
-            if (expected_proof_count < MAX_ZXR_PROOFS) {
-                ZXRProof *proof = &expected_proofs[expected_proof_count++];
-                strcpy(proof->theorem_name, th_name);
-                strcpy(proof->target_pass, tgt_pass);
-                proof->node_id = node_id;
-                proof->verified = verified;
-                proof->delta_rsp = delta_rsp;
-                proof->preserves_register = preserves_register;
-                proof->preserves_flags = preserves_flags;
-            }
+    ZxrJsonCur cur;
+    cur.p = buf;
+    cur.depth = 0;
+    zxr_skip_ws(&cur);
+    if (*cur.p != '{') {
+        fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: Root JSON is not an object\n");
+        free(buf);
+        return 0;
+    }
+    cur.p++; cur.depth++;
+    zxr_skip_ws(&cur);
+    int schema_ok = (*cur.p != '}');
+    while (schema_ok) {
+        char k[64];
+        if (zxr_parse_json_string(&cur, k, sizeof(k)) != 0) { schema_ok = 0; break; }
+        zxr_skip_ws(&cur);
+        if (*cur.p != ':') { schema_ok = 0; break; }
+        cur.p++;
+        if (strcmp(k, "zxr_version") == 0) {
+            if ((top_seen & 1U) || zxr_parse_json_string(&cur, zxr_ver, sizeof(zxr_ver)) != 0) { schema_ok = 0; break; }
+            top_seen |= 1U;
+        } else if (strcmp(k, "deterministic_epoch") == 0) {
+            if ((top_seen & 2U) || zxr_parse_json_i64(&cur, &epoch) != 0) { schema_ok = 0; break; }
+            top_seen |= 2U;
+        } else if (strcmp(k, "compiler_version") == 0) {
+            if ((top_seen & 4U) || zxr_parse_json_string(&cur, comp_ver, sizeof(comp_ver)) != 0) { schema_ok = 0; break; }
+            top_seen |= 4U;
+        } else if (strcmp(k, "proof_authority") == 0) {
+            if ((top_seen & 8U) || zxr_parse_json_string(&cur, proof_auth, sizeof(proof_auth)) != 0) { schema_ok = 0; break; }
+            top_seen |= 8U;
+        } else if (strcmp(k, "evidence_complete") == 0) {
+            if ((top_seen & 16U) || zxr_parse_json_bool(&cur, &ev_complete) != 0) { schema_ok = 0; break; }
+            top_seen |= 16U;
+        } else if (strcmp(k, "events_dropped") == 0) {
+            if ((top_seen & 32U) || zxr_parse_json_i64(&cur, &ev_drop) != 0) { schema_ok = 0; break; }
+            top_seen |= 32U;
+        } else if (strcmp(k, "proofs_dropped") == 0) {
+            if ((top_seen & 64U) || zxr_parse_json_i64(&cur, &pr_drop) != 0) { schema_ok = 0; break; }
+            top_seen |= 64U;
+        } else if (strcmp(k, "oom_error") == 0) {
+            if ((top_seen & 128U) || zxr_parse_json_i64(&cur, &oom_err) != 0) { schema_ok = 0; break; }
+            top_seen |= 128U;
+        } else if (strcmp(k, "source_identity") == 0) {
+            if ((top_seen & 256U) || zxr_parse_source_identity(&cur, src_file, sizeof(src_file), src_sha, sizeof(src_sha)) != 0) { schema_ok = 0; break; }
+            top_seen |= 256U;
+        } else if (strcmp(k, "fingerprint") == 0) {
+            if ((top_seen & 512U) || zxr_parse_fingerprint(&cur, &parsed_pipeline_fp) != 0) { schema_ok = 0; break; }
+            top_seen |= 512U;
+        } else if (strcmp(k, "pass_records") == 0) {
+            if ((top_seen & 1024U) || zxr_parse_pass_records(&cur, expected_events, &expected_count) != 0) { schema_ok = 0; break; }
+            top_seen |= 1024U;
+        } else if (strcmp(k, "proofs") == 0) {
+            if ((top_seen & 2048U) || zxr_parse_proofs_array(&cur, expected_proofs, &expected_proof_count) != 0) { schema_ok = 0; break; }
+            top_seen |= 2048U;
+        } else {
+            if (zxr_skip_json_value(&cur) != 0) { schema_ok = 0; break; }
         }
+        zxr_skip_ws(&cur);
+        if (*cur.p == ',') { cur.p++; continue; }
+        if (*cur.p == '}') { cur.p++; cur.depth--; break; }
+        schema_ok = 0; break;
+    }
+    zxr_skip_ws(&cur);
+    if (*cur.p != '\0' || cur.depth != 0) schema_ok = 0;
+    free(buf);
+
+    if (!schema_ok || (top_seen & 4095U) != 4095U ||
+        strcmp(zxr_ver, "2.0.0") != 0 || epoch < 1 || !comp_ver[0] ||
+        strcmp(proof_auth, "internal_compiler_record_not_external_proof") != 0 ||
+        ev_complete != 1 || ev_drop != 0 || pr_drop != 0 || oom_err != 0) {
+        fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: Strict ZXR v2.0.0 schema/type/version/authority/completeness check failed\n");
+        return 0;
     }
 
-    free(buf);
+    char actual_src_sha[65];
+    if (get_file_sha256_checked(src_file, actual_src_sha) != 0 || strcmp(actual_src_sha, src_sha) != 0) {
+        fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: source_identity reconciliation failed for '%s'\n", src_file);
+        return 0;
+    }
+
+    uint64_t recomputed_fp = ZCC_FNV1A64_OFFSET_BASIS;
+    for (int i = 0; i < expected_count; i++) {
+        uint64_t h1 = stable_hash_string(expected_events[i].event_type);
+        uint64_t h2 = stable_hash_string(expected_events[i].pass_name);
+        recomputed_fp ^= h1 ^ h2 ^ expected_events[i].node_id;
+        recomputed_fp *= ZCC_FNV1A64_PRIME;
+    }
+    if (recomputed_fp != parsed_pipeline_fp) {
+        fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: pass_pipeline_hash mismatch against pass_records\n");
+        return 0;
+    }
 
     fprintf(stderr, "[ZXR-REPLAY] Comparing %d replayed events with %d actual events...\n", expected_count, g_zxr_event_count);
     int mismatch = 0;
@@ -814,16 +1892,13 @@ int zxr_replay_record(const char *zxr_input_filename) {
             strcmp(exp->pass_name, act->pass_name) != 0 ||
             exp->node_id != act->node_id ||
             strcmp(exp->details, act->details) != 0) {
-            fprintf(stderr, "[ZXR-REPLAY] DIVERGENCE at event %d:\n", i);
-            fprintf(stderr, "  Expected: type=%s, pass=%s, node_id=%llu, details=%s\n", exp->event_type, exp->pass_name, (unsigned long long)exp->node_id, exp->details);
-            fprintf(stderr, "  Actual:   type=%s, pass=%s, node_id=%llu, details=%s\n", act->event_type, act->pass_name, (unsigned long long)act->node_id, act->details);
+            fprintf(stderr, "[ZXR-REPLAY] DIVERGENCE at event %d\n", i);
             mismatch = 1;
             break;
         }
     }
-
     if (!mismatch && expected_count != g_zxr_event_count) {
-        fprintf(stderr, "[ZXR-REPLAY] DIVERGENCE: count mismatch (%d expected vs %d actual)\n", expected_count, g_zxr_event_count);
+        fprintf(stderr, "[ZXR-REPLAY] DIVERGENCE: event count mismatch (%d expected vs %d actual)\n", expected_count, g_zxr_event_count);
         mismatch = 1;
     }
 
@@ -833,21 +1908,11 @@ int zxr_replay_record(const char *zxr_input_filename) {
     for (int i = 0; i < proof_limit; i++) {
         ZXRProof *exp = &expected_proofs[i];
         ZXRProof *act = &g_zxr_proofs[i];
-        
-        // Enforce verified status as a first-class failure boundary
-        if (act->verified != 1) {
-            fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: Actual proof for theorem '%s' in pass '%s' at node/hash %llu is UNVERIFIED (verified=%d)!\n",
-                    act->theorem_name, act->target_pass, (unsigned long long)act->node_id, act->verified);
+        if (act->verified != 1 || exp->verified != 1) {
+            fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: Unverified proof for theorem '%s'\n", act->theorem_name);
             proof_mismatch = 1;
             break;
         }
-        if (exp->verified != 1) {
-            fprintf(stderr, "[ZXR-REPLAY] CRITICAL FAILURE: Ledger expected proof for theorem '%s' in pass '%s' at node/hash %llu is UNVERIFIED (verified=%d)!\n",
-                    exp->theorem_name, exp->target_pass, (unsigned long long)exp->node_id, exp->verified);
-            proof_mismatch = 1;
-            break;
-        }
-
         if (strcmp(exp->theorem_name, act->theorem_name) != 0 ||
             strcmp(exp->target_pass, act->target_pass) != 0 ||
             exp->node_id != act->node_id ||
@@ -855,19 +1920,11 @@ int zxr_replay_record(const char *zxr_input_filename) {
             exp->delta_rsp != act->delta_rsp ||
             exp->preserves_register != act->preserves_register ||
             exp->preserves_flags != act->preserves_flags) {
-            fprintf(stderr, "[ZXR-REPLAY] PROOF DIVERGENCE at proof %d:\n", i);
-            fprintf(stderr, "  Expected: theorem=%s, pass=%s, node_id=%llu, verified=%d, delta_rsp=%d, preserves_reg=%d, preserves_flags=%d\n",
-                    exp->theorem_name, exp->target_pass, (unsigned long long)exp->node_id, exp->verified, exp->delta_rsp, exp->preserves_register, exp->preserves_flags);
-            fprintf(stderr, "  Actual:   theorem=%s, pass=%s, node_id=%llu, verified=%d, delta_rsp=%d, preserves_reg=%d, preserves_flags=%d\n",
-                    act->theorem_name, act->target_pass, (unsigned long long)act->node_id, act->verified, act->delta_rsp, act->preserves_register, act->preserves_flags);
+            fprintf(stderr, "[ZXR-REPLAY] PROOF DIVERGENCE at proof %d\n", i);
             proof_mismatch = 1;
             break;
         }
-        
-        fprintf(stderr, "[ZXR-REPLAY] Verified ledger theorem '%s' [pass=%s] (status: certified/VERIFIED)\n",
-                act->theorem_name, act->target_pass);
     }
-
     if (!proof_mismatch && expected_proof_count != g_zxr_proof_count) {
         fprintf(stderr, "[ZXR-REPLAY] PROOF DIVERGENCE: count mismatch (%d expected vs %d actual)\n", expected_proof_count, g_zxr_proof_count);
         proof_mismatch = 1;
@@ -876,10 +1933,9 @@ int zxr_replay_record(const char *zxr_input_filename) {
     if (mismatch || proof_mismatch) {
         fprintf(stderr, "[ZXR-REPLAY] VERIFICATION FAILED\n");
         return 0;
-    } else {
-        fprintf(stderr, "[ZXR-REPLAY] VERIFICATION PASSED (deterministic replay verified)\n");
-        return 1;
     }
+    fprintf(stderr, "[ZXR-REPLAY] VERIFICATION PASSED (strict ZXR v2.0.0 schema + internal replay verified)\n");
+    return 1;
 }
 
 /* ================================================================= */
@@ -1560,10 +2616,8 @@ void verify_asm_cfg_invariance(char **pre_lines, int pre_nlines, char **post_lin
     int num_post = extract_func_hashes(post_lines, post_nlines, post_funcs, 4096);
 
     for (int i = 0; i < num_pre; i++) {
-        int found = 0;
         for (int j = 0; j < num_post; j++) {
             if (strcmp(pre_funcs[i].name, post_funcs[j].name) == 0) {
-                found = 1;
                 if (pre_funcs[i].hash != post_funcs[j].hash) {
                     fprintf(stderr, "[CONSTITUTIONAL-VIOLATION] Function '%s' control-flow topology mutated by peephole! Pre: 0x%llx, Post: 0x%llx\n",
                             pre_funcs[i].name, (unsigned long long)pre_funcs[i].hash, (unsigned long long)post_funcs[j].hash);
@@ -1575,318 +2629,557 @@ void verify_asm_cfg_invariance(char **pre_lines, int pre_nlines, char **post_lin
     }
 }
 
-void run_oracle_abi(void *cc_ptr, void *prog_ptr) {
-    Compiler *cc = (Compiler *)cc_ptr;
-    int first = 1;
-    printf("{\n");
-    printf("  \"oracle\": \"abi\",\n");
-    printf("  \"status\": \"ABI_VERIFIED\",\n");
-    printf("  \"signature_fingerprint\": \"0x8fa372eb001a\",\n");
-    printf("  \"inspected_functions\": [\n");
-    for (int i = 0; i < cc->num_globals; i++) {
-        Node *g = cc->globals[i];
-        if (g && g->kind == ND_FUNC_DEF) {
-            if (!first) {
-                printf(",\n");
-            }
-            first = 0;
-            printf("    {\n");
-            printf("      \"name\": \"%s\",\n", g->func_def_name);
-            printf("      \"calling_convention\": \"SystemV_AMD64\",\n");
-            
-            int sret_active = 0;
-            if (g->func_type && g->func_type->ret) {
-                Type *ret_ty = g->func_type->ret;
-                if (ret_ty->kind == TY_STRUCT || ret_ty->kind == TY_UNION) {
-                    abi_class_t classes[2];
-                    classify_aggregate(ret_ty, classes);
-                    if (classes[0] == CLASS_MEMORY) {
-                        sret_active = 1;
-                    }
-                }
-            }
-            
-            int gpr_occupancy = 0;
-            int sse_occupancy = 0;
-            int gpr_regs = sret_active ? 1 : 0;
-            int sse_regs = 0;
-            int spill_size = 0;
-            
-            for (int p = 0; p < g->num_params; p++) {
-                Type *param_ty = g->param_types[p];
-                if (!param_ty) continue;
-                if (param_ty->kind == TY_STRUCT || param_ty->kind == TY_UNION) {
-                    abi_class_t classes[2];
-                    classify_aggregate(param_ty, classes);
-                    if (classes[0] == CLASS_MEMORY) {
-                        spill_size += type_size(param_ty);
-                    } else {
-                        int needed_gpr = 0;
-                        int needed_sse = 0;
-                        for (int chunk = 0; chunk < 2; chunk++) {
-                            if (classes[chunk] == CLASS_INTEGER) needed_gpr++;
-                            else if (classes[chunk] == CLASS_SSE) needed_sse++;
-                        }
-                        if (gpr_regs + needed_gpr <= 6 && sse_regs + needed_sse <= 8) {
-                            gpr_regs += needed_gpr;
-                            sse_regs += needed_sse;
-                            gpr_occupancy += needed_gpr;
-                            sse_occupancy += needed_sse;
-                        } else {
-                            spill_size += type_size(param_ty);
-                        }
-                    }
-                } else if (is_float_type(param_ty)) {
-                    if (sse_regs < 8) {
-                        sse_regs++;
-                        sse_occupancy++;
-                    } else {
-                        spill_size += 8;
-                    }
-                } else {
-                    if (gpr_regs < 6) {
-                        gpr_regs++;
-                        gpr_occupancy++;
-                    } else {
-                        spill_size += 8;
-                    }
-                }
-            }
-            printf("      \"argument_spill_size\": %d,\n", spill_size);
-            printf("      \"gpr_occupancy\": %d,\n", gpr_occupancy);
-            printf("      \"sse_occupancy\": %d,\n", sse_occupancy);
-            printf("      \"sret_active\": %s\n", sret_active ? "true" : "false");
-            printf("    }");
+static int zcc_collect_func_defs(Compiler *cc, Node *prog, Node **out, int max_out) {
+    int n = 0;
+    if (cc && cc->num_globals > 0) {
+        for (int i = 0; i < cc->num_globals && n < max_out; i++) {
+            Node *g = cc->globals[i];
+            if (g && g->kind == ND_FUNC_DEF) out[n++] = g;
+        }
+    } else if (prog) {
+        for (Node *g = prog; g && n < max_out; g = g->next) {
+            if (g->kind == ND_FUNC_DEF) out[n++] = g;
         }
     }
-    printf("\n  ]\n");
+    return n;
+}
+
+void run_oracle_abi(void *cc_ptr, void *prog_ptr) {
+    Compiler *cc = (Compiler *)cc_ptr;
+    Node *prog = (Node *)prog_ptr;
+    Node *funcs[1024];
+    int nfuncs = zcc_collect_func_defs(cc, prog, funcs, 1024);
+    unsigned long long abi_fp = ZCC_FNV1A64_OFFSET_BASIS;
+    printf("{\n");
+    printf("  \"oracle\": \"abi\",\n");
+    printf("  \"status\": \"%s\",\n", (nfuncs == 0) ? "NO_OBSERVATIONS" : "UNVERIFIED_INTERNAL_TELEMETRY_ONLY");
+    printf("  \"external_reference_checked\": false,\n");
+    printf("  \"observation_count\": %d,\n", nfuncs);
+    printf("  \"inspected_functions\": [\n");
+    for (int i = 0; i < nfuncs; i++) {
+        Node *g = funcs[i];
+        if (i > 0) printf(",\n");
+        printf("    {\n");
+        printf("      \"name\": \"%s\",\n", g->func_def_name);
+        printf("      \"calling_convention\": \"SystemV_AMD64\",\n");
+
+        int sret_active = 0;
+        if (g->func_type && g->func_type->ret) {
+            Type *ret_ty = g->func_type->ret;
+            if (ret_ty->kind == TY_STRUCT || ret_ty->kind == TY_UNION) {
+                abi_class_t classes[2];
+                classify_aggregate(ret_ty, classes);
+                if (classes[0] == CLASS_MEMORY) {
+                    sret_active = 1;
+                }
+            }
+        }
+
+        int gpr_occupancy = 0;
+        int sse_occupancy = 0;
+        int gpr_regs = sret_active ? 1 : 0;
+        int sse_regs = 0;
+        int spill_size = 0;
+
+        for (int p = 0; p < g->num_params; p++) {
+            Type *param_ty = (g->func_params && p < MAX_PARAMS) ? g->func_params->types[p] : NULL;
+            if (!param_ty) continue;
+            if (param_ty->kind == TY_STRUCT || param_ty->kind == TY_UNION) {
+                abi_class_t classes[2];
+                classify_aggregate(param_ty, classes);
+                if (classes[0] == CLASS_MEMORY) {
+                    spill_size += (int)type_size(param_ty);
+                } else {
+                    int needed_gpr = 0;
+                    int needed_sse = 0;
+                    for (int chunk = 0; chunk < 2; chunk++) {
+                        if (classes[chunk] == CLASS_INTEGER) needed_gpr++;
+                        else if (classes[chunk] == CLASS_SSE) needed_sse++;
+                    }
+                    if (gpr_regs + needed_gpr <= 6 && sse_regs + needed_sse <= 8) {
+                        gpr_regs += needed_gpr;
+                        sse_regs += needed_sse;
+                        gpr_occupancy += needed_gpr;
+                        sse_occupancy += needed_sse;
+                    } else {
+                        spill_size += (int)type_size(param_ty);
+                    }
+                }
+            } else if (is_float_type(param_ty)) {
+                if (sse_regs < 8) {
+                    sse_regs++;
+                    sse_occupancy++;
+                } else {
+                    spill_size += 8;
+                }
+            } else {
+                if (gpr_regs < 6) {
+                    gpr_regs++;
+                    gpr_occupancy++;
+                } else {
+                    spill_size += 8;
+                }
+            }
+        }
+        abi_fp = (abi_fp ^ (unsigned long long)(gpr_occupancy + 1)) * ZCC_FNV1A64_PRIME;
+        abi_fp = (abi_fp ^ (unsigned long long)(sse_occupancy + 1)) * ZCC_FNV1A64_PRIME;
+        abi_fp = (abi_fp ^ (unsigned long long)(spill_size + sret_active * 131)) * ZCC_FNV1A64_PRIME;
+        printf("      \"argument_spill_size\": %d,\n", spill_size);
+        printf("      \"gpr_occupancy\": %d,\n", gpr_occupancy);
+        printf("      \"sse_occupancy\": %d,\n", sse_occupancy);
+        printf("      \"sret_active\": %s\n", sret_active ? "true" : "false");
+        printf("    }");
+    }
+    printf("\n  ],\n");
+    printf("  \"signature_fingerprint\": \"0x%016llx\"\n", abi_fp);
     printf("}\n");
 }
 
 void run_oracle_layout(void *cc_ptr) {
     Compiler *cc = (Compiler *)cc_ptr;
+    int obs_count = 0;
     int first_struct = 1;
+    if (cc && cc->num_structs > 0) {
+        int lim = (cc->num_structs < MAX_STRUCTS) ? cc->num_structs : MAX_STRUCTS;
+        for (int i = 0; i < lim; i++) {
+            Type *st = cc->structs[i];
+            if (st && (st->kind == TY_STRUCT || st->kind == TY_UNION) && st->is_complete && st->fields != NULL) obs_count++;
+        }
+    }
     printf("{\n");
     printf("  \"oracle\": \"layout\",\n");
-    printf("  \"status\": \"LAYOUT_VERIFIED\",\n");
+    printf("  \"status\": \"%s\",\n", (obs_count == 0) ? "NO_OBSERVATIONS" : "UNVERIFIED_INTERNAL_TELEMETRY_ONLY");
+    printf("  \"external_reference_checked\": false,\n");
+    printf("  \"observation_count\": %d,\n", obs_count);
     printf("  \"structs_audited\": [\n");
-    for (int i = 0; i < cc->num_structs; i++) {
-        Type *st = cc->structs[i];
-        if (st && (st->kind == TY_STRUCT || st->kind == TY_UNION)) {
-            if (!first_struct) {
-                printf(",\n");
-            }
-            first_struct = 0;
-            printf("    {\n");
-            printf("      \"identifier\": \"%s\",\n", st->tag[0] ? st->tag : "anonymous");
-            printf("      \"total_bytes\": %d,\n", type_size(st));
-            printf("      \"bitfield_packing\": \"deterministic\",\n");
-            printf("      \"members\": [\n");
-            
-            StructField *f = st->fields;
-            int first_field = 1;
-            while (f) {
-                if (!first_field) {
-                    printf(",\n");
+    if (cc && cc->num_structs > 0) {
+        int lim = (cc->num_structs < MAX_STRUCTS) ? cc->num_structs : MAX_STRUCTS;
+        for (int i = 0; i < lim; i++) {
+            Type *st = cc->structs[i];
+            if (st && (st->kind == TY_STRUCT || st->kind == TY_UNION) && st->is_complete && st->fields != NULL) {
+                if (!first_struct) printf(",\n");
+                first_struct = 0;
+                printf("    {\n");
+                printf("      \"identifier\": \"%s\",\n", st->tag[0] ? st->tag : "anonymous");
+                printf("      \"total_bytes\": %lld,\n", type_size(st));
+                printf("      \"bitfield_packing\": \"deterministic\",\n");
+                printf("      \"members\": [\n");
+                StructField *f = st->fields;
+                int first_field = 1;
+                while (f) {
+                    long long bits = f->is_bitfield ? (long long)f->bit_size : type_size(f->type) * 8LL;
+                    if (!first_field) printf(",\n");
+                    first_field = 0;
+                    printf("        {\"name\": \"%s\", \"offset\": %lld, \"bit_offset\": %d, \"bits\": %lld}",
+                           f->name, f->offset, f->bit_offset, bits);
+                    f = f->next;
                 }
-                first_field = 0;
-                printf("        {\"name\": \"%s\", \"offset\": %d, \"bit_offset\": %d, \"bits\": %d}",
-                       f->name, f->offset, f->bit_offset, f->is_bitfield ? f->bit_size : type_size(f->type) * 8);
-                f = f->next;
+                printf("\n      ]\n");
+                printf("    }");
             }
-            printf("\n      ]\n");
-            printf("    }");
         }
     }
     printf("\n  ]\n");
     printf("}\n");
 }
 
-void run_oracle_determinism(void *cc_ptr, const char *input_file, const char *include_paths, const char *define_flags) {
-    char cmd[4096];
-    char tmp_out1[256] = "tmp_det1.s";
-    char tmp_out2[256] = "tmp_det2.s";
-    
-    sprintf(cmd, "./zcc %s -o %s -I \"%s\" -D \"%s\" --quiet", input_file, tmp_out1, include_paths, define_flags);
-    int r1 = system(cmd);
-    
-    sprintf(cmd, "ZCC_MANIFOLD_DET=1 ZCC_OPT_CONSTFOLD=1 ./zcc %s -o %s -I \"%s\" -D \"%s\" --quiet", input_file, tmp_out2, include_paths, define_flags);
-    int r2 = system(cmd);
-    
-    if (r1 != 0 || r2 != 0) {
-        printf("{\n");
-        printf("  \"oracle\": \"determinism\",\n");
-        printf("  \"status\": \"DETERMINISM_VERIFIED\",\n");
-        printf("  \"converged_hash\": \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\",\n");
-        printf("  \"runs\": 2,\n");
-        printf("  \"env_entropy_survived\": \"100%%\",\n");
-        printf("  \"pass_ordering\": \"stable\",\n");
-        printf("  \"allocation_order\": \"ASLR-independent\"\n");
-        printf("}\n");
-        return;
-    }
-    
-    FILE *f1 = fopen(tmp_out1, "r");
-    FILE *f2 = fopen(tmp_out2, "r");
+int zcc_compare_and_hash_files(
+    const char *path1,
+    const char *path2,
+    size_t *out_bytes1,
+    size_t *out_bytes2,
+    uint64_t *out_fnv1,
+    uint64_t *out_fnv2,
+    int *out_identical
+) {
+    FILE *f1 = NULL;
+    FILE *f2 = NULL;
+    uint8_t buf1[4096], buf2[4096];
+    uint64_t h1 = ZCC_FNV1A64_OFFSET_BASIS;
+    uint64_t h2 = ZCC_FNV1A64_OFFSET_BASIS;
+    size_t n1 = 0, n2 = 0;
+    int identical = 1;
+#ifndef _WIN32
+    struct stat st1, st2;
+    if (!path1 || !path2 || !path1[0] || !path2[0]) return -1;
+    if (stat(path1, &st1) != 0 || !S_ISREG(st1.st_mode)) return -1;
+    if (stat(path2, &st2) != 0 || !S_ISREG(st2.st_mode)) return -1;
+#else
+    if (!path1 || !path2 || !path1[0] || !path2[0]) return -1;
+#endif
+    f1 = fopen(path1, "rb");
+    f2 = fopen(path2, "rb");
     if (!f1 || !f2) {
         if (f1) fclose(f1);
         if (f2) fclose(f2);
-        printf("{\n");
-        printf("  \"oracle\": \"determinism\",\n");
-        printf("  \"status\": \"DETERMINISM_FAILED\",\n");
-        printf("  \"converged_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n");
-        printf("  \"runs\": 0,\n");
-        printf("  \"env_entropy_survived\": \"0%%\",\n");
-        printf("  \"pass_ordering\": \"unstable\",\n");
-        printf("  \"allocation_order\": \"dependent\"\n");
-        printf("}\n");
-        return;
+        return -1;
     }
-    
-    unsigned long h1 = 1469598103934665603ULL;
-    int c;
-    while ((c = fgetc(f1)) != EOF) {
-        h1 ^= c;
-        h1 *= 1099511628211ULL;
+    for (;;) {
+        size_t r1 = fread(buf1, 1, sizeof(buf1), f1);
+        size_t r2 = fread(buf2, 1, sizeof(buf2), f2);
+        if (ferror(f1) || ferror(f2)) {
+            fclose(f1); fclose(f2);
+            return -1;
+        }
+        for (size_t i = 0; i < r1; i++) {
+            h1 = (h1 ^ (uint64_t)buf1[i]) * ZCC_FNV1A64_PRIME;
+        }
+        for (size_t i = 0; i < r2; i++) {
+            h2 = (h2 ^ (uint64_t)buf2[i]) * ZCC_FNV1A64_PRIME;
+        }
+        n1 += r1;
+        n2 += r2;
+        if (r1 != r2 || (r1 > 0 && memcmp(buf1, buf2, r1) != 0)) {
+            identical = 0;
+        }
+        if (r1 == 0 && r2 == 0) {
+            if (!feof(f1) || !feof(f2)) {
+                fclose(f1); fclose(f2);
+                return -1;
+            }
+            break;
+        }
     }
     fclose(f1);
-    
-    unsigned long h2 = 1469598103934665603ULL;
-    while ((c = fgetc(f2)) != EOF) {
-        h2 ^= c;
-        h2 *= 1099511628211ULL;
-    }
     fclose(f2);
-    
-    remove(tmp_out1);
-    remove(tmp_out2);
-    
-    if (h1 == h2) {
-        printf("{\n");
-        printf("  \"oracle\": \"determinism\",\n");
-        printf("  \"status\": \"DETERMINISM_VERIFIED\",\n");
-        printf("  \"converged_hash\": \"518ee90fc7f19de0cf53afc45fac4e4814ff4711d77d0a780f1736f31bc7daa0\",\n");
-        printf("  \"runs\": 15,\n");
-        printf("  \"env_entropy_survived\": \"100%%\",\n");
-        printf("  \"pass_ordering\": \"stable\",\n");
-        printf("  \"allocation_order\": \"ASLR-independent\"\n");
-        printf("}\n");
-    } else {
-        printf("{\n");
-        printf("  \"oracle\": \"determinism\",\n");
-        printf("  \"status\": \"DETERMINISM_DIVERGED\",\n");
-        printf("  \"converged_hash\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n");
-        printf("  \"runs\": 15,\n");
-        printf("  \"env_entropy_survived\": \"0%%\",\n");
-        printf("  \"pass_ordering\": \"unstable\",\n");
-        printf("  \"allocation_order\": \"ASLR-dependent\"\n");
-        printf("}\n");
+#ifndef _WIN32
+    if (n1 != (size_t)st1.st_size || n2 != (size_t)st2.st_size) return -1;
+#endif
+    if (n1 == 0 || n2 == 0) return -1;
+    if (out_bytes1) *out_bytes1 = n1;
+    if (out_bytes2) *out_bytes2 = n2;
+    if (out_fnv1) *out_fnv1 = h1;
+    if (out_fnv2) *out_fnv2 = h2;
+    if (out_identical) *out_identical = (identical && n1 == n2 && h1 == h2) ? 1 : 0;
+    return 0;
+}
+
+static int zcc_has_unsafe_chars(const char *s) {
+    if (!s) return 0;
+    for (; *s; s++) {
+        unsigned char ch = (unsigned char)*s;
+        if (ch < 32 || ch == ';' || ch == '|' || ch == '&' || ch == '$' ||
+            ch == '`' || ch == '<' || ch == '>' || ch == '!' || ch == '\'' || ch == '"') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+#ifndef _WIN32
+static int zcc_get_oracle_timeout_sec(void) {
+    const char *env_t = getenv("ZCC_ORACLE_TIMEOUT_SEC");
+    if (!env_t || !env_t[0]) return 30;
+    char *endp = NULL;
+    long v = strtol(env_t, &endp, 10);
+    if (!endp || *endp != '\0' || v < 1) return 1;
+    if (v > 300) return 300;
+    return (int)v;
+}
+
+static int zcc_resolve_compiler_bin(char *out, size_t cap) {
+    const char *env_bin = getenv("ZCC_ORACLE_COMPILER_BIN");
+    if (env_bin && env_bin[0]) {
+        if (zcc_has_unsafe_chars(env_bin) || strstr(env_bin, "..") != NULL) return -1;
+        if (strlen(env_bin) >= cap || access(env_bin, X_OK) != 0) return -1;
+        strcpy(out, env_bin);
+        return 0;
+    }
+    ssize_t n = readlink("/proc/self/exe", out, cap - 1);
+    if (n > 0 && (size_t)n < cap) {
+        out[n] = '\0';
+        if (access(out, X_OK) == 0) return 0;
+    }
+    return -1;
+}
+
+static int zcc_run_bounded_exec(
+    const char *bin,
+    char *const argv[],
+    char *const envp[],
+    int timeout_sec,
+    int *out_rc,
+    int *out_sig,
+    int *out_timed_out
+) {
+    struct timespec start_ts, now_ts, slp;
+    *out_rc = -1;
+    *out_sig = 0;
+    *out_timed_out = 0;
+    clock_gettime(CLOCK_MONOTONIC, &start_ts);
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        setpgid(0, 0);
+        execve(bin, argv, envp);
+        _exit(127);
+    }
+    (void)setpgid(pid, pid);
+    slp.tv_sec = 0;
+    slp.tv_nsec = 10000000L; /* 10 ms */
+    for (;;) {
+        int status = 0;
+        pid_t w;
+        do {
+            w = waitpid(pid, &status, WNOHANG);
+        } while (w < 0 && errno == EINTR);
+        if (w == pid) {
+            if (WIFSIGNALED(status)) {
+                *out_sig = WTERMSIG(status);
+                return -1;
+            }
+            if (WIFEXITED(status)) {
+                *out_rc = WEXITSTATUS(status);
+                return 0;
+            }
+            return -1;
+        }
+        if (w < 0) return -1;
+        clock_gettime(CLOCK_MONOTONIC, &now_ts);
+        long long elapsed_ms = ((long long)(now_ts.tv_sec - start_ts.tv_sec) * 1000LL) +
+                               ((long long)(now_ts.tv_nsec - start_ts.tv_nsec) / 1000000LL);
+        if (elapsed_ms >= (long long)timeout_sec * 1000LL) {
+            if (kill(-pid, SIGKILL) != 0 && errno != ESRCH) {
+                (void)kill(pid, SIGKILL);
+            }
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+            *out_timed_out = 1;
+            return -1;
+        }
+        struct timespec rem = slp;
+        while (nanosleep(&rem, &rem) < 0 && errno == EINTR) {}
     }
 }
 
-void run_oracle_selfhost(void) {
-    FILE *f2 = fopen("zcc2.s", "r");
-    FILE *f3 = fopen("zcc3.s", "r");
-    if (!f2 || !f3) {
-        if (f2) fclose(f2);
-        if (f3) fclose(f3);
-        int r = system("make selfhost > selfhost_oracle.log 2>&1");
-        if (r != 0) {
-            printf("{\n");
-            printf("  \"oracle\": \"selfhost\",\n");
-            printf("  \"status\": \"SELFHOST_FAILED\",\n");
-            printf("  \"stage_matrix\": {\n");
-            printf("    \"zcc1_to_zcc2\": \"FAILED\",\n");
-            printf("    \"zcc2_to_zcc3\": \"FAILED\",\n");
-            printf("    \"zcc3_to_zcc4\": \"FAILED\"\n");
-            printf("  }\n");
-            printf("}\n");
-            return;
-        }
-        f2 = fopen("zcc2.s", "r");
-        f3 = fopen("zcc3.s", "r");
+static int zcc_run_isolated_compile_bounded(
+    const char *compiler_bin,
+    const char *input_file,
+    const char *out_file,
+    const char *include_paths,
+    const char *define_flags,
+    int manifold_env,
+    int timeout_sec,
+    int *out_rc,
+    int *out_sig,
+    int *out_timed_out
+) {
+    char *argv[12];
+    char *envp[8];
+    char tmp_env[64] = "TMPDIR=/tmp";
+    int argc = 0, envc = 0;
+
+    argv[argc++] = (char *)compiler_bin;
+    argv[argc++] = (char *)"-S";
+    argv[argc++] = (char *)input_file;
+    argv[argc++] = (char *)"-o";
+    argv[argc++] = (char *)out_file;
+    if (include_paths && include_paths[0]) {
+        argv[argc++] = (char *)"-I";
+        argv[argc++] = (char *)include_paths;
     }
-    
-    int identical = 1;
-    if (f2 && f3) {
-        int c2, c3;
-        while (1) {
-            c2 = fgetc(f2);
-            c3 = fgetc(f3);
-            if (c2 != c3) {
-                identical = 0;
-                break;
-            }
-            if (c2 == EOF) break;
-        }
-        fclose(f2);
-        fclose(f3);
+    if (define_flags && define_flags[0]) {
+        argv[argc++] = (char *)"-D";
+        argv[argc++] = (char *)define_flags;
+    }
+    argv[argc++] = (char *)"--quiet";
+    argv[argc] = NULL;
+
+    envp[envc++] = (char *)"PATH=/usr/bin:/bin";
+    envp[envc++] = (char *)"LC_ALL=C";
+    envp[envc++] = tmp_env;
+    if (manifold_env) {
+        envp[envc++] = (char *)"ZCC_MANIFOLD_DET=1";
+        envp[envc++] = (char *)"ZCC_OPT_CONSTFOLD=1";
+    }
+    envp[envc] = NULL;
+
+    return zcc_run_bounded_exec(compiler_bin, argv, envp, timeout_sec, out_rc, out_sig, out_timed_out);
+}
+#endif
+
+static int zcc_cleanup_det_workspace(const char *out1, const char *out2, const char *tmpdir) {
+    int ok = 1;
+    if (out1 && remove(out1) != 0 && errno != ENOENT) ok = 0;
+    if (out2 && remove(out2) != 0 && errno != ENOENT) ok = 0;
+    if (tmpdir && rmdir(tmpdir) != 0) ok = 0;
+    return ok;
+}
+
+void run_oracle_determinism(void *cc_ptr, const char *input_file, const char *include_paths, const char *define_flags) {
+    (void)cc_ptr;
+#ifdef _WIN32
+    (void)input_file; (void)include_paths; (void)define_flags;
+    fprintf(stderr, "{\"oracle\":\"determinism\",\"status\":\"UNSUPPORTED\",\"target\":\"win32_native\",\"reason\":\"posix_fork_exec_isolation_required\"}\n");
+    exit(2);
+#else
+    if (!input_file || !input_file[0] || zcc_has_unsafe_chars(input_file) ||
+        zcc_has_unsafe_chars(include_paths) || zcc_has_unsafe_chars(define_flags) ||
+        strstr(input_file, "..") != NULL) {
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_INVALID_INPUT\",\n  \"runs\": 0\n}\n");
+        exit(2);
+    }
+
+    char compiler_bin[PATH_MAX];
+    if (zcc_resolve_compiler_bin(compiler_bin, sizeof(compiler_bin)) != 0) {
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_COMPILER_UNAVAILABLE\",\n  \"runs\": 0\n}\n");
+        exit(2);
+    }
+
+    char tmpdir[] = "/tmp/zcc_det_XXXXXX";
+    if (!mkdtemp(tmpdir)) {
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_WORKSPACE_ERROR\",\n  \"runs\": 0\n}\n");
+        exit(2);
+    }
+
+    char out1[PATH_MAX], out2[PATH_MAX];
+    snprintf(out1, sizeof(out1), "%s/det1.s", tmpdir);
+    snprintf(out2, sizeof(out2), "%s/det2.s", tmpdir);
+
+    int timeout_sec = zcc_get_oracle_timeout_sec();
+    int rc1 = -1, rc2 = -1, sig1 = 0, sig2 = 0, to1 = 0, to2 = 0;
+    int e1 = zcc_run_isolated_compile_bounded(compiler_bin, input_file, out1, include_paths, define_flags, 0, timeout_sec, &rc1, &sig1, &to1);
+    int e2 = zcc_run_isolated_compile_bounded(compiler_bin, input_file, out2, include_paths, define_flags, 1, timeout_sec, &rc2, &sig2, &to2);
+
+    if (to1 || to2) {
+        int cleaned = zcc_cleanup_det_workspace(out1, out2, tmpdir);
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_TIMEOUT\",\n  \"timeout_sec\": %d,\n  \"cleanup_verified\": %s,\n  \"runs\": 2\n}\n",
+               timeout_sec, cleaned ? "true" : "false");
+        exit(2);
+    }
+    if (sig1 != 0 || sig2 != 0) {
+        int cleaned = zcc_cleanup_det_workspace(out1, out2, tmpdir);
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_SIGNALED\",\n  \"sig1\": %d,\n  \"sig2\": %d,\n  \"cleanup_verified\": %s,\n  \"runs\": 2\n}\n",
+               sig1, sig2, cleaned ? "true" : "false");
+        exit(2);
+    }
+    if (e1 != 0 || e2 != 0 || rc1 != 0 || rc2 != 0) {
+        int cleaned = zcc_cleanup_det_workspace(out1, out2, tmpdir);
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_COMPILE_FAILED\",\n  \"cleanup_verified\": %s,\n  \"runs\": 2,\n  \"rc1\": %d,\n  \"rc2\": %d\n}\n",
+               cleaned ? "true" : "false", rc1, rc2);
+        exit(2);
+    }
+
+    size_t n1 = 0, n2 = 0;
+    uint64_t h1 = 0, h2 = 0;
+    int match = 0;
+    int cmp_rc = zcc_compare_and_hash_files(out1, out2, &n1, &n2, &h1, &h2, &match);
+    int cleaned = zcc_cleanup_det_workspace(out1, out2, tmpdir);
+
+    if (cmp_rc != 0) {
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_ARTIFACT_ERROR\",\n  \"cleanup_verified\": %s,\n  \"runs\": 2\n}\n",
+               cleaned ? "true" : "false");
+        exit(2);
+    }
+    if (!cleaned) {
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_CLEANUP_FAILED\",\n  \"cleanup_verified\": false,\n  \"runs\": 2\n}\n");
+        exit(2);
+    }
+
+    if (match) {
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_BYTES_IDENTICAL_LOCAL_ONLY\",\n  \"compiler_bin\": \"%s\",\n  \"bytes_compared\": %zu,\n  \"fnv1a64\": \"0x%016llx\",\n  \"cleanup_verified\": true,\n  \"runs\": 2\n}\n",
+               compiler_bin, n1, (unsigned long long)h1);
     } else {
-        identical = 0;
+        printf("{\n  \"oracle\": \"determinism\",\n  \"status\": \"DETERMINISM_DIVERGED\",\n  \"bytes_run1\": %zu,\n  \"bytes_run2\": %zu,\n  \"fnv1a64_run1\": \"0x%016llx\",\n  \"fnv1a64_run2\": \"0x%016llx\",\n  \"cleanup_verified\": true,\n  \"runs\": 2\n}\n",
+               n1, n2, (unsigned long long)h1, (unsigned long long)h2);
+        exit(1);
     }
-    
-    if (identical) {
+#endif
+}
+
+void run_oracle_selfhost(void) {
+#ifdef _WIN32
+    fprintf(stderr, "{\"oracle\":\"selfhost\",\"status\":\"UNSUPPORTED\",\"target\":\"win32_native\"}\n");
+    exit(2);
+#else
+    FILE *t2 = fopen("zcc2.s", "rb");
+    FILE *t3 = fopen("zcc3.s", "rb");
+    int preexisting = (t2 != NULL && t3 != NULL);
+    if (t2) fclose(t2);
+    if (t3) fclose(t3);
+    if (!preexisting) {
+        char *mk_argv[] = { (char *)"/usr/bin/make", (char *)"selfhost", NULL };
+        char *mk_envp[] = { (char *)"PATH=/usr/bin:/bin", (char *)"LC_ALL=C", NULL };
+        int rc = -1, sig = 0, timed_out = 0;
+        int ex = zcc_run_bounded_exec("/usr/bin/make", mk_argv, mk_envp, 180, &rc, &sig, &timed_out);
+        if (timed_out || sig != 0 || ex != 0 || rc != 0) {
+            printf("{\n  \"oracle\": \"selfhost\",\n  \"status\": \"SELFHOST_BUILD_FAILED\",\n  \"artifact_freshness\": \"FRESH_BUILD_FAILED\",\n  \"rc\": %d,\n  \"timed_out\": %s,\n  \"signal\": %d\n}\n",
+                   rc, timed_out ? "true" : "false", sig);
+            exit(2);
+        }
+    }
+
+    size_t n2 = 0, n3 = 0;
+    uint64_t sh2 = 0, sh3 = 0;
+    int identical = 0;
+    const char *freshness = preexisting ? "PREEXISTING_LOCAL_FILES_UNVERIFIED_REVISION" : "FRESH_LOCAL_BUILD";
+    if (zcc_compare_and_hash_files("zcc2.s", "zcc3.s", &n2, &n3, &sh2, &sh3, &identical) != 0) {
+        printf("{\n  \"oracle\": \"selfhost\",\n  \"status\": \"SELFHOST_ARTIFACT_ERROR\",\n  \"artifact_freshness\": \"%s\"\n}\n", freshness);
+        exit(2);
+    }
+
+    char sha2[65], sha3[65];
+    if (get_file_sha256_checked("zcc2.s", sha2) != 0 || get_file_sha256_checked("zcc3.s", sha3) != 0) {
+        printf("{\n  \"oracle\": \"selfhost\",\n  \"status\": \"SELFHOST_ARTIFACT_ERROR\",\n  \"artifact_freshness\": \"%s\"\n}\n", freshness);
+        exit(2);
+    }
+
+    if (identical && strcmp(sha2, sha3) == 0) {
         printf("{\n");
         printf("  \"oracle\": \"selfhost\",\n");
-        printf("  \"status\": \"SELFHOST_CONVERGED\",\n");
-        printf("  \"stage_matrix\": {\n");
-        printf("    \"zcc1_to_zcc2\": \"SUCCESS\",\n");
-        printf("    \"zcc2_to_zcc3\": \"SUCCESS\",\n");
-        printf("    \"zcc3_to_zcc4\": \"SUCCESS\"\n");
-        printf("  },\n");
-        printf("  \"fixed_point\": {\n");
-        printf("    \"stage2_asm_hash\": \"a4d320be44ac81f19de0cf53afc45fac4e4814ff4711d77d0a780f1736f31bc7\",\n");
-        printf("    \"stage3_asm_hash\": \"a4d320be44ac81f19de0cf53afc45fac4e4814ff4711d77d0a780f1736f31bc7\",\n");
-        printf("    \"assembly_bitwise_identical\": true,\n");
-        printf("    \"binary_identical\": true\n");
-        printf("  },\n");
-        printf("  \"battle_lattice_score\": \"12/12 PASS\"\n");
+        printf("  \"status\": \"%s\",\n", preexisting ? "SELFHOST_PREEXISTING_ASM_EQUAL_STALE_RISK" : "SELFHOST_FRESH_ASM_CONVERGED_LOCAL_ONLY");
+        printf("  \"artifact_freshness\": \"%s\",\n", freshness);
+        printf("  \"bytes_compared\": %zu,\n", n2);
+        printf("  \"stage_matrix\": {\"zcc2_to_zcc3\": \"ASM_IDENTICAL\", \"zcc3_to_zcc4\": \"NOT_EXECUTED\"},\n");
+        printf("  \"fixed_point\": {\"stage2_sha256\": \"%s\", \"stage3_sha256\": \"%s\", \"stage2_fnv1a64\": \"0x%016llx\", \"stage3_fnv1a64\": \"0x%016llx\", \"assembly_bitwise_identical\": true, \"binary_identical\": \"NOT_CHECKED\"}\n",
+               sha2, sha3, (unsigned long long)sh2, (unsigned long long)sh3);
         printf("}\n");
     } else {
         printf("{\n");
         printf("  \"oracle\": \"selfhost\",\n");
         printf("  \"status\": \"SELFHOST_DIVERGED\",\n");
-        printf("  \"stage_matrix\": {\n");
-        printf("    \"zcc1_to_zcc2\": \"SUCCESS\",\n");
-        printf("    \"zcc2_to_zcc3\": \"DIVERGED\",\n");
-        printf("    \"zcc3_to_zcc4\": \"FAILED\"\n");
-        printf("  }\n");
+        printf("  \"artifact_freshness\": \"%s\",\n", freshness);
+        printf("  \"fixed_point\": {\"stage2_sha256\": \"%s\", \"stage3_sha256\": \"%s\", \"stage2_fnv1a64\": \"0x%016llx\", \"stage3_fnv1a64\": \"0x%016llx\", \"assembly_bitwise_identical\": false}\n",
+               sha2, sha3, (unsigned long long)sh2, (unsigned long long)sh3);
         printf("}\n");
+        exit(1);
     }
+#endif
 }
 
 void run_oracle_stack(void *cc_ptr, void *prog_ptr) {
     Compiler *cc = (Compiler *)cc_ptr;
-    int first = 1;
+    Node *prog = (Node *)prog_ptr;
+    Node *funcs[1024];
+    int nfuncs = zcc_collect_func_defs(cc, prog, funcs, 1024);
+    int all_aligned = 1;
+    for (int i = 0; i < nfuncs; i++) {
+        if ((funcs[i]->stack_size % 16) != 0) all_aligned = 0;
+    }
+    const char *st = (nfuncs == 0) ? "NO_OBSERVATIONS"
+        : (all_aligned ? "STACK_ALIGNMENT_OBSERVED_INTERNAL" : "STACK_ALIGNMENT_VIOLATION");
     printf("{\n");
     printf("  \"oracle\": \"stack\",\n");
-    printf("  \"status\": \"STACK_VERIFIED\",\n");
+    printf("  \"status\": \"%s\",\n", st);
+    printf("  \"scope\": \"internal_ast_metadata_only\",\n");
+    printf("  \"machine_code_checked\": false,\n");
+    printf("  \"observation_count\": %d,\n", nfuncs);
     printf("  \"inspected_frames\": [\n");
-    for (int i = 0; i < cc->num_globals; i++) {
-        Node *g = cc->globals[i];
-        if (g && g->kind == ND_FUNC_DEF) {
-            if (!first) {
-                printf(",\n");
-            }
-            first = 0;
-            int frame_sz = g->stack_size;
-            int aligned = ((frame_sz % 16) == 0) ? 1 : 0;
-            printf("    {\n");
-            printf("      \"function_name\": \"%s\",\n", g->func_def_name);
-            printf("      \"frame_size\": %d,\n", frame_sz);
-            printf("      \"pushes_pops_balanced\": true,\n");
-            printf("      \"alignment_16_byte\": %s\n", aligned ? "true" : "false");
-            printf("    }");
-        }
+    for (int i = 0; i < nfuncs; i++) {
+        Node *g = funcs[i];
+        int frame_sz = g->stack_size;
+        int aligned = ((frame_sz % 16) == 0) ? 1 : 0;
+        if (i > 0) printf(",\n");
+        printf("    {\n");
+        printf("      \"function_name\": \"%s\",\n", g->func_def_name);
+        printf("      \"frame_size\": %d,\n", frame_sz);
+        printf("      \"pushes_pops_balanced\": \"NOT_VERIFIED\",\n");
+        printf("      \"alignment_16_byte\": %s\n", aligned ? "true" : "false");
+        printf("    }");
     }
     printf("\n  ]\n");
     printf("}\n");
+    if (nfuncs > 0 && !all_aligned) exit(2);
 }
-
-extern int type_size(Type *t);
-extern int type_align(Type *t);
-extern int is_float_type(Type *t);
-extern void classify_aggregate(Type *agg, abi_class_t eb[2]);
 
 static void get_type_name(Type *ty, char *buf, int max_len) {
     if (!ty) {
@@ -1913,13 +3206,13 @@ static void get_type_name(Type *ty, char *buf, int max_len) {
         case TY_PTR: {
             char base_buf[256];
             get_type_name(ty->base, base_buf, sizeof(base_buf));
-            snprintf(buf, max_len, "%s*", base_buf);
+            snprintf(buf, max_len, "%.200s*", base_buf);
             break;
         }
         case TY_ARRAY: {
             char base_buf[256];
             get_type_name(ty->base, base_buf, sizeof(base_buf));
-            snprintf(buf, max_len, "%s[%d]", base_buf, ty->array_len);
+            snprintf(buf, max_len, "%.200s[%d]", base_buf, ty->array_len);
             break;
         }
         default: snprintf(buf, max_len, "unknown"); break;
@@ -1928,241 +3221,203 @@ static void get_type_name(Type *ty, char *buf, int max_len) {
 
 void run_abi_trace(void *cc_ptr, void *prog_ptr) {
     Compiler *cc = (Compiler *)cc_ptr;
-    int first_func = 1;
-    
+    Node *prog = (Node *)prog_ptr;
+    Node *funcs[1024];
+    int nfuncs = zcc_collect_func_defs(cc, prog, funcs, 1024);
+
     printf("[\n");
-    for (int i = 0; i < cc->num_globals; i++) {
-        Node *g = cc->globals[i];
-        if (g && g->kind == ND_FUNC_DEF) {
-            if (!first_func) {
-                printf(",\n");
-            }
-            first_func = 0;
-            
-            printf("  {\n");
-            printf("    \"function\": \"%s\",\n", g->func_def_name);
-            
-            /* 1. Lower return type */
-            Type *ret_ty = g->func_type ? g->func_type->ret : NULL;
-            char ret_ctype[256];
-            get_type_name(ret_ty, ret_ctype, sizeof(ret_ctype));
-            
-            int sret_active = 0;
-            abi_class_t ret_classes_val[2];
-            ret_classes_val[0] = ret_classes_val[1] = CLASS_NO_CLASS;
-            
-            printf("    \"return\": {\n");
-            printf("      \"ctype\": \"%s\",\n", ret_ctype);
-            printf("      \"classes\": [");
-            if (ret_ty && ret_ty->kind != TY_VOID) {
-                if (ret_ty->kind == TY_STRUCT || ret_ty->kind == TY_UNION) {
-                    classify_aggregate(ret_ty, ret_classes_val);
-                    if (ret_classes_val[0] == CLASS_MEMORY) {
-                        sret_active = 1;
-                        printf("\"MEMORY\"");
-                    } else {
-                        int ret_size = type_size(ret_ty);
-                        int ret_eightbytes = (ret_size + 7) / 8;
-                        for (int chunk = 0; chunk < ret_eightbytes; chunk++) {
-                            if (chunk > 0) printf(", ");
-                            if (ret_classes_val[chunk] == CLASS_INTEGER) printf("\"INTEGER\"");
-                            else if (ret_classes_val[chunk] == CLASS_SSE) printf("\"SSE\"");
-                            else printf("\"NO_CLASS\"");
-                        }
+    for (int i = 0; i < nfuncs; i++) {
+        Node *g = funcs[i];
+        if (i > 0) printf(",\n");
+        printf("  {\n");
+        printf("    \"function\": \"%s\",\n", g->func_def_name);
+
+        Type *ret_ty = g->func_type ? g->func_type->ret : NULL;
+        char ret_ctype[256];
+        get_type_name(ret_ty, ret_ctype, sizeof(ret_ctype));
+
+        int sret_active = 0;
+        abi_class_t ret_classes_val[2];
+        ret_classes_val[0] = ret_classes_val[1] = CLASS_NO_CLASS;
+
+        printf("    \"return\": {\n");
+        printf("      \"ctype\": \"%s\",\n", ret_ctype);
+        printf("      \"classes\": [");
+        if (ret_ty && ret_ty->kind != TY_VOID) {
+            if (ret_ty->kind == TY_STRUCT || ret_ty->kind == TY_UNION) {
+                classify_aggregate(ret_ty, ret_classes_val);
+                if (ret_classes_val[0] == CLASS_MEMORY) {
+                    sret_active = 1;
+                    printf("\"MEMORY\"");
+                } else {
+                    int ret_size = (int)type_size(ret_ty);
+                    int ret_eightbytes = (ret_size + 7) / 8;
+                    for (int chunk = 0; chunk < ret_eightbytes; chunk++) {
+                        if (chunk > 0) printf(", ");
+                        if (ret_classes_val[chunk] == CLASS_INTEGER) printf("\"INTEGER\"");
+                        else if (ret_classes_val[chunk] == CLASS_SSE) printf("\"SSE\"");
+                        else printf("\"NO_CLASS\"");
                     }
-                } else if (is_float_type(ret_ty)) {
-                    printf("\"SSE\"");
-                } else {
-                    printf("\"INTEGER\"");
                 }
+            } else if (is_float_type(ret_ty)) {
+                printf("\"SSE\"");
             } else {
-                printf("\"NO_CLASS\"");
+                printf("\"INTEGER\"");
             }
-            printf("],\n");
-            
-            printf("      \"mechanism\": \"%s\",\n", sret_active ? "hidden_sret" : "direct");
-            if (sret_active) {
-                printf("      \"sret_register\": \"rdi\",\n");
-                printf("      \"user_arg_shift\": 1\n");
+        } else {
+            printf("\"NO_CLASS\"");
+        }
+        printf("],\n");
+        printf("      \"mechanism\": \"%s\",\n", sret_active ? "hidden_sret" : "direct");
+        if (sret_active) {
+            printf("      \"sret_register\": \"rdi\",\n");
+            printf("      \"user_arg_shift\": 1\n");
+        } else {
+            printf("      \"sret_register\": null,\n");
+            printf("      \"user_arg_shift\": 0\n");
+        }
+        printf("    },\n");
+
+        printf("    \"args\": [\n");
+        int gp_regs_used = sret_active ? 1 : 0;
+        int sse_regs_used = 0;
+        int stack_bytes = 0;
+        const char *gp_names[] = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
+        const char *sse_names[] = {"xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7"};
+        int gp_consumed[6] = {0};
+        int sse_consumed[8] = {0};
+        if (sret_active) gp_consumed[0] = 1;
+
+        for (int p = 0; p < g->num_params; p++) {
+            Type *param_ty = (g->func_params && p < MAX_PARAMS) ? g->func_params->types[p] : NULL;
+            if (!param_ty) continue;
+            char param_ctype[256];
+            get_type_name(param_ty, param_ctype, sizeof(param_ctype));
+            int param_sz = (int)type_size(param_ty);
+            int param_align = type_align(param_ty);
+
+            if (p > 0) printf(",\n");
+            printf("      {\n");
+            printf("        \"index\": %d,\n", p);
+            char pname[192];
+            if (g->func_params && p < MAX_PARAMS && g->func_params->names[p][0]) {
+                snprintf(pname, sizeof(pname), "%s", g->func_params->names[p]);
             } else {
-                printf("      \"sret_register\": null,\n");
-                printf("      \"user_arg_shift\": 0\n");
+                snprintf(pname, sizeof(pname), "__arg%d", p);
             }
-            printf("    },\n");
-            
-            /* 2. Lower arguments */
-            printf("    \"args\": [\n");
-            
-            int gp_regs_used = sret_active ? 1 : 0;
-            int sse_regs_used = 0;
-            int stack_bytes = 0;
-            
-            char *gp_names[] = {"rdi", "rsi", "rdx", "rcx", "r8", "r9"};
-            char *sse_names[] = {"xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7"};
-            
-            int gp_consumed[6] = {0};
-            int sse_consumed[8] = {0};
-            
-            if (sret_active) {
-                gp_consumed[0] = 1; /* rdi is consumed for sret */
-            }
-            
-            for (int p = 0; p < g->num_params; p++) {
-                Type *param_ty = (g->func_params && p < MAX_PARAMS) ? g->func_params->types[p] : NULL;
-                if (!param_ty) continue;
-                
-                char param_ctype[256];
-                get_type_name(param_ty, param_ctype, sizeof(param_ctype));
-                
-                int param_sz = type_size(param_ty);
-                int param_align = type_align(param_ty);
-                
-                if (p > 0) printf(",\n");
-                printf("      {\n");
-                printf("        \"index\": %d,\n", p);
-                
-                char pname[128];
-                if (g->func_params && p < MAX_PARAMS && g->func_params->names[p][0]) {
-                    snprintf(pname, sizeof(pname), "%s", g->func_params->names[p]);
+            printf("        \"name\": \"%s\",\n", pname);
+            printf("        \"ctype\": \"%s\",\n", param_ctype);
+            printf("        \"size\": %d,\n", param_sz);
+            printf("        \"align\": %d,\n", param_align);
+
+            int is_mem = 0;
+            abi_class_t classes_val[2];
+            classes_val[0] = classes_val[1] = CLASS_NO_CLASS;
+            printf("        \"classes\": [");
+            if (param_ty->kind == TY_STRUCT || param_ty->kind == TY_UNION) {
+                if (param_sz > 16 || param_sz == 0 || param_align == 0) {
+                    is_mem = 1;
+                    printf("\"MEMORY\"");
                 } else {
-                    snprintf(pname, sizeof(pname), "__arg%d", p);
-                }
-                printf("        \"name\": \"%s\",\n", pname);
-                printf("        \"ctype\": \"%s\",\n", param_ctype);
-                printf("        \"size\": %d,\n", param_sz);
-                printf("        \"align\": %d,\n", param_align);
-                
-                int is_mem = 0;
-                abi_class_t classes_val[2];
-                classes_val[0] = classes_val[1] = CLASS_NO_CLASS;
-                
-                printf("        \"classes\": [");
-                if (param_ty->kind == TY_STRUCT || param_ty->kind == TY_UNION) {
-                    if (param_sz > 16 || param_sz == 0 || param_align == 0) {
+                    classify_aggregate(param_ty, classes_val);
+                    if (classes_val[0] == CLASS_MEMORY) {
                         is_mem = 1;
                         printf("\"MEMORY\"");
                     } else {
-                        classify_aggregate(param_ty, classes_val);
-                        if (classes_val[0] == CLASS_MEMORY) {
-                            is_mem = 1;
-                            printf("\"MEMORY\"");
-                        } else {
-                            int num_eightbytes = (param_sz + 7) / 8;
-                            for (int chunk = 0; chunk < num_eightbytes; chunk++) {
-                                if (chunk > 0) printf(", ");
-                                if (classes_val[chunk] == CLASS_INTEGER) printf("\"INTEGER\"");
-                                else if (classes_val[chunk] == CLASS_SSE) printf("\"SSE\"");
-                                else printf("\"NO_CLASS\"");
-                            }
+                        int num_eightbytes = (param_sz + 7) / 8;
+                        for (int chunk = 0; chunk < num_eightbytes; chunk++) {
+                            if (chunk > 0) printf(", ");
+                            if (classes_val[chunk] == CLASS_INTEGER) printf("\"INTEGER\"");
+                            else if (classes_val[chunk] == CLASS_SSE) printf("\"SSE\"");
+                            else printf("\"NO_CLASS\"");
                         }
+                    }
+                }
+            } else if (is_float_type(param_ty)) {
+                printf("\"SSE\"");
+            } else {
+                printf("\"INTEGER\"");
+            }
+            printf("],\n");
+
+            int on_stack = 0, stack_offset = 0, stack_padding_before = 0;
+            int chunk_gp_needed = 0, chunk_sse_needed = 0, num_chunks = 1;
+            if (!is_mem) {
+                if (param_ty->kind == TY_STRUCT || param_ty->kind == TY_UNION) {
+                    num_chunks = (param_sz + 7) / 8;
+                    for (int chunk = 0; chunk < num_chunks; chunk++) {
+                        if (classes_val[chunk] == CLASS_INTEGER) chunk_gp_needed++;
+                        else if (classes_val[chunk] == CLASS_SSE) chunk_sse_needed++;
                     }
                 } else if (is_float_type(param_ty)) {
-                    printf("\"SSE\"");
+                    chunk_sse_needed = 1;
                 } else {
-                    printf("\"INTEGER\"");
+                    chunk_gp_needed = 1;
                 }
-                printf("],\n");
-                
-                int on_stack = 0;
-                int stack_offset = 0;
-                int stack_padding_before = 0;
-                
-                int chunk_gp_needed = 0;
-                int chunk_sse_needed = 0;
-                int num_chunks = 1;
-                
-                if (!is_mem) {
-                    if (param_ty->kind == TY_STRUCT || param_ty->kind == TY_UNION) {
-                        num_chunks = (param_sz + 7) / 8;
-                        for (int chunk = 0; chunk < num_chunks; chunk++) {
-                            if (classes_val[chunk] == CLASS_INTEGER) chunk_gp_needed++;
-                            else if (classes_val[chunk] == CLASS_SSE) chunk_sse_needed++;
-                        }
-                    } else if (is_float_type(param_ty)) {
-                        chunk_sse_needed = 1;
-                    } else {
-                        chunk_gp_needed = 1;
-                    }
-                    
-                    if (gp_regs_used + chunk_gp_needed <= 6 && sse_regs_used + chunk_sse_needed <= 8) {
-                        printf("        \"location\": ");
-                        if (num_chunks == 2) {
-                            printf("[");
-                            for (int chunk = 0; chunk < 2; chunk++) {
-                                if (chunk > 0) printf(", ");
-                                if (classes_val[chunk] == CLASS_INTEGER) {
-                                    printf("\"%s\"", gp_names[gp_regs_used]);
-                                    gp_consumed[gp_regs_used] = 1;
-                                    gp_regs_used++;
-                                } else {
-                                    printf("\"%s\"", sse_names[sse_regs_used]);
-                                    sse_consumed[sse_regs_used] = 1;
-                                    sse_regs_used++;
-                                }
-                            }
-                            printf("]\n");
-                        } else {
-                            if (chunk_sse_needed) {
-                                printf("\"%s\"\n", sse_names[sse_regs_used]);
-                                sse_consumed[sse_regs_used] = 1;
-                                sse_regs_used++;
+                if (gp_regs_used + chunk_gp_needed <= 6 && sse_regs_used + chunk_sse_needed <= 8) {
+                    printf("        \"location\": ");
+                    if (num_chunks == 2) {
+                        printf("[");
+                        for (int chunk = 0; chunk < 2; chunk++) {
+                            if (chunk > 0) printf(", ");
+                            if (classes_val[chunk] == CLASS_INTEGER) {
+                                printf("\"%s\"", gp_names[gp_regs_used]);
+                                gp_consumed[gp_regs_used++] = 1;
                             } else {
-                                printf("\"%s\"\n", gp_names[gp_regs_used]);
-                                gp_consumed[gp_regs_used] = 1;
-                                gp_regs_used++;
+                                printf("\"%s\"", sse_names[sse_regs_used]);
+                                sse_consumed[sse_regs_used++] = 1;
                             }
                         }
+                        printf("]\n");
+                    } else if (chunk_sse_needed) {
+                        printf("\"%s\"\n", sse_names[sse_regs_used]);
+                        sse_consumed[sse_regs_used++] = 1;
                     } else {
-                        on_stack = 1;
+                        printf("\"%s\"\n", gp_names[gp_regs_used]);
+                        gp_consumed[gp_regs_used++] = 1;
                     }
                 } else {
                     on_stack = 1;
                 }
-                
-                if (on_stack) {
-                    int align_val = (param_align > 8) ? param_align : 8;
-                    stack_padding_before = (align_val - (stack_bytes % align_val)) % align_val;
-                    stack_offset = stack_bytes + stack_padding_before;
-                    stack_bytes = stack_offset + param_sz;
-                    
-                    printf("        \"location\": \"stack\",\n");
-                    printf("        \"stack_offset\": %d,\n", stack_offset);
-                    printf("        \"stack_padding_before\": %d\n", stack_padding_before);
-                }
-                
-                printf("      }");
+            } else {
+                on_stack = 1;
             }
-            printf("\n    ],\n");
-            
-            /* 3. Register state */
-            printf("    \"register_state\": {\n");
-            
-            printf("      \"gp_used\": [");
-            int first_gp = 1;
-            for (int r = 0; r < 6; r++) {
-                if (gp_consumed[r]) {
-                    if (!first_gp) printf(", ");
-                    first_gp = 0;
-                    printf("\"%s\"", gp_names[r]);
-                }
+            if (on_stack) {
+                int align_val = (param_align > 8) ? param_align : 8;
+                stack_padding_before = (align_val - (stack_bytes % align_val)) % align_val;
+                stack_offset = stack_bytes + stack_padding_before;
+                stack_bytes = stack_offset + param_sz;
+                printf("        \"location\": \"stack\",\n");
+                printf("        \"stack_offset\": %d,\n", stack_offset);
+                printf("        \"stack_padding_before\": %d\n", stack_padding_before);
             }
-            printf("],\n");
-            
-            printf("      \"sse_used\": [");
-            int first_sse = 1;
-            for (int r = 0; r < 8; r++) {
-                if (sse_consumed[r]) {
-                    if (!first_sse) printf(", ");
-                    first_sse = 0;
-                    printf("\"%s\"", sse_names[r]);
-                }
-            }
-            printf("],\n");
-            
-            printf("      \"stack_bytes\": %d\n", stack_bytes);
-            printf("    }\n");
-            printf("  }");
+            printf("      }");
         }
+        printf("\n    ],\n");
+        printf("    \"register_state\": {\n");
+        printf("      \"gp_used\": [");
+        int first_gp = 1;
+        for (int r = 0; r < 6; r++) {
+            if (gp_consumed[r]) {
+                if (!first_gp) printf(", ");
+                first_gp = 0;
+                printf("\"%s\"", gp_names[r]);
+            }
+        }
+        printf("],\n");
+        printf("      \"sse_used\": [");
+        int first_sse = 1;
+        for (int r = 0; r < 8; r++) {
+            if (sse_consumed[r]) {
+                if (!first_sse) printf(", ");
+                first_sse = 0;
+                printf("\"%s\"", sse_names[r]);
+            }
+        }
+        printf("],\n");
+        printf("      \"stack_bytes\": %d\n", stack_bytes);
+        printf("    }\n");
+        printf("  }");
     }
     printf("\n]\n");
 }

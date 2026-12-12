@@ -107,17 +107,38 @@ int g_peephole_verbose = 0;
 char *g_ir_export_path = NULL;
 char *g_smt_proofs_dir = NULL;
 
+/* Fail-closed unsupported helper for Win64 bridge stubs */
+static void zcc_win64_oracle_unsupported(const char *name) {
+    fprintf(stderr, "{\"oracle\":\"%s\",\"status\":\"UNSUPPORTED\",\"target\":\"win64_bridge_stub\",\"reason\":\"oracle_not_implemented_on_win64_bridge\"}\n", name);
+    exit(2);
+}
+
 /* SMT prover stubs */
 int g_emit_smt_proofs = 0;
-int smt_prove_push_pop_elision(void *a, void *b) { (void)a; (void)b; return 0; }
-int smt_prove_arith_nullification(void *a) { (void)a; return 0; }
-int smt_prove_push_lea_pop_triad(void *a, void *b, void *c) { (void)a; (void)b; (void)c; return 0; }
+int smt_prove_push_pop_elision(void *a, void *b) {
+    (void)a; (void)b;
+    if (g_emit_smt_proofs) zcc_win64_oracle_unsupported("smt_push_pop_elision");
+    return 0;
+}
+int smt_prove_arith_nullification(void *a) {
+    (void)a;
+    if (g_emit_smt_proofs) zcc_win64_oracle_unsupported("smt_arith_nullification");
+    return 0;
+}
+int smt_prove_push_lea_pop_triad(void *a, void *b, void *c) {
+    (void)a; (void)b; (void)c;
+    if (g_emit_smt_proofs) zcc_win64_oracle_unsupported("smt_push_lea_pop_triad");
+    return 0;
+}
 
 /* Oracle and IR serialization stubs */
 int ir_diff_json(const char *a, const char *b) { (void)a; (void)b; return 0; }
 void *ir_deserialize_json(const char *s) { (void)s; return NULL; }
-int run_oracle_selfhost(int argc, char **argv) { (void)argc; (void)argv; return 0; }
-int run_oracle_determinism(int argc, char **argv) { (void)argc; (void)argv; return 0; }
+void run_oracle_selfhost(void) { zcc_win64_oracle_unsupported("selfhost"); }
+void run_oracle_determinism(void *cc, const char *input_file, const char *include_paths, const char *define_flags) {
+    (void)cc; (void)input_file; (void)include_paths; (void)define_flags;
+    zcc_win64_oracle_unsupported("determinism");
+}
 void zcc_oracle_init(void) {}
 void zcc_oracle_shutdown(void) {}
 
@@ -168,18 +189,22 @@ void ir_pm_run_default(void *mod_ptr, int verbose) { (void)mod_ptr; (void)verbos
 void evm_yul_weaver(void *fn, void *out) { (void)fn; (void)out; }
 int zcc_stark_synthesize_proof(void *mod, const char *output_path) { (void)mod; (void)output_path; return -1; }
 
-/* ABI trace, layout, and stack oracle stubs */
-void run_oracle_abi(void *cc, void *prog) { (void)cc; (void)prog; }
-void run_abi_trace(void *cc, void *prog) { (void)cc; (void)prog; }
-void run_oracle_layout(void *cc) { (void)cc; }
-void run_oracle_stack(void *cc, void *prog) { (void)cc; (void)prog; }
+/* ABI trace, layout, and stack oracle stubs (fail-closed UNSUPPORTED) */
+void run_oracle_abi(void *cc, void *prog) { (void)cc; (void)prog; zcc_win64_oracle_unsupported("abi"); }
+void run_abi_trace(void *cc, void *prog) { (void)cc; (void)prog; zcc_win64_oracle_unsupported("abi_trace"); }
+void run_oracle_layout(void *cc) { (void)cc; zcc_win64_oracle_unsupported("layout"); }
+void run_oracle_stack(void *cc, void *prog) { (void)cc; (void)prog; zcc_win64_oracle_unsupported("stack"); }
 
 /* IR serialize and ZXR replay stubs */
 int ir_serialize_json(const void *mod, const char *out_filename, const char *source_file, const void *cc) {
     (void)mod; (void)out_filename; (void)source_file; (void)cc; return -1;
 }
 void zxr_emit_record(const char *in, const char *out) { (void)in; (void)out; }
-int zxr_replay_record(const char *in) { (void)in; return 0; }
+int zxr_replay_record(const char *in) {
+    (void)in;
+    fprintf(stderr, "{\"oracle\":\"zxr_replay\",\"status\":\"UNSUPPORTED\",\"target\":\"win64_bridge_stub\"}\n");
+    return 0;
+}
 
 /* Dominance analysis stubs */
 void *dom_build_cfg(void *fn) { (void)fn; return NULL; }

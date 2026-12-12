@@ -84,23 +84,31 @@ void record_transform(const char *pass_name, uint64_t node_id, const char *trans
     (void)pass_name; (void)node_id; (void)transform_details;
 }
 
-void run_abi_trace(void *cc, void *prog) { (void)cc; (void)prog; }
-void run_oracle_abi(void *cc, void *prog) { (void)cc; (void)prog; }
+static void zcc_wasm_oracle_unsupported(const char *name) {
+    fprintf(stderr, "{\"oracle\":\"%s\",\"status\":\"UNSUPPORTED\",\"target\":\"wasm32_stub\",\"reason\":\"oracle_not_implemented_on_wasm_target\"}\n", name);
+    exit(2);
+}
+void run_abi_trace(void *cc, void *prog) { (void)cc; (void)prog; zcc_wasm_oracle_unsupported("abi_trace"); }
+void run_oracle_abi(void *cc, void *prog) { (void)cc; (void)prog; zcc_wasm_oracle_unsupported("abi"); }
 void run_oracle_determinism(void *cc, const char *input_file, const char *include_paths, const char *define_flags) {
     (void)cc; (void)input_file; (void)include_paths; (void)define_flags;
+    zcc_wasm_oracle_unsupported("determinism");
 }
-void run_oracle_layout(void *cc) { (void)cc; }
-void run_oracle_selfhost(void) {}
-void run_oracle_stack(void *cc, void *prog) { (void)cc; (void)prog; }
+void run_oracle_layout(void *cc) { (void)cc; zcc_wasm_oracle_unsupported("layout"); }
+void run_oracle_selfhost(void) { zcc_wasm_oracle_unsupported("selfhost"); }
+void run_oracle_stack(void *cc, void *prog) { (void)cc; (void)prog; zcc_wasm_oracle_unsupported("stack"); }
 
 void smt_prove_arith_nullification(const char *instruction, const char *reg, size_t line_index) {
     (void)instruction; (void)reg; (void)line_index;
+    if (g_emit_smt_proofs) zcc_wasm_oracle_unsupported("smt_arith_nullification");
 }
 void smt_prove_push_lea_pop_triad(const char *lea_instruction, const char *pop_reg, size_t line_index) {
     (void)lea_instruction; (void)pop_reg; (void)line_index;
+    if (g_emit_smt_proofs) zcc_wasm_oracle_unsupported("smt_push_lea_pop_triad");
 }
 void smt_prove_push_pop_elision(const char *reg1, const char *reg2, int is_replaced, size_t line_index) {
     (void)reg1; (void)reg2; (void)is_replaced; (void)line_index;
+    if (g_emit_smt_proofs) zcc_wasm_oracle_unsupported("smt_push_pop_elision");
 }
 
 void zcc_oracle_init(const char *source_file) { (void)source_file; }

@@ -1,0 +1,104 @@
+# POLYALETHEIA OMEGA VI — TELEIŌSIS External Witness Workflow Template
+# Staged at .github/workflows/polyaletheia-teleiosis-witness.yml ONLY on the
+# isolated qualification branch qual/polyaletheia-teleiosis-r6.
+# All actions pinned to immutable 40-character commit SHAs (zero mutable tags).
+
+name: ZKAEDI POLYALETHEIA TELEIOSIS External Witness (G53)
+
+on:
+  push:
+    branches:
+      - "qual/polyaletheia-teleiosis-r6"
+  workflow_dispatch:
+    inputs:
+      candidate_ref:
+        description: "Immutable candidate commit SHA or tag on qualification branch"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  teleiosis-cleanroom-witness:
+    name: Hosted Ubuntu 24.04 Clean-Checkout Acceptance (R6 / G53)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout immutable candidate revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.candidate_ref || github.sha }}
+          fetch-depth: 1
+
+      - name: Install required toolchain and schema validator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc python3 python3-jsonschema binutils coreutils
+          gcc --version
+          as --version | head -n 1
+          ld --version | head -n 1
+          ldd --version | head -n 1
+          python3 --version
+          python3 -c "import importlib.metadata; print('jsonschema', importlib.metadata.version('jsonschema'))"
+
+      - name: Execute portable candidate reproduction and 4-way R6 ELF verification
+        run: |
+          bash qualification/polyaletheia_teleiosis/reproduce_candidate.sh
+
+      - name: Capture authenticated hosted execution receipt
+        env:
+          GH_RUN_ID: ${{ github.run_id }}
+          GH_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GH_WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: |
+          mkdir -p external_witness_receipt
+          python3 -O -B qualification/polyaletheia_teleiosis/DIKASTES_CANDIDATE_VERIFIER.py --reexecute \
+            > external_witness_receipt/REEXECUTE_RAW.json
+          python3 - <<'PY'
+          import hashlib, importlib.metadata, json, os, pathlib, platform, subprocess
+          reexec = json.loads(pathlib.Path("external_witness_receipt/REEXECUTE_RAW.json").read_text(encoding="utf-8"))
+          head_sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+          tree_sha = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], capture_output=True, text=True, check=True).stdout.strip()
+          man_sha = hashlib.sha256(pathlib.Path("qualification/polyaletheia_teleiosis/CANDIDATE_MANIFEST.json").read_bytes()).hexdigest()
+          os_rel = pathlib.Path("/etc/os-release").read_text(encoding="utf-8", errors="replace") if pathlib.Path("/etc/os-release").is_file() else ""
+          runner_env = {
+              "uname": " ".join(platform.uname()),
+              "os_release_pretty": next((l.split("=", 1)[1].strip('"') for l in os_rel.splitlines() if l.startswith("PRETTY_NAME=")), ""),
+              "runner_os": os.environ.get("RUNNER_OS", ""),
+              "runner_arch": os.environ.get("RUNNER_ARCH", ""),
+              "image_os": os.environ.get("ImageOS", ""),
+              "image_version": os.environ.get("ImageVersion", ""),
+              "gcc": subprocess.run(["gcc", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              "as": subprocess.run(["as", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              "ld": subprocess.run(["ld", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              "ldd": subprocess.run(["ldd", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              "python": platform.python_version(),
+              "jsonschema": importlib.metadata.version("jsonschema"),
+          }
+          receipt = {
+              "schema": "polyaletheia.teleiosis.external_witness_receipt.v1",
+              "github_actions": True,
+              "github_repository": os.environ.get("GITHUB_REPOSITORY", ""),
+              "github_run_id": os.environ.get("GH_RUN_ID", ""),
+              "github_run_attempt": os.environ.get("GH_RUN_ATTEMPT", ""),
+              "github_workflow_ref": os.environ.get("GH_WORKFLOW_REF", ""),
+              "checked_out_commit_sha": head_sha,
+              "checked_out_tree_sha": tree_sha,
+              "candidate_manifest_sha256": man_sha,
+              "runner_environment": runner_env,
+              "reexecute_verdict": reexec.get("reexecute_verdict"),
+              "reexecute": reexec,
+          }
+          pathlib.Path("external_witness_receipt/HOSTED_WITNESS_RECEIPT.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+          PY
+          sha256sum external_witness_receipt/REEXECUTE_RAW.json external_witness_receipt/HOSTED_WITNESS_RECEIPT.json \
+            > external_witness_receipt/SHA256SUMS
+
+      - name: Upload hosted witness artifact bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: polyaletheia-teleiosis-witness-${{ github.run_id }}-${{ github.run_attempt }}
+          path: external_witness_receipt/
+          retention-days: 90

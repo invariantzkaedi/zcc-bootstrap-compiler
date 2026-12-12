@@ -1,0 +1,60 @@
+{
+  "schema": "polyaletheia.teleiosis.proposed_branch_inventory.v1",
+  "governing_rule_version": "1.0.0",
+  "evidence_tier_assigned_at": "2026-12-12T06:16:02Z",
+  "authorization_status": "HOLD_AWAITING_EXPLICIT_PUBLICATION_AUTHORIZATION",
+  "baseline_commit": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+  "baseline_tree": "0531341bd66108358dbd064f46f382e4af03de3c",
+  "authoritative_remote": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler",
+  "proposed_branch_name": "qual/polyaletheia-teleiosis-r6",
+  "proposed_files": {
+    "reviewed_polyaletheia_source_files": [
+      "src/wasm_zcc_stubs.c",
+      "src/win64_runtime_bridge.c",
+      "src/zcc_oracle_substrate.c",
+      "src/zcc_oracle_substrate.h"
+    ],
+    "clean_checkout_qualification_harness": [
+      "qualification/polyaletheia_teleiosis/CANDIDATE_FROM_BASELINE.patch",
+      "qualification/polyaletheia_teleiosis/CANDIDATE_MANIFEST.json",
+      "qualification/polyaletheia_teleiosis/CLEAN_CHECKOUT_ACCEPTANCE_RECEIPT.json",
+      "qualification/polyaletheia_teleiosis/DIKASTES_CANDIDATE_VERIFIER.py",
+      "qualification/polyaletheia_teleiosis/ELF_REPRODUCIBILITY_RECEIPT.json",
+      "qualification/polyaletheia_teleiosis/PROPOSED_BRANCH_INVENTORY.json",
+      "qualification/polyaletheia_teleiosis/SECRET_HYGIENE_SCAN_RECEIPT.json",
+      "qualification/polyaletheia_teleiosis/SHA256SUMS",
+      "qualification/polyaletheia_teleiosis/ZXR_V2_JSON_SCHEMA.json",
+      "qualification/polyaletheia_teleiosis/polyaletheia-teleiosis-witness.yml",
+      "qualification/polyaletheia_teleiosis/probe_empty.c",
+      "qualification/polyaletheia_teleiosis/probe_representative.c",
+      "qualification/polyaletheia_teleiosis/reproduce_candidate.sh",
+      "qualification/polyaletheia_teleiosis/test_aparabatos_substrate.c",
+      "qualification/polyaletheia_teleiosis/test_exomartyria_substrate.c",
+      "qualification/polyaletheia_teleiosis/test_teleiosis_substrate.c"
+    ],
+    "hosted_workflow_destination": ".github/workflows/polyaletheia-teleiosis-witness.yml"
+  },
+  "explicitly_excluded": [
+    "audits/polyaletheia_omega_* (preserved locally as 6 immutable historical campaigns; 106 files)",
+    "part2.c, Makefile, src/codegen.c, src/elf_emit.c, src/zld.c (concurrent local edits; excluded)",
+    "All other unrelated dirty tracked and untracked files in local working tree"
+  ],
+  "governance_holds": {
+    "G01_key_custody": "HOLD",
+    "G16_G18_G51_third_party_numerics": "NOT_EXECUTED",
+    "G22_G52_physical_silicon": "HOLD",
+    "G40_G50_G64_immutable_commit_tag": "HOLD",
+    "G53_hosted_ci_reproduction": "HOLD",
+    "G54_external_provenance": "HOLD",
+    "production_release_authority": "HOLD"
+  },
+  "authorized_git_worktree_commands": [
+    "git worktree add -b qual/polyaletheia-teleiosis-r6 ../zcc_poly_qual 3a98693d306f6e83eb480f58ce8f6894ac470c67",
+    "cp src/zcc_oracle_substrate.h src/zcc_oracle_substrate.c src/win64_runtime_bridge.c src/wasm_zcc_stubs.c ../zcc_poly_qual/src/",
+    "mkdir -p ../zcc_poly_qual/qualification/polyaletheia_teleiosis ../zcc_poly_qual/.github/workflows",
+    "cp qualification/polyaletheia_teleiosis/* ../zcc_poly_qual/qualification/polyaletheia_teleiosis/",
+    "cp qualification/polyaletheia_teleiosis/polyaletheia-teleiosis-witness.yml ../zcc_poly_qual/.github/workflows/polyaletheia-teleiosis-witness.yml",
+    "cd ../zcc_poly_qual && git add src/zcc_oracle_substrate.h src/zcc_oracle_substrate.c src/win64_runtime_bridge.c src/wasm_zcc_stubs.c qualification/polyaletheia_teleiosis .github/workflows/polyaletheia-teleiosis-witness.yml",
+    "# After explicit authorization: git commit and git push -u origin qual/polyaletheia-teleiosis-r6"
+  ]
+}

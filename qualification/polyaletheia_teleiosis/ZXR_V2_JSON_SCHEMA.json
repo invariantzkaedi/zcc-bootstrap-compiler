@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zkaedi.local/schemas/zxr-v2.0.0.schema.json",
+  "title": "ZKAEDI ZXR Execution Record Schema v2.0.0",
+  "type": "object",
+  "required": [
+    "zxr_version",
+    "deterministic_epoch",
+    "compiler_version",
+    "proof_authority",
+    "evidence_complete",
+    "events_dropped",
+    "proofs_dropped",
+    "oom_error",
+    "source_identity",
+    "fingerprint",
+    "pass_records",
+    "proofs"
+  ],
+  "properties": {
+    "zxr_version": { "type": "string", "const": "2.0.0" },
+    "deterministic_epoch": { "type": "integer", "minimum": 1 },
+    "compiler_version": { "type": "string", "minLength": 1 },
+    "proof_authority": { "type": "string", "const": "internal_compiler_record_not_external_proof" },
+    "evidence_complete": { "type": "boolean", "const": true },
+    "events_dropped": { "type": "integer", "const": 0 },
+    "proofs_dropped": { "type": "integer", "const": 0 },
+    "oom_error": { "type": "integer", "const": 0 },
+    "source_identity": {
+      "type": "object",
+      "required": ["filename", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "filename": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "fingerprint": {
+      "type": "object",
+      "required": [
+        "cfg_topology_hash",
+        "abi_lowering_hash",
+        "stack_geometry_hash",
+        "regalloc_sequence_hash",
+        "pass_pipeline_hash"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cfg_topology_hash": { "type": "string" },
+        "abi_lowering_hash": { "type": "string" },
+        "stack_geometry_hash": { "type": "string" },
+        "regalloc_sequence_hash": { "type": "string" },
+        "pass_pipeline_hash": { "type": "string", "pattern": "^0x[0-9a-f]{16}$" }
+      }
+    },
+    "pass_records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["event", "pass"],
+        "additionalProperties": false,
+        "properties": {
+          "event": { "type": "string", "enum": ["pass_begin", "pass_end", "transform", "alert"] },
+          "pass": { "type": "string" },
+          "node_id": { "type": "integer", "minimum": 0 },
+          "details": { "type": "string" }
+        }
+      }
+    },
+    "proofs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["theorem", "pass", "authority", "verified"],
+        "additionalProperties": false,
+        "properties": {
+          "theorem": { "type": "string", "minLength": 1 },
+          "pass": { "type": "string", "minLength": 1 },
+          "authority": { "type": "string", "const": "internal_compiler_record" },
+          "verified": { "type": "integer", "const": 1 },
+          "status": { "type": "string", "const": "INTERNAL_RECORD_MATCH" },
+          "pre_hash": { "type": "string", "pattern": "^0x[0-9a-f]+$" },
+          "post_hash": { "type": "string", "pattern": "^0x[0-9a-f]+$" },
+          "equivalent": { "type": "boolean", "const": true },
+          "node_id": { "type": "integer", "minimum": 0 },
+          "delta_rsp": { "type": "integer" },
+          "preserves_register": { "type": "integer" },
+          "preserves_flags": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

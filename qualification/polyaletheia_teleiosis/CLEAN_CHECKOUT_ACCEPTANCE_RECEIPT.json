@@ -1,0 +1,115 @@
+{
+  "schema": "polyaletheia.teleiosis.clean_checkout_acceptance_receipt.v1",
+  "governing_rule_version": "1.0.0",
+  "evidence_tier": "E2",
+  "evidence_tier_assigned_at": "2026-12-12T06:16:02Z",
+  "generated_at": "2026-12-12T06:19:34Z",
+  "simulated_clean_checkout": {
+    "has_dot_git": false,
+    "has_audits_dir": false,
+    "reproduce_candidate_sh_rc": 0,
+    "source_staging_mode": "direct_clean_checkout",
+    "candidate_inputs_enforced": 204,
+    "mcu_host_kats_ok": true,
+    "cleanroom": {
+      "verdict": "PASS",
+      "toolchain": {
+        "gcc": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+        "python": "3.14.4",
+        "jsonschema": "4.19.2",
+        "binutils_as": "GNU assembler (GNU Binutils for Ubuntu) 2.46",
+        "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43"
+      },
+      "timeouts_sec": {
+        "preflight": 15,
+        "unit_compile": 60,
+        "unit_run": 60,
+        "layout": 60,
+        "zxr": 60,
+        "compile_c": 120,
+        "bootstrap_step": 120,
+        "wsl_bridge": 360
+      },
+      "layout_29": {
+        "metric_count": 29,
+        "exact_match": true,
+        "mismatches": {}
+      },
+      "unit_suites": {
+        "aparabatos": [
+          "SUMMARY pass=43 fail=0"
+        ],
+        "exomartyria": [
+          "SUMMARY pass=19 fail=0"
+        ],
+        "teleiosis": [
+          "SUMMARY pass=28 fail=0"
+        ]
+      },
+      "zxr_14_parity": {
+        "total": 14,
+        "all_agreed": true,
+        "runtime_source_tamper_rejected": true
+      },
+      "probes": {
+        "empty_statuses": {
+          "abi": "NO_OBSERVATIONS",
+          "layout": "NO_OBSERVATIONS",
+          "stack": "NO_OBSERVATIONS"
+        },
+        "rep_counts": {
+          "abi": 2,
+          "layout": 2,
+          "stack": 2
+        }
+      },
+      "bootstrap_ws_A": {
+        "zcc0_elf_sha256": "eee2f53f6b0630374a68a01471dbb8cb7f40e4b0693380da6024d312ebea9ca4",
+        "zcc2_s_bytes": 12898080,
+        "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+        "zcc3_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+        "asm_cmp_rc": 0,
+        "zcc2_elf_bytes": 3711696,
+        "zcc2_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+        "zcc3_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+        "elf_cmp_rc": 0,
+        "build_id_note": [
+          "Build ID: 1a1cd4b2342029d889c558744418677cf26ed5cc"
+        ],
+        "debug_str_lines": [
+          "String dump of section '.debug_str':",
+          "[     0]  zcc.c",
+          "[     6]  /build",
+          "[     d]  GNU AS 2.46"
+        ]
+      },
+      "bootstrap_ws_B": {
+        "zcc0_elf_sha256": "eee2f53f6b0630374a68a01471dbb8cb7f40e4b0693380da6024d312ebea9ca4",
+        "zcc2_s_bytes": 12898080,
+        "zcc2_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+        "zcc3_s_sha256": "0c6024ddbc01aff8cfc0de7bd4843c819a5272d983d0aab02c4ca0256594c345",
+        "asm_cmp_rc": 0,
+        "zcc2_elf_bytes": 3711696,
+        "zcc2_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+        "zcc3_elf_sha256": "f63c0919b2979993e3eeb81c046c477a093a2d300bf7025c0defd23adcf8d871",
+        "elf_cmp_rc": 0,
+        "build_id_note": [
+          "Build ID: 1a1cd4b2342029d889c558744418677cf26ed5cc"
+        ],
+        "debug_str_lines": [
+          "String dump of section '.debug_str':",
+          "[     0]  zcc.c",
+          "[     6]  /build",
+          "[     d]  GNU AS 2.46"
+        ]
+      },
+      "cross_workspace_asm_identity": true,
+      "four_way_exact_elf_identity": true,
+      "cleanup_verified": true,
+      "cleanup_report": {
+        "/tmp/cand_wsA_alpha_sx4_1a0s": true,
+        "/tmp/cand_wsB_bravo_longer_name__o94kl8d": true
+      }
+    }
+  }
+}
