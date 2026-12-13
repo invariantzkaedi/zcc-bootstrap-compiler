@@ -1181,10 +1181,10 @@ static void rust_parse_impl(RustParser *p) {
             RustFunction *fn = rust_parse_function(p);
             if (fn) {
                 char mangled[128];
-                snprintf(mangled, sizeof(mangled), "%s_%s", type_name, fn->name);
+                snprintf(mangled, sizeof(mangled), "%.62s_%.62s", type_name, fn->name);
                 strncpy(fn->name, mangled, 127);
                 if (fn->num_params > 0 && strcmp(fn->param_names[0], "self") == 0) {
-                    snprintf(fn->param_types[0], 64, "&%s", type_name);
+                    snprintf(fn->param_types[0], 64, "&%.62s", type_name);
                 }
                 RustFunction *tail = p->ast.functions;
                 if (!tail) {

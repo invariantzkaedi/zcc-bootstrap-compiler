@@ -5634,8 +5634,8 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
                 break;
               }
             }
-            char companion_name[128];
-            snprintf(companion_name, sizeof(companion_name), "%s_handler",
+            char companion_name[256];
+            snprintf(companion_name, sizeof(companion_name), "%.240s_handler",
                      fn_name);
             uint32_t handler_rva = 0;
             for (li = 0; li < label_count; li++) {
@@ -8428,7 +8428,7 @@ static int build_freestanding_rt_archive(const char *ar_path) {
     fclose(of);
     remove(tmp_o);
 
-    char hdr[61];
+    char hdr[128];
     char mem_name[20];
     snprintf(mem_name, sizeof(mem_name), "%s/", rt_names[u]);
     snprintf(hdr, sizeof(hdr), "%-16s%-12s%-6s%-6s%-8s%-10lu%c%c", mem_name,
@@ -8616,17 +8616,17 @@ int main(int argc, char **argv) {
         val = strchr(argv[i], ':');
       if (val && val[1] && g_win64_delay_dll_count < 16) {
         val++;
-        char *colon = strchr(val, ':');
+        const char *colon = strchr(val, ':');
         if (colon) {
-          size_t dlen = colon - val;
+          size_t dlen = (size_t)(colon - val);
           char *dname = (char *)malloc(dlen + 1);
           strncpy(dname, val, dlen);
           dname[dlen] = '\0';
           size_t cur_d = g_win64_delay_dll_count++;
           g_win64_delay_dlls[cur_d] = dname;
-          char *fstart = colon + 1;
+          const char *fstart = colon + 1;
           while (*fstart) {
-            char *comma = strchr(fstart, ',');
+            const char *comma = strchr(fstart, ',');
             size_t flen = comma ? (size_t)(comma - fstart) : strlen(fstart);
             if (flen > 0 && g_win64_delay_func_counts[cur_d] < 32) {
               char *fname = (char *)malloc(flen + 1);

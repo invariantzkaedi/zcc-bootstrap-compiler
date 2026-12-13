@@ -435,7 +435,7 @@ static Type *parse_struct_or_union(Compiler *cc, int is_union) {
 
     if (cc->tk == TK_IDENT) {
         if (g_current_namespace[0]) {
-            sprintf(tag, "%.120s_%.120s", g_current_namespace, cc->tk_text);
+            snprintf(tag, MAX_IDENT, "%.60s_%.60s", g_current_namespace, cc->tk_text);
         } else {
             strncpy(tag, cc->tk_text, MAX_IDENT - 1);
         }
@@ -2367,7 +2367,7 @@ Node *parse_postfix(Compiler *cc) {
                     member->bit_size = f->bit_size;
                 } else {
                     char buf[256];
-                    sprintf(buf, "unknown struct member '%s' in struct '%s' (type=%p, fields=%p)", cc->tk_text, (n->type && n->type->tag[0]) ? n->type->tag : "<anon>", (void*)n->type, n->type ? (void*)n->type->fields : NULL);
+                    snprintf(buf, sizeof(buf), "unknown struct member '%.64s' in struct '%.64s' (type=%p, fields=%p)", cc->tk_text, (n->type && n->type->tag[0]) ? n->type->tag : "<anon>", (void*)n->type, n->type ? (void*)n->type->fields : NULL);
                     error(cc, buf);
                     member->type = cc->ty_int;
                 }
@@ -2415,7 +2415,7 @@ Node *parse_postfix(Compiler *cc) {
                     n->bit_size = f->bit_size;
                 } else {
                     char buf[256];
-                    sprintf(buf, "unknown struct member '%s' after -> in struct '%s' (type=%p, fields=%p)", cc->tk_text, (deref->type && deref->type->tag[0]) ? deref->type->tag : "<anon>", (void*)deref->type, deref->type ? (void*)deref->type->fields : NULL);
+                    snprintf(buf, sizeof(buf), "unknown struct member '%.64s' after -> in struct '%.64s' (type=%p, fields=%p)", cc->tk_text, (deref->type && deref->type->tag[0]) ? deref->type->tag : "<anon>", (void*)deref->type, deref->type ? (void*)deref->type->fields : NULL);
                     error(cc, buf);
                     n->type = cc->ty_int;
                 }
@@ -4269,7 +4269,7 @@ Node *parse_stmt_internal(Compiler *cc) {
                         sym->is_typedef = 1;
                     } else if (is_static_local) {
                         char mangled[MAX_IDENT];
-                        sprintf(mangled, "%s__%s__%d", cc->current_func, vname, cc->label_count++);
+                        snprintf(mangled, sizeof(mangled), "%.50s__%.50s__%d", cc->current_func, vname, cc->label_count++);
                         sym = scope_add_local(cc, vname, vtype);
                         sym->is_local = 0;
                         sym->is_global = 1;

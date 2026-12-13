@@ -254,7 +254,7 @@ static char *svg_pass1_coalesce_circles(const char *src, int src_len, int *out_l
                     buckets[b_idx].count = 0;
                 }
 
-                char sub[256];
+                char sub[512];
                 if (kind == 'c') {
                     double cx = atof(c1_s), cy = atof(c2_s), r = atof(c3_s);
                     char cx_q[32], cy_q[32], r_q[32], d2_q[32], neg_d2_q[32];
@@ -1119,7 +1119,7 @@ static int svg_extract_attr_num(const char *tag, int tag_len, const char *attr_n
 
 typedef struct {
     char kind[24];
-    char label[40];
+    char label[96];
     int line_no;
     int parent_idx;
     int tier;

@@ -5514,6 +5514,8 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
 
     WasmGlobalMap gmap;
     memset(&gmap, 0, sizeof(WasmGlobalMap));
+    WasmLocalMap lmap;
+    memset(&lmap, 0, sizeof(WasmLocalMap));
     WasmLocalMap *active_lmap = NULL;
     memset(wasm_string_offsets, 0, sizeof(wasm_string_offsets));
     wasm_cur_prog = prog;
@@ -5772,7 +5774,6 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
     while (curr) {
         if (curr->kind == ND_FUNC_DEF && f_cursor < mod.num_funcs) {
             WasmFunction *fn = &mod.funcs[f_cursor++];
-            WasmLocalMap lmap;
             memset(&lmap, 0, sizeof(WasmLocalMap));
             active_lmap = &lmap;
             lmap.fp_local_idx = -1;

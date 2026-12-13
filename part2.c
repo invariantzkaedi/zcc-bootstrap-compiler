@@ -316,7 +316,7 @@ Symbol *scope_find(Compiler *cc, char *name) {
     return 0;
 }
 
-Symbol *scope_find_local(Compiler *cc, char *name) {
+Symbol *scope_find_local(Compiler *cc, const char *name) {
     Symbol *sym;
     if (!cc->current_scope) return 0;
     sym = cc->current_scope->symbols;
@@ -344,7 +344,7 @@ static int typedef_types_compatible(Type *a, Type *b) {
     return a->kind == b->kind;
 }
 
-Symbol *scope_add(Compiler *cc, char *name, Type *type) {
+Symbol *scope_add(Compiler *cc, const char *name, Type *type) {
     if (!type) {
         error(cc, "symbol declared with NULL type");
         exit(1);

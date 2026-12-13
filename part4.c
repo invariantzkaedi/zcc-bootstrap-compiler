@@ -733,7 +733,7 @@ void codegen_store(Compiler *cc, Type *type) {
     }
     int lbl_z = cc->label_count++;
     fprintf(cc->out, "    pushq %%rsi\n    pushq %%rdi\n    pushq %%rcx\n");
-    fprintf(cc->out, "    movq %%rax, %%rdi\n    movq $%d, %%rcx\n    testq %%r11, %%r11\n    jz .Lstore_z_%d\n", type->size, lbl_z);
+    fprintf(cc->out, "    movq %%rax, %%rdi\n    movq $%lld, %%rcx\n    testq %%r11, %%r11\n    jz .Lstore_z_%d\n", type->size, lbl_z);
     fprintf(cc->out, "    movq %%r11, %%rsi\n    rep movsb\n    jmp .Lstore_d_%d\n.Lstore_z_%d:\n    xorl %%eax, %%eax\n    rep stosb\n.Lstore_d_%d:\n", lbl_z, lbl_z, lbl_z);
     fprintf(cc->out, "    popq %%rcx\n    popq %%rdi\n    popq %%rsi\n");
     if (backend_ops) fprintf(cc->out, "    mov r0, r1\n");
@@ -1031,13 +1031,13 @@ static void emit_bitfield_store_p4(Compiler *cc, Node *lhs) {
   }
   unsigned long long mask_val = (lhs->bit_size == 64) ? 0xFFFFFFFFFFFFFFFFULL : ((1ULL << lhs->bit_size) - 1ULL);
   unsigned long long shift_mask = ~(mask_val << lhs->bit_offset);
-  if (shift_mask >= -2147483648LL && shift_mask <= 2147483647LL) {
+  if ((long long)shift_mask >= -2147483648LL && (long long)shift_mask <= 2147483647LL) {
     fprintf(cc->out, "    movq $%lld, %%rcx\n", (long long)shift_mask);
   } else {
     fprintf(cc->out, "    movabsq $%lld, %%rcx\n", (long long)shift_mask);
   }
   fprintf(cc->out, "    andq %%rcx, %%r10\n");
-  if (mask_val >= -2147483648LL && mask_val <= 2147483647LL) {
+  if ((long long)mask_val >= -2147483648LL && (long long)mask_val <= 2147483647LL) {
     fprintf(cc->out, "    andq $%lld, %%r11\n", (long long)mask_val);
   } else {
     fprintf(cc->out, "    movabsq $%lld, %%rcx\n", (long long)mask_val);
@@ -1312,7 +1312,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         emit_promote_to_complex(cc, node->rhs->type, node->lhs->type, "rsi");
       }
       push_reg(cc, "rcx");
-      fprintf(cc->out, "    movq $%d, %%rcx\n", type_size(node->lhs->type));
+      fprintf(cc->out, "    movq $%lld, %%rcx\n", type_size(node->lhs->type));
       fprintf(cc->out, "    rep movsb\n");
       pop_reg(cc, "rcx");
       fprintf(cc->out, "    movq %%r8, %%rax\n");
@@ -1381,7 +1381,7 @@ void codegen_expr(Compiler *cc, Node *node) {
           fprintf(cc->out, "    pushq %%rcx\n");
           fprintf(cc->out, "    movq %%r11, %%rsi\n");
           fprintf(cc->out, "    movq %%rax, %%rdi\n");
-          fprintf(cc->out, "    movq $%d, %%rcx\n", node->lhs->member_size);
+          fprintf(cc->out, "    movq $%lld, %%rcx\n", node->lhs->member_size);
           fprintf(cc->out, "    rep movsb\n");
           fprintf(cc->out, "    popq %%rcx\n");
           fprintf(cc->out, "    popq %%rdi\n");
@@ -5241,7 +5241,7 @@ void codegen_stmt(Compiler *cc, Node *node) {
           fprintf(cc->out, "    movq %%rax, %%rsi\n");
           fprintf(cc->out, "    movq %d(%%rbp), %%rdi\n", cc->sret_offset);
           fprintf(cc->out, "    movq %%rdi, %%r11\n"); /* Save return pointer to %r11 */
-          fprintf(cc->out, "    movq $%d, %%rcx\n", type_size(ty));
+          fprintf(cc->out, "    movq $%lld, %%rcx\n", type_size(ty));
           fprintf(cc->out, "    rep movsb\n");
           fprintf(cc->out, "    movq %%r11, %%rax\n"); /* Return the hidden pointer in %rax */
           if (backend_ops) fprintf(cc->out, "    %s .Lfunc_end_%d\n", (backend_ops->jump_mnemonic) ? backend_ops->jump_mnemonic : "b", cc->func_end_label);
@@ -5723,14 +5723,14 @@ void codegen_stmt(Compiler *cc, Node *node) {
   }
 
   case ND_GOTO: {
-    char ir_lbl[64];
+    char ir_lbl[300];
     if (!node->label_name) {
       error_at(cc, node->line, "codegen_stmt: ND_GOTO null label_name");
       return;
     }
     if (backend_ops) fprintf(cc->out, "    b .Luser_%s_%s\n", cc->current_func, node->label_name);
     else fprintf(cc->out, "    jmp .Luser_%s_%s\n", cc->current_func, node->label_name);
-    sprintf(ir_lbl, ".Luser_%s_%s", cc->current_func, node->label_name);
+    snprintf(ir_lbl, sizeof(ir_lbl), ".Luser_%.128s_%.128s", cc->current_func, node->label_name);
     ZCC_EMIT_BR(ir_lbl, node->line);
     return;
   }
@@ -5745,13 +5745,13 @@ void codegen_stmt(Compiler *cc, Node *node) {
   }
 
   case ND_LABEL: {
-    char ir_lbl[64];
+    char ir_lbl[300];
     if (!node->label_name) {
       error_at(cc, node->line, "codegen_stmt: ND_LABEL null label_name");
       return;
     }
     fprintf(cc->out, ".Luser_%s_%s:\n", cc->current_func, node->label_name);
-    sprintf(ir_lbl, ".Luser_%s_%s", cc->current_func, node->label_name);
+    snprintf(ir_lbl, sizeof(ir_lbl), ".Luser_%.128s_%.128s", cc->current_func, node->label_name);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
     if (node->lhs)
       codegen_stmt(cc, node->lhs);
@@ -7310,7 +7310,8 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
                 Node *el = init_list->args[k]; StructField *sf = cf; long long fo = sf ? sf->offset : 0; long long doff = 0;
                 if (el && el->member_name[0]) { StructField *fn = find_struct_member(type, el->member_name, &doff); if (fn) { sf = fn; fo = doff; } }
                 if (!sf || sf->is_bitfield) { has_bf = 1; break; }
-                if (fo <= prev_off) ooo = 1; prev_off = fo; cf = sf->next;
+                if (fo <= prev_off) ooo = 1;
+                prev_off = fo; cf = sf->next;
                 int dup = -1; for (int q = 0; q < s_cnt; q++) if (s_fo[q] == fo) { dup = q; break; }
                 if (dup >= 0) { s_sf[dup] = sf; s_el[dup] = el; } else { s_sf[s_cnt] = sf; s_fo[s_cnt] = fo; s_el[s_cnt] = el; s_cnt++; } }
             if (ooo && !has_bf) { use_sorted = 1; for (int a = 1; a < s_cnt; a++) for (int b = a - 1; b >= 0 && s_fo[b] > s_fo[b + 1]; b--) { StructField *tsf = s_sf[b]; s_sf[b] = s_sf[b + 1]; s_sf[b + 1] = tsf; int tfo = s_fo[b]; s_fo[b] = s_fo[b + 1]; s_fo[b + 1] = tfo; Node *tel = s_el[b]; s_el[b] = s_el[b + 1]; s_el[b + 1] = tel; } } }
@@ -7535,7 +7536,7 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
           else fprintf(cc->out, "    .quad %s + %lld\n", g_name, g_off);
         }
       } else {
-        fprintf(cc->out, "    .zero %d\n", size);
+        fprintf(cc->out, "    .zero %lld\n", size);
       }
     } else if (init->kind == ND_STR) {
       if (gvar->type && gvar->type->kind == TY_ARRAY) {
@@ -7554,7 +7555,7 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
               else fprintf(cc->out, "\\%03o", (unsigned char)c);
           }
           fprintf(cc->out, "\\0\"\n");
-          if (size > len + 1) fprintf(cc->out, "    .zero %d\n", size - (len + 1));
+          if (size > len + 1) fprintf(cc->out, "    .zero %lld\n", size - (len + 1));
       } else {
           if (size == 4) fprintf(cc->out, "    .long .Lstr_%d\n", init->str_id);
           else fprintf(cc->out, "    .quad .Lstr_%d\n", init->str_id);

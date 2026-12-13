@@ -119,15 +119,15 @@ static ir_type_t ir_map_type(Type *ty) {
 /* For ND_VAR nodes, extract the symbol name for IR readability.       */
 /* Falls back to stack offset notation if name is unavailable.         */
 
-static char ir_var_buf[64];
+static char ir_var_buf[256];
 
 static char *ir_var_name(Node *node) {
     if (node->sym && node->sym->stack_offset != 0) {
-        sprintf(ir_var_buf, "%%stack_%d", node->sym->stack_offset);
+        snprintf(ir_var_buf, sizeof(ir_var_buf), "%%stack_%d", node->sym->stack_offset);
     } else if (node->sym && node->sym->name[0]) {
-        sprintf(ir_var_buf, "%%%s", node->sym->name);
+        snprintf(ir_var_buf, sizeof(ir_var_buf), "%%%.128s", node->sym->name);
     } else {
-        sprintf(ir_var_buf, "%%anon");
+        snprintf(ir_var_buf, sizeof(ir_var_buf), "%%anon");
     }
     return ir_var_buf;
 }

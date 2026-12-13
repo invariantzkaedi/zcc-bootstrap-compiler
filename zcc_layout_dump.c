@@ -16,7 +16,7 @@ void zcc_dump_record_layout(FILE *out, Type *type) {
     if (type->kind == TY_STRUCT) {
         StructField *field = type->fields;
         while (field) {
-            fprintf(out, "field.%s=%d\n", field->name, field->offset);
+            fprintf(out, "field.%s=%lld\n", field->name, field->offset);
             field = field->next;
         }
     }

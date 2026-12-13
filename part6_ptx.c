@@ -523,7 +523,7 @@ static PtxVal ptx_lower_addr(PtxCtx *ctx, Node *n) {
         char bname[32];
         ptx_reg_name(PTX_CL_I64, base.id, bname, sizeof(bname));
         if (n->member_offset > 0) {
-            snprintf(line, sizeof(line), "    add.u64 %s, %s, %d;\n", dname, bname, n->member_offset);
+            snprintf(line, sizeof(line), "    add.u64 %s, %s, %lld;\n", dname, bname, n->member_offset);
         } else {
             snprintf(line, sizeof(line), "    mov.u64 %s, %s;\n", dname, bname);
         }
@@ -1495,7 +1495,7 @@ static PtxVal ptx_lower_expr(PtxCtx *ctx, Node *n) {
 
 static void ptx_lower_stmt(PtxCtx *ctx, Node *n) {
     if (!n) return;
-    char line[256], sbuf[MAX_IDENT + 32], rname[32], cname[32];
+    char line[512], sbuf[MAX_IDENT + 32], rname[32], cname[32];
 
     switch (n->kind) {
         case ND_NOP:

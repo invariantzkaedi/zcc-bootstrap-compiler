@@ -849,7 +849,7 @@ static void peephole_optimize(char *filename) {
           eliminated += 2;
           {
             char details[256];
-            sprintf(details, "Replaced push %s / pop %s with mov %s, %s", tmp1, tmp2, tmp1, tmp2);
+            snprintf(details, sizeof(details), "Replaced push %.32s / pop %.32s with mov %.32s, %.32s", tmp1, tmp2, tmp1, tmp2);
             record_transform("peephole", (uint64_t)i, details);
           }
           i += 2;
@@ -2356,7 +2356,8 @@ int zcc_main(int argc, char **argv) {
   }
 
   if (g_emit_ptx) {
-      if (!output_file) output_file = "a.ptx"; compile_only = 1;
+      if (!output_file) output_file = "a.ptx";
+      compile_only = 1;
       extern int ptx_try_compile_gguf(const char *m_opt, const char *in_file, const char *out_file, const char *arch, int quiet);
       int gr = ptx_try_compile_gguf(g_ptx_gguf_model, input_file, output_file, g_ptx_arch, enable_telemetry_stdout);
       if (gr >= 0) return gr;

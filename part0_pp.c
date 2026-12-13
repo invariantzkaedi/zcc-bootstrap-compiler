@@ -1088,11 +1088,18 @@ static int pp_resolve_path(PPState *state, const char *path, int is_system,
     } else {
       strcpy(dir, "."); /* no directory component — use CWD */
     }
-    snprintf(out_resolved, 1024, "%s/%s", dir, path);
-    fp = fopen(out_resolved, "rb");
-    if (fp) {
-      fclose(fp);
-      return 1;
+    {
+      size_t dl = strlen(dir), pl = strlen(path);
+      if (dl + 1 + pl < 1024) {
+        memcpy(out_resolved, dir, dl);
+        out_resolved[dl] = '/';
+        memcpy(out_resolved + dl + 1, path, pl + 1);
+        fp = fopen(out_resolved, "rb");
+        if (fp) {
+          fclose(fp);
+          return 1;
+        }
+      }
     }
   }
 
@@ -1111,7 +1118,12 @@ static int pp_resolve_path(PPState *state, const char *path, int is_system,
       if (*p == ':')
         p++;
       if (si > 0) {
-        snprintf(out_resolved, 1024, "%s/%s", seg, path);
+        size_t pl = strlen(path);
+        if ((size_t)si + 1 + pl >= 1024)
+          continue;
+        memcpy(out_resolved, seg, (size_t)si);
+        out_resolved[si] = '/';
+        memcpy(out_resolved + si + 1, path, pl + 1);
         fp = fopen(out_resolved, "rb");
         if (fp) {
           fclose(fp);
