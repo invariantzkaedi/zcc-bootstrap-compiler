@@ -205,9 +205,18 @@ def run_cleanroom_repro(repo_root: Path, ref_zcc_sha: str) -> dict:
     cr_dir = Path("/tmp/zcc_apodeixis_cleanroom")
     if cr_dir.exists():
         shutil.rmtree(cr_dir, ignore_errors=True)
-    cl = subprocess.run(["git", "clone", "--no-hardlinks", "--quiet", str(repo_root), str(cr_dir)], capture_output=True, text=True, timeout=120)
-    if cl.returncode != 0:
-        return {"status": "FAIL", "error": f"git clone failed: {cl.stderr}"}
+    cr_dir.mkdir(parents=True, exist_ok=True)
+    ar = subprocess.run(
+        ["git", "-C", str(repo_root), "archive", "--format=tar", "HEAD"],
+        capture_output=True, timeout=60,
+    )
+    if ar.returncode != 0:
+        shutil.rmtree(cr_dir, ignore_errors=True)
+        return {"status": "FAIL", "error": f"git archive failed: {ar.stderr.decode('utf-8', 'replace')}"}
+    ex = subprocess.run(["tar", "-xf", "-", "-C", str(cr_dir)], input=ar.stdout, capture_output=True, timeout=60)
+    if ex.returncode != 0:
+        shutil.rmtree(cr_dir, ignore_errors=True)
+        return {"status": "FAIL", "error": f"tar extract failed: {ex.stderr.decode('utf-8', 'replace')}"}
     try:
         r_mk = subprocess.run(["make", "-j8", "codegen-strict", "zcc"], cwd=str(cr_dir), capture_output=True, text=True, timeout=240)
         z_sha = sha256_file(cr_dir / "zcc") if (cr_dir / "zcc").is_file() else None
