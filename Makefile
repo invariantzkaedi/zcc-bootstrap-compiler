@@ -1752,17 +1752,44 @@ ghost: zcc_ghost.so
 zcc_ghost.so: zcc_mesh_warden_shim.c zcc_voxel_shrinkwrap.c zcc_mesh_warden_shim.h zcc_voxel_shrinkwrap.h
 	gcc -O2 -shared -fPIC -o zcc_ghost.so zcc_mesh_warden_shim.c zcc_voxel_shrinkwrap.c
 
+.PHONY: release-prepare release-verify release-package release-sign release-approve release-publish release
+
 release-prepare:
 	@mkdir -p scratch evidence release_artifacts
 
-release-verify: verify-lexicon clean zcc selfhost verify-argon4 test-float check-evm-lifter check-ir-vuln-tag check-copy-const-prop max-quality max-perf max-audit verify-ledger-production
+release-verify:
+	$(MAKE) --no-print-directory clean
+	$(MAKE) --no-print-directory verify-lexicon zcc zcc-opt zcc-verify selfhost verify-argon4 test-float check-evm-lifter check-ir-vuln-tag check-copy-const-prop max-quality max-perf max-audit verify-ledger-production
 
 release-package: release-verify
-	@cp -f zcc zcc-opt zcc-verify release_artifacts/ 2>/dev/null || echo "Warning: Binaries missing"
-	@python3 sign_release_artifacts.py
+	@mkdir -p release_artifacts
+	@for bin in zcc zcc-opt zcc-verify; do \
+		if [ ! -f "$$bin" ]; then echo "FAIL [TR-04]: Mandatory release binary $$bin missing" >&2; exit 2; fi; \
+	done
+	cp -f zcc zcc-opt zcc-verify release_artifacts/
+	@rm -f release_artifacts/manifest.json release_artifacts/manifest.sig.json release_artifacts/provenance.intoto.json
 
 release-sign: release-package
-	@echo "[PLANNED] Signing bundle_hash with private key identity."
+	@if [ -z "$(SIGN_KEY)" ]; then \
+		if [ "$(ALLOW_UNAUTHENTICATED_MANIFEST)" = "1" ]; then \
+			$(PYTHON) sign_release_artifacts.py; \
+		else \
+			echo "FAIL [TR-04]: SIGN_KEY=/abs/path/to/ed25519.pem required for authenticated release-sign (use ALLOW_UNAUTHENTICATED_MANIFEST=1 only for unauthenticated v1 checksum tests)" >&2; \
+			exit 2; \
+		fi; \
+	else \
+		COMMIT=$$(git rev-parse HEAD); \
+		GIT_REF=$$(git symbolic-ref -q HEAD || echo "refs/heads/oikodome/omega"); \
+		ZCC_SHA=$$(sha256sum release_artifacts/zcc | cut -d' ' -f1); \
+		GCC_BIN=$$(command -v $(CC)); \
+		GCC_SHA=$$(sha256sum "$$GCC_BIN" | cut -d' ' -f1); \
+		GCC_VER=$$($(CC) --version | head -n 1); \
+		POLICY_SRC=$$(if [ -f fortify_policy.json ]; then echo fortify_policy.json; else echo Makefile; fi); \
+		POLICY_HASH=$$(sha256sum "$$POLICY_SRC" | cut -d' ' -f1); \
+		python3 sign_release_artifacts.py --bundle-dir release_artifacts --sign-key "$(SIGN_KEY)" --commit "$$COMMIT" --git-ref "$$GIT_REF" --policy-hash "sha256:$$POLICY_HASH" --zcc-sha256 "sha256:$$ZCC_SHA" --zcc-path "$(CURDIR)/release_artifacts/zcc" --gcc-sha256 "sha256:$$GCC_SHA" --gcc-version "$$GCC_VER" --gcc-path "$$GCC_BIN" $(if $(filter 1,$(PRODUCTION_KEY)),--production-key,--non-production); \
+		test -f release_artifacts/manifest.json && test -f release_artifacts/manifest.sig.json && test -f release_artifacts/provenance.intoto.json; \
+		python3 -c 'import hashlib, json; from pathlib import Path; b=Path("release_artifacts"); m_bytes=(b/"manifest.json").read_bytes(); m=json.loads(m_bytes); s=json.loads((b/"manifest.sig.json").read_text()); p=json.loads((b/"provenance.intoto.json").read_text()); ok=(m.get("version")==2 and s.get("algorithm")=="Ed25519" and s.get("manifest_sha256")=="sha256:"+hashlib.sha256(m_bytes).hexdigest() and p.get("predicateType")=="https://slsa.dev/provenance/v1"); print("[SPHRAGIS] Verified release_artifacts v2 bundle key_id=" + str(s.get("key_id")) if ok else "FAIL: invalid v2 manifest/signature/provenance"); raise SystemExit(0 if ok else 3)'; \
+	fi
 
 release-approve: release-sign
 	@chmod +x scripts/ci/release_gate_validator.sh
