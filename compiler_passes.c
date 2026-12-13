@@ -6855,9 +6855,9 @@ static void gvn_invalidate_loop_variant_loads(Function *fn, BlockID bid) {
         if (getenv("ZCC_DEBUG_GVN")) {
           fprintf(stderr,
                   "[GVN-LOOP-KILL] block %u is loop header, killed load dst=%u "
-                  "base=%u offset=%ld due to loop stores\n",
+                  "base=%u offset=%lld due to loop stores\n",
                   bid, gvn_table[gvni].dst_reg, gvn_table[gvni].sbt_base,
-                  gvn_table[gvni].sbt_offset);
+                  (long long)gvn_table[gvni].sbt_offset);
         }
         gvn_table[gvni].valid = false;
       }
@@ -6942,9 +6942,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
 
       if (getenv("ZCC_DEBUG_GVN")) {
         fprintf(stderr,
-                "[GVN-STORE] ins %u: store into base=%u (vn=%u), offset=%ld, "
+                "[GVN-STORE] ins %u: store into base=%u (vn=%u), offset=%lld, "
                 "has_cast=%d\n",
-                ins->id, root_store, vn_of[root_store], store_offset,
+                ins->id, root_store, vn_of[root_store], (long long)store_offset,
                 store_has_cast);
       }
 
@@ -6961,9 +6961,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
               if (getenv("ZCC_DEBUG_GVN")) {
                 fprintf(stderr,
                         "  -> KILLED by Rule 1 (cast): load dst=%u base=%u "
-                        "offset=%ld has_cast=%d\n",
+                        "offset=%lld has_cast=%d\n",
                         gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                        gvn_table[gvni2].sbt_offset,
+                        (long long)gvn_table[gvni2].sbt_offset,
                         gvn_table[gvni2].sbt_has_cast);
               }
             }
@@ -6986,9 +6986,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
                   if (getenv("ZCC_DEBUG_GVN")) {
                     fprintf(stderr,
                             "  -> KILLED by Rule 2 (same base & overlapping offset): load "
-                            "dst=%u base=%u offset=%ld size=%ld has_cast=%d\n",
+                            "dst=%u base=%u offset=%lld size=%lld has_cast=%d\n",
                             gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                            gvn_table[gvni2].sbt_offset, load_sz,
+                            (long long)gvn_table[gvni2].sbt_offset, (long long)load_sz,
                             gvn_table[gvni2].sbt_has_cast);
                   }
                 } else {
@@ -7007,9 +7007,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
                   if (getenv("ZCC_DEBUG_GVN")) {
                     fprintf(stderr,
                             "  -> KILLED by Rule 3 (local stack): load dst=%u "
-                            "base=%u offset=%ld has_cast=%d\n",
+                            "base=%u offset=%lld has_cast=%d\n",
                             gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                            gvn_table[gvni2].sbt_offset,
+                            (long long)gvn_table[gvni2].sbt_offset,
                             gvn_table[gvni2].sbt_has_cast);
                   }
                 }
@@ -7019,9 +7019,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
                   if (getenv("ZCC_DEBUG_GVN")) {
                     fprintf(stderr,
                             "  -> KILLED by Rule 3 (unknown base): load dst=%u "
-                            "base=%u offset=%ld has_cast=%d\n",
+                            "base=%u offset=%lld has_cast=%d\n",
                             gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                            gvn_table[gvni2].sbt_offset,
+                            (long long)gvn_table[gvni2].sbt_offset,
                             gvn_table[gvni2].sbt_has_cast);
                   }
                 }
@@ -7095,10 +7095,10 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
 
       if (getenv("ZCC_DEBUG_GVN") && ins->op == OP_LOAD) {
         fprintf(stderr,
-                "[GVN-LOAD-LOOKUP] ins %u: load dst=%u, src0_vn=%u, imm=%ld, "
-                "base=%u (vn=%u), offset=%ld, has_cast=%d\n",
-                ins->id, ins->dst, src1_vn, imm, root_addr, vn_of[root_addr],
-                load_offset, load_has_cast);
+                "[GVN-LOAD-LOOKUP] ins %u: load dst=%u, src0_vn=%u, imm=%lld, "
+                "base=%u (vn=%u), offset=%lld, has_cast=%d\n",
+                ins->id, ins->dst, src1_vn, (long long)imm, root_addr, vn_of[root_addr],
+                (long long)load_offset, load_has_cast);
       }
 
       bool load_is_flt = ins->is_float;

@@ -15,7 +15,9 @@
 #include <time.h>
 
 extern float strtof(const char *nptr, char **endptr);
+#ifdef __ZCC__
 extern long clock(void);
+#endif
 
 #ifndef CLOCKS_PER_SEC
 #define CLOCKS_PER_SEC 1000000

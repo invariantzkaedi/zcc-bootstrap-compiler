@@ -4679,7 +4679,11 @@ static Node *parse_func_def(Compiler *cc, Type *ret_type, char *name, int is_sta
 #endif
 extern void *mmap(void *addr, size_t length, int prot, int flags, int fd, size_t offset);
 extern int shm_open(const char *name, int oflag, int mode);
+#ifdef __ZCC__
 extern int close(int fd);
+#else
+#include <unistd.h>
+#endif
 
 /* ================================================================ */
 /* Flat Wire → ND_INIT_LIST Converter (Zero Deserialization)        */

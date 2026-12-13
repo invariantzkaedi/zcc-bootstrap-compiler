@@ -13,8 +13,10 @@
 #define CLOCKS_PER_SEC 1000000
 #endif
 #endif
+#ifdef __ZCC__
 extern long clock(void);
 extern int rand(void);
+#endif
 #include <unistd.h>
 #include "include/zcc_qasm.h"
 #include "ir_emit_dispatch.h"

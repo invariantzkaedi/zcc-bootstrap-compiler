@@ -136,6 +136,8 @@ jobs:
           test -f zcc-opt.exe -o -f zcc-opt
           test -f zcc-verify.exe -o -f zcc-verify
       - name: Run Python courtroom qualification suite on Windows
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           PYTHONPATH=courtroom python courtroom/test_case_schema.py
           PYTHONPATH=courtroom python courtroom/test_release_energy.py

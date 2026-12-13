@@ -105,6 +105,7 @@ MevBenchmarkResult evm2native_benchmark_mev(uint32_t iterations) {
         __m256i v_sqrtP = _mm256_set_epi64x(1500000 + i + 3, 1500000 + i + 2, 1500000 + i + 1, 1500000 + i);
         __m256i v_amt = _mm256_set1_epi64x(5000);
         __m256i v_denom = _mm256_add_epi64(v_sqrtP, v_amt);
+        (void)v_denom;
         __m256i v_prod = _mm256_mul_epu32(v_L, v_sqrtP);
         v_sink += _mm256_extract_epi64(v_prod, 0);
     }
