@@ -205,7 +205,7 @@ def run_cleanroom_repro(repo_root: Path, ref_zcc_sha: str) -> dict:
     cr_dir = Path("/tmp/zcc_apodeixis_cleanroom")
     if cr_dir.exists():
         shutil.rmtree(cr_dir, ignore_errors=True)
-    cl = subprocess.run(["git", "clone", "--quiet", "--local", str(repo_root), str(cr_dir)], capture_output=True, text=True, timeout=120)
+    cl = subprocess.run(["git", "clone", "--no-hardlinks", "--quiet", str(repo_root), str(cr_dir)], capture_output=True, text=True, timeout=120)
     if cl.returncode != 0:
         return {"status": "FAIL", "error": f"git clone failed: {cl.stderr}"}
     try:
