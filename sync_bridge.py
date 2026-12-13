@@ -63,7 +63,7 @@ def generate_header(parsed, header_path, assert_path):
         if name.startswith("ND_"):
             out.append(f"#define ZCC_{name} {val}")
     out.append("\n#endif /* ZCC_AST_BRIDGE_CONSTANTS_H */")
-    _atomic_write(header_path, "\n".join(out) + "\n")
+    _atomic_write(header_path, "\n".join(out))
 
     # Asserts file
     out_assert = []
@@ -71,7 +71,7 @@ def generate_header(parsed, header_path, assert_path):
     for name, val in parsed.items():
         if name.startswith("ND_"):
             out_assert.append(f"typedef char zcc_static_assert_{name}[ ({name} == ZCC_{name}) ? 1 : -1 ];")
-    _atomic_write(assert_path, "\n".join(out_assert) + "\n")
+    _atomic_write(assert_path, "\n".join(out_assert))
 
 def main():
     if len(sys.argv) != 4:
