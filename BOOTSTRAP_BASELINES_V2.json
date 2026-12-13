@@ -1,0 +1,5 @@
+{
+  "schema": "zkaedi.chronos.baselines.v2",
+  "policy": "explicit_review_required_no_ci_auto_approval",
+  "approved": []
+}
