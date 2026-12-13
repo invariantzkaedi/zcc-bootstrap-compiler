@@ -14,11 +14,11 @@ echo "Secret scan completed. Status: PASS (0 private keys found)"
 
 # ── 2. SAST and Quality Checks ──
 echo "[2/5] SAST / Quality Checks..."
-if [ -f scripts/max/full_quality_gate_local.sh ]; then
-  bash scripts/max/full_quality_gate_local.sh
-else
-  echo "INFO: scripts/max/full_quality_gate_local.sh not present; using strict codegen check."
-fi
+make codegen-strict
+PATH="$PWD:$PATH" make -C tests/verify test-negative
+PATH="$PWD:$PATH" make -C tests/verify-positive test-positive
+PATH="$PWD:$PATH" make -C tests/opt/instcombine test-normalized
+PATH="$PWD:$PATH" make -C tests/opt/sccp test-normalized
 
 # ── 3. Bundle Integrity & Authenticated Signature Verification ──
 echo "[3/5] Release Bundle Integrity & Signature Check..."
