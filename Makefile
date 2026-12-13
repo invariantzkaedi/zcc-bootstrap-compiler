@@ -1792,20 +1792,27 @@ zcc-qopt: src/opt/quantum_rules.c
 zcc-qopt-fault: src/opt/quantum_rules.c
 	$(CC) $(CFLAGS) -DFAULT_INJECT -o $@ $< -lm
 
+PYTHON ?= $(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3)
+
 gate-red:
-	-python3 tools/qopt_harness.py --binary ./zcc-qopt-MISSING > /tmp/qopt_gate_red.log 2>&1; \
-	echo "EXIT:$$?" | tee -a /tmp/qopt_gate_red.log
+	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt-MISSING > /tmp/qopt_gate_red.log 2>&1 || rc=$$?; \
+	echo "EXIT:$$rc" | tee -a /tmp/qopt_gate_red.log; \
+	if [ $$rc -eq 0 ]; then echo "FAIL [TR-01]: gate-red unexpectedly exited 0 on missing binary" >&2; exit 1; fi; \
+	grep -q "not found" /tmp/qopt_gate_red.log || { echo "FAIL [TR-01]: gate-red failed for wrong reason (expected missing binary message)" >&2; exit 1; }
 
 gate-fault: zcc-qopt-fault
-	python3 tools/qopt_harness.py --binary ./zcc-qopt-fault --expect-fault > /tmp/qopt_gate_fault.log 2>&1; \
-	echo "EXIT:$$?" | tee -a /tmp/qopt_gate_fault.log
+	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt-fault --expect-fault > /tmp/qopt_gate_fault.log 2>&1 || rc=$$?; \
+	echo "EXIT:$$rc" | tee -a /tmp/qopt_gate_fault.log; \
+	exit $$rc
 
 gate-green: zcc-qopt
-	python3 tools/qopt_harness.py --binary ./zcc-qopt > /tmp/qopt_gate_green.log 2>&1; \
-	echo "EXIT:$$?" | tee -a /tmp/qopt_gate_green.log
-	python3 tools/qopt_harness.py --binary ./zcc-qopt --property --seed 1337 -n 50 \
-	  > /tmp/qopt_gate_property.log 2>&1; \
-	echo "EXIT:$$?" | tee -a /tmp/qopt_gate_property.log
+	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt > /tmp/qopt_gate_green.log 2>&1 || rc=$$?; \
+	echo "EXIT:$$rc" | tee -a /tmp/qopt_gate_green.log; \
+	if [ $$rc -ne 0 ]; then exit $$rc; fi; \
+	rc2=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt --property --seed 1337 -n 50 \
+	  > /tmp/qopt_gate_property.log 2>&1 || rc2=$$?; \
+	echo "EXIT:$$rc2" | tee -a /tmp/qopt_gate_property.log; \
+	exit $$rc2
 
 test-qopt: gate-red gate-fault gate-green
 
@@ -1815,8 +1822,7 @@ verify-differential:
 	@CAND="$${ZCC2_CANDIDATE:-./zcc2}"; python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-/tmp/zcc_differential_c99_receipt.json}"
 
 # ─── ARGON 4 Unified Verification & M5-2 Native AVX-512 Suite ────────────────
-verify-argon4:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+verify-argon4: zcc zcc2
 	@echo "=== [ARGON 4] 1/6 Courtroom Schema & Mandatory T0 Completeness ==="
 	PYTHONPATH=courtroom python3 courtroom/test_case_schema.py
 	@echo "=== [ARGON 4] 2/6 Courtroom Hamiltonian Energy & 1,730-Case Fuzzer (I1..I7) ==="
@@ -1831,7 +1837,8 @@ verify-argon4:
 	python3 tools/verify_m5_2_noise_bootstrap.py --self-test
 	@echo "=== [ARGON 4] 6/6 ZCC Stage 1 & Stage 2 .i Preprocessed Input, .svg Evolution, Unknown Extension Guard & Differential C99 Oracle ==="
 	@ZCC1="$${ZCC1_CANDIDATE:-./zcc}"; bash tests/test_zcc_preprocessed_i_extension.sh "$$ZCC1" && bash tests/test_zcc_svg_evolution.sh "$$ZCC1"
-	@CAND="$${ZCC2_CANDIDATE:-./zcc2}"; if [ -x "$$CAND" ]; then bash tests/test_zcc_preprocessed_i_extension.sh "$$CAND" && bash tests/test_zcc_svg_evolution.sh "$$CAND" && python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-/tmp/zcc_differential_c99_receipt.json}"; fi
+	@CAND="$${ZCC2_CANDIDATE:-./zcc2}"; if [ ! -x "$$CAND" ]; then echo "FAIL [TR-02]: Mandatory Stage 2 candidate $$CAND missing or non-executable" >&2; exit 2; fi; \
+	bash tests/test_zcc_preprocessed_i_extension.sh "$$CAND" && bash tests/test_zcc_svg_evolution.sh "$$CAND" && python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-/tmp/zcc_differential_c99_receipt.json}"
 	@echo "=== [ARGON 4] ALL 6 VERIFICATION SUITES PASSED (0 REGRESSIONS) ==="
 
 rebuild-m5-2: zcc2
