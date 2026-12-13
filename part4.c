@@ -50,9 +50,13 @@ static char *g_dbg_last_file = NULL;
 
 void zcc_debug_loc(Compiler *cc, int line) {
     if (!cc || !cc->out || line <= 0) return;
-    char *fn = cc->filename;
-    if (!fn) fn = "<unknown>";
-    
+    const char *raw_fn = cc->filename ? cc->filename : "<unknown>";
+    const char *slash = strrchr(raw_fn, '/');
+    const char *bslash = strrchr(raw_fn, '\\');
+    const char *sep = slash;
+    if (bslash && (!sep || bslash > sep)) sep = bslash;
+    const char *fn = sep ? sep + 1 : raw_fn;
+
     int file_idx = -1;
     for (int i = 0; i < g_dbg_file_count; i++) {
         if (strcmp(g_dbg_files[i], fn) == 0) {
@@ -70,11 +74,12 @@ void zcc_debug_loc(Compiler *cc, int line) {
             file_idx = 1;
         }
     }
-    
-    if (line != g_dbg_last_line || fn != g_dbg_last_file) {
+
+    char *cur_dbg_file = (file_idx >= 1 && file_idx <= g_dbg_file_count) ? g_dbg_files[file_idx - 1] : NULL;
+    if (line != g_dbg_last_line || cur_dbg_file != g_dbg_last_file) {
         fprintf(cc->out, "    .loc %d %d\n", file_idx, line);
         g_dbg_last_line = line;
-        g_dbg_last_file = fn;
+        g_dbg_last_file = cur_dbg_file;
     }
 }
 

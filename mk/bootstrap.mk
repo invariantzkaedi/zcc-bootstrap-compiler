@@ -19,12 +19,12 @@ selfhost-sovereign: zcc zcc2 zcc3
 zcc2: zcc zcc.c
 	@echo "=== Stage 1: zcc compiles itself -> zcc2 ==="
 	./zcc zcc.c -o zcc2
-	strip --strip-all zcc2
+	strip $(STRIP_FLAGS) zcc2
 
 zcc3: zcc2 zcc.c
 	@echo "=== Stage 2: zcc2 compiles itself -> zcc3 ==="
 	./zcc2 zcc.c -o zcc3
-	strip --strip-all zcc3
+	strip $(STRIP_FLAGS) zcc3
 
 selfhost: verify-lexicon zcc
 	python3 zcc_quest.py --cmd "bash gate.sh" --mode prime
@@ -53,10 +53,10 @@ selfhost-raw: verify-lexicon zcc
 selfhost-fast: zcc_fast
 	@echo "=== FAST Stage 1: zcc_fast compiles itself -> zcc2_fast ==="
 	./zcc_fast zcc.c -o zcc2_fast
-	strip --strip-all zcc2_fast
+	strip $(STRIP_FLAGS) zcc2_fast
 	@echo "=== FAST Stage 2: zcc2_fast compiles itself -> zcc3_fast ==="
 	./zcc2_fast zcc.c -o zcc3_fast
-	strip --strip-all zcc3_fast
+	strip $(STRIP_FLAGS) zcc3_fast
 	@echo "=== FAST Verify: zcc2_fast.s == zcc3_fast.s ==="
 	./zcc_fast  zcc.c -o zcc2_fast.s
 	./zcc2_fast zcc.c -o zcc3_fast.s

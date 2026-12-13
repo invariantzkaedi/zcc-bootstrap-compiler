@@ -1,24 +1,34 @@
 # ZKAEDI OIKODOME OMEGA — mk/environment.mk
 
+SOURCE_DATE_EPOCH ?= 1700000000
+export SOURCE_DATE_EPOCH
+
+UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
+
 WARN_FLAGS ?= -Wall -Wextra
 
 ifeq ($(STRICT_WARNINGS),1)
 WARN_FLAGS += -Werror
 endif
 
-CFLAGS = -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I.
+PREFIX_MAP_FLAG := -ffile-prefix-map="$(CURDIR)=."
+CFLAGS = -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) $(PREFIX_MAP_FLAG) -Iinclude -I.
 
 LDFLAGS = -lm
 
 ifneq ($(NO_STRIP),1)
+ifneq ($(UNAME_S),Darwin)
 LDFLAGS += -Wl,-s
 endif
+endif
+
+STRIP_FLAGS := $(if $(filter Darwin,$(UNAME_S)),-x,--strip-all)
 
 ifeq ($(BASELINE),1)
 CFLAGS += -DZCC_BASELINE
 endif
 
-FAST_CFLAGS = -O2 -DNDEBUG -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I.
+FAST_CFLAGS = -O2 -DNDEBUG -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) $(PREFIX_MAP_FLAG) -Iinclude -I.
 
 FORTIFY_PACK_DIR ?= fortify_zcc_clean
 
