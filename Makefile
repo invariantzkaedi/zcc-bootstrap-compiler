@@ -14,6 +14,9 @@ endif
 FAST_CFLAGS = -O2 -DNDEBUG -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I.
 FORTIFY_PACK_DIR ?= fortify_zcc_clean
 ZCC_HEADERS := $(filter-out zcc_ast_bridge_constants.h,$(sort $(wildcard *.h include/*.h src/*.h src/*/*.h)))
+ZCC_TMPDIR ?= $(CURDIR)/.zcc_tmp
+PYTHON ?= $(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3)
+ZCC_MODELS_DIR ?= $(CURDIR)/models
 
 PARTS = part1.c part0_pp.c part2.c part3.c ir.h ir_emit_dispatch.h sym_type_ast_ir.c part4.c zcc_ast_serializer.c part5.c part7_rust.c part6_arm.c part6_riscv.c part6_wasm.c part6_ptx.c ir.c ir_to_x86.c regalloc.c ir_telemetry_stub.c forgezero_receipt_stub.c zcc_layout.c zcc_layout_dump.c zcc_static_assert.c
 PASSES = compiler_passes.c compiler_passes_ir.c ir_pass_manager.c ir_pass_warden.c ir_pass_taint.c ir_pass_healer.c ir_symbolic_cfg.c ir_dominance.c ir_ssa.c evm_lifter.c ir_vuln_tag.c ir_to_evm.c ir_evm_stack.c src/ir_lower_float.c src/x86_codegen_sse.c src/evm/decompiler.c src/evm/jit.c src/evm/symbolic.c src/evm/memory_v2.c src/evm/abi_extractor.c src/evm/jit_memory.c src/evm/proof_export.c src/evm/ipc_bridge.c src/evm/yul_weaver.c src/evm/yul_fixed_point.c src/evm/yul_frontend.c src/gfx/sdf_compiler.c src/gfx/mesh_warden.c src/evm/evm_symbolic_harness.c ir_telemetry.c zcc_telemetry.c src/zcc_oracle_substrate.c src/elf_emit.c src/codegen.c src/ir_serialization.c src/zcc_smt_prover.c src/gguf_emit.c src/zld.c src/zcc_resource_oracle.c transient_state.c zcc_lucky_alert_injector.c src/opt/ir_verify.c src/opt/zcc_ir_opt_helpers.c src/opt/instcombine_pass.c src/opt/instcombine_rules.c src/opt/instcombine_dispatch.c src/opt/sccp_pass.c src/opt/cfg_simplify_pass.c src/opt/clone_remap.c src/opt/loop_validator.c src/opt/loop_unroll_pass.c src/opt/inline_pass.c src/opt/pointer_ssa.c src/opt/prime_v2_regalloc_opt.c src/opt/q_licm_pass.c src/opt/cap_tripwire.c src/evm/evm2native_pass.c src/evm/evm2native_fuzzer.c src/zk/zk_air_trace.c src/zk/zk_witness_bridge.c src/zk/zk_stark_emit.c src/codegen/avxzkd_jit_x86.c src/engine/zcc_hyper_engine.c src/ai/bare_gguf_jit.c src/optics/optiqpu_emitter.c src/dynamic/oneiro_kernel.c src/crypto/fhe_encrypted_ssa.c src/crypto/lattice_guard.c src/concurrency/chrono_spec.c src/neuromorphic/zcc_neuromorphic.c src/vector/zcc_hyper_vector_db.c src/quantum/zcc_topological_qpu.c src/physics/zcc_celestial_nbody.c src/zk/zcc_pq_light_client.c src/security/zcc_enclave_seal.c src/wasm_emit.c src/arm64_codegen.c src/riscv_codegen.c src/win64_pe_emit.c src/quantum/zcc_qasm_parser.c src/quantum/zcc_qasm_sim.c src/quantum/zcc_qasm_stabilizer.c src/quantum/zcc_qasm_opt.c src/quantum/zcc_qasm_c_emit.c src/quantum/zcc_qasm_clifford_t.c src/zcc_binary_vector_engine.c src/part6_spirv.c
@@ -53,30 +56,34 @@ zcc-abi-verifier: src/tools/zcc_abi_verifier.c $(ZCC_HEADERS) zcc_ast_bridge_con
 	$(CC) $(CFLAGS) -O2 -o zcc-abi-verifier src/tools/zcc_abi_verifier.c $(LDFLAGS)
 
 test-upgrade-div:
-	$(CC) $(CFLAGS) tests/test_zcc_upgrade_div.c src/zcc_upgrade_div.c -o /tmp/test_zcc_upgrade_div $(LDFLAGS)
-	/tmp/test_zcc_upgrade_div
-	$(CC) $(CFLAGS) hello_singularity.c src/zcc_upgrade_div.c -o /tmp/hello_singularity_demo $(LDFLAGS)
-	/tmp/hello_singularity_demo
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) $(CFLAGS) tests/test_zcc_upgrade_div.c src/zcc_upgrade_div.c -o "$(ZCC_TMPDIR)/test_zcc_upgrade_div" $(LDFLAGS)
+	"$(ZCC_TMPDIR)/test_zcc_upgrade_div"
+	$(CC) $(CFLAGS) hello_singularity.c src/zcc_upgrade_div.c -o "$(ZCC_TMPDIR)/hello_singularity_demo" $(LDFLAGS)
+	"$(ZCC_TMPDIR)/hello_singularity_demo"
 
 quantum-pricer: zcc
-	./zcc -moneiro tools/zcc_quantum_options_pricer.c -o /tmp/quantum_pricer.s
-	$(CC) /tmp/quantum_pricer.s -o /tmp/quantum_pricer -lm
-	/tmp/quantum_pricer
+	@mkdir -p "$(ZCC_TMPDIR)"
+	./zcc -moneiro tools/zcc_quantum_options_pricer.c -o "$(ZCC_TMPDIR)/quantum_pricer.s"
+	$(CC) "$(ZCC_TMPDIR)/quantum_pricer.s" -o "$(ZCC_TMPDIR)/quantum_pricer" -lm
+	"$(ZCC_TMPDIR)/quantum_pricer"
 
 palindromic-synergy: zcc
-	./zcc -moneiro tools/test_palindromic_zcc.c -o /tmp/palindromic.s
-	$(CC) /tmp/palindromic.s -o /tmp/palindromic -lm
-	/tmp/palindromic
+	@mkdir -p "$(ZCC_TMPDIR)"
+	./zcc -moneiro tools/test_palindromic_zcc.c -o "$(ZCC_TMPDIR)/palindromic.s"
+	$(CC) "$(ZCC_TMPDIR)/palindromic.s" -o "$(ZCC_TMPDIR)/palindromic" -lm
+	"$(ZCC_TMPDIR)/palindromic"
 
-fuse: zcc palindromic-synergy quantum-pricer
+fuse: preflight-avx512 zcc palindromic-synergy quantum-pricer
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== [1/4] Testing AVX-512 Complex FMA Fused Kernel (CAXPY4) ==="
-	ZCC_AVX512_CAXPY=1 ./zcc --ir tests/test_zcc_avx512_caxpy_simd.c -S -o /tmp/test_zcc_avx512_caxpy_simd.s
-	$(CC) -O0 -no-pie /tmp/test_zcc_avx512_caxpy_simd.s -lm -o /tmp/test_zcc_avx512_caxpy_simd
-	/tmp/test_zcc_avx512_caxpy_simd
+	ZCC_AVX512_CAXPY=1 ./zcc --ir tests/test_zcc_avx512_caxpy_simd.c -S -o "$(ZCC_TMPDIR)/test_zcc_avx512_caxpy_simd.s"
+	$(CC) -O0 -no-pie "$(ZCC_TMPDIR)/test_zcc_avx512_caxpy_simd.s" -lm -o "$(ZCC_TMPDIR)/test_zcc_avx512_caxpy_simd"
+	"$(ZCC_TMPDIR)/test_zcc_avx512_caxpy_simd"
 	@echo "=== [2/4] Testing AVX-512 Real FMA Fused Kernel (QW8) ==="
-	ZCC_AVX512_QW=1 ./zcc --ir tests/test_zcc_avx512_qw_simd.c -S -o /tmp/test_zcc_avx512_qw_simd.s
-	$(CC) -O0 -no-pie /tmp/test_zcc_avx512_qw_simd.s -lm -o /tmp/test_zcc_avx512_qw_simd
-	/tmp/test_zcc_avx512_qw_simd
+	ZCC_AVX512_QW=1 ./zcc --ir tests/test_zcc_avx512_qw_simd.c -S -o "$(ZCC_TMPDIR)/test_zcc_avx512_qw_simd.s"
+	$(CC) -O0 -no-pie "$(ZCC_TMPDIR)/test_zcc_avx512_qw_simd.s" -lm -o "$(ZCC_TMPDIR)/test_zcc_avx512_qw_simd"
+	"$(ZCC_TMPDIR)/test_zcc_avx512_qw_simd"
 	@echo "=== [3/4] Testing ZKAEDI PRIME Ensemble Fusion Engine ==="
 	python3 -m pytest -q tools/prime/test_zkaedi_prime_ensemble.py
 	@echo "=== [4/4] Executing Omni-Chain Fused Arbitrage Matrix ==="
@@ -90,14 +97,15 @@ fuse: zcc palindromic-synergy quantum-pricer
 # =========================================================================
 AVXZKD_CFLAGS = -O3 -mavx2 -mfma -fopenmp -Wall -Wextra -Iinclude -I.
 
-libavxzkd.a: src/avxzkd_supreme.c include/avxzkd_supreme.h
-	$(CC) $(AVXZKD_CFLAGS) -c src/avxzkd_supreme.c -o /tmp/avxzkd_supreme.o
-	ar rcs libavxzkd.a /tmp/avxzkd_supreme.o
+libavxzkd.a: src/avxzkd_supreme.c include/avxzkd_supreme.h preflight-avx2
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) $(AVXZKD_CFLAGS) -c src/avxzkd_supreme.c -o "$(ZCC_TMPDIR)/avxzkd_supreme.o"
+	ar rcs libavxzkd.a "$(ZCC_TMPDIR)/avxzkd_supreme.o"
 
-libavxzkd.so: src/avxzkd_supreme.c include/avxzkd_supreme.h
+libavxzkd.so: src/avxzkd_supreme.c include/avxzkd_supreme.h preflight-avx2
 	$(CC) -shared -fPIC $(AVXZKD_CFLAGS) src/avxzkd_supreme.c -o libavxzkd.so -lm
 
-avxzkd: tests/test_avxzkd_supreme.c src/avxzkd_supreme.c include/avxzkd_supreme.h
+avxzkd: tests/test_avxzkd_supreme.c src/avxzkd_supreme.c include/avxzkd_supreme.h preflight-avx2
 	$(CC) $(AVXZKD_CFLAGS) tests/test_avxzkd_supreme.c src/avxzkd_supreme.c -o avxzkd -lm
 
 test-avxzkd: avxzkd
@@ -136,8 +144,9 @@ libquantum_dex_avx2.so: src/quantum/quantum_dex_walk_avx2.c include/quantum_dex_
 	$(CC) -O3 -mavx2 -mfma -shared -fPIC -Iinclude src/quantum/quantum_dex_walk_avx2.c -o libquantum_dex_avx2.so -lm
 
 test-quantum-dex-avx2: src/quantum/quantum_dex_walk_avx2.c tests/test_quantum_dex_walk_avx2.c include/quantum_dex_walk_avx2.h
-	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/quantum_dex_walk_avx2.c tests/test_quantum_dex_walk_avx2.c -o /tmp/test_quantum_dex_avx2 -lm
-	/tmp/test_quantum_dex_avx2
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/quantum_dex_walk_avx2.c tests/test_quantum_dex_walk_avx2.c -o "$(ZCC_TMPDIR)/test_quantum_dex_avx2" -lm
+	"$(ZCC_TMPDIR)/test_quantum_dex_avx2"
 
 test-py-quantum-dex: libquantum_dex_avx2.so
 	python3 tests/test_quantum_dex_cov.py
@@ -151,8 +160,9 @@ libzcc_quantum_unified.so: src/quantum/zcc_quantum_unified.c include/zcc_quantum
 	$(CC) -O3 -mavx2 -mfma -shared -fPIC -Iinclude src/quantum/zcc_quantum_unified.c -o libzcc_quantum_unified.so -lm
 
 test-quantum-unified: src/quantum/zcc_quantum_unified.c tests/test_zcc_quantum_unified.c include/zcc_quantum_unified.h
-	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/zcc_quantum_unified.c tests/test_zcc_quantum_unified.c -o /tmp/test_zcc_quantum_unified -lm
-	/tmp/test_zcc_quantum_unified
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/zcc_quantum_unified.c tests/test_zcc_quantum_unified.c -o "$(ZCC_TMPDIR)/test_zcc_quantum_unified" -lm
+	"$(ZCC_TMPDIR)/test_zcc_quantum_unified"
 
 test-py-quantum-unified: libzcc_quantum_unified.so
 	python3 tests/test_zcc_quantum_unified_cov.py
@@ -171,8 +181,9 @@ curl-verify: zcc
 .PHONY: test-cqas-superposition
 
 test-cqas-superposition: src/quantum/zcc_cqas_superposition.c tests/test_zcc_cqas_superposition.c include/zcc_cqas_superposition.h
-	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/zcc_cqas_superposition.c tests/test_zcc_cqas_superposition.c -o /tmp/test_zcc_cqas_superposition -lm
-	/tmp/test_zcc_cqas_superposition
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/zcc_cqas_superposition.c tests/test_zcc_cqas_superposition.c -o "$(ZCC_TMPDIR)/test_zcc_cqas_superposition" -lm
+	"$(ZCC_TMPDIR)/test_zcc_cqas_superposition"
 
 # =========================================================================
 # Multi-Threaded Cache-Tiled AVX2 Parallel Dispatch Target
@@ -180,8 +191,9 @@ test-cqas-superposition: src/quantum/zcc_cqas_superposition.c tests/test_zcc_cqa
 .PHONY: test-parallel-dispatch
 
 test-parallel-dispatch: src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_parallel_dispatcher.c tests/test_zcc_parallel_dispatcher.c include/zcc_parallel_dispatcher.h
-	$(CC) -O3 -mavx2 -mfma -pthread -Iinclude src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_parallel_dispatcher.c tests/test_zcc_parallel_dispatcher.c -o /tmp/test_zcc_parallel_dispatcher -lm
-	/tmp/test_zcc_parallel_dispatcher
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -pthread -Iinclude src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_parallel_dispatcher.c tests/test_zcc_parallel_dispatcher.c -o "$(ZCC_TMPDIR)/test_zcc_parallel_dispatcher" -lm
+	"$(ZCC_TMPDIR)/test_zcc_parallel_dispatcher"
 
 # =========================================================================
 # ZCC Triton GPU C-Native Bridge Target
@@ -189,8 +201,9 @@ test-parallel-dispatch: src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_para
 .PHONY: test-triton-bridge
 
 test-triton-bridge: src/quantum/zcc_triton_bridge.c tests/test_triton_bridge.c include/zcc_triton_bridge.h
-	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/zcc_triton_bridge.c tests/test_triton_bridge.c -o /tmp/test_triton_bridge -lm
-	/tmp/test_triton_bridge
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -Iinclude src/quantum/zcc_triton_bridge.c tests/test_triton_bridge.c -o "$(ZCC_TMPDIR)/test_triton_bridge" -lm
+	"$(ZCC_TMPDIR)/test_triton_bridge"
 
 # =========================================================================
 # ZCC Topological QPU Non-Abelian Majorana Braid Target
@@ -198,14 +211,16 @@ test-triton-bridge: src/quantum/zcc_triton_bridge.c tests/test_triton_bridge.c i
 .PHONY: test-topological-qpu
 
 test-topological-qpu: src/quantum/zcc_topological_qpu.c tests/test_zcc_topological_qpu_gauntlet.c src/quantum/zcc_topological_qpu.h
-	$(CC) -O3 -Iinclude -I. src/quantum/zcc_topological_qpu.c tests/test_zcc_topological_qpu_gauntlet.c -o /tmp/test_topological_qpu -lm
-	/tmp/test_topological_qpu
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude -I. src/quantum/zcc_topological_qpu.c tests/test_zcc_topological_qpu_gauntlet.c -o "$(ZCC_TMPDIR)/test_topological_qpu" -lm
+	"$(ZCC_TMPDIR)/test_topological_qpu"
 
 .PHONY: test-qasm-stabilizer
 
 test-qasm-stabilizer: src/quantum/zcc_qasm_stabilizer.c tests/test_qasm_stabilizer_gauntlet.c include/zcc_qasm.h
-	$(CC) -O2 -Iinclude -I. src/quantum/zcc_qasm_parser.c src/quantum/zcc_qasm_sim.c src/quantum/zcc_qasm_stabilizer.c tests/test_qasm_stabilizer_gauntlet.c -o /tmp/test_qasm_stabilizer -lm
-	/tmp/test_qasm_stabilizer
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O2 -Iinclude -I. src/quantum/zcc_qasm_parser.c src/quantum/zcc_qasm_sim.c src/quantum/zcc_qasm_stabilizer.c tests/test_qasm_stabilizer_gauntlet.c -o "$(ZCC_TMPDIR)/test_qasm_stabilizer" -lm
+	"$(ZCC_TMPDIR)/test_qasm_stabilizer"
 
 # =========================================================================
 # ZKAEDI Temporal Drift Substrate Target
@@ -225,8 +240,9 @@ pico-hil-verify:
 # Milestone 25: Post-Quantum WOTS+ & BabyBear Micro-ZK Starks Target
 # =========================================================================
 wots-zk-verify:
-	$(CC) -O3 -Iinclude -I. tests/test_wots_babybear_standalone.c src/crypto/wots_plus.c src/zk/zk_babybear_micro.c -o /tmp/test_wots_babybear -lm
-	/tmp/test_wots_babybear
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude -I. tests/test_wots_babybear_standalone.c src/crypto/wots_plus.c src/zk/zk_babybear_micro.c -o "$(ZCC_TMPDIR)/test_wots_babybear" -lm
+	"$(ZCC_TMPDIR)/test_wots_babybear"
 
 # =========================================================================
 # Milestone 23: Native Blackwell PTX / SM 12.0 Direct Tensor Backend Target
@@ -252,8 +268,9 @@ observatory-ws-verify:
 .PHONY: test-multi-arch-qasm
 
 test-multi-arch-qasm: src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c tests/test_zcc_multi_arch_qasm_dispatcher.c include/zcc_multi_arch_qasm_dispatcher.h
-	$(CC) -O3 -Iinclude -I. src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c tests/test_zcc_multi_arch_qasm_dispatcher.c -o /tmp/test_multi_arch_qasm -lm
-	/tmp/test_multi_arch_qasm
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude -I. src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c tests/test_zcc_multi_arch_qasm_dispatcher.c -o "$(ZCC_TMPDIR)/test_multi_arch_qasm" -lm
+	"$(ZCC_TMPDIR)/test_multi_arch_qasm"
 
 # =========================================================================
 # ZCC OpenQASM 3.0 Dynamic Feed-Forward & Surface-17 QEC Target
@@ -261,8 +278,9 @@ test-multi-arch-qasm: src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/z
 .PHONY: test-qasm3-surface-qec
 
 test-qasm3-surface-qec: src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c tests/test_zcc_qasm3_surface_qec_gauntlet.c include/zcc_qasm3_surface_qec.h
-	$(CC) -O3 -Iinclude -I. src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c tests/test_zcc_qasm3_surface_qec_gauntlet.c -o /tmp/test_qasm3_surface_qec -lm
-	/tmp/test_qasm3_surface_qec
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude -I. src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c tests/test_zcc_qasm3_surface_qec_gauntlet.c -o "$(ZCC_TMPDIR)/test_qasm3_surface_qec" -lm
+	"$(ZCC_TMPDIR)/test_qasm3_surface_qec"
 
 # =========================================================================
 # ZCC Hardware-Intrinsic Fault-Tolerant QEC Syndrome Decoder Target
@@ -270,8 +288,9 @@ test-qasm3-surface-qec: src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_mult
 .PHONY: test-qec-decoder
 
 test-qec-decoder: src/quantum/zcc_qec_decoder.c tests/test_zcc_qec_decoder_gauntlet.c include/zcc_qec_decoder.h
-	$(CC) -O3 -Iinclude -I. src/quantum/zcc_qec_decoder.c tests/test_zcc_qec_decoder_gauntlet.c -o /tmp/test_qec_decoder -lm
-	/tmp/test_qec_decoder
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude -I. src/quantum/zcc_qec_decoder.c tests/test_zcc_qec_decoder_gauntlet.c -o "$(ZCC_TMPDIR)/test_qec_decoder" -lm
+	"$(ZCC_TMPDIR)/test_qec_decoder"
 
 # =========================================================================
 # ZCC Microarchitectural Profiler & RAPL Energy Harvester Target
@@ -279,8 +298,9 @@ test-qec-decoder: src/quantum/zcc_qec_decoder.c tests/test_zcc_qec_decoder_gaunt
 .PHONY: test-perf-energy
 
 test-perf-energy: src/quantum/zcc_perf_energy.c tests/test_zcc_perf_energy.c include/zcc_perf_energy.h
-	$(CC) -O3 -Iinclude src/quantum/zcc_perf_energy.c tests/test_zcc_perf_energy.c -o /tmp/test_perf_energy -lm
-	/tmp/test_perf_energy
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude src/quantum/zcc_perf_energy.c tests/test_zcc_perf_energy.c -o "$(ZCC_TMPDIR)/test_perf_energy" -lm
+	"$(ZCC_TMPDIR)/test_perf_energy"
 
 # =========================================================================
 # ZCC Sovereign Hardening Shield Target (H1-H5)
@@ -288,8 +308,9 @@ test-perf-energy: src/quantum/zcc_perf_energy.c tests/test_zcc_perf_energy.c inc
 .PHONY: test-sovereign-hardening
 
 test-sovereign-hardening: src/quantum/zcc_sovereign_hardening.c tests/test_zcc_sovereign_hardening.c include/zcc_sovereign_hardening.h
-	$(CC) -O3 -Iinclude src/quantum/zcc_sovereign_hardening.c tests/test_zcc_sovereign_hardening.c -o /tmp/test_sovereign_hardening -lm
-	/tmp/test_sovereign_hardening
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -Iinclude src/quantum/zcc_sovereign_hardening.c tests/test_zcc_sovereign_hardening.c -o "$(ZCC_TMPDIR)/test_sovereign_hardening" -lm
+	"$(ZCC_TMPDIR)/test_sovereign_hardening"
 
 # =========================================================================
 # ZCC Sovereign 8-Tier Hardware Benchmark Gauntlet
@@ -297,12 +318,14 @@ test-sovereign-hardening: src/quantum/zcc_sovereign_hardening.c tests/test_zcc_s
 .PHONY: benchmark-all competition-arena
 
 benchmark-all: tools/benchmark_all_sovereign_tiers.c src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_topological_qpu.c src/quantum/zcc_perf_energy.c src/quantum/zcc_triton_bridge.c src/quantum/zcc_parallel_dispatcher.c src/vector/zcc_hyper_vector_db.c src/zcc_binary_vector_engine.c src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed_precision_quant.c src/quantum/zcc_flash_attention_avx2.c src/quantum/zcc_speculative_dma_ring.c
-	$(CC) -O3 -mavx2 -mfma -mf16c -pthread -I. -Iinclude src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_topological_qpu.c src/quantum/zcc_perf_energy.c src/quantum/zcc_triton_bridge.c src/quantum/zcc_parallel_dispatcher.c src/vector/zcc_hyper_vector_db.c src/zcc_binary_vector_engine.c src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed_precision_quant.c src/quantum/zcc_flash_attention_avx2.c src/quantum/zcc_speculative_dma_ring.c tools/benchmark_all_sovereign_tiers.c -o /tmp/benchmark_all_sovereign_tiers -lm
-	/tmp/benchmark_all_sovereign_tiers
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -mf16c -pthread -I. -Iinclude src/quantum/quantum_dex_walk_avx2.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_topological_qpu.c src/quantum/zcc_perf_energy.c src/quantum/zcc_triton_bridge.c src/quantum/zcc_parallel_dispatcher.c src/vector/zcc_hyper_vector_db.c src/zcc_binary_vector_engine.c src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed_precision_quant.c src/quantum/zcc_flash_attention_avx2.c src/quantum/zcc_speculative_dma_ring.c tools/benchmark_all_sovereign_tiers.c -o "$(ZCC_TMPDIR)/benchmark_all_sovereign_tiers" -lm
+	"$(ZCC_TMPDIR)/benchmark_all_sovereign_tiers"
 
 competition-arena: tools/competition_head_to_head.c src/vector/zcc_hyper_vector_db.c src/zcc_binary_vector_engine.c src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c src/quantum/zcc_sovereign_hardening.c
-	$(CC) -O3 -mavx2 -mfma -I. -Iinclude src/vector/zcc_hyper_vector_db.c src/zcc_binary_vector_engine.c src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c src/quantum/zcc_sovereign_hardening.c tools/competition_head_to_head.c -o /tmp/competition_head_to_head -lm
-	/tmp/competition_head_to_head
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -I. -Iinclude src/vector/zcc_hyper_vector_db.c src/zcc_binary_vector_engine.c src/quantum/zcc_qasm3_surface_qec.c src/quantum/zcc_multi_arch_qasm_dispatcher.c src/quantum/zcc_topological_qpu.c src/quantum/zcc_sovereign_hardening.c tools/competition_head_to_head.c -o "$(ZCC_TMPDIR)/competition_head_to_head" -lm
+	"$(ZCC_TMPDIR)/competition_head_to_head"
 
 
 # =========================================================================
@@ -311,12 +334,14 @@ competition-arena: tools/competition_head_to_head.c src/vector/zcc_hyper_vector_
 .PHONY: test-hyper-vector-db test-binary-vector-engine
 
 test-hyper-vector-db: src/vector/zcc_hyper_vector_db.c tests/test_zcc_hyper_vector_db.c src/vector/zcc_hyper_vector_db.h
-	$(CC) -O3 -I. src/vector/zcc_hyper_vector_db.c tests/test_zcc_hyper_vector_db.c -o /tmp/test_hyper_vector_db -lm
-	/tmp/test_hyper_vector_db
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -I. src/vector/zcc_hyper_vector_db.c tests/test_zcc_hyper_vector_db.c -o "$(ZCC_TMPDIR)/test_hyper_vector_db" -lm
+	"$(ZCC_TMPDIR)/test_hyper_vector_db"
 
 test-binary-vector-engine: src/zcc_binary_vector_engine.c tests/test_zcc_binary_vector_engine.c include/zcc_binary_vector_engine.h
-	$(CC) -O3 -I. -Iinclude src/zcc_binary_vector_engine.c tests/test_zcc_binary_vector_engine.c -o /tmp/test_binary_vector_engine -lm
-	/tmp/test_binary_vector_engine
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -I. -Iinclude src/zcc_binary_vector_engine.c tests/test_zcc_binary_vector_engine.c -o "$(ZCC_TMPDIR)/test_binary_vector_engine" -lm
+	"$(ZCC_TMPDIR)/test_binary_vector_engine"
 
 # =========================================================================
 # ZCC AI Tensor SSA & Polyhedral Engine Target (T1-T5)
@@ -324,8 +349,9 @@ test-binary-vector-engine: src/zcc_binary_vector_engine.c tests/test_zcc_binary_
 .PHONY: test-ai-tensor-ir
 
 test-ai-tensor-ir: src/quantum/zcc_ai_tensor_ir.c tests/test_zcc_ai_tensor_ir.c include/zcc_ai_tensor_ir.h
-	$(CC) -O3 -mavx2 -mfma -mf16c -Iinclude -I. src/quantum/zcc_ai_tensor_ir.c tests/test_zcc_ai_tensor_ir.c -o /tmp/test_ai_tensor_ir -lm
-	/tmp/test_ai_tensor_ir
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -mf16c -Iinclude -I. src/quantum/zcc_ai_tensor_ir.c tests/test_zcc_ai_tensor_ir.c -o "$(ZCC_TMPDIR)/test_ai_tensor_ir" -lm
+	"$(ZCC_TMPDIR)/test_ai_tensor_ir"
 
 # =========================================================================
 # ZCC Mixed-Precision Quantization Optimizer Target (Q1-Q5)
@@ -333,8 +359,9 @@ test-ai-tensor-ir: src/quantum/zcc_ai_tensor_ir.c tests/test_zcc_ai_tensor_ir.c 
 .PHONY: test-mixed-precision-quant
 
 test-mixed-precision-quant: src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed_precision_quant.c tests/test_zcc_mixed_precision_quant.c include/zcc_mixed_precision_quant.h include/zcc_ai_tensor_ir.h
-	$(CC) -O3 -mavx2 -mfma -mf16c -Iinclude -I. src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed_precision_quant.c tests/test_zcc_mixed_precision_quant.c -o /tmp/test_mixed_precision_quant -lm
-	/tmp/test_mixed_precision_quant
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -mf16c -Iinclude -I. src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed_precision_quant.c tests/test_zcc_mixed_precision_quant.c -o "$(ZCC_TMPDIR)/test_mixed_precision_quant" -lm
+	"$(ZCC_TMPDIR)/test_mixed_precision_quant"
 
 # =========================================================================
 # ZCC Speculative NPU/GPU Asynchronous DMA Ring Scheduler (R1-R5)
@@ -342,8 +369,9 @@ test-mixed-precision-quant: src/quantum/zcc_ai_tensor_ir.c src/quantum/zcc_mixed
 .PHONY: test-speculative-dma-ring
 
 test-speculative-dma-ring: src/quantum/zcc_speculative_dma_ring.c tests/test_zcc_speculative_dma_ring.c include/zcc_speculative_dma_ring.h
-	$(CC) -O3 -mavx2 -mfma -Iinclude -I. src/quantum/zcc_speculative_dma_ring.c tests/test_zcc_speculative_dma_ring.c -o /tmp/test_speculative_dma_ring -lm
-	/tmp/test_speculative_dma_ring
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -Iinclude -I. src/quantum/zcc_speculative_dma_ring.c tests/test_zcc_speculative_dma_ring.c -o "$(ZCC_TMPDIR)/test_speculative_dma_ring" -lm
+	"$(ZCC_TMPDIR)/test_speculative_dma_ring"
 
 # =========================================================================
 # ZCC FlashAttention Tiled AVX2 Multi-Head Attention Target (A1-A5)
@@ -351,8 +379,9 @@ test-speculative-dma-ring: src/quantum/zcc_speculative_dma_ring.c tests/test_zcc
 .PHONY: test-flash-attention-avx2
 
 test-flash-attention-avx2: src/quantum/zcc_flash_attention_avx2.c tests/test_zcc_flash_attention_avx2.c include/zcc_flash_attention_avx2.h
-	$(CC) -O3 -mavx2 -mfma -Iinclude -I. src/quantum/zcc_flash_attention_avx2.c tests/test_zcc_flash_attention_avx2.c -o /tmp/test_flash_attention_avx2 -lm
-	/tmp/test_flash_attention_avx2
+	@mkdir -p "$(ZCC_TMPDIR)"
+	$(CC) -O3 -mavx2 -mfma -Iinclude -I. src/quantum/zcc_flash_attention_avx2.c tests/test_zcc_flash_attention_avx2.c -o "$(ZCC_TMPDIR)/test_flash_attention_avx2" -lm
+	"$(ZCC_TMPDIR)/test_flash_attention_avx2"
 
 # =========================================================================
 # ZKAEDI Prime Omega Native ZCC Standalone Target
@@ -360,9 +389,10 @@ test-flash-attention-avx2: src/quantum/zcc_flash_attention_avx2.c tests/test_zcc
 .PHONY: test-prime-omega
 
 test-prime-omega: zcc tests/test_zkaedi_prime_omega_zcc.c
-	./zcc tests/test_zkaedi_prime_omega_zcc.c -o /tmp/test_prime_omega_zcc.s
-	gcc -no-pie /tmp/test_prime_omega_zcc.s -lm -o /tmp/test_prime_omega_zcc
-	/tmp/test_prime_omega_zcc
+	@mkdir -p "$(ZCC_TMPDIR)"
+	./zcc tests/test_zkaedi_prime_omega_zcc.c -o "$(ZCC_TMPDIR)/test_prime_omega_zcc.s"
+	gcc -no-pie "$(ZCC_TMPDIR)/test_prime_omega_zcc.s" -lm -o "$(ZCC_TMPDIR)/test_prime_omega_zcc"
+	"$(ZCC_TMPDIR)/test_prime_omega_zcc"
 
 # =========================================================================
 # Fused Grand-Slam Sovereign Gauntlet Target
@@ -376,18 +406,19 @@ fuse-all-gauntlet: zcc zcc-opt test-prime-omega test-quantum-unified test-py-qua
 .PHONY: selfhost-sovereign
 
 selfhost-sovereign: zcc zcc2 zcc3
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== ZCC Sovereign Zero-Binutils Self-Host Gate ==="
-	./zcc2 -emit-obj zcc2.s -o /tmp/zcc2_sov.o
-	./zcc3 -emit-obj zcc3.s -o /tmp/zcc3_sov.o
-	cmp /tmp/zcc2_sov.o /tmp/zcc3_sov.o
-	./zcc2 tests/abi_funcptr_int_to_double.c -o /tmp/sov_fp2
-	./zcc3 tests/abi_funcptr_int_to_double.c -o /tmp/sov_fp3
-	cmp /tmp/sov_fp2 /tmp/sov_fp3
-	/tmp/sov_fp3
-	./zcc2 tests/abi_int_to_double_bug.c -o /tmp/sov_abi2
-	./zcc3 tests/abi_int_to_double_bug.c -o /tmp/sov_abi3
-	cmp /tmp/sov_abi2 /tmp/sov_abi3
-	/tmp/sov_abi3
+	./zcc2 -emit-obj zcc2.s -o "$(ZCC_TMPDIR)/zcc2_sov.o"
+	./zcc3 -emit-obj zcc3.s -o "$(ZCC_TMPDIR)/zcc3_sov.o"
+	cmp "$(ZCC_TMPDIR)/zcc2_sov.o" "$(ZCC_TMPDIR)/zcc3_sov.o"
+	./zcc2 tests/abi_funcptr_int_to_double.c -o "$(ZCC_TMPDIR)/sov_fp2"
+	./zcc3 tests/abi_funcptr_int_to_double.c -o "$(ZCC_TMPDIR)/sov_fp3"
+	cmp "$(ZCC_TMPDIR)/sov_fp2" "$(ZCC_TMPDIR)/sov_fp3"
+	"$(ZCC_TMPDIR)/sov_fp3"
+	./zcc2 tests/abi_int_to_double_bug.c -o "$(ZCC_TMPDIR)/sov_abi2"
+	./zcc3 tests/abi_int_to_double_bug.c -o "$(ZCC_TMPDIR)/sov_abi3"
+	cmp "$(ZCC_TMPDIR)/sov_abi2" "$(ZCC_TMPDIR)/sov_abi3"
+	"$(ZCC_TMPDIR)/sov_abi3"
 	@echo "[PASS] selfhost-sovereign: byte-identical zero-binutils object & ELF emission verified."
 
 verify-lexicon:
@@ -406,15 +437,17 @@ verify-templates:
 check-governance: verify-lexicon verify-templates
 
 check-warnings: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== [TR-05 / G03] Compiling ZCC with GCC $(WARN_FLAGS) (zero -w suppression) ==="
-	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o /tmp/zcc_warn_gcc zcc.c $(PASSES) $(LDFLAGS)
-	rm -f /tmp/zcc_warn_gcc
+	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_warn_gcc" zcc.c $(PASSES) $(LDFLAGS)
+	rm -f "$(ZCC_TMPDIR)/zcc_warn_gcc"
 
 check-warnings-clang: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@command -v clang >/dev/null 2>&1 || { echo "BLOCKED [CAPABILITY]: clang missing on PATH" >&2; exit 3; }
 	@echo "=== [TR-05 / G03] Compiling ZCC with Clang $(WARN_FLAGS) (zero -w suppression) ==="
-	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o /tmp/zcc_warn_clang zcc.c $(PASSES) $(LDFLAGS)
-	rm -f /tmp/zcc_warn_clang
+	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_warn_clang" zcc.c $(PASSES) $(LDFLAGS)
+	rm -f "$(ZCC_TMPDIR)/zcc_warn_clang"
 
 zcc: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	# Tripwire: reject hand-edited zcc.c — parts are the source of truth.
@@ -574,6 +607,7 @@ wasm-svg-bridge:
 # === ZCC OPENQASM 2.0 VERIFICATION SUITE ===
 .PHONY: check-qasm check-qasm-opt check-qasm-c check-qasm-gauntlet
 check-qasm: zcc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== [1/6] Running OpenQASM 2.0 Parser Test Suite ==="
 	@python3 tests/test_qasm_parser.py
 	@echo "=== [2/6] Running OpenQASM 2.0 Statevector Simulator Test Suite ==="
@@ -583,8 +617,8 @@ check-qasm: zcc
 	@echo "=== [4/6] Running OpenQASM 2.0 Standalone C Code Generator Test Suite ==="
 	@python3 tests/test_qasm_sim_c.py
 	@echo "=== [5/6] Running C API Native Quantum Tests ==="
-	@gcc -O2 -Iinclude -I. -o /tmp/test_qasm_c_api tests/test_qasm_c_api.c src/quantum/zcc_qasm_parser.c src/quantum/zcc_qasm_sim.c src/quantum/zcc_qasm_stabilizer.c src/quantum/zcc_qasm_opt.c src/quantum/zcc_qasm_c_emit.c -lm
-	@/tmp/test_qasm_c_api
+	@gcc -O2 -Iinclude -I. -o "$(ZCC_TMPDIR)/test_qasm_c_api" tests/test_qasm_c_api.c src/quantum/zcc_qasm_parser.c src/quantum/zcc_qasm_sim.c src/quantum/zcc_qasm_stabilizer.c src/quantum/zcc_qasm_opt.c src/quantum/zcc_qasm_c_emit.c -lm
+	@"$(ZCC_TMPDIR)/test_qasm_c_api"
 	@echo "=== [6/6] Running Multi-Dimensional Multi-Diagonal Quantum Torture Gauntlet ==="
 	@python3 tests/test_quantum_multidimensional_gauntlet.py
 	@echo "=== OpenQASM 2.0 Verification Suite Complete: ALL PASS ==="
@@ -970,31 +1004,33 @@ test-xmm: zcc
 	bash tests/fractal_xmm_validate.sh ./zcc
 
 test-float: zcc test-xmm
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Running Float Probes Correctness Gates ==="
-	./zcc probe_float_cmp.c -o /tmp/probe_float_cmp.s && gcc -fno-pie -no-pie -o /tmp/probe_float_cmp /tmp/probe_float_cmp.s -lm && /tmp/probe_float_cmp
-	./zcc probe_float_cmp_v2.c -o /tmp/probe_float_cmp_v2.s && gcc -fno-pie -no-pie -o /tmp/probe_float_cmp_v2 /tmp/probe_float_cmp_v2.s -lm && /tmp/probe_float_cmp_v2
-	./zcc probe_neg_zero_truth.c -o /tmp/probe_neg_zero_truth.s && gcc -fno-pie -no-pie -o /tmp/probe_neg_zero_truth /tmp/probe_neg_zero_truth.s -lm && /tmp/probe_neg_zero_truth
-	./zcc probe_float_surface.c -o /tmp/probe_float_surface.s && gcc -fno-pie -no-pie -o /tmp/probe_float_surface /tmp/probe_float_surface.s -lm && /tmp/probe_float_surface
-	./zcc fp_conv_harness.c -o /tmp/fp_conv_harness.s && gcc -fno-pie -no-pie -o /tmp/fp_conv_harness /tmp/fp_conv_harness.s -lm && /tmp/fp_conv_harness
-	./zcc probe_static_init_alldouble.c -o /tmp/probe_static_init_alldouble.s && gcc -fno-pie -no-pie -o /tmp/probe_static_init_alldouble /tmp/probe_static_init_alldouble.s -lm && /tmp/probe_static_init_alldouble
-	./zcc probe_nan_cmp.c -o /tmp/probe_nan_cmp.s && gcc -fno-pie -no-pie -o /tmp/probe_nan_cmp /tmp/probe_nan_cmp.s -lm && /tmp/probe_nan_cmp
-	ZCC_IR_BACKEND=1 ./zcc probe_nan_cmp.c -o /tmp/probe_nan_cmp_ir.s && gcc -fno-pie -no-pie -o /tmp/probe_nan_cmp_ir /tmp/probe_nan_cmp_ir.s -lm && /tmp/probe_nan_cmp_ir
-	./zcc probe_float_cast.c -o /tmp/probe_float_cast.s && gcc -fno-pie -no-pie -o /tmp/probe_float_cast /tmp/probe_float_cast.s -lm && /tmp/probe_float_cast
-	ZCC_IR_BACKEND=1 ./zcc probe_float_cast.c -o /tmp/probe_float_cast_ir.s && gcc -fno-pie -no-pie -o /tmp/probe_float_cast_ir /tmp/probe_float_cast_ir.s -lm && /tmp/probe_float_cast_ir
-	./zcc probes/probe_long_double.c -o /tmp/probe_long_double.s && gcc -fno-pie -no-pie -o /tmp/probe_long_double /tmp/probe_long_double.s -lm && /tmp/probe_long_double
-	ZCC_IR_BACKEND=1 ./zcc probes/probe_long_double.c -o /tmp/probe_long_double_ir.s && gcc -fno-pie -no-pie -o /tmp/probe_long_double_ir /tmp/probe_long_double_ir.s -lm && /tmp/probe_long_double_ir
+	./zcc probe_float_cmp.c -o "$(ZCC_TMPDIR)/probe_float_cmp.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_float_cmp" "$(ZCC_TMPDIR)/probe_float_cmp.s" -lm && "$(ZCC_TMPDIR)/probe_float_cmp"
+	./zcc probe_float_cmp_v2.c -o "$(ZCC_TMPDIR)/probe_float_cmp_v2.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_float_cmp_v2" "$(ZCC_TMPDIR)/probe_float_cmp_v2.s" -lm && "$(ZCC_TMPDIR)/probe_float_cmp_v2"
+	./zcc probe_neg_zero_truth.c -o "$(ZCC_TMPDIR)/probe_neg_zero_truth.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_neg_zero_truth" "$(ZCC_TMPDIR)/probe_neg_zero_truth.s" -lm && "$(ZCC_TMPDIR)/probe_neg_zero_truth"
+	./zcc probe_float_surface.c -o "$(ZCC_TMPDIR)/probe_float_surface.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_float_surface" "$(ZCC_TMPDIR)/probe_float_surface.s" -lm && "$(ZCC_TMPDIR)/probe_float_surface"
+	./zcc fp_conv_harness.c -o "$(ZCC_TMPDIR)/fp_conv_harness.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/fp_conv_harness" "$(ZCC_TMPDIR)/fp_conv_harness.s" -lm && "$(ZCC_TMPDIR)/fp_conv_harness"
+	./zcc probe_static_init_alldouble.c -o "$(ZCC_TMPDIR)/probe_static_init_alldouble.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_static_init_alldouble" "$(ZCC_TMPDIR)/probe_static_init_alldouble.s" -lm && "$(ZCC_TMPDIR)/probe_static_init_alldouble"
+	./zcc probe_nan_cmp.c -o "$(ZCC_TMPDIR)/probe_nan_cmp.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_nan_cmp" "$(ZCC_TMPDIR)/probe_nan_cmp.s" -lm && "$(ZCC_TMPDIR)/probe_nan_cmp"
+	ZCC_IR_BACKEND=1 ./zcc probe_nan_cmp.c -o "$(ZCC_TMPDIR)/probe_nan_cmp_ir.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_nan_cmp_ir" "$(ZCC_TMPDIR)/probe_nan_cmp_ir.s" -lm && "$(ZCC_TMPDIR)/probe_nan_cmp_ir"
+	./zcc probe_float_cast.c -o "$(ZCC_TMPDIR)/probe_float_cast.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_float_cast" "$(ZCC_TMPDIR)/probe_float_cast.s" -lm && "$(ZCC_TMPDIR)/probe_float_cast"
+	ZCC_IR_BACKEND=1 ./zcc probe_float_cast.c -o "$(ZCC_TMPDIR)/probe_float_cast_ir.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_float_cast_ir" "$(ZCC_TMPDIR)/probe_float_cast_ir.s" -lm && "$(ZCC_TMPDIR)/probe_float_cast_ir"
+	./zcc probes/probe_long_double.c -o "$(ZCC_TMPDIR)/probe_long_double.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_long_double" "$(ZCC_TMPDIR)/probe_long_double.s" -lm && "$(ZCC_TMPDIR)/probe_long_double"
+	ZCC_IR_BACKEND=1 ./zcc probes/probe_long_double.c -o "$(ZCC_TMPDIR)/probe_long_double_ir.s" && gcc -fno-pie -no-pie -o "$(ZCC_TMPDIR)/probe_long_double_ir" "$(ZCC_TMPDIR)/probe_long_double_ir.s" -lm && "$(ZCC_TMPDIR)/probe_long_double_ir"
 	@echo "=== Float Probes: ALL PASS ==="
 
 test: zcc test-float
 	bash zcc_test_suite.sh --quick
 
 test-ir: zcc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Running ZCC --ir Pipeline Regression Battery ==="
 	@bash -c 'for c in tests/test_simple.c tests/test_main.c tests/test_flit.c; do \
 		echo "[*] Testing --ir on $$c..."; \
-		./zcc --ir "$$c" -o /tmp/zcc_ir_test.s || exit 1; \
-		gcc -fno-pie -no-pie /tmp/zcc_ir_test.s -o /tmp/zcc_ir_test || exit 1; \
-		/tmp/zcc_ir_test || exit 1; \
+		./zcc --ir "$$c" -o "$(ZCC_TMPDIR)/zcc_ir_test.s" || exit 1; \
+		gcc -fno-pie -no-pie "$(ZCC_TMPDIR)/zcc_ir_test.s" -o "$(ZCC_TMPDIR)/zcc_ir_test" || exit 1; \
+		"$(ZCC_TMPDIR)/zcc_ir_test" || exit 1; \
 	done'
 	@echo "=== test-ir: ALL TESTS PASSED ===" 
 
@@ -1012,26 +1048,28 @@ readme:
 # Builds and runs tests/test_evm_lifter.c against evm_lifter.c + ir.c.
 # Does NOT depend on the ZCC self-hosting path; compiled directly with gcc.
 check-evm-lifter:
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Building EVM Lifter test binary ==="
 	$(CC) $(CFLAGS) -I. \
-	    -o /tmp/test_evm_lifter \
+	    -o "$(ZCC_TMPDIR)/test_evm_lifter" \
 	    tests/test_evm_lifter.c evm_lifter.c ir_vuln_tag.c ir.c \
 	    src/evm/memory_v2.c src/evm/abi_extractor.c $(LDFLAGS)
 	@echo "=== Running EVM Lifter tests ==="
-	/tmp/test_evm_lifter
+	"$(ZCC_TMPDIR)/test_evm_lifter"
 
 # ─── IR Vulnerability Tag Schema Tests ───────────────────────────────
 # Defensive security-analysis scaffold only — no exploit generation.
 # Builds and runs tests/test_ir_vuln_tag.c against ir_vuln_tag.c +
 # evm_lifter.c + ir.c.  Does NOT depend on the ZCC self-hosting path.
 check-ir-vuln-tag:
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Building IR Vuln Tag test binary ==="
 	$(CC) $(CFLAGS) -I. \
-	    -o /tmp/test_ir_vuln_tag \
+	    -o "$(ZCC_TMPDIR)/test_ir_vuln_tag" \
 	    tests/test_ir_vuln_tag.c ir_vuln_tag.c evm_lifter.c ir.c \
 	    src/evm/memory_v2.c src/evm/abi_extractor.c $(LDFLAGS)
 	@echo "=== Running IR Vuln Tag tests ==="
-	/tmp/test_ir_vuln_tag
+	"$(ZCC_TMPDIR)/test_ir_vuln_tag"
 
 # ─── ForgeZero Audit Receipt Scaffold Tests ──────────────────────────
 # Defensive audit receipt / telemetry scaffold only.
@@ -1040,14 +1078,15 @@ check-ir-vuln-tag:
 # forgezero_receipt.c + ir_vuln_tag.c + evm_lifter.c + ir.c.
 # Does NOT depend on the ZCC self-hosting path; compiled directly with gcc.
 check-forgezero-receipt:
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Building ForgeZero Audit Receipt test binary ==="
 	$(CC) $(CFLAGS) -I. \
-	    -o /tmp/test_forgezero_receipt \
+	    -o "$(ZCC_TMPDIR)/test_forgezero_receipt" \
 	    tests/test_forgezero_receipt.c forgezero_receipt.c \
 	    ir_vuln_tag.c evm_lifter.c ir.c \
 	    src/evm/memory_v2.c src/evm/abi_extractor.c $(LDFLAGS)
 	@echo "=== Running ForgeZero Audit Receipt tests ==="
-	/tmp/test_forgezero_receipt
+	"$(ZCC_TMPDIR)/test_forgezero_receipt"
 
 # ─── IR Bridge Guard Rejection Tests ─────────────────────────────────
 check-ir-bridge-guard:
@@ -1067,9 +1106,10 @@ check-ir-bridge-guard:
 # tests/test_copy_const_prop_stubs.c provides no-op stubs for the few
 # PARTS symbols referenced (but not exercised) by zcc_oracle_substrate.c.
 check-copy-const-prop:
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Building Copy/Constant Propagation test binary ==="
 	$(CC) $(CFLAGS) -I. \
-	    -o /tmp/test_copy_const_prop \
+	    -o "$(ZCC_TMPDIR)/test_copy_const_prop" \
 	    tests/test_copy_const_prop.c \
 	    tests/test_copy_const_prop_stubs.c \
 	    ir_pass_manager.c ir_pass_warden.c ir_pass_taint.c ir_pass_healer.c \
@@ -1082,7 +1122,7 @@ check-copy-const-prop:
 	    transient_state.c \
 	    $(LDFLAGS)
 	@echo "=== Running Copy/Constant Propagation tests ==="
-	/tmp/test_copy_const_prop
+	"$(ZCC_TMPDIR)/test_copy_const_prop"
 
 rust-front-smoke: zcc check-rust-c-ffi
 	@echo "=== Running Rust Frontend Smoke Gates ==="
@@ -1112,6 +1152,8 @@ clean:
 	rm -f -- zcc zcc_fast zcc2 zcc2_fast zcc3 zcc3_fast zcc_asan zcc.c zcc_pp.c *.s *.o
 	rm -f -- tools/zcc_topology_auditor tools/zcc_zxr_verify tools/zcc_replay_pack
 	rm -rf .compat_out .compat_logs scratch/replay/ scratch/extracted_replay/ scratch/kernel.zrp
+	rm -f -- zcc-opt zcc-verify zcc-abi-verifier zcc-qopt zcc-qopt-fault zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+	rm -rf -- "$(ZCC_TMPDIR)"
 
 ir-verify: zcc2
 	@echo "[IR-VERIFY] Stage 2 IR emission..."
@@ -1360,20 +1402,21 @@ elf_emit_smoke: zcc
 	readelf -a test/add.o
 
 zkernel: zcc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Building RP2040 zkernel ==="
-	cp zcc.c /tmp/zcc_arm.c
-	sed -i 's/TargetBackend \*backend_ops = 0;/extern TargetBackend backend_thumbv6m; TargetBackend \*backend_ops = \&backend_thumbv6m;/g' /tmp/zcc_arm.c
-	sed -i 's/int ZCC_POINTER_WIDTH = 8;/int ZCC_POINTER_WIDTH = 4;/g' /tmp/zcc_arm.c
-	python3 scripts/patch_arm_codegen.py /tmp/zcc_arm.c
-	$(CC) -I. -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Dmain=zcc_main -o /tmp/zcc_arm /tmp/zcc_arm.c $(PASSES) $(LDFLAGS)
-	/tmp/zcc_arm src/zkernel/main.c -o main_zcc.s
-	/tmp/zcc_arm src/zkernel/uart.c -o uart_zcc.s
-	/tmp/zcc_arm src/zkernel/sched.c -o sched_zcc.s
+	cp zcc.c "$(ZCC_TMPDIR)/zcc_arm.c"
+	sed -i 's/TargetBackend \*backend_ops = 0;/extern TargetBackend backend_thumbv6m; TargetBackend \*backend_ops = \&backend_thumbv6m;/g' "$(ZCC_TMPDIR)/zcc_arm.c"
+	sed -i 's/int ZCC_POINTER_WIDTH = 8;/int ZCC_POINTER_WIDTH = 4;/g' "$(ZCC_TMPDIR)/zcc_arm.c"
+	python3 scripts/patch_arm_codegen.py "$(ZCC_TMPDIR)/zcc_arm.c"
+	$(CC) -I. -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_arm" "$(ZCC_TMPDIR)/zcc_arm.c" $(PASSES) $(LDFLAGS)
+	"$(ZCC_TMPDIR)/zcc_arm" src/zkernel/main.c -o main_zcc.s
+	"$(ZCC_TMPDIR)/zcc_arm" src/zkernel/uart.c -o uart_zcc.s
+	"$(ZCC_TMPDIR)/zcc_arm" src/zkernel/sched.c -o sched_zcc.s
 	arm-none-eabi-gcc -mcpu=cortex-m0plus -mthumb -O0 -ffreestanding -nostdlib -T src/zkernel/linker.ld \
 		src/zkernel/startup.s main_zcc.s uart_zcc.s sched_zcc.s -o zkernel.elf
 	arm-none-eabi-objcopy -O binary zkernel.elf zkernel.bin
 	python3 rp2040_blink/uf2conv.py zkernel.bin -f RP2040 --base 0x10000000 -o zkernel.uf2
-	rm -f main_zcc.s uart_zcc.s sched_zcc.s zkernel.bin /tmp/zcc_arm.c /tmp/zcc_arm
+	rm -f main_zcc.s uart_zcc.s sched_zcc.s zkernel.bin "$(ZCC_TMPDIR)/zcc_arm.c" "$(ZCC_TMPDIR)/zcc_arm"
 	@echo "=== zkernel.elf and zkernel.uf2 built successfully ==="
 auditor: tools/zcc_topology_auditor
 verifier: tools/zcc_zxr_verify
@@ -1669,22 +1712,24 @@ verify-calibration: zcc_calibration_corpus
 	@echo "=== verify-calibration: COMPLETE ==="
 
 test_zcc_dag:
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Building BuildDAG test binary ==="
-	$(CC) $(CFLAGS) -I. -o /tmp/test_zcc_dag src/zcc_dag.c tests/test_zcc_dag.c
+	$(CC) $(CFLAGS) -I. -o "$(ZCC_TMPDIR)/test_zcc_dag" src/zcc_dag.c tests/test_zcc_dag.c
 	@echo "=== Running BuildDAG tests ==="
-	/tmp/test_zcc_dag
+	"$(ZCC_TMPDIR)/test_zcc_dag"
 
 abi-lanes: zcc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== Running Argument-Passing ABI Lane (31/31) ==="
-	python3 tools/abi_lane_gen.py --out /tmp/abi_lane_cases --run --zcc $(CURDIR)/zcc
+	python3 tools/abi_lane_gen.py --out "$(ZCC_TMPDIR)/abi_lane_cases" --run --zcc $(CURDIR)/zcc
 	@echo "=== Running Return-Value ABI Lane (17/17) ==="
-	python3 tools/abi_ret_lane_gen.py --out /tmp/abi_ret_cases --run --zcc $(CURDIR)/zcc
+	python3 tools/abi_ret_lane_gen.py --out "$(ZCC_TMPDIR)/abi_ret_cases" --run --zcc $(CURDIR)/zcc
 	@echo "=== Running Arrays-in-Structs ABI Lane (20/20) ==="
-	python3 tools/abi_array_lane_gen.py --out /tmp/abi_array_cases --run --zcc $(CURDIR)/zcc
+	python3 tools/abi_array_lane_gen.py --out "$(ZCC_TMPDIR)/abi_array_cases" --run --zcc $(CURDIR)/zcc
 	@echo "=== Running Packed-Struct ABI Lane (12/12) ==="
-	python3 tools/abi_packed_lane_gen.py --out /tmp/abi_packed_cases --run --zcc $(CURDIR)/zcc
+	python3 tools/abi_packed_lane_gen.py --out "$(ZCC_TMPDIR)/abi_packed_cases" --run --zcc $(CURDIR)/zcc
 	@echo "=== Running Bitfield ABI Lane (16/16) ==="
-	python3 tools/abi_bitfield_lane_gen.py --out /tmp/abi_bitfield_cases --run --zcc $(CURDIR)/zcc
+	python3 tools/abi_bitfield_lane_gen.py --out "$(ZCC_TMPDIR)/abi_bitfield_cases" --run --zcc $(CURDIR)/zcc
 
 
 # === BOUNDARY CONTRACT PACK ===
@@ -1826,7 +1871,7 @@ release: release-prepare release-verify release-package release-sign release-app
 #   make gate-fault  — harness against the FAULT_INJECT build: must detect the bug
 #   make gate-green  — harness + property mode against the real build: must pass
 #
-# Every gate logs to /tmp/qopt_gate*.log with the exit code echoed.
+# Every gate logs to $(ZCC_TMPDIR)/qopt_gate*.log with the exit code echoed.
 
 zcc-qopt: src/opt/quantum_rules.c
 	$(CC) $(CFLAGS) -o $@ $< -lm
@@ -1834,26 +1879,28 @@ zcc-qopt: src/opt/quantum_rules.c
 zcc-qopt-fault: src/opt/quantum_rules.c
 	$(CC) $(CFLAGS) -DFAULT_INJECT -o $@ $< -lm
 
-PYTHON ?= $(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3)
 
 gate-red:
-	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt-MISSING > /tmp/qopt_gate_red.log 2>&1 || rc=$$?; \
-	echo "EXIT:$$rc" | tee -a /tmp/qopt_gate_red.log; \
+	@mkdir -p "$(ZCC_TMPDIR)"
+	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt-MISSING > "$(ZCC_TMPDIR)/qopt_gate_red.log" 2>&1 || rc=$$?; \
+	echo "EXIT:$$rc" | tee -a "$(ZCC_TMPDIR)/qopt_gate_red.log"; \
 	if [ $$rc -eq 0 ]; then echo "FAIL [TR-01]: gate-red unexpectedly exited 0 on missing binary" >&2; exit 1; fi; \
-	grep -q "not found" /tmp/qopt_gate_red.log || { echo "FAIL [TR-01]: gate-red failed for wrong reason (expected missing binary message)" >&2; exit 1; }
+	grep -q "not found" "$(ZCC_TMPDIR)/qopt_gate_red.log" || { echo "FAIL [TR-01]: gate-red failed for wrong reason (expected missing binary message)" >&2; exit 1; }
 
 gate-fault: zcc-qopt-fault
-	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt-fault --expect-fault > /tmp/qopt_gate_fault.log 2>&1 || rc=$$?; \
-	echo "EXIT:$$rc" | tee -a /tmp/qopt_gate_fault.log; \
+	@mkdir -p "$(ZCC_TMPDIR)"
+	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt-fault --expect-fault > "$(ZCC_TMPDIR)/qopt_gate_fault.log" 2>&1 || rc=$$?; \
+	echo "EXIT:$$rc" | tee -a "$(ZCC_TMPDIR)/qopt_gate_fault.log"; \
 	exit $$rc
 
 gate-green: zcc-qopt
-	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt > /tmp/qopt_gate_green.log 2>&1 || rc=$$?; \
-	echo "EXIT:$$rc" | tee -a /tmp/qopt_gate_green.log; \
+	@mkdir -p "$(ZCC_TMPDIR)"
+	@rc=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt > "$(ZCC_TMPDIR)/qopt_gate_green.log" 2>&1 || rc=$$?; \
+	echo "EXIT:$$rc" | tee -a "$(ZCC_TMPDIR)/qopt_gate_green.log"; \
 	if [ $$rc -ne 0 ]; then exit $$rc; fi; \
 	rc2=0; $(PYTHON) tools/qopt_harness.py --binary ./zcc-qopt --property --seed 1337 -n 50 \
-	  > /tmp/qopt_gate_property.log 2>&1 || rc2=$$?; \
-	echo "EXIT:$$rc2" | tee -a /tmp/qopt_gate_property.log; \
+	  > "$(ZCC_TMPDIR)/qopt_gate_property.log" 2>&1 || rc2=$$?; \
+	echo "EXIT:$$rc2" | tee -a "$(ZCC_TMPDIR)/qopt_gate_property.log"; \
 	exit $$rc2
 
 test-qopt: gate-red gate-fault gate-green
@@ -1861,10 +1908,12 @@ test-qopt: gate-red gate-fault gate-green
 .PHONY: gate-red gate-fault gate-green test-qopt verify-argon4 verify-differential rebuild-m5-2 test-quad-isa
 
 verify-differential:
-	@CAND="$${ZCC2_CANDIDATE:-./zcc2}"; python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-/tmp/zcc_differential_c99_receipt.json}"
+	@mkdir -p "$(ZCC_TMPDIR)"
+	@CAND="$${ZCC2_CANDIDATE:-./zcc2}"; python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-$(ZCC_TMPDIR)/zcc_differential_c99_receipt.json}"
 
 # ─── ARGON 4 Unified Verification & M5-2 Native AVX-512 Suite ────────────────
 verify-argon4: zcc zcc2
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@echo "=== [ARGON 4] 1/6 Courtroom Schema & Mandatory T0 Completeness ==="
 	PYTHONPATH=courtroom python3 courtroom/test_case_schema.py
 	@echo "=== [ARGON 4] 2/6 Courtroom Hamiltonian Energy & 1,730-Case Fuzzer (I1..I7) ==="
@@ -1880,10 +1929,10 @@ verify-argon4: zcc zcc2
 	@echo "=== [ARGON 4] 6/6 ZCC Stage 1 & Stage 2 .i Preprocessed Input, .svg Evolution, Unknown Extension Guard & Differential C99 Oracle ==="
 	@ZCC1="$${ZCC1_CANDIDATE:-./zcc}"; bash tests/test_zcc_preprocessed_i_extension.sh "$$ZCC1" && bash tests/test_zcc_svg_evolution.sh "$$ZCC1"
 	@CAND="$${ZCC2_CANDIDATE:-./zcc2}"; if [ ! -x "$$CAND" ]; then echo "FAIL [TR-02]: Mandatory Stage 2 candidate $$CAND missing or non-executable" >&2; exit 2; fi; \
-	bash tests/test_zcc_preprocessed_i_extension.sh "$$CAND" && bash tests/test_zcc_svg_evolution.sh "$$CAND" && python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-/tmp/zcc_differential_c99_receipt.json}"
+	bash tests/test_zcc_preprocessed_i_extension.sh "$$CAND" && bash tests/test_zcc_svg_evolution.sh "$$CAND" && python3 tools/zcc_differential_c99_oracle.py --compiler "$$CAND" --seeds 32 --receipt "$${DIFF_RECEIPT:-$(ZCC_TMPDIR)/zcc_differential_c99_receipt.json}"
 	@echo "=== [ARGON 4] ALL 6 VERIFICATION SUITES PASSED (0 REGRESSIONS) ==="
 
-rebuild-m5-2: zcc2
+rebuild-m5-2: preflight-avx512 zcc2
 	@echo "=== [M5-2] Compiling Native 10-Seed AVX-512 Engine (Stage 2 ZCC & GCC -O2) ==="
 	./zcc2 experiments/zcc_eai_006_g3_m5/zcc_m5_2_native_multiseed.c -o experiments/zcc_eai_006_g3_m5/zcc_m5_2_native_bin -lm
 	gcc -O2 -ffp-contract=off experiments/zcc_eai_006_g3_m5/zcc_m5_2_native_multiseed.c -o experiments/zcc_eai_006_g3_m5/gcc_m5_2_native_bin -lm
@@ -1996,61 +2045,61 @@ test-win64-gpu-gguf-v2: zcc
 	python3 tests/test_win64_gpu_gguf_v2.py
 
 build-gpu-track10-win64: zcc
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tools/generate_gguf_track10_bench.py
+	$(PYTHON) tools/generate_gguf_track10_bench.py
 	python3 tools/compile_gguf_exe.py --ptx-only --model build_win64/zcc_hf_qwen2_real_scale_q4km.gguf -o build_win64/zcc_hf_qwen2_real_scale_q4km_sm120.ptx
 
 test-win64-gpu-track10: zcc
 	python3 tests/test_win64_gpu_track10.py
 
-build-gpu-real-qwen2-win64: zcc
-	./zcc --target=ptx --gpu-arch=sm_120 --model /mnt/h/models/zkaedi-prime-dpo-q4_k_m.gguf -o build_win64/zkaedi_prime_1_5b_sm120.ptx
-	./zcc --target=ptx --gpu-arch=sm_120 --model /mnt/h/models/zkaedi-trinity-dpo-f16.gguf -o build_win64/zkaedi_trinity_1_5b_f16_sm120.ptx
-	./zcc --target=ptx --gpu-arch=sm_120 --model /mnt/h/models/zcc-mini-v7-q4_k_m.gguf -o build_win64/zcc_mini_7b_sm120.ptx
+build-gpu-real-qwen2-win64: zcc preflight-models
+	./zcc --target=ptx --gpu-arch=sm_120 --model "$(ZCC_MODELS_DIR)/zkaedi-prime-dpo-q4_k_m.gguf" -o build_win64/zkaedi_prime_1_5b_sm120.ptx
+	./zcc --target=ptx --gpu-arch=sm_120 --model "$(ZCC_MODELS_DIR)/zkaedi-trinity-dpo-f16.gguf" -o build_win64/zkaedi_trinity_1_5b_f16_sm120.ptx
+	./zcc --target=ptx --gpu-arch=sm_120 --model "$(ZCC_MODELS_DIR)/zcc-mini-v7-q4_k_m.gguf" -o build_win64/zcc_mini_7b_sm120.ptx
 
 test-win64-gpu-real-qwen2: zcc
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_real_qwen2.py -v
+	$(PYTHON) tests/test_win64_gpu_real_qwen2.py -v
 
 test-win64-gpu-track12-spec: zcc
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_track12_spec.py -v
+	$(PYTHON) tests/test_win64_gpu_track12_spec.py -v
 
 build-gpu-llm-dll-win64: zcc
 	python3 tools/build_gpu_llm_dll_win64.py
 
 test-win64-gpu-track17: zcc build-gpu-llm-dll-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_track17_overlay_dll.py -v
+	$(PYTHON) tests/test_win64_gpu_track17_overlay_dll.py -v
 
 build-gpu-llm-server-win64: zcc
 	python3 tools/build_gpu_llm_server_win64.py
 
 test-win64-gpu-track18: zcc build-gpu-llm-server-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_track18_openai_server.py -v
+	$(PYTHON) tests/test_win64_gpu_track18_openai_server.py -v
 
 build-gpu-lora-win64: zcc
 	python3 tools/build_gpu_lora_win64.py
 
 test-win64-gpu-track19: zcc build-gpu-lora-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_track19_lora.py -v
+	$(PYTHON) tests/test_win64_gpu_track19_lora.py -v
 
 build-gpu-lora-studio-win64: zcc
 	python3 tools/build_gpu_lora_studio_win64.py
 
 test-win64-gpu-track20: zcc build-gpu-lora-studio-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_track20_lora_studio.py -v
+	$(PYTHON) tests/test_win64_gpu_track20_lora_studio.py -v
 
 build-gpu-qllm-win64: zcc
 	python3 tools/build_gpu_qllm_win64.py
 
 test-win64-gpu-qllm: zcc build-gpu-qllm-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_qllm.py -v
+	$(PYTHON) tests/test_win64_gpu_qllm.py -v
 
 test-win64-gpu-qllm-v2: zcc build-gpu-qllm-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_qllm_v2.py -v
+	$(PYTHON) tests/test_win64_gpu_qllm_v2.py -v
 
 test-win64-gpu-qllm-v3: zcc build-gpu-qllm-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_qllm_v3.py -v
+	$(PYTHON) tests/test_win64_gpu_qllm_v3.py -v
 
 test-win64-gpu-qllm-v4: zcc build-gpu-qllm-win64
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tests/test_win64_gpu_qllm_v4.py -v
+	$(PYTHON) tests/test_win64_gpu_qllm_v4.py -v
 
 test-win64-sovereign-suite: zcc
 	python3 tools/win64_selfhost_sovereign.py
@@ -2066,7 +2115,7 @@ test-win64-sovereign-suite: zcc
 	python3 tools/compile_gguf_exe.py --ptx-only --model build_win64/zcc_hf_llama_spm_q4_0.gguf -o build_win64/zcc_hf_llama_spm_q4_0_sm120.ptx
 	python3 tools/compile_gguf_exe.py --ptx-only --model build_win64/zcc_hf_llama_bf16.gguf -o build_win64/zcc_hf_llama_bf16_sm120.ptx
 	python3 tools/compile_gguf_exe.py --model build_win64/zcc_tiny_llama_f16.gguf --embed-weights -o build_win64/zcc_tiny_llama_standalone.exe
-	$(if $(wildcard /home/ZKAEDI/.venv/bin/python),/home/ZKAEDI/.venv/bin/python,python3) tools/generate_gguf_track10_bench.py
+	$(PYTHON) tools/generate_gguf_track10_bench.py
 	python3 tools/compile_gguf_exe.py --ptx-only --model build_win64/zcc_hf_qwen2_real_scale_q4km.gguf -o build_win64/zcc_hf_qwen2_real_scale_q4km_sm120.ptx
 	python3 tests/test_win64_lua_sqlite.py
 	python3 tests/test_win64_quickjs_micropython.py
@@ -2084,23 +2133,26 @@ test-sqlite: zcc
 	python3 tools/run_core_03_sqlite_differential.py
 
 test-quickjs: zcc
+	@mkdir -p "$(ZCC_TMPDIR)"
 	bash scripts/build_quickjs.sh
-	gcc -o /tmp/test_quickjs_runner tests/test_quickjs_native.c tests/zcc_quickjs_runtime.s /tmp/quickjs_objs/quickjs.o /tmp/quickjs_objs/cutils.o /tmp/quickjs_objs/libunicode.o /tmp/quickjs_objs/dtoa.o /tmp/quickjs_objs/libregexp.o -I/tmp/quickjs -lm -lpthread -ldl
-	/tmp/test_quickjs_runner
+	gcc -o "$(ZCC_TMPDIR)/test_quickjs_runner" tests/test_quickjs_native.c tests/zcc_quickjs_runtime.s /tmp/quickjs_objs/quickjs.o /tmp/quickjs_objs/cutils.o /tmp/quickjs_objs/libunicode.o /tmp/quickjs_objs/dtoa.o /tmp/quickjs_objs/libregexp.o -I/tmp/quickjs -lm -lpthread -ldl
+	"$(ZCC_TMPDIR)/test_quickjs_runner"
 
 test-micropython: zcc
 	bash scripts/build_micropython.sh
 
-test-doom: zcc
-	./zcc doom_zcc.c -o /tmp/doom_verify.s
-	gcc -no-pie /tmp/doom_verify.s src/doom_shims.c src/doom_globals_new.c -o /tmp/doom_verify_elf -lm -lX11 -lXext
-	nm /tmp/doom_verify_elf | grep -q "D_DoomMain" && nm /tmp/doom_verify_elf | grep -q "P_Ticker" && nm /tmp/doom_verify_elf | grep -q "R_RenderPlayerView"
-	@echo "[PASS] test-doom: doom_zcc.c compiled & linked cleanly (/tmp/doom_verify_elf)"
+test-doom: zcc preflight-x11
+	@mkdir -p "$(ZCC_TMPDIR)"
+	./zcc doom_zcc.c -o "$(ZCC_TMPDIR)/doom_verify.s"
+	gcc -no-pie "$(ZCC_TMPDIR)/doom_verify.s" src/doom_shims.c src/doom_globals_new.c -o "$(ZCC_TMPDIR)/doom_verify_elf" -lm -lX11 -lXext
+	nm "$(ZCC_TMPDIR)/doom_verify_elf" | grep -q "D_DoomMain" && nm "$(ZCC_TMPDIR)/doom_verify_elf" | grep -q "P_Ticker" && nm "$(ZCC_TMPDIR)/doom_verify_elf" | grep -q "R_RenderPlayerView"
+	@echo "[PASS] test-doom: compile+link+symbol verification passed ($(ZCC_TMPDIR)/doom_verify_elf); headless gameplay execution NOT performed"
 
 qemu: test-quad-isa
 
 valgrind: zcc
-	valgrind --error-exitcode=1 ./zcc tests/zcc_quad_isa_torture.c -o /tmp/zcc_vg_torture.s
+	@mkdir -p "$(ZCC_TMPDIR)"
+	valgrind --error-exitcode=1 ./zcc tests/zcc_quad_isa_torture.c -o "$(ZCC_TMPDIR)/zcc_vg_torture.s"
 
 # ─── Track 21A — Portable Verified Compute Foundation ─────────────────────────
 .PHONY: track21a-build track21a-ptx track21a-c-suite track21a-diff track21a-mutate track21a-verify
@@ -2130,12 +2182,13 @@ track21a-verify: zcc
 track21b-build:
 	bash tests/track21b/build_runtime.sh
 
-track21b-spirv: track21b-build
+track21b-spirv: preflight-spirv-val track21b-build
+	@mkdir -p "$(ZCC_TMPDIR)"
 	@command -v spirv-val >/dev/null 2>&1 || { echo "BLOCKED: spirv-val missing on PATH"; exit 3; }
 	/tmp/zcc-spirv --self-check
-	@mkdir -p /tmp/t21b_spv_make
-	/tmp/zcc-spirv --emit-all /tmp/t21b_spv_make
-	@for f in /tmp/t21b_spv_make/*.spv; do spirv-val --target-env vulkan1.0 "$$f" || exit 1; done
+	@mkdir -p "$(ZCC_TMPDIR)/t21b_spv_make"
+	/tmp/zcc-spirv --emit-all "$(ZCC_TMPDIR)/t21b_spv_make"
+	@for f in "$(ZCC_TMPDIR)/t21b_spv_make/*.spv"; do spirv-val --target-env vulkan1.0 "$$f" || exit 1; done
 	@echo "TRACK21B_SPIRV_VAL_OK count=13"
 
 track21b-c-suite: zcc
@@ -2151,9 +2204,46 @@ track21b-verify: zcc track21b-build
 	PYTHONDONTWRITEBYTECODE=1 python3 tools/verify_track21b_release.py --self-test
 	PYTHONDONTWRITEBYTECODE=1 python3 tools/verify_track21b_release.py
 
-track21b-hw-dzn: track21b-build
+track21b-hw-dzn: preflight-vulkan track21b-build
 	PYTHONDONTWRITEBYTECODE=1 python3 tests/track21b/verify_hw_vulkan_dzn.py
 
 
 
 
+# ─── Capability Preflight Gates (TR-12) ──────────────────────────────────────
+.PHONY: preflight-avx2 preflight-avx512 preflight-gpu preflight-vulkan preflight-x11 preflight-spirv-val preflight-models
+
+preflight-avx2:
+	@if [ "$(ZCC_SIMULATE_NO_AVX2)" = "1" ] || ! grep -m1 -E '^flags\b' /proc/cpuinfo 2>/dev/null | grep -qw avx2; then \
+		echo "BLOCKED [CAPABILITY]: AVX2 CPU support unavailable on host" >&2; exit 3; \
+	fi
+
+preflight-avx512:
+	@if [ "$(ZCC_SIMULATE_NO_AVX512)" = "1" ] || ! grep -m1 -E '^flags\b' /proc/cpuinfo 2>/dev/null | grep -qw avx512f; then \
+		echo "BLOCKED [CAPABILITY]: AVX-512F CPU support unavailable on host" >&2; exit 3; \
+	fi
+
+preflight-gpu:
+	@if [ "$(ZCC_SIMULATE_NO_GPU)" = "1" ] || ( ! command -v nvidia-smi >/dev/null 2>&1 && [ ! -e /dev/nvidia0 ] ); then \
+		echo "BLOCKED [CAPABILITY]: NVIDIA GPU / nvidia-smi unavailable on host" >&2; exit 3; \
+	fi
+
+preflight-vulkan:
+	@if [ "$(ZCC_SIMULATE_NO_VULKAN)" = "1" ] || ( ! command -v vulkaninfo >/dev/null 2>&1 && ! ldconfig -p 2>/dev/null | grep -q libvulkan.so ); then \
+		echo "BLOCKED [CAPABILITY]: Vulkan runtime unavailable on host" >&2; exit 3; \
+	fi
+
+preflight-x11:
+	@if [ "$(ZCC_SIMULATE_NO_X11)" = "1" ] || ( ! pkg-config --exists x11 xext 2>/dev/null && [ ! -f /usr/include/X11/Xlib.h ] ); then \
+		echo "BLOCKED [CAPABILITY]: X11/Xext development headers unavailable on host" >&2; exit 3; \
+	fi
+
+preflight-spirv-val:
+	@if [ "$(ZCC_SIMULATE_NO_SPIRV_VAL)" = "1" ] || ! command -v spirv-val >/dev/null 2>&1; then \
+		echo "BLOCKED [CAPABILITY]: spirv-val missing on PATH" >&2; exit 3; \
+	fi
+
+preflight-models:
+	@if [ ! -f "$(ZCC_MODELS_DIR)/zkaedi-prime-dpo-q4_k_m.gguf" ]; then \
+		echo "BLOCKED [CAPABILITY]: ZCC_MODELS_DIR ($(ZCC_MODELS_DIR)) missing required GGUF models" >&2; exit 3; \
+	fi

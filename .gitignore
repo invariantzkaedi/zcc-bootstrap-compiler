@@ -869,5 +869,5 @@ buggz_extracted/
 buggzbountyz_symbolic_swarm_v3_0_1/
 h:/
 
-
-
+# Isolated Make temp workspace (TR-06)
+.zcc_tmp/
