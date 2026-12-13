@@ -41,6 +41,8 @@ bool prove_property(ir_func_t* func, const char* property) {
             if (state.sp >= 2) {
                 SymValue b = state.stack[--state.sp];
                 SymValue a = state.stack[--state.sp];
+                (void)b;
+                (void)a;
                 // interval arithmetic or pass to solver
                 SymValue res = {0};
                 res.kind = SYMBOLIC_EXPR;

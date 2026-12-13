@@ -531,6 +531,7 @@ static void classify_field(Type *field_type, int field_offset, abi_class_t eb[2]
 void classify_aggregate(Type *agg, abi_class_t eb[2]) {
     int size = type_size(agg);
     int align = type_align(agg);
+    (void)align;
     eb[0] = eb[1] = CLASS_NO_CLASS;
 
     if (size > 16 || size == 0) {
@@ -4189,7 +4190,6 @@ void codegen_expr(Compiler *cc, Node *node) {
     char *argregs[8];
     int i;
     int nargs;
-    int shadow_and_stack;
     int args_on_stack;
     int alignment_pad;
     int cleanup_bytes;
@@ -4295,6 +4295,7 @@ void codegen_expr(Compiler *cc, Node *node) {
     int has_sret = 0;
     int sret_size = 0;
     int sret_frame_offset = 0;
+    (void)sret_size;
     if (node->type && (node->type->kind == TY_STRUCT || node->type->kind == TY_UNION)) {
         abi_class_t eb[2];
         classify_aggregate(node->type, eb);
@@ -5724,7 +5725,7 @@ void codegen_stmt(Compiler *cc, Node *node) {
 
   case ND_GOTO: {
     char ir_lbl[300];
-    if (!node->label_name) {
+    if (!node->label_name[0]) {
       error_at(cc, node->line, "codegen_stmt: ND_GOTO null label_name");
       return;
     }
@@ -5746,7 +5747,7 @@ void codegen_stmt(Compiler *cc, Node *node) {
 
   case ND_LABEL: {
     char ir_lbl[300];
-    if (!node->label_name) {
+    if (!node->label_name[0]) {
       error_at(cc, node->line, "codegen_stmt: ND_LABEL null label_name");
       return;
     }
@@ -5867,8 +5868,8 @@ static void compute_liveness(Node *n) {
     for (i = 0; i < n->num_asm_operands; i++) {
       AsmOperand *op = &n->asm_operands[i];
       if (op->expr && op->expr->kind == ND_VAR && op->expr->sym &&
-          (op->is_output || (op->constraint &&
-           (strchr(op->constraint, 'm') || strchr(op->constraint, 'o') || strchr(op->constraint, 'V'))))) {
+          (op->is_output ||
+           (strchr(op->constraint, 'm') || strchr(op->constraint, 'o') || strchr(op->constraint, 'V')))) {
         op->expr->sym->live_start = -1; /* inline asm write-back / memory operands use stack slots */
       }
       compute_liveness(op->expr);
@@ -5955,7 +5956,7 @@ static int allocate_registers(Node *func) {
     int is_param = 0;
     if (func->func_params) {
       for (int p = 0; p < func->num_params; p++) {
-        if (sym->name && strcmp(sym->name, func->func_params->names[p]) == 0) {
+        if (strcmp(sym->name, func->func_params->names[p]) == 0) {
           is_param = 1;
           break;
         }
@@ -5982,11 +5983,7 @@ static int allocate_registers(Node *func) {
         if (ra_locals[j]->stack_offset < ra_locals[i]->stack_offset) {
           do_swap = 1;
         } else if (ra_locals[j]->stack_offset == ra_locals[i]->stack_offset) {
-          if (ra_locals[j]->name && ra_locals[i]->name) {
-            if (strcmp(ra_locals[j]->name, ra_locals[i]->name) < 0) {
-              do_swap = 1;
-            }
-          } else if (ra_locals[j]->name && !ra_locals[i]->name) {
+          if (strcmp(ra_locals[j]->name, ra_locals[i]->name) < 0) {
             do_swap = 1;
           }
         }
@@ -6030,11 +6027,11 @@ static int allocate_registers(Node *func) {
   if (getenv("ZCC_HOOK_RA_COURTROOM")) {
     FILE *f = fopen("ra_snapshot.json", "w");
     if (f) {
-      fprintf(f, "{\n  \"function\": \"%s\",\n  \"locals\": [\n", func->name ? func->name : "anon");
+      fprintf(f, "{\n  \"function\": \"%s\",\n  \"locals\": [\n", func->name);
       for (i = 0; i < num_ra_locals; i++) {
         Symbol *sym = ra_locals[i];
         fprintf(f, "    {\"name\": \"%s\", \"start\": %d, \"end\": %d, \"offset\": %d, \"reg\": \"%s\"}%s\n",
-          sym->name ? sym->name : "anon", sym->live_start, sym->live_end, sym->stack_offset,
+          sym->name, sym->live_start, sym->live_end, sym->stack_offset,
           sym->assigned_reg ? sym->assigned_reg : "none",
           i == num_ra_locals - 1 ? "" : ",");
       }
@@ -6134,12 +6131,12 @@ static int ir_whitelisted(const char *name) {
 
 static int is_ir_eligible(Node *func) {
   if (backend_ops || g_win64_abi_mode) return 0;
-  if (!func || !func->func_def_name || !func->body) return 0;
+  if (!func || !func->func_def_name[0] || !func->body) return 0;
   if (func->num_params > 6) return 0;
   if (func->func_type && func->func_type->is_variadic) return 0;
   Type *ret_type = func->func_type ? func->func_type->ret : NULL;
   if (ret_type && type_size(ret_type) > 8) return 0;
-  if (func->func_params && func->func_params->types) {
+  if (func->func_params) {
     for (int p_idx = 0; p_idx < func->num_params; p_idx++) {
       Type *ptype = func->func_params->types[p_idx];
       if (ptype && (type_size(ptype) > 8 || ptype->kind == TY_STRUCT || ptype->kind == TY_UNION)) return 0;
@@ -6155,6 +6152,7 @@ static Symbol *adjusted_syms[MAX_ADJUSTED_SYMS];
 static int num_adjusted = 0;
 
 static void adjust_sym(Compiler *cc, Symbol *sym, Node *func, int parser_param_limit, int shift, int *param_offsets) {
+  (void)cc;
   for (int i = 0; i < num_adjusted; i++) {
     if (adjusted_syms[i] == sym) return;
   }
@@ -6164,9 +6162,9 @@ static void adjust_sym(Compiler *cc, Symbol *sym, Node *func, int parser_param_l
     fprintf(stderr, "zcc error: adjusted_syms overflow (%d)\n", MAX_ADJUSTED_SYMS);
     exit(1);
   }
-  if (func->func_params && func->func_params->names) {
+  if (func->func_params) {
     for (int p_idx = 0; p_idx < func->num_params; p_idx++) {
-      if (sym->name[0] && func->func_params->names[p_idx] && strcmp(sym->name, func->func_params->names[p_idx]) == 0) {
+      if (sym->name[0] && func->func_params->names[p_idx][0] && strcmp(sym->name, func->func_params->names[p_idx]) == 0) {
         sym->stack_offset = param_offsets[p_idx];
         return;
       }
@@ -6257,7 +6255,7 @@ void codegen_func(Compiler *cc, Node *func) {
   current_func_node = func;
 
   int parser_param_space = 0;
-  if (func->func_params && func->func_params->types) {
+  if (func->func_params) {
     for (int p_idx = 0; p_idx < func->num_params; p_idx++) {
       Type *ptype = func->func_params->types[p_idx];
       if (ptype) {
@@ -6291,7 +6289,7 @@ void codegen_func(Compiler *cc, Node *func) {
           current_param_offset -= 8;
       }
   }
-  if (func->func_params && func->func_params->types) {
+  if (func->func_params) {
       for (int p_idx = 0; p_idx < func->num_params && p_idx < 64; p_idx++) {
           Type *ptype = func->func_params->types[p_idx];
           if (ptype) {
@@ -6455,7 +6453,7 @@ void codegen_func(Compiler *cc, Node *func) {
   }
   }
 
-  if (!backend_ops && func->func_params && func->func_params->types) {
+  if (!backend_ops && func->func_params) {
   for (i = 0; i < func->num_params; i++) {
     Type *ptype = func->func_params->types[i];
     if (!ptype) continue;
@@ -6504,7 +6502,7 @@ void codegen_func(Compiler *cc, Node *func) {
             stack_arg_off += 8;
         }
     }
-    if (func->func_params && func->func_params->names && i < func->num_params && func->func_params->names[i]) {
+    if (func->func_params && i < func->num_params && func->func_params->names[i][0]) {
         Symbol *psym = scope_find(cc, func->func_params->names[i]);
         if (psym) {
             psym->stack_offset = param_offset;
@@ -6536,9 +6534,9 @@ void codegen_func(Compiler *cc, Node *func) {
       if (ir_ast) {
         char params_env[512];
         memset(params_env, 0, sizeof(params_env));
-        if (func->func_params && func->func_params->names) {
+        if (func->func_params) {
           for (int p_idx = 0; p_idx < func->num_params; p_idx++) {
-            if (func->func_params->names[p_idx]) {
+            if (func->func_params->names[p_idx][0]) {
               if (p_idx > 0)
                 strcat(params_env, ",");
               strncat(params_env, func->func_params->names[p_idx],
@@ -6563,7 +6561,7 @@ void codegen_func(Compiler *cc, Node *func) {
   }
 
   /* C99 §5.1.2.2.3: Reaching the end of main implicitly returns 0 */
-  if (func->func_def_name && strcmp(func->func_def_name, "main") == 0) {
+  if (strcmp(func->func_def_name, "main") == 0) {
     if (!backend_ops) {
       fprintf(cc->out, "    xorl %%eax, %%eax\n");
     }
@@ -7737,9 +7735,9 @@ static void fold_constants(Compiler *cc, Node *node) {
       else if (node->kind == ND_MUL)
         res = v1 * v2;
       else if (node->kind == ND_DIV && v2 != 0)
-        res = is_unsigned ? u1 / u2 : v1 / v2;
+        res = is_unsigned ? (long long)(u1 / u2) : v1 / v2;
       else if (node->kind == ND_MOD && v2 != 0)
-        res = is_unsigned ? u1 % u2 : v1 % v2;
+        res = is_unsigned ? (long long)(u1 % u2) : v1 % v2;
       else
         return;
       if (node->type && !node_type_unsigned(node)) {
@@ -7776,7 +7774,7 @@ static void fold_constants(Compiler *cc, Node *node) {
       if (node->kind == ND_SHL)
         res = v1 << v2;
       else if (node->kind == ND_SHR)
-        res = is_unsigned ? u1 >> u2 : v1 >> v2;
+        res = is_unsigned ? (long long)(u1 >> u2) : v1 >> v2;
       else if (node->kind == ND_BAND)
         res = v1 & v2;
       else if (node->kind == ND_BOR)

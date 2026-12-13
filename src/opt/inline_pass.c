@@ -97,7 +97,7 @@ bool opt_inline_mvp_pass(Module *m, Function *fn, OptMetricsSink *metrics) {
 
                 // Map parameters to callsite arguments
                 uint32_t param_idx = 0;
-                for (int r = 1; r <= callee->n_regs; r++) {
+                for (int r = 1; r <= (int)callee->n_regs; r++) {
                     if (callee->def_of[r] == NULL) {
                         if (param_idx < it->n_call_args) {
                             clone_ctx_map_local(&ctx, r, it->call_args[param_idx]);
@@ -114,6 +114,7 @@ bool opt_inline_mvp_pass(Module *m, Function *fn, OptMetricsSink *metrics) {
 
                 BlockID entry_clone_id = callee_clones[0]->id;
                 BlockID exit_clone_id = callee_clones[callee_ret_bb_id]->id;
+                (void)exit_clone_id;
 
                 // Append branch to entry block clone in bb_before (bb)
                 Instr *br_to_callee = calloc(1, sizeof(Instr));

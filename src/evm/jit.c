@@ -73,7 +73,6 @@ void* evm_jit_compile(ir_func_t* func, void* mem_v2, size_t* out_size) {
 
 void evm_jit_entry(const unsigned char* bytecode, size_t len, const char* output_path) {
     evm_lifter_t ls;
-    extern ir_module_t *g_ir_module;
     ir_module_t *mod = ir_module_create();
     if (!mod) return;
     

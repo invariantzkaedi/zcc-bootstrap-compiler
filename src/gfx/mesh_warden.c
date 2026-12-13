@@ -76,6 +76,10 @@ static int weld_vertices(vec3_t *verts, int *count, int *indices, int num_indice
 
 /* Manifold sealing pass: stitches open boundary edges */
 static int seal_manifold(vec3_t *verts, int *num_verts, int *indices, int *num_indices) {
+    (void)verts;
+    (void)num_verts;
+    (void)indices;
+    (void)num_indices;
     /* 
      * In a full implementation, we traverse half-edges and triangulate holes.
      * Simulating the boundary detection algorithm.
@@ -86,6 +90,10 @@ static int seal_manifold(vec3_t *verts, int *num_verts, int *indices, int *num_i
 
 /* Exports structurally validated GLTF with cryptographic bindings */
 static void export_fortified_gltf(const char *output_file, vec3_t *verts, int num_verts, int *indices, int num_indices, const char *crypto_hash) {
+    (void)verts;
+    (void)num_verts;
+    (void)indices;
+    (void)num_indices;
     FILE *f = fopen(output_file, "w");
     if (!f) return;
 

@@ -554,6 +554,7 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
 
         arg_idx = 0;
         int has_ret = 0; /* tracks whether an explicit IR_RET was emitted */
+        (void)has_ret;
 
         /* ── Pass 2: Emit assembly ── */
         n = fn->head;
@@ -704,6 +705,7 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
                     case IR_FCMP_ULE: fprintf(out, "    setbe %%al\n    setp %%r11b\n    orb %%r11b, %%al\n"); break;
                     case IR_FCMP_UGT: fprintf(out, "    seta %%al\n    setp %%r11b\n    orb %%r11b, %%al\n"); break;
                     case IR_FCMP_UGE: fprintf(out, "    setae %%al\n    setp %%r11b\n    orb %%r11b, %%al\n"); break;
+                    default: break;
                     }
                     fprintf(out, "    movzbq %%al, %%rax\n");
                     store_result(out, n->dst, "%rax", ra);

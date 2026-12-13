@@ -22,18 +22,22 @@ verify-templates:
 
 check-governance: verify-lexicon verify-templates
 
-check-warnings: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+check-warnings: zcc.c $(PASSES) $(OPT_SRCS) $(VERIFY_SRCS) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	@mkdir -p "$(ZCC_TMPDIR)"
-	@echo "=== [TR-05 / G03] Compiling ZCC with GCC $(WARN_FLAGS) (zero -w suppression) ==="
-	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_warn_gcc" zcc.c $(PASSES) $(LDFLAGS)
-	rm -f "$(ZCC_TMPDIR)/zcc_warn_gcc"
+	@echo "=== [TR-05 / G03] Compiling ZCC, zcc-opt, zcc-verify with GCC $(WARN_FLAGS) (zero -w suppression) ==="
+	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I. -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_warn_gcc" zcc.c $(PASSES) $(LDFLAGS)
+	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I. -o "$(ZCC_TMPDIR)/zcc_opt_warn_gcc" $(OPT_SRCS) $(LDFLAGS)
+	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I. -o "$(ZCC_TMPDIR)/zcc_verify_warn_gcc" $(VERIFY_SRCS) $(LDFLAGS)
+	rm -f "$(ZCC_TMPDIR)/zcc_warn_gcc" "$(ZCC_TMPDIR)/zcc_opt_warn_gcc" "$(ZCC_TMPDIR)/zcc_verify_warn_gcc"
 
-check-warnings-clang: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+check-warnings-clang: zcc.c $(PASSES) $(OPT_SRCS) $(VERIFY_SRCS) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	@mkdir -p "$(ZCC_TMPDIR)"
 	@command -v clang >/dev/null 2>&1 || { echo "BLOCKED [CAPABILITY]: clang missing on PATH" >&2; exit 3; }
-	@echo "=== [TR-05 / G03] Compiling ZCC with Clang $(WARN_FLAGS) (zero -w suppression) ==="
-	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_warn_clang" zcc.c $(PASSES) $(LDFLAGS)
-	rm -f "$(ZCC_TMPDIR)/zcc_warn_clang"
+	@echo "=== [TR-05 / G03] Compiling ZCC, zcc-opt, zcc-verify with Clang $(WARN_FLAGS) (zero -w suppression) ==="
+	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I. -Dmain=zcc_main -o "$(ZCC_TMPDIR)/zcc_warn_clang" zcc.c $(PASSES) $(LDFLAGS)
+	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I. -o "$(ZCC_TMPDIR)/zcc_opt_warn_clang" $(OPT_SRCS) $(LDFLAGS)
+	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I. -o "$(ZCC_TMPDIR)/zcc_verify_warn_clang" $(VERIFY_SRCS) $(LDFLAGS)
+	rm -f "$(ZCC_TMPDIR)/zcc_warn_clang" "$(ZCC_TMPDIR)/zcc_opt_warn_clang" "$(ZCC_TMPDIR)/zcc_verify_warn_clang"
 
 boundary-gates:
 	python3 -m pytest -q tests/test_trace_schema_validation.py tests/test_invariants_battery.py tests/test_determinism_contract.py

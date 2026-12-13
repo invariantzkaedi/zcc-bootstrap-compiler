@@ -50,6 +50,7 @@ static void thumb_emit_prologue(Compiler *cc, Node *func) {
 }
 
 static void thumb_emit_epilogue(Compiler *cc, Node *func) {
+    (void)func;
     fprintf(cc->out, ".Lfunc_end_%d:\n", cc->func_end_label);
     fprintf(cc->out, "    mov sp, r7\n");
     fprintf(cc->out, "    pop {r4, r5, r6, r7, pc}\n");

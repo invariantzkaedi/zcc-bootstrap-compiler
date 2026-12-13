@@ -75,11 +75,13 @@ static void ZCC_EMIT_CONST(ir_type_t ty, const char *dst, long immval, int line)
     }
 }
 
+#if 0
 static void ZCC_EMIT_ALLOCA(const char *dst, long bytes, int line) {
     if (g_emit_ir && g_ir_cur_func) {
         ir_emit(g_ir_cur_func, IR_ALLOCA, IR_TY_PTR, dst, 0, 0, 0, bytes, line);
     }
 }
+#endif
 
 static void ZCC_EMIT_STORE(ir_type_t ty, const char *addr, const char *val, int line) {
     if (g_emit_ir && g_ir_cur_func) {
@@ -141,11 +143,13 @@ static void ZCC_EMIT_FCONST(ir_type_t ty, const char *dst, long bits, int line) 
     }
 }
 
+#if 0
 static void ZCC_EMIT_FBINARY(ir_op_t op, ir_type_t ty, const char *dst, const char *s1, const char *s2, int line) {
     if (g_emit_ir && g_ir_cur_func) {
         ir_emit(g_ir_cur_func, op, ty, dst, s1, s2, 0, 0, line);
     }
 }
+#endif
 
 static void ZCC_EMIT_ITOF(ir_type_t ty, const char *dst, const char *src, int line) {
     if (g_emit_ir && g_ir_cur_func) {
@@ -153,11 +157,13 @@ static void ZCC_EMIT_ITOF(ir_type_t ty, const char *dst, const char *src, int li
     }
 }
 
+#if 0
 static void ZCC_EMIT_FTOI(ir_type_t ty, const char *dst, const char *src, int line) {
     if (g_emit_ir && g_ir_cur_func) {
         ir_emit(g_ir_cur_func, IR_FTOI, ty, dst, src, 0, 0, 0, line);
     }
 }
+#endif
 
 static void ZCC_EMIT_ASM(const char *asm_str, int line) {
     if (g_emit_ir && g_ir_cur_func) {

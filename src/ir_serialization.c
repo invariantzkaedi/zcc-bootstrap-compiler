@@ -273,6 +273,7 @@ static void escape_string(char *dst, const char *src) {
     dst[j] = '\0';
 }
 
+#if 0
 static void unescape_string(char *dst, const char *src) {
     int i = 0, j = 0;
     while (src[i] != '\0') {
@@ -291,6 +292,7 @@ static void unescape_string(char *dst, const char *src) {
     }
     dst[j] = '\0';
 }
+#endif
 
 static int find_arg(const char *line, const char *key, char *val_buf) {
     const char *p = strstr(line, key);
@@ -392,11 +394,13 @@ static int parse_phi_list(const char *str, ir_phi_operand_t *ops, int max_ops) {
     return count;
 }
 
+#if 0
 static int get_gvar_size(const struct Node *gvar) {
     if (!gvar || !gvar->type) return 8;
     extern int type_size(Type *t);
     return type_size(gvar->type);
 }
+#endif
 
 /* ========================================================================= */
 /* TYPE & NODE GRAPH TRAVERSAL                                              */

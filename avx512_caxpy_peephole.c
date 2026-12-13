@@ -323,7 +323,7 @@ static int zcc_caxpy_match_lane(const ir_func_t *fn, ir_node_t *st,
         pr0 = zcc_caxpy_prov(fn, r0, r0->src1);
         pr1 = zcc_caxpy_prov(fn, r1, r1->src1);
         pi0 = zcc_caxpy_prov(fn, i0, i0->src1);
-        pi1 = zcc_caxpy_prov(fn, i1, i1->src2 ? i1->src1 : i1->src1);
+        pi1 = zcc_caxpy_prov(fn, i1, i1->src1);
 
         /* In m_r: one operand is A[target_lane] (offset target_lane*8), other is xr */
         long want_ar_off = (long)target_lane * 8;
@@ -462,7 +462,7 @@ static int zcc_try_emit_avx512_caxpy4(FILE *out,
     }
 
     if (got != ZCC_CAXPY_LANES) {
-        if (zcc_avx512_caxpy_debug() && fn->name && strstr(fn->name, "caxpy4"))
+        if (zcc_avx512_caxpy_debug() && fn->name[0] && strstr(fn->name, "caxpy4"))
             fprintf(stderr,
                     "[avx512-caxpy] miss got=%d/%d start_op=%d\n",
                     got, ZCC_CAXPY_LANES, (int)start->op);

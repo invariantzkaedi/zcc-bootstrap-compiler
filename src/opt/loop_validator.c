@@ -204,10 +204,10 @@ bool opt_detect_canonical_loop(Function *fn, BlockID header_id, LoopCanonicalInf
     } else {
         int resolved1 = resolve_copy(fn, cmp_src1);
         int resolved2 = resolve_copy(fn, cmp_src2);
-        if (resolved1 == ind_var) {
+        if (resolved1 == (int)ind_var) {
             limit_is_const = reg_is_const(fn, cmp_src2, &limit_val);
             info->cmp_op = cmp_op;
-        } else if (resolved2 == ind_var) {
+        } else if (resolved2 == (int)ind_var) {
             limit_is_const = reg_is_const(fn, cmp_src1, &limit_val);
             info->cmp_op = reverse_cmp_op(cmp_op);
         } else {

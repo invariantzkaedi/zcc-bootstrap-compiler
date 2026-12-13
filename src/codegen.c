@@ -881,6 +881,7 @@ static void encode_binop(Segment *seg, const char *op, int src_reg,
   }
 }
 
+#if 0
 static void encode_shift(Segment *seg, const char *op, int dst_reg) {
   unsigned char rex = 0x48;
   unsigned char opcode = 0xd3;
@@ -931,6 +932,7 @@ static void encode_negq(Segment *seg, int reg) {
   seg_append(seg, &opcode, 1);
   seg_append(seg, &modrm, 1);
 }
+#endif
 
 static void encode_movl(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
                         int is_mem_dst, long long disp) {
@@ -1671,6 +1673,7 @@ static void encode_sse_binop(Segment *seg, const char *prefix_bytes,
 static void encode_sse_mem(Segment *seg, const char *prefix_bytes,
                            int num_prefixes, unsigned char opcode, int reg_gp,
                            int reg_xmm, int is_load, long long disp) {
+  (void)is_load;
   int i;
   for (i = 0; i < num_prefixes; i++) {
     unsigned char p = prefix_bytes[i];
@@ -4024,6 +4027,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             long long disp1 = 0;
             if (parse_mem_operand(op1, &reg1, &disp1))
               is_mem1 = 1;
+            (void)is_mem1;
             encode_leaq(&text_seg, reg1, reg2, disp1);
           }
         } else if (strcmp(mnemonic, "movb") == 0) {
@@ -8491,6 +8495,7 @@ int main(int argc, char **argv) {
   int i;
   int use_system_as = 0;
   int native_elf = 0;
+  (void)native_elf;
   int compile_only = 0;
   int has_explicit_emit_obj = 0;
   char *input_c_file = NULL;
@@ -8520,6 +8525,7 @@ int main(int argc, char **argv) {
   const char *input_c_files[64];
   const char *input_s_files[64];
   const char *input_s_file = NULL;
+  (void)input_s_file;
   int s_file_count = 0;
 
   /* Parse arguments */

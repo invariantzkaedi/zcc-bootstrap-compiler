@@ -321,6 +321,7 @@ Module *parse_ir_module(const char *filename) {
         }
 
         BlockID cur_bb_id = NO_BLOCK;
+        (void)cur_bb_id;
         Block *cur_bb = NULL;
 
         next_token(&p, &tok, &line);
@@ -788,10 +789,10 @@ void print_ir_instr(FILE *out, Instr *it) {
 void print_ir_function(FILE *out, Function *fn) {
     fprintf(out, "func @%s(", fn->name[0] ? fn->name : "func");
     int param_count = 0;
-    for (int i = 1; i <= fn->n_regs; i++) {
+    for (uint32_t i = 1; i <= fn->n_regs; i++) {
         if (g_reg_is_param[i]) {
             if (param_count > 0) fprintf(out, ", ");
-            fprintf(out, "%s %%r%d", g_reg_types[i][0] ? g_reg_types[i] : "i32", i);
+            fprintf(out, "%s %%r%u", g_reg_types[i][0] ? g_reg_types[i] : "i32", i);
             param_count++;
         }
     }

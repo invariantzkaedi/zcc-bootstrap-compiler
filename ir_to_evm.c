@@ -8,7 +8,7 @@ extern void evm_stack_init(void* s);
 extern int evm_stack_push(void* s, const char* value);
 extern const char* evm_stack_pop(void* s);
 
-static int evm_gas_cost(uint8_t opcode) { return 3; }
+static int evm_gas_cost(uint8_t opcode) { (void)opcode; return 3; }
 
 static void evm_emit(evm_builder_t* b, uint8_t opcode) {
     if (b->len + 1 > b->cap) {

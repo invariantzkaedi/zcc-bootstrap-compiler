@@ -2668,7 +2668,7 @@ char *zcc_preprocess(const char *source, int source_len, const char *filename,
         *eq = '\0';
         PPMacro *m = pp_add_macro(state, p);
         if (m) {
-          if (strlen(eq + 1) >= m->body_cap) {
+          if (strlen(eq + 1) >= (size_t)m->body_cap) {
             m->body_cap = strlen(eq + 1) + 1;
             m->body = (char *)realloc(m->body, m->body_cap);
           }

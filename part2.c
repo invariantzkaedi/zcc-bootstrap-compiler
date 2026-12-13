@@ -729,6 +729,7 @@ static int read_escape(Compiler *cc) {
 static void lex_number(Compiler *cc, int c) {
         unsigned long long val;
         int start;
+        (void)start;
         int is_float = 0;
         int i_look = 0;
         char *end;
@@ -1264,8 +1265,6 @@ int g_zcc_tokens_emitted = 0;
 
 void next_token(Compiler *cc) {
     int c;
-    int kw;
-    int entry_pos = cc->pos;
 
     /* if we have a peeked token, use it */
     if (cc->has_peek) {

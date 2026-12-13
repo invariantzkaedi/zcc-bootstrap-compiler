@@ -1716,8 +1716,8 @@ static int ptx_emit_function(PtxCtx *ctx, Node *fn, FILE *out, int fn_idx) {
     if (fn->func_params) {
         for (int p = 0; p < fn->num_params && p < MAX_PARAMS; p++) {
             const char *pname = fn->func_params->names[p];
-            Type *ptype = fn->func_params->types ? fn->func_params->types[p] : ctx->cc->ty_int;
-            Symbol *psym = fn->func_params->syms ? fn->func_params->syms[p] : NULL;
+            Type *ptype = fn->func_params->types[p];
+            Symbol *psym = fn->func_params->syms[p];
             if (ctx->num_locals >= ctx->local_cap) {
                 int ncap = ctx->local_cap ? ctx->local_cap * 2 : 64;
                 PtxLocal *nl = (PtxLocal *)realloc(ctx->locals, (size_t)ncap * sizeof(PtxLocal));
@@ -1815,7 +1815,7 @@ static int ptx_emit_function(PtxCtx *ctx, Node *fn, FILE *out, int fn_idx) {
         fprintf(out, ".func %s(", fn->func_def_name);
     }
     for (int p = 0; p < fn->num_params && p < MAX_PARAMS; p++) {
-        Type *pt = (fn->func_params && fn->func_params->types) ? fn->func_params->types[p] : ctx->cc->ty_int;
+        Type *pt = fn->func_params ? fn->func_params->types[p] : ctx->cc->ty_int;
         fprintf(out, "%s\n    .param %s _p%d", (p > 0) ? "," : "", ptx_param_ty(pt), p);
     }
     fprintf(out, "\n) {\n");
@@ -1861,7 +1861,7 @@ int ptx_lower_program(Compiler *cc, Node *prog, const char *output_file, const c
         sig->is_kernel = (!c->is_static && sig->ret_type->kind == TY_VOID) ? 1 : 0;
         sig->num_params = (c->num_params < MAX_PARAMS) ? c->num_params : MAX_PARAMS;
         for (int p = 0; p < sig->num_params; p++) {
-            Type *pt = (c->func_params && c->func_params->types) ? c->func_params->types[p] : cc->ty_int;
+            Type *pt = c->func_params ? c->func_params->types[p] : cc->ty_int;
             sig->param_types[p] = pt ? pt : cc->ty_int;
             sig->param_cls[p] = ptx_reg_class(sig->param_types[p]);
         }

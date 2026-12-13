@@ -491,6 +491,7 @@ int zcc_emit_gguf(void *cc_ptr, const char *out_path, int quantize_type) {
 
     /* Placeholder for zcc.signature (string) */
     long sig_key_pos = ftell(f);
+    (void)sig_key_pos;
     write_gguf_string(f, "zcc.signature", &file_offset);
     fwrite(&val_type, sizeof(uint32_t), 1, f);
     file_offset += sizeof(uint32_t);
@@ -597,6 +598,7 @@ int zcc_emit_gguf(void *cc_ptr, const char *out_path, int quantize_type) {
     size_t pre_data_offset = file_offset;
     file_offset = write_align_padding(f, file_offset, 32);
     size_t pad_size = file_offset - pre_data_offset;
+    (void)pad_size;
 
     long tensor_data_start_pos = ftell(f);
 
@@ -655,6 +657,7 @@ int zcc_emit_gguf(void *cc_ptr, const char *out_path, int quantize_type) {
                         block[k] = 0.0f;
                     }
                 }
+                (void)block_len;
 
                 /* Find peak absolute value */
                 float max_abs = 0.0f;

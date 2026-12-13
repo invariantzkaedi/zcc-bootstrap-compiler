@@ -56,9 +56,9 @@ int evm2native_emit_avx2_asm(const ir_func_t *func, char *out_buf, size_t buf_si
         "    pushq   %%rbp\n"
         "    movq    %%rsp, %%rbp\n"
         "\n",
-        func->name ? func->name : "main",
-        func->name ? func->name : "main",
-        func->name ? func->name : "main");
+        func->name[0] ? func->name : "main",
+        func->name[0] ? func->name : "main",
+        func->name[0] ? func->name : "main");
 
     for (ir_node_t *n = func->head; n && offset < buf_size - 512; n = n->next) {
         if (n->op == IR_CONST) {

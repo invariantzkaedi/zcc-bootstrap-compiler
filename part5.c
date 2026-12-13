@@ -1396,6 +1396,7 @@ static int is_nullable_call(const char *line) {
          strstr(line, "call mmap");
 }
 
+#if 0
 static int is_null_check(const char *line) {
   /* testq %rax, %rax  or  cmpq $0, %rax */
   return strstr(line, "testq %rax") || strstr(line, "cmpq $0, %rax") ||
@@ -1406,6 +1407,7 @@ static int is_rax_deref(const char *line) {
   /* (%rax) — memory access through %rax without offset guard */
   return strstr(line, "(%rax)") != 0;
 }
+#endif
 
 static int is_rax_moved(const char *line) {
   /* movq %rax, %r.. — return value moved to another register */
@@ -1793,7 +1795,7 @@ int zcc_main(int argc, char **argv) {
     if (getcwd(cwd_buf, sizeof(cwd_buf)) != NULL) {
       char escaped_cwd[2048];
       int src_idx = 0, dst_idx = 0;
-      while (cwd_buf[src_idx] && dst_idx < sizeof(escaped_cwd) - 10) {
+      while (cwd_buf[src_idx] && dst_idx < (int)sizeof(escaped_cwd) - 10) {
         if (cwd_buf[src_idx] == '\'') {
           strcpy(escaped_cwd + dst_idx, "'\\''");
           dst_idx += 4;
@@ -1839,6 +1841,7 @@ int zcc_main(int argc, char **argv) {
   int prove_mode = 0;
   char* prove_prop = 0;
   int memory_trace = 0;
+  (void)memory_trace;
   int abi_mode = 0;
   int sculpt_sdf_mode = 0;
   int sculpt_mode = 0;
@@ -3400,7 +3403,7 @@ int zcc_main(int argc, char **argv) {
   if (opt_peephole || backend_ops) {
     peephole_optimize(asm_file);
   }
-  if (g_oneiro_enabled && asm_file) {
+  if (g_oneiro_enabled && asm_file[0]) {
     char oneiro_cmd[1024];
     snprintf(oneiro_cmd, sizeof(oneiro_cmd),
              "python3 zcc_oneirogenesis.py \"%s\" -o \"%s\" --cycles %d --deterministic --no-telemetry",

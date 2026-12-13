@@ -56,6 +56,7 @@ void avxzkd_jit_destroy(AvxzkdJitContext *ctx) {
 
 /* Emits formatted x86-64 AVX-512 assembly for the 48-cell interleaved kernel */
 int avxzkd_emit_assembly_text(char *out_buf, size_t buf_size, const AvxzkdJitParams *params) {
+    (void)params;
     if (!out_buf || buf_size == 0) return -1;
 
     const char *template = 

@@ -1564,6 +1564,7 @@ void verify_asm_cfg_invariance(char **pre_lines, int pre_nlines, char **post_lin
         for (int j = 0; j < num_post; j++) {
             if (strcmp(pre_funcs[i].name, post_funcs[j].name) == 0) {
                 found = 1;
+                (void)found;
                 if (pre_funcs[i].hash != post_funcs[j].hash) {
                     fprintf(stderr, "[CONSTITUTIONAL-VIOLATION] Function '%s' control-flow topology mutated by peephole! Pre: 0x%llx, Post: 0x%llx\n",
                             pre_funcs[i].name, (unsigned long long)pre_funcs[i].hash, (unsigned long long)post_funcs[j].hash);
@@ -1576,6 +1577,7 @@ void verify_asm_cfg_invariance(char **pre_lines, int pre_nlines, char **post_lin
 }
 
 void run_oracle_abi(void *cc_ptr, void *prog_ptr) {
+    (void)prog_ptr;
     Compiler *cc = (Compiler *)cc_ptr;
     int first = 1;
     printf("{\n");
@@ -1703,6 +1705,7 @@ void run_oracle_layout(void *cc_ptr) {
 }
 
 void run_oracle_determinism(void *cc_ptr, const char *input_file, const char *include_paths, const char *define_flags) {
+    (void)cc_ptr;
     char cmd[4096];
     char tmp_out1[256] = "tmp_det1.s";
     char tmp_out2[256] = "tmp_det2.s";
@@ -1856,6 +1859,7 @@ void run_oracle_selfhost(void) {
 }
 
 void run_oracle_stack(void *cc_ptr, void *prog_ptr) {
+    (void)prog_ptr;
     Compiler *cc = (Compiler *)cc_ptr;
     int first = 1;
     printf("{\n");
@@ -1927,6 +1931,7 @@ static void get_type_name(Type *ty, char *buf, int max_len) {
 }
 
 void run_abi_trace(void *cc_ptr, void *prog_ptr) {
+    (void)prog_ptr;
     Compiler *cc = (Compiler *)cc_ptr;
     int first_func = 1;
     

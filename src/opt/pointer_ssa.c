@@ -82,10 +82,12 @@ static int get_or_create_mem_location_dyn(RegID base, int64_t offset, int64_t ac
     return id;
 }
 
+#if 0
 static int get_or_create_mem_location(RegID base, int64_t offset, int64_t access_size, BaseOffsetKey *locations, int *n_locations, RegID *mem_points_to_base) {
     int cap = 1024;
     return get_or_create_mem_location_dyn(base, offset, access_size, &locations, n_locations, &cap, &mem_points_to_base, NULL);
 }
+#endif
 
 uint32_t opt_pointer_ssa_rewrite_pass(Function *fn) {
     /* We choose Option (b): extend OP_LOAD/OP_STORE with address-mode folding displacement (amf.disp).

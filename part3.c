@@ -511,6 +511,7 @@ static Type *parse_struct_or_union(Compiler *cc, int is_union) {
     return parse_struct_or_union_body(cc, stype, is_union);
 }
 
+#if 0
 static int get_member_size(Type *stype, Type *ftype) {
     if (stype && stype->is_tbfp) {
         if (ftype->kind == TY_FLOAT) return 2;
@@ -518,6 +519,7 @@ static int get_member_size(Type *stype, Type *ftype) {
     }
     return type_size(ftype);
 }
+#endif
 
 static Type *parse_struct_or_union_body(Compiler *cc, Type *stype, int is_union) {
     expect(cc, TK_LBRACE);
@@ -978,6 +980,8 @@ Type *parse_type(Compiler *cc) {
     int is_typedef_kw = 0;
     int is_static = 0;
     int is_extern = 0;
+    (void)is_typedef_kw;
+    (void)is_extern;
     int is_tls = 0;
     int is_complex = 0;
     int is_volatile_qual = 0;  /* CG-VOLATILE-001: track volatile qualifier */
@@ -3102,7 +3106,6 @@ Node *parse_add(Compiler *cc) {
         int line;
         Node *rhs;
         Node *binop;
-        Type *pt;
         line = cc->tk_line;
         if (cc->tk == TK_PLUS) op = ND_ADD;
         else op = ND_SUB;
@@ -3262,7 +3265,6 @@ Node *parse_bitor(Compiler *cc) {
         int line;
         Node *rhs;
         Node *binop;
-        Type *pt;
         line = cc->tk_line;
         next_token(cc);
         rhs = parse_bitxor(cc);
@@ -4259,7 +4261,6 @@ Node *parse_stmt_internal(Compiler *cc) {
                 Type *vtype;
                 char vname[MAX_IDENT];
                 Symbol *sym;
-                Node *decl;
 
                 vtype = parse_declarator(cc, base, vname);
 
@@ -4480,7 +4481,6 @@ Node *parse_stmt(Compiler *cc) {
 static Node *parse_func_def(Compiler *cc, Type *ret_type, char *name, int is_static, int is_weak) {
     Node *func;
     int line;
-    int i;
     int is_variadic = 0;
     Type *temp_param_types[MAX_PARAMS];
     char temp_param_names_buf[MAX_PARAMS][MAX_IDENT];
@@ -5511,6 +5511,7 @@ void zcc_init_list_append(ZccInitNode* list, ZccInitNode* child) {
 }
 
 void zcc_init_list_end(ZccInitNode* list) {
+    (void)list;
     /* No-op, future designated initializer finalizations */
 }
 
@@ -6255,6 +6256,7 @@ static void mark_addr_taken_funcs(Node *n) {
 }
 
 void run_interprocedural_constant_propagation(Compiler *cc, Node *prog) {
+    (void)cc;
     if (getenv("ZCC_NO_ICP")) return;
     // 1. Reset state
     num_functions = 0;
