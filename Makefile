@@ -1,4 +1,8 @@
-CFLAGS = -O0 -w -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Iinclude -I.
+WARN_FLAGS ?= -Wall -Wextra
+ifeq ($(STRICT_WARNINGS),1)
+WARN_FLAGS += -Werror
+endif
+CFLAGS = -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I.
 LDFLAGS = -lm
 ifneq ($(NO_STRIP),1)
 LDFLAGS += -Wl,-s
@@ -7,8 +11,9 @@ endif
 ifeq ($(BASELINE),1)
 CFLAGS += -DZCC_BASELINE
 endif
-FAST_CFLAGS = -O2 -DNDEBUG -w -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Iinclude -I.
+FAST_CFLAGS = -O2 -DNDEBUG -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(WARN_FLAGS) -Iinclude -I.
 FORTIFY_PACK_DIR ?= fortify_zcc_clean
+ZCC_HEADERS := $(filter-out zcc_ast_bridge_constants.h,$(sort $(wildcard *.h include/*.h src/*.h src/*/*.h)))
 
 PARTS = part1.c part0_pp.c part2.c part3.c ir.h ir_emit_dispatch.h sym_type_ast_ir.c part4.c zcc_ast_serializer.c part5.c part7_rust.c part6_arm.c part6_riscv.c part6_wasm.c part6_ptx.c ir.c ir_to_x86.c regalloc.c ir_telemetry_stub.c forgezero_receipt_stub.c zcc_layout.c zcc_layout_dump.c zcc_static_assert.c
 PASSES = compiler_passes.c compiler_passes_ir.c ir_pass_manager.c ir_pass_warden.c ir_pass_taint.c ir_pass_healer.c ir_symbolic_cfg.c ir_dominance.c ir_ssa.c evm_lifter.c ir_vuln_tag.c ir_to_evm.c ir_evm_stack.c src/ir_lower_float.c src/x86_codegen_sse.c src/evm/decompiler.c src/evm/jit.c src/evm/symbolic.c src/evm/memory_v2.c src/evm/abi_extractor.c src/evm/jit_memory.c src/evm/proof_export.c src/evm/ipc_bridge.c src/evm/yul_weaver.c src/evm/yul_fixed_point.c src/evm/yul_frontend.c src/gfx/sdf_compiler.c src/gfx/mesh_warden.c src/evm/evm_symbolic_harness.c ir_telemetry.c zcc_telemetry.c src/zcc_oracle_substrate.c src/elf_emit.c src/codegen.c src/ir_serialization.c src/zcc_smt_prover.c src/gguf_emit.c src/zld.c src/zcc_resource_oracle.c transient_state.c zcc_lucky_alert_injector.c src/opt/ir_verify.c src/opt/zcc_ir_opt_helpers.c src/opt/instcombine_pass.c src/opt/instcombine_rules.c src/opt/instcombine_dispatch.c src/opt/sccp_pass.c src/opt/cfg_simplify_pass.c src/opt/clone_remap.c src/opt/loop_validator.c src/opt/loop_unroll_pass.c src/opt/inline_pass.c src/opt/pointer_ssa.c src/opt/prime_v2_regalloc_opt.c src/opt/q_licm_pass.c src/opt/cap_tripwire.c src/evm/evm2native_pass.c src/evm/evm2native_fuzzer.c src/zk/zk_air_trace.c src/zk/zk_witness_bridge.c src/zk/zk_stark_emit.c src/codegen/avxzkd_jit_x86.c src/engine/zcc_hyper_engine.c src/ai/bare_gguf_jit.c src/optics/optiqpu_emitter.c src/dynamic/oneiro_kernel.c src/crypto/fhe_encrypted_ssa.c src/crypto/lattice_guard.c src/concurrency/chrono_spec.c src/neuromorphic/zcc_neuromorphic.c src/vector/zcc_hyper_vector_db.c src/quantum/zcc_topological_qpu.c src/physics/zcc_celestial_nbody.c src/zk/zcc_pq_light_client.c src/security/zcc_enclave_seal.c src/wasm_emit.c src/arm64_codegen.c src/riscv_codegen.c src/win64_pe_emit.c src/quantum/zcc_qasm_parser.c src/quantum/zcc_qasm_sim.c src/quantum/zcc_qasm_stabilizer.c src/quantum/zcc_qasm_opt.c src/quantum/zcc_qasm_c_emit.c src/quantum/zcc_qasm_clifford_t.c src/zcc_binary_vector_engine.c src/part6_spirv.c
@@ -25,7 +30,7 @@ COMPAT_SMOKE_SRCS = \
 	tests/regressions/t_zkaedi_rigging_regressions.c
 COMPAT_EXTENDED_SRCS = $(COMPAT_SMOKE_SRCS) raytracer.c
 
-.PHONY: all clean selfhost selfhost-fast verify-lexicon compat-smoke compat-extended compat-report compat-report-ci pp-crlf-gate fortify-ad fortify-ci fortify-snapshot fortify-recursive fortify-recursive-ci fortify-pack-init fortify-pack-preflight fortify-pack-layout fortify-pack-production fortify-pack-replay fortify-pack-clean supercharge-ad test test-float test-ir rust-front-smoke check-rust-c-ffi check-evm-lifter check-ir-vuln-tag check-forgezero-receipt check-ir-bridge-guard check-copy-const-prop verify-attestation verify-replay-pack verify-genome-diff genome_diff verify-lineage stability_observatory topology_bisector cross_genome build_ledger verify-stability verify-bisector verify-cross-genome verify-ledger runtime_probe behavioral_diff verify-runtime-probe impact_attribution function_ranker verify-impact-attribution health_report verify-golden freeze-golden zcc_calibration_corpus verify-calibration zjs test-zjs visualize-svg-diffs wasm-svg-bridge test_zcc_dag abi-lanes zcc-opt zcc-verify dream dream-auto apply-blueprints test-upgrade-div avxzkd test-avxzkd libavxzkd.a fullcov check-fullcov
+.PHONY: all clean selfhost selfhost-fast verify-lexicon check-governance check-warnings check-warnings-clang compat-smoke compat-extended compat-report compat-report-ci pp-crlf-gate fortify-ad fortify-ci fortify-snapshot fortify-recursive fortify-recursive-ci fortify-pack-init fortify-pack-preflight fortify-pack-layout fortify-pack-production fortify-pack-replay fortify-pack-clean supercharge-ad test test-float test-ir rust-front-smoke check-rust-c-ffi check-evm-lifter check-ir-vuln-tag check-forgezero-receipt check-ir-bridge-guard check-copy-const-prop verify-attestation verify-replay-pack verify-genome-diff genome_diff verify-lineage stability_observatory topology_bisector cross_genome build_ledger verify-stability verify-bisector verify-cross-genome verify-ledger runtime_probe behavioral_diff verify-runtime-probe impact_attribution function_ranker verify-impact-attribution health_report verify-golden freeze-golden zcc_calibration_corpus verify-calibration zjs test-zjs visualize-svg-diffs wasm-svg-bridge test_zcc_dag abi-lanes dream dream-auto apply-blueprints test-upgrade-div test-avxzkd fullcov check-fullcov
 
 
 .SECONDARY: zcc zcc2 zcc3
@@ -38,13 +43,13 @@ all: zcc zcc-opt zcc-verify
 		cp -f zcc-verify $(OUT)/zcc-verify; \
 	fi
 
-zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc: part1.c sync_bridge.py
+zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc &: part1.c sync_bridge.py
 	python3 sync_bridge.py part1.c zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 
-zcc.c: $(PARTS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+zcc.c: $(PARTS) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	cat $(PARTS) > zcc.c
 
-zcc-abi-verifier: src/tools/zcc_abi_verifier.c zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+zcc-abi-verifier: src/tools/zcc_abi_verifier.c $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	$(CC) $(CFLAGS) -O2 -o zcc-abi-verifier src/tools/zcc_abi_verifier.c $(LDFLAGS)
 
 test-upgrade-div:
@@ -370,11 +375,8 @@ fuse-all-gauntlet: zcc zcc-opt test-prime-omega test-quantum-unified test-py-qua
 	@echo "========================================================================"
 .PHONY: selfhost-sovereign
 
-selfhost-sovereign: zcc
+selfhost-sovereign: zcc zcc2 zcc3
 	@echo "=== ZCC Sovereign Zero-Binutils Self-Host Gate ==="
-	@if [ ! -f ./zcc2 ] || [ ! -f ./zcc3 ] || [ ! -f zcc2.s ] || [ ! -f zcc3.s ]; then \
-	  $(MAKE) selfhost; \
-	fi
 	./zcc2 -emit-obj zcc2.s -o /tmp/zcc2_sov.o
 	./zcc3 -emit-obj zcc3.s -o /tmp/zcc3_sov.o
 	cmp /tmp/zcc2_sov.o /tmp/zcc3_sov.o
@@ -401,7 +403,20 @@ verify-lexicon:
 verify-templates:
 	python3 scripts/zcc_template_recognizer.py
 
-zcc: verify-lexicon verify-templates zcc.c $(PASSES)
+check-governance: verify-lexicon verify-templates
+
+check-warnings: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+	@echo "=== [TR-05 / G03] Compiling ZCC with GCC $(WARN_FLAGS) (zero -w suppression) ==="
+	$(CC) -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o /tmp/zcc_warn_gcc zcc.c $(PASSES) $(LDFLAGS)
+	rm -f /tmp/zcc_warn_gcc
+
+check-warnings-clang: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
+	@command -v clang >/dev/null 2>&1 || { echo "BLOCKED [CAPABILITY]: clang missing on PATH" >&2; exit 3; }
+	@echo "=== [TR-05 / G03] Compiling ZCC with Clang $(WARN_FLAGS) (zero -w suppression) ==="
+	clang -O0 -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Wall -Wextra -Iinclude -I. -Dmain=zcc_main -o /tmp/zcc_warn_clang zcc.c $(PASSES) $(LDFLAGS)
+	rm -f /tmp/zcc_warn_clang
+
+zcc: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	# Tripwire: reject hand-edited zcc.c — parts are the source of truth.
 	# Bypass with: ZCC_MUTATION_SANDBOX=1 make zcc  (Oneirogenesis daemon)
 	# or:          touch .mutation_sandbox && make zcc
@@ -421,7 +436,7 @@ zcc: verify-lexicon verify-templates zcc.c $(PASSES)
 	$(CC) $(CFLAGS) -Dmain=zcc_main -o zcc zcc.c $(PASSES) $(LDFLAGS)
 	@if [ "$(NO_STRIP)" != "1" ]; then strip --strip-all zcc; fi
 
-zcc_fast: verify-lexicon zcc.c $(PASSES)
+zcc_fast: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	$(CC) $(FAST_CFLAGS) -Dmain=zcc_main -o zcc_fast zcc.c $(PASSES) $(LDFLAGS)
 	@if [ "$(NO_STRIP)" != "1" ]; then strip --strip-all zcc_fast; fi
 
@@ -587,7 +602,7 @@ check-qasm-gauntlet: zcc
 check-quantum-dsp: zcc
 	@echo "=== Building and Running Quantum DSP Audio Stem Pipeline (Layer 1) ==="
 	@./zcc --target=qasm-sim-c examples/quantum_walk_16node.qasm -o examples/quantum_walk_16node_sim.c
-	@gcc -O3 -w examples/quantum_walk_16node_sim.c -o examples/quantum_walk_16node_sim -lm
+	@gcc -O3 $(WARN_FLAGS) examples/quantum_walk_16node_sim.c -o examples/quantum_walk_16node_sim -lm
 	@python3 tests/test_quantum_dsp_pipeline.py
 	@python3 tools/quantum_dsp_audio_stem.py
 
@@ -1102,7 +1117,7 @@ ir-verify: zcc2
 	@echo "[IR-VERIFY] Stage 2 IR emission..."
 	ZCC_EMIT_IR=1 ./zcc2 -DZCC_REAL_TELEMETRY zcc.c -o zcc_ir_stage2.s
 	@echo "[IR-VERIFY] Linking IR stage 2 binary..."
-	gcc -O0 -w -Iinclude -I. zcc_ir_stage2.s $(PASSES) -o zcc_ir_stage2 -lm
+	gcc -O0 $(WARN_FLAGS) -Iinclude -I. zcc_ir_stage2.s $(PASSES) -o zcc_ir_stage2 -lm
 	@echo "[IR-VERIFY] Stage 3 via IR path..."
 	ZCC_EMIT_IR=1 ./zcc_ir_stage2 -DZCC_REAL_TELEMETRY zcc.c -o zcc_ir_stage3.s
 
@@ -1110,7 +1125,7 @@ sqlite: zcc2
 	@echo "=== Compiling SQLite 160MB Amalgamation with ZCC ==="
 	./zcc2 sqlite3_zcc.c -o sqlite3_zcc.s
 	@echo "=== Linking sqlite3_test ==="
-	gcc -no-pie -O0 -w -fno-asynchronous-unwind-tables -Wa,--noexecstack -fno-unwind-tables \
+	gcc -no-pie -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -Wa,--noexecstack -fno-unwind-tables \
 		-o sqlite3_test sqlite3_zcc.s sqlite3_functest.c -ldl -lpthread -lm
 	@echo "=== Build Complete ==="
 
@@ -1350,7 +1365,7 @@ zkernel: zcc
 	sed -i 's/TargetBackend \*backend_ops = 0;/extern TargetBackend backend_thumbv6m; TargetBackend \*backend_ops = \&backend_thumbv6m;/g' /tmp/zcc_arm.c
 	sed -i 's/int ZCC_POINTER_WIDTH = 8;/int ZCC_POINTER_WIDTH = 4;/g' /tmp/zcc_arm.c
 	python3 scripts/patch_arm_codegen.py /tmp/zcc_arm.c
-	$(CC) -I. -O0 -w -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Dmain=zcc_main -o /tmp/zcc_arm /tmp/zcc_arm.c $(PASSES) $(LDFLAGS)
+	$(CC) -I. -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Dmain=zcc_main -o /tmp/zcc_arm /tmp/zcc_arm.c $(PASSES) $(LDFLAGS)
 	/tmp/zcc_arm src/zkernel/main.c -o main_zcc.s
 	/tmp/zcc_arm src/zkernel/uart.c -o uart_zcc.s
 	/tmp/zcc_arm src/zkernel/sched.c -o sched_zcc.s
@@ -1739,12 +1754,12 @@ max-all-with-day1: max-day1 max-all
 
 OPT_SRCS = src/opt/zcc_opt_main.c src/opt/ir_parser.c src/opt/ir_verify.c src/opt/zcc_ir_opt_helpers.c src/opt/instcombine_pass.c src/opt/instcombine_rules.c src/opt/instcombine_dispatch.c src/opt/sccp_pass.c src/opt/cfg_simplify_pass.c src/opt/clone_remap.c src/opt/loop_validator.c src/opt/loop_unroll_pass.c src/opt/inline_pass.c src/opt/q_licm_pass.c src/opt/cap_tripwire.c
 
-zcc-opt: $(OPT_SRCS)
+zcc-opt: $(OPT_SRCS) $(ZCC_HEADERS)
 	$(CC) $(CFLAGS) -Iinclude -I. -o zcc-opt $(OPT_SRCS) $(LDFLAGS)
 
 VERIFY_SRCS = src/opt/zcc_verify_main.c src/opt/ir_parser.c src/opt/ir_verify.c
 
-zcc-verify: $(VERIFY_SRCS)
+zcc-verify: $(VERIFY_SRCS) $(ZCC_HEADERS)
 	$(CC) $(CFLAGS) -Iinclude -I. -o zcc-verify $(VERIFY_SRCS) $(LDFLAGS)
 
 ghost: zcc_ghost.so
@@ -1878,8 +1893,7 @@ rebuild-m5-2: zcc2
 	python3 tools/verify_m5_2_noise_bootstrap.py --self-test
 
 # ─── Stratified 3-Tier Quad-ISA Differential Gate & UI Verifier ──────────────
-test-quad-isa:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+test-quad-isa: zcc
 	python3 tools/zcc_quad_isa_gate.py --strict-tier 3 --verify-ui
 	python3 tools/zcc_quad_isa_gate.py --self-test
 	python3 tests/test_quad_isa_deep_regression.py
@@ -2066,22 +2080,18 @@ test-win64-sovereign-suite: zcc
 # ─── Gate 4 Target Harnesses (SQLite, QuickJS, MicroPython, DOOM, QEMU, Valgrind) ─
 .PHONY: test-sqlite test-quickjs test-micropython test-doom qemu valgrind
 
-test-sqlite:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+test-sqlite: zcc
 	python3 tools/run_core_03_sqlite_differential.py
 
-test-quickjs:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+test-quickjs: zcc
 	bash scripts/build_quickjs.sh
 	gcc -o /tmp/test_quickjs_runner tests/test_quickjs_native.c tests/zcc_quickjs_runtime.s /tmp/quickjs_objs/quickjs.o /tmp/quickjs_objs/cutils.o /tmp/quickjs_objs/libunicode.o /tmp/quickjs_objs/dtoa.o /tmp/quickjs_objs/libregexp.o -I/tmp/quickjs -lm -lpthread -ldl
 	/tmp/test_quickjs_runner
 
-test-micropython:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+test-micropython: zcc
 	bash scripts/build_micropython.sh
 
-test-doom:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+test-doom: zcc
 	./zcc doom_zcc.c -o /tmp/doom_verify.s
 	gcc -no-pie /tmp/doom_verify.s src/doom_shims.c src/doom_globals_new.c -o /tmp/doom_verify_elf -lm -lX11 -lXext
 	nm /tmp/doom_verify_elf | grep -q "D_DoomMain" && nm /tmp/doom_verify_elf | grep -q "P_Ticker" && nm /tmp/doom_verify_elf | grep -q "R_RenderPlayerView"
@@ -2089,8 +2099,7 @@ test-doom:
 
 qemu: test-quad-isa
 
-valgrind:
-	@if [ ! -x ./zcc ]; then $(MAKE) zcc; fi
+valgrind: zcc
 	valgrind --error-exitcode=1 ./zcc tests/zcc_quad_isa_torture.c -o /tmp/zcc_vg_torture.s
 
 # ─── Track 21A — Portable Verified Compute Foundation ─────────────────────────

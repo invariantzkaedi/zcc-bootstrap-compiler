@@ -1,5 +1,7 @@
+import os
 import re
 import sys
+import tempfile
 
 
 def parse_enums(filename):
@@ -37,6 +39,20 @@ def parse_enums(filename):
             
     return parsed
 
+def _atomic_write(target_path, text):
+    parent = os.path.dirname(os.path.abspath(target_path)) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_bridge_", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, target_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+
 def generate_header(parsed, header_path, assert_path):
     # Constants file
     out = []
@@ -47,8 +63,7 @@ def generate_header(parsed, header_path, assert_path):
         if name.startswith("ND_"):
             out.append(f"#define ZCC_{name} {val}")
     out.append("\n#endif /* ZCC_AST_BRIDGE_CONSTANTS_H */")
-    with open(header_path, 'w') as f:
-        f.write("\n".join(out))
+    _atomic_write(header_path, "\n".join(out) + "\n")
 
     # Asserts file
     out_assert = []
@@ -56,8 +71,7 @@ def generate_header(parsed, header_path, assert_path):
     for name, val in parsed.items():
         if name.startswith("ND_"):
             out_assert.append(f"typedef char zcc_static_assert_{name}[ ({name} == ZCC_{name}) ? 1 : -1 ];")
-    with open(assert_path, 'w') as f:
-        f.write("\n".join(out_assert))
+    _atomic_write(assert_path, "\n".join(out_assert) + "\n")
 
 def main():
     if len(sys.argv) != 4:
