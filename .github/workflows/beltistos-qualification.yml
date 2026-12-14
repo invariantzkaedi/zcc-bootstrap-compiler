@@ -1,0 +1,70 @@
+name: beltistos-qualification
+
+on:
+  push:
+    branches: ['zkaedi/beltistos-omega']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  g73-pinned-linux-amd64:
+    runs-on: ubuntu-latest
+    container:
+      image: gcc@sha256:82549aa8f90ada3236a8be70c74543132a76662ef33f0c3271ed802b81584a82
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage clean source at /work/zcc-src and build pinned BELTISTOS binaries
+        run: |
+          rm -rf /work/zcc-src /work/g73_out _ci_g73_out
+          mkdir -p /work/zcc-src /work/g73_out _ci_g73_out
+          tar --exclude='.git' -cf - . | tar -xf - -C /work/zcc-src
+          sed -i 's/\r$//' /work/zcc-src/tools/beltistos_g73_build_inside.sh
+          chmod +x /work/zcc-src/tools/beltistos_g73_build_inside.sh
+          bash /work/zcc-src/tools/beltistos_g73_build_inside.sh
+          cp -a /work/g73_out/. _ci_g73_out/
+      - name: Upload pinned Linux amd64 BELTISTOS binaries and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: beltistos-g73-pinned-linux-amd64
+          path: _ci_g73_out
+          if-no-files-found: error
+
+  beltistos-native-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Clang
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y clang
+          fi
+      - name: Build strict compiler, self-host fixed point (-O1/-O0/-O2), G49, and G54 cleanroom install
+        run: |
+          make -j"$(nproc)" codegen-strict all STRICT_WARNINGS=1
+          make check-warnings STRICT_WARNINGS=1
+          make check-warnings-clang STRICT_WARNINGS=1
+          make zcc2 zcc3
+          cmp zcc2.s zcc3.s
+          cmp zcc2 zcc3
+          ./zcc -O2 -S zcc.c -o zcc2_o2.s
+          ./zcc -O2 zcc.c -o zcc2_o2
+          strip --strip-all zcc2_o2
+          ./zcc2_o2 -O2 -S zcc.c -o zcc3_o2.s
+          ./zcc2_o2 -O2 zcc.c -o zcc3_o2
+          strip --strip-all zcc3_o2
+          cmp zcc2_o2.s zcc3_o2.s
+          cmp zcc2_o2 zcc3_o2
+          python3 -O -B tests/test_g49_long_double_abi.py
+          mkdir -p evidence/beltistos_omega
+          cp -f evidence/hegemonikon_omega/LONG_DOUBLE_ABI_CONFORMANCE.json evidence/beltistos_omega/G49_LONG_DOUBLE_CI.json
+          python3 -O -B tools/g54_cleanroom_developer_test.py --out-json evidence/beltistos_omega/G54_CLEANROOM_CI.json
+      - name: Upload native gate receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: beltistos-native-gate-receipts
+          path: |
+            evidence/beltistos_omega/G49_LONG_DOUBLE_CI.json
+            evidence/beltistos_omega/G54_CLEANROOM_CI.json
+          if-no-files-found: error
