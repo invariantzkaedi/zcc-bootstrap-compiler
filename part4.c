@@ -23,6 +23,8 @@ static int g_func_needs_abi_scratch = 0;
 static int g_func_has_vla_or_alloca = 0;
 static int g_func_has_calls = 0;
 static int g_func_has_struct_copy = 0;
+static int g_func_has_bitfield = 0;
+static int g_func_has_va_arg = 0;
 
 #if ZCC_UPGRADE_DIV
 #include "zcc_upgrade_div.h"
@@ -6391,7 +6393,9 @@ void codegen_stmt(Compiler *cc, Node *node) {
 
 static int pseudo_pc = 0;
 static Symbol *ra_locals[1024];
-static int num_ra_locals = 0, ra_has_setjmp = 0;
+static long long ra_sym_weights[1024];
+static int num_ra_locals = 0, ra_has_setjmp = 0, ra_has_goto = 0;
+static int ra_loop_depth = 0;
 static char *get_callee_reg(int i) {
   if (backend_ops) {
     if (i == 0) return "r4";
@@ -6411,16 +6415,21 @@ static char *get_callee_reg(int i) {
   return "%rbx";
 }
 
-static void ra_add_local(Symbol *sym) {
+static void ra_add_local(Symbol *sym, long long w) {
   int i;
   if (!sym || !sym->is_local || sym->live_start == -1)
     return;
   for (i = 0; i < num_ra_locals; i++) {
-    if (ra_locals[i] == sym)
+    if (ra_locals[i] == sym) {
+      ra_sym_weights[i] += w;
       return;
+    }
   }
-  if (num_ra_locals < 1024)
-    ra_locals[num_ra_locals++] = sym;
+  if (num_ra_locals < 1024) {
+    ra_locals[num_ra_locals] = sym;
+    ra_sym_weights[num_ra_locals] = w;
+    num_ra_locals++;
+  }
 }
 
 static void compute_liveness(Node *n) {
@@ -6431,11 +6440,13 @@ static void compute_liveness(Node *n) {
   pseudo_pc++;
 
   if (n->kind == ND_WHILE || n->kind == ND_FOR || n->kind == ND_DO_WHILE) {
+    compute_liveness(n->init);
     loop_start = pseudo_pc;
+    ra_loop_depth++;
     compute_liveness(n->cond);
     compute_liveness(n->body);
-    compute_liveness(n->init);
     compute_liveness(n->inc);
+    ra_loop_depth--;
     for (i = 0; i < num_ra_locals; i++) {
       if (ra_locals[i]->live_end >= loop_start) {
         ra_locals[i]->live_end = pseudo_pc;
@@ -6448,6 +6459,7 @@ static void compute_liveness(Node *n) {
   }
 
   if (n->kind == ND_CALL && n->func_name[0] && (strcmp(n->func_name, "setjmp") == 0 || strcmp(n->func_name, "_setjmp") == 0 || strcmp(n->func_name, "sigsetjmp") == 0)) ra_has_setjmp = 1;
+  if (n->kind == ND_GOTO || n->kind == ND_LABEL || n->kind == ND_GOTO_COMPUTED) ra_has_goto = 1;
   if (n->kind == ND_ADDR && n->lhs && n->lhs->kind == ND_VAR && n->lhs->sym) {
     n->lhs->sym->live_start = -1; /* disable alloc */
   }
@@ -6469,14 +6481,18 @@ static void compute_liveness(Node *n) {
     }
   }
   if (n->kind == ND_VAR && n->sym && n->sym->is_local) {
-    if (n->sym->type && (n->sym->type->kind == TY_LONGDOUBLE || n->sym->type->kind == TY_LONGDOUBLE_COMPLEX || type_size(n->sym->type) > 8)) {
+    if (n->sym->type && (n->sym->type->kind == TY_LONGDOUBLE || n->sym->type->kind == TY_LONGDOUBLE_COMPLEX ||
+                         type_size(n->sym->type) > 8 || n->sym->type->is_volatile)) {
       n->sym->live_start = -1;
     }
     if (n->sym->live_start != -1) {
+      int wshift = ra_loop_depth * 3;
+      if (wshift > 18) wshift = 18;
+      long long w = 1LL << wshift;
       if (n->sym->live_start == 0)
         n->sym->live_start = pseudo_pc;
       n->sym->live_end = pseudo_pc;
-      ra_add_local(n->sym);
+      ra_add_local(n->sym, w);
     }
   }
 
@@ -6509,6 +6525,8 @@ static void compute_liveness(Node *n) {
   compute_liveness(n->case_body);
 }
 
+static int is_ir_eligible(Node *func);
+
 static int allocate_registers(Node *func) {
   if (g_opt_level == 0) return 0;
   if (getenv("ZCC_DISABLE_REGALLOC")) return 0;
@@ -6535,18 +6553,49 @@ static int allocate_registers(Node *func) {
   } else {
     param_limit -= (func->num_params * 8);
   }
-  char *active_regs[5];
-  int active_ends[5];
+  char *pool_regs[10];
+  int pool_n = 0;
+  char *active_regs[10];
+  Symbol *active_syms[10];
+  int active_ends[10];
+  long long active_weights[10];
   int used_regs_bitmask = 0;
 
-  for (r = 0; r < 5; r++) {
-    active_regs[r] = 0;
-    active_ends[r] = 0;
-  }
-
-  num_ra_locals = 0; ra_has_setjmp = 0;
+  num_ra_locals = 0; ra_has_setjmp = 0; ra_has_goto = 0; ra_loop_depth = 0;
   pseudo_pc = 1;
   compute_liveness(func->body); if (ra_has_setjmp) return 0;
+
+  if (ra_has_goto) {
+    for (i = 0; i < num_ra_locals; i++) {
+      if (ra_locals[i]->live_start != -1) {
+        ra_locals[i]->live_start = 1;
+        ra_locals[i]->live_end = pseudo_pc;
+      }
+    }
+  }
+
+  int is_varfn = (func->func_type && func->func_type->is_variadic);
+  int is_pure_leaf = (g_opt_level >= 1 && !g_win64_abi_mode && !g_func_has_calls && !ra_has_goto &&
+                      !g_func_has_vla_or_alloca && !is_varfn && !g_func_needs_abi_scratch &&
+                      !g_func_has_struct_copy && !g_func_has_va_arg && !g_zsan_mode &&
+                      !g_ir_primary && !is_ir_eligible(func));
+  if (is_pure_leaf) {
+    pool_regs[pool_n++] = (char *)"%r8";
+    pool_regs[pool_n++] = (char *)"%rsi";
+    pool_regs[pool_n++] = (char *)"%rdi";
+  }
+  for (r = 0; r < 5; r++) {
+    pool_regs[pool_n++] = get_callee_reg(r);
+  }
+  for (r = 0; r < 10; r++) {
+    active_regs[r] = 0;
+    active_syms[r] = 0;
+    active_ends[r] = 0;
+    active_weights[r] = 0;
+  }
+
+  int allow_param_regalloc = (g_opt_level >= 1 && !g_win64_abi_mode && !is_varfn &&
+                              !ra_has_setjmp && !g_zsan_mode && !g_ir_primary && !is_ir_eligible(func));
 
   for (i = 0; i < num_ra_locals; i++) {
     Symbol *sym = ra_locals[i];
@@ -6559,14 +6608,22 @@ static int allocate_registers(Node *func) {
         }
       }
     }
-    if (is_param || (sym->stack_offset >= param_limit && sym->stack_offset < 0)) {
-      sym->live_start = -1; /* never alloc parameters for safety */
+    if (sym->live_start != -1 && (is_param || (sym->stack_offset >= param_limit && sym->stack_offset < 0))) {
+      if (!allow_param_regalloc || ra_sym_weights[i] < 8) {
+        sym->live_start = -1;
+      } else {
+        sym->live_start = 1; /* live from function entry */
+      }
     }
     if (sym->live_start != -1 && sym->type && sym->type->kind != TY_ARRAY &&
+        !sym->type->is_volatile && type_size(sym->type) <= 8 &&
         (is_integer(sym->type) || sym->type->kind == TY_PTR)) {
-      ra_locals[count++] = sym;
+      ra_locals[count] = sym;
+      ra_sym_weights[count] = ra_sym_weights[i];
+      count++;
     } else {
       sym->live_start = -1;
+      sym->assigned_reg = 0;
     }
   }
   num_ra_locals = count;
@@ -6577,47 +6634,85 @@ static int allocate_registers(Node *func) {
       if (ra_locals[j]->live_start < ra_locals[i]->live_start) {
         do_swap = 1;
       } else if (ra_locals[j]->live_start == ra_locals[i]->live_start) {
-        if (ra_locals[j]->stack_offset < ra_locals[i]->stack_offset) {
+        if (ra_sym_weights[j] > ra_sym_weights[i]) {
           do_swap = 1;
-        } else if (ra_locals[j]->stack_offset == ra_locals[i]->stack_offset) {
-          if (strcmp(ra_locals[j]->name, ra_locals[i]->name) < 0) {
+        } else if (ra_sym_weights[j] == ra_sym_weights[i]) {
+          if (ra_locals[j]->stack_offset < ra_locals[i]->stack_offset) {
             do_swap = 1;
+          } else if (ra_locals[j]->stack_offset == ra_locals[i]->stack_offset) {
+            if (strcmp(ra_locals[j]->name, ra_locals[i]->name) < 0) {
+              do_swap = 1;
+            }
           }
         }
       }
       if (do_swap) {
         Symbol *t = ra_locals[i];
+        long long tw = ra_sym_weights[i];
         ra_locals[i] = ra_locals[j];
+        ra_sym_weights[i] = ra_sym_weights[j];
         ra_locals[j] = t;
+        ra_sym_weights[j] = tw;
       }
     }
   }
 
-  /* Linear Scan */
+  /* Priority-aware Linear Scan */
   for (i = 0; i < num_ra_locals; i++) {
     Symbol *sym = ra_locals[i];
     if (sym->live_start == -1)
       continue;
 
-    for (r = 0; r < 5; r++) {
-      if (active_regs[r] && active_ends[r] <= sym->live_start)
+    for (r = 0; r < pool_n; r++) {
+      if (active_regs[r] && active_ends[r] <= sym->live_start) {
         active_regs[r] = 0;
+        active_syms[r] = 0;
+      }
     }
 
     int allocated = -1;
-    for (r = 0; r < 5; r++) {
+    for (r = 0; r < pool_n; r++) {
       if (!active_regs[r]) {
         allocated = r;
-        active_regs[r] = get_callee_reg(r);
-        active_ends[r] = sym->live_end;
-        sym->assigned_reg = get_callee_reg(r);
-        used_regs_bitmask |= (1 << r);
         break;
       }
     }
 
-    if (allocated == -1) {
+    if (allocated == -1 && g_opt_level >= 1) {
+      int worst_r = -1;
+      for (r = 0; r < pool_n; r++) {
+        if (active_syms[r] && active_weights[r] < ra_sym_weights[i]) {
+          if (worst_r == -1 || active_weights[r] < active_weights[worst_r]) {
+            worst_r = r;
+          }
+        }
+      }
+      if (worst_r != -1) {
+        active_syms[worst_r]->assigned_reg = 0;
+        allocated = worst_r;
+      }
+    }
+
+    if (allocated != -1) {
+      active_regs[allocated] = pool_regs[allocated];
+      active_syms[allocated] = sym;
+      active_ends[allocated] = sym->live_end;
+      active_weights[allocated] = ra_sym_weights[i];
+      sym->assigned_reg = pool_regs[allocated];
+    } else {
       sym->assigned_reg = 0;
+    }
+  }
+
+  used_regs_bitmask = 0;
+  for (i = 0; i < num_ra_locals; i++) {
+    if (ra_locals[i]->assigned_reg) {
+      for (r = 0; r < 5; r++) {
+        if (strcmp(ra_locals[i]->assigned_reg, get_callee_reg(r)) == 0) {
+          used_regs_bitmask |= (1 << r);
+          break;
+        }
+      }
     }
   }
 
@@ -6801,6 +6896,12 @@ static void traverse_and_adjust_node(Node *n, Compiler *cc, Node *func, int pars
     exit(1);
   }
 
+  if (n->is_bitfield) {
+    g_func_has_bitfield = 1;
+  }
+  if (n->kind == ND_VA_ARG) {
+    g_func_has_va_arg = 1;
+  }
   if (n->type && is_complex_type(n->type)) {
     g_func_needs_abi_scratch = 1;
     g_func_has_struct_copy = 1;
@@ -6808,8 +6909,9 @@ static void traverse_and_adjust_node(Node *n, Compiler *cc, Node *func, int pars
   if (n->kind == ND_ASM) {
     g_func_has_vla_or_alloca = 1;
   }
-  if ((n->kind == ND_ASSIGN || n->kind == ND_RETURN) && n->type &&
-      (n->type->kind == TY_STRUCT || n->type->kind == TY_UNION || is_complex_type(n->type) || type_size(n->type) > 8)) {
+  Type *sc_ty = (n->kind == ND_RETURN && n->lhs && n->lhs->type) ? n->lhs->type : n->type;
+  if ((n->kind == ND_ASSIGN || n->kind == ND_RETURN || n->kind == ND_INIT_LIST) && sc_ty &&
+      (sc_ty->kind == TY_STRUCT || sc_ty->kind == TY_UNION || is_complex_type(sc_ty) || type_size(sc_ty) > 8)) {
     g_func_has_struct_copy = 1;
   }
   if (n->kind == ND_VAR && n->sym) {
@@ -6946,7 +7048,9 @@ void codegen_func(Compiler *cc, Node *func) {
   g_func_needs_abi_scratch = (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION || is_complex_type(ret_type))) ? 1 : 0;
   g_func_has_vla_or_alloca = 0;
   g_func_has_calls = 0;
-  g_func_has_struct_copy = 0;
+  g_func_has_struct_copy = (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION || is_complex_type(ret_type) || type_size(ret_type) > 8)) ? 1 : 0;
+  g_func_has_bitfield = 0;
+  g_func_has_va_arg = 0;
   /* CG-ABI-STRUCT-002: include the sret slot (-8B) in the boundary so
    * trailing memory-class struct params are not misclassified as locals. */
   int parser_param_limit = -(actual_param_space + (g_zsan_mode ? 16 : 0));
@@ -7166,6 +7270,28 @@ void codegen_func(Compiler *cc, Node *func) {
         if (psym) {
             psym->stack_offset = param_offset;
         }
+    }
+  }
+
+  for (int ri = 0; ri < num_ra_locals; ri++) {
+    Symbol *rsym = ra_locals[ri];
+    if (rsym && rsym->assigned_reg && rsym->stack_offset >= parser_param_limit && rsym->stack_offset < 0) {
+      int psz = rsym->type ? type_size(rsym->type) : 8;
+      int puns = rsym->type ? is_unsigned_type(rsym->type) : 0;
+      if (!rsym->type || rsym->type->kind == TY_PTR || psz >= 8) {
+        fprintf(cc->out, "    movq %d(%%rbp), %s\n", rsym->stack_offset, rsym->assigned_reg);
+      } else if (psz == 4) {
+        if (puns) {
+          fprintf(cc->out, "    movl %d(%%rbp), %%eax\n", rsym->stack_offset);
+          fprintf(cc->out, "    movq %%rax, %s\n", rsym->assigned_reg);
+        } else {
+          fprintf(cc->out, "    movslq %d(%%rbp), %s\n", rsym->stack_offset, rsym->assigned_reg);
+        }
+      } else if (psz == 2) {
+        fprintf(cc->out, "    %s %d(%%rbp), %s\n", puns ? "movzwq" : "movswq", rsym->stack_offset, rsym->assigned_reg);
+      } else {
+        fprintf(cc->out, "    %s %d(%%rbp), %s\n", puns ? "movzbq" : "movsbq", rsym->stack_offset, rsym->assigned_reg);
+      }
     }
   }
 
