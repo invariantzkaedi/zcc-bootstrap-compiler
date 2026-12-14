@@ -581,7 +581,11 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
             switch (n->op) {
                 case IR_CONST: {
                     /* Task 3: use movq (not movabsq) to match AST codegen */
+#ifdef _WIN32
+                    fprintf(out, "    movq $%lld, %%rax\n", n->imm);
+#else
                     fprintf(out, "    movq $%ld, %%rax\n", n->imm);
+#endif
                     store_result(out, n->dst, "%rax", ra);
                     break;
                 }
@@ -1148,7 +1152,11 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
                 case IR_RET: {
                     /* CG-IR-OPT-001: IRF_RET_IMM — direct constant return, bypass regalloc */
                     if (n->flags & IRF_RET_IMM) {
+#ifdef _WIN32
+                        fprintf(out, "    movq $%lld, %%rax\n", n->imm);
+#else
                         fprintf(out, "    movq $%ld, %%rax\n", n->imm);
+#endif
                     } else if (n->src1[0] != '\0' && n->src1[0] != '-') {
                         if (n->type == IR_TY_F32 || n->type == IR_TY_F64) {
                             load_operand_xmm(out, n->src1, "%xmm0", n->type, ra);
@@ -1178,7 +1186,11 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
                     break;
                 }
                 case IR_FCONST: {
+#ifdef _WIN32
+                    fprintf(out, "    movabsq $%lld, %%rax\n", n->imm);
+#else
                     fprintf(out, "    movabsq $%ld, %%rax\n", n->imm);
+#endif
                     store_result(out, n->dst, "%rax", ra);
                     break;
                 }

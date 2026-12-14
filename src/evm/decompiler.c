@@ -32,7 +32,7 @@ void decompile_block(DecompilerCtx* ctx, ir_node_t* start_node, FILE* out) {
         if (n->op == IR_LABEL) {
             fprintf(out, "\n %s:\n", n->label);
         } else if (n->op == IR_CONST) {
-            fprintf(out, "  uint256_t %s = 0x%lx;\n", n->dst, n->imm);
+            fprintf(out, "  uint256_t %s = 0x%llx;\n", n->dst, (unsigned long long)n->imm);
         } else if (n->op >= IR_ADD && n->op <= IR_GE) {
             fprintf(out, "  uint256_t %s = %s %s %s;\n", 
                     n->dst, n->src1, get_op_name(n->op), n->src2);

@@ -679,8 +679,8 @@ int ir_serialize_json(const ir_module_t *mod, const char *out_filename, const ch
                 escape_string(esc_l1, n->label);
                 escape_string(esc_l2, n->label2);
 
-                fprintf(fp, "  inst op=%s type=%s dst=\"%s\" src1=\"%s\" src2=\"%s\" label=\"%s\" label2=\"%s\" imm=%ld lineno=%d tag=%d vuln_tags=%u flags=%u",
-                        ir_op_name(n->op), ir_type_name(n->type), esc_dst, esc_src1, esc_src2, esc_l1, esc_l2, n->imm, n->lineno, n->tag, n->vuln_tags, n->flags);
+                fprintf(fp, "  inst op=%s type=%s dst=\"%s\" src1=\"%s\" src2=\"%s\" label=\"%s\" label2=\"%s\" imm=%lld lineno=%d tag=%d vuln_tags=%u flags=%u",
+                        ir_op_name(n->op), ir_type_name(n->type), esc_dst, esc_src1, esc_src2, esc_l1, esc_l2, (long long)n->imm, n->lineno, n->tag, n->vuln_tags, n->flags);
 
                 if (n->phi_count > 0) {
                     fprintf(fp, " phi=");
@@ -1174,8 +1174,8 @@ int ir_diff_json(const char *path_a, const char *path_b) {
                     return 1;
                 }
                 if (n_a->imm != n_b->imm) {
-                    printf("[diff-ir] MISMATCH in '%s()' BB%d instruction %d: immediate value A = %ld, B = %ld\n",
-                           fn_a->name, b_idx, inst_idx, n_a->imm, n_b->imm);
+                    printf("[diff-ir] MISMATCH in '%s()' BB%d instruction %d: immediate value A = %lld, B = %lld\n",
+                           fn_a->name, b_idx, inst_idx, (long long)n_a->imm, (long long)n_b->imm);
                     ir_module_free(mod_a);
                     ir_module_free(mod_b);
                     return 1;
