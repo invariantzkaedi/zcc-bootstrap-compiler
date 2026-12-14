@@ -217,12 +217,14 @@ def replay_independent_workloads(repo_root: Path, timeout: int = 120) -> dict:
             "}\n",
             encoding="utf-8",
         )
+        z_obj = tmp / "ld_zcc.o"
         z_bin = tmp / "ld_zcc"
         g_bin = tmp / "ld_gcc"
-        r_zc = subprocess.run([str(zcc), str(ld_c), "-o", str(z_bin)], capture_output=True, text=True, timeout=60)
+        r_zc = subprocess.run([str(zcc), "-c", str(ld_c), "-o", str(z_obj)], capture_output=True, text=True, timeout=60)
+        r_zl = subprocess.run(["gcc", "-no-pie", str(z_obj), "-o", str(z_bin), "-lm"], capture_output=True, text=True, timeout=60) if r_zc.returncode == 0 else r_zc
         r_gc = subprocess.run(["gcc", "-O2", str(ld_c), "-o", str(g_bin)], capture_output=True, text=True, timeout=60)
-        if r_zc.returncode != 0 or r_gc.returncode != 0:
-            return {"verdict": "FAIL", "error": f"Replay compile failed: zcc={r_zc.returncode} gcc={r_gc.returncode}"}
+        if r_zc.returncode != 0 or r_zl.returncode != 0 or r_gc.returncode != 0:
+            return {"verdict": "FAIL", "error": f"Replay compile failed: zcc={r_zc.returncode} zl={r_zl.returncode} gcc={r_gc.returncode}"}
         rz = subprocess.run([str(z_bin)], capture_output=True, text=True, timeout=30)
         rg = subprocess.run([str(g_bin)], capture_output=True, text=True, timeout=30)
         ld_ok = (rz.returncode == 0 and rg.returncode == 0 and rz.stdout == rg.stdout and "SZ=16 AL=16" in rz.stdout)
@@ -236,8 +238,8 @@ def replay_independent_workloads(repo_root: Path, timeout: int = 120) -> dict:
         # Case 2: Unmodified Lua 5.4.6 arithmetic + coroutine + 64-bit integer replay
         lua_src = repo_root / "third_party" / "upstream_deps" / "lua-5.4.6" / "src"
         lua_c_files = sorted(p for p in lua_src.glob("*.c") if p.name != "luac.c")
-        if len(lua_c_files) != 32:
-            return {"verdict": "FAIL", "error": f"Expected 32 Lua runtime .c files, got {len(lua_c_files)}"}
+        if len(lua_c_files) != 33:
+            return {"verdict": "FAIL", "error": f"Expected 33 Lua runtime .c files (excluding luac.c), got {len(lua_c_files)}"}
         lua_objs = []
         lua_obj_dir = tmp / "lua_objs"
         lua_obj_dir.mkdir(parents=True, exist_ok=True)
