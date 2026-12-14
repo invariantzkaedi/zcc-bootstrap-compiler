@@ -205,6 +205,7 @@ typedef struct {
   size_t offset;
   char target_name[128];
   int type;
+  int segment; /* 1 = .text, 2 = .data */
   long long addend;
 } Reloc;
 
@@ -632,6 +633,104 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
   return 1;
 }
 
+static int encode_x87_mem(Segment *seg, unsigned char opcode, int reg_ext,
+                          const char *mem_str) {
+  if (!mem_str) {
+    g_asm_err = 1;
+    return -1;
+  }
+  if (strstr(mem_str, "(%rip)")) {
+    char lbl[128];
+    const char *lp_rip = strchr(mem_str, '(');
+    size_t llen = (size_t)(lp_rip - mem_str);
+    if (llen == 0 || llen >= sizeof(lbl)) {
+      fprintf(stderr, "assembler error: invalid RIP operand '%s' in x87 op\n", mem_str);
+      g_asm_err = 1;
+      return -1;
+    }
+    memcpy(lbl, mem_str, llen);
+    lbl[llen] = '\0';
+    unsigned char modrm = (unsigned char)(((reg_ext & 7) << 3) | 5);
+    seg_append(seg, &opcode, 1);
+    seg_append(seg, &modrm, 1);
+    Reloc r;
+    r.offset = seg->size;
+    strcpy(r.target_name, trim(lbl));
+    r.type = R_X86_64_PC32;
+    r.segment = 1;
+    r.addend = -4;
+    add_reloc(r);
+    unsigned char zero[4] = {0, 0, 0, 0};
+    seg_append(seg, zero, 4);
+    return 1;
+  }
+  const char *lp = strchr(mem_str, '(');
+  const char *rp = lp ? strchr(lp, ')') : NULL;
+  if (!lp || !rp) {
+    fprintf(stderr, "assembler error: x87 instruction requires memory operand, got '%s'\n", mem_str);
+    g_asm_err = 1;
+    return -1;
+  }
+  long long disp = 0;
+  if (lp > mem_str) {
+    char disp_str[64];
+    size_t dlen = (size_t)(lp - mem_str);
+    if (dlen >= sizeof(disp_str)) dlen = sizeof(disp_str) - 1;
+    memcpy(disp_str, mem_str, dlen);
+    disp_str[dlen] = '\0';
+    errno = 0;
+    disp = strtoll(disp_str, NULL, 0);
+    if (errno == ERANGE || check_disp32(disp, mem_str) != 0) return -1;
+  }
+  char inner[64];
+  size_t ilen = (size_t)(rp - (lp + 1));
+  if (ilen >= sizeof(inner)) ilen = sizeof(inner) - 1;
+  memcpy(inner, lp + 1, ilen);
+  inner[ilen] = '\0';
+  char *c1 = strchr(inner, ',');
+  char *c2 = c1 ? strchr(c1 + 1, ',') : NULL;
+  if (c1) *c1 = '\0';
+  if (c2) *c2 = '\0';
+  int base_reg = parse_reg(trim(inner));
+  int idx_reg = c1 ? parse_reg(trim(c1 + 1)) : -1;
+  int scale = c2 ? atoi(trim(c2 + 1)) : 1;
+  int scale_bits = (scale == 1) ? 0 : (scale == 2) ? 1 : (scale == 4) ? 2 : (scale == 8) ? 3 : -1;
+  if (base_reg < 0 || base_reg > 15 || (c1 && (idx_reg < 0 || idx_reg > 15 || idx_reg == 4)) || scale_bits < 0) {
+    fprintf(stderr, "assembler error: invalid memory operand '%s' in x87 op\n", mem_str);
+    g_asm_err = 1;
+    return -1;
+  }
+  unsigned char rex = 0x40;
+  if (idx_reg >= 0 && (idx_reg & 8)) rex |= 0x02;
+  if (base_reg & 8) rex |= 0x01;
+  unsigned char mod = (disp == 0 && (base_reg & 7) != 5)
+                          ? 0x00
+                          : (disp >= -128 && disp <= 127) ? 0x01 : 0x02;
+  int need_sib = (idx_reg >= 0) || ((base_reg & 7) == 4);
+  unsigned char modrm = (unsigned char)((mod << 6) | ((reg_ext & 7) << 3) |
+                                        (need_sib ? 0x04 : (base_reg & 7)));
+  if (rex != 0x40) seg_append(seg, &rex, 1);
+  seg_append(seg, &opcode, 1);
+  seg_append(seg, &modrm, 1);
+  if (need_sib) {
+    unsigned char sib = (unsigned char)((scale_bits << 6) |
+                                        (((idx_reg >= 0) ? (idx_reg & 7) : 0x04) << 3) |
+                                        (base_reg & 7));
+    seg_append(seg, &sib, 1);
+  }
+  if (mod == 0x01) {
+    unsigned char d = (unsigned char)disp;
+    seg_append(seg, &d, 1);
+  } else if (mod == 0x02) {
+    unsigned char d[4] = {(unsigned char)(disp & 0xFF),
+                          (unsigned char)((disp >> 8) & 0xFF),
+                          (unsigned char)((disp >> 16) & 0xFF),
+                          (unsigned char)((disp >> 24) & 0xFF)};
+    seg_append(seg, d, 4);
+  }
+  return 1;
+}
+
 /* Helper encoders */
 static void encode_movq(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
                         int is_mem_dst, long long disp) {
@@ -872,6 +971,7 @@ static void encode_rip_relative(Segment *seg, const char *label_name, int reg,
   r.offset = seg->size;
   strcpy(r.target_name, label_name);
   r.type = R_X86_64_PC32;
+  r.segment = 1;
   r.addend = -4;
   add_reloc(r);
 
@@ -964,6 +1064,7 @@ static void encode_jump(Segment *seg, const char *mnemonic,
     r.offset = seg->size;
     strcpy(r.target_name, target_label);
     r.type = R_X86_64_PC32;
+    r.segment = 1;
     r.addend = -4;
     add_reloc(r);
 
@@ -980,6 +1081,7 @@ static void encode_call(Segment *seg, const char *target) {
   r.offset = seg->size;
   strcpy(r.target_name, target);
   r.type = R_X86_64_PLT32;
+  r.segment = 1;
   r.addend = -4;
   add_reloc(r);
 
@@ -1941,6 +2043,7 @@ static void encode_sse_rip(Segment *seg, const char *prefix_bytes,
   r.offset = seg->size;
   strcpy(r.target_name, label_name);
   r.type = R_X86_64_PC32;
+  r.segment = 1;
   r.addend = -4;
   add_reloc(r);
 
@@ -2078,6 +2181,7 @@ static void encode_evex_mem_ex(Segment *seg, unsigned char mm, unsigned char pp,
     strncpy(r.target_name, rip_label, sizeof(r.target_name) - 1);
     r.target_name[sizeof(r.target_name) - 1] = '\0';
     r.type = R_X86_64_PC32;
+    r.segment = 1;
     r.addend = -4;
     add_reloc(r);
     unsigned char zero[4] = {0, 0, 0, 0};
@@ -3440,6 +3544,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           r.offset = CUR_DATA_SEG->size;
           strcpy(r.target_name, target);
           r.type = R_X86_64_64;
+          r.segment = current_segment;
           r.addend = q_addend;
           add_reloc(r);
           unsigned char zero[8] = {0, 0, 0, 0, 0, 0, 0, 0};
@@ -3658,7 +3763,28 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
     }
 #undef REQUIRE_ZERO_ARGS
     /* 1-operand instructions */
-    else if (strcmp(mnemonic, "pushq") == 0) {
+    else if (strcmp(mnemonic, "fldl") == 0 || strcmp(mnemonic, "fstpl") == 0 ||
+             strcmp(mnemonic, "fldt") == 0 || strcmp(mnemonic, "fstpt") == 0 ||
+             strcmp(mnemonic, "flds") == 0 || strcmp(mnemonic, "fstps") == 0 ||
+             strcmp(mnemonic, "fildl") == 0 || strcmp(mnemonic, "fistpl") == 0 ||
+             strcmp(mnemonic, "fildq") == 0 || strcmp(mnemonic, "fildll") == 0 ||
+             strcmp(mnemonic, "fistpq") == 0 || strcmp(mnemonic, "fistpll") == 0) {
+      char *op = args_start ? trim(args_start) : "";
+      unsigned char x_op = 0;
+      int x_ext = 0;
+      if (strcmp(mnemonic, "fldl") == 0) { x_op = 0xDD; x_ext = 0; }
+      else if (strcmp(mnemonic, "fstpl") == 0) { x_op = 0xDD; x_ext = 3; }
+      else if (strcmp(mnemonic, "fldt") == 0) { x_op = 0xDB; x_ext = 5; }
+      else if (strcmp(mnemonic, "fstpt") == 0) { x_op = 0xDB; x_ext = 7; }
+      else if (strcmp(mnemonic, "flds") == 0) { x_op = 0xD9; x_ext = 0; }
+      else if (strcmp(mnemonic, "fstps") == 0) { x_op = 0xD9; x_ext = 3; }
+      else if (strcmp(mnemonic, "fildl") == 0) { x_op = 0xDB; x_ext = 0; }
+      else if (strcmp(mnemonic, "fistpl") == 0) { x_op = 0xDB; x_ext = 3; }
+      else if (strcmp(mnemonic, "fildq") == 0 || strcmp(mnemonic, "fildll") == 0) { x_op = 0xDF; x_ext = 5; }
+      else { x_op = 0xDF; x_ext = 7; }
+      if (encode_x87_mem(&text_seg, x_op, x_ext, op) < 0) goto asm_fail;
+      matched = 1;
+    } else if (strcmp(mnemonic, "pushq") == 0) {
       char *op = args_start ? trim(args_start) : "";
       int is_mem = 0;
       int reg = -1;
@@ -4319,6 +4445,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             r.offset = text_seg.size;
             strcpy(r.target_name, lbl);
             r.type = R_X86_64_PC32;
+            r.segment = 1;
             r.addend = -4;
             add_reloc(r);
             unsigned char z4[4] = {0, 0, 0, 0};
@@ -4339,6 +4466,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             r.offset = text_seg.size;
             strcpy(r.target_name, lbl);
             r.type = R_X86_64_PC32;
+            r.segment = 1;
             r.addend = -4;
             add_reloc(r);
             unsigned char z4[4] = {0, 0, 0, 0};
@@ -4397,6 +4525,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             r.offset = text_seg.size - 4;
             strcpy(r.target_name, trim(sym));
             r.type = R_X86_64_TPOFF32;
+            r.segment = 1;
             r.addend = extra;
             add_reloc(r);
           } else if (strchr(op1, ',') != NULL && strchr(op1, '(') != NULL) {
@@ -5689,7 +5818,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       elf_syms[i].shndx = 1; /* .text */
     } else if (labels[i].segment == 2) {
       elf_syms[i].type = STT_OBJECT;
-      elf_syms[i].shndx = 1; /* now mapped inside .text */
+      elf_syms[i].shndx = 2; /* mapped to .data by elf_emit_obj_full_ex */
     } else if (labels[i].segment == 3) {
       elf_syms[i].type = STT_OBJECT;
       elf_syms[i].shndx = SHN_COMMON;
@@ -5704,28 +5833,9 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
   size_t orig_text_size = text_seg.size;
   if (!use_win64_sep_data) {
-    /* Legacy merge of data_seg into text_seg (ELF) */
-    if (data_seg.size > 0) {
-      size_t pad_size = (16 - (text_seg.size % 16)) % 16;
-      if (pad_size > 0) {
-        unsigned char pad[16] = {0};
-        seg_append(&text_seg, pad, pad_size);
-      }
-      size_t data_start = text_seg.size;
-      seg_append(&text_seg, data_seg.data, data_seg.size);
-
-      for (i = 0; i < final_sym_count; i++) {
-        if (labels[i].segment == 2) {
-          elf_syms[i].value = data_start + labels[i].offset;
-          elf_syms[i].shndx = 1;
-        }
-      }
-      for (i = 0; i < reloc_count; i++) {
-        if (relocs[i].type == R_X86_64_64) {
-          relocs[i].offset += data_start;
-        }
-      }
-    }
+    /* On ELF, preserve separate writable .data section (shndx = 2) instead of
+     * merging into read-only executable .text. */
+    (void)orig_text_size;
   }
 
   if (is_win64_pe) {
@@ -6213,38 +6323,68 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
     return ret;
   }
 
-  /* Filter out NONE relocations */
+  /* Filter out NONE relocations and split .text vs .data relocations */
   size_t final_reloc_count = 0;
+  size_t final_data_reloc_count = 0;
   for (i = 0; i < reloc_count; i++) {
     if (relocs[i].type != R_X86_64_NONE) {
-      final_reloc_count++;
+      if (relocs[i].segment == 2) {
+        final_data_reloc_count++;
+      } else {
+        final_reloc_count++;
+      }
     }
   }
 
+  zcc_elf_rela_t *elf_data_relas = NULL;
   elf_relas = NULL;
   if (final_reloc_count > 0) {
     elf_relas =
         (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * final_reloc_count);
     if (!elf_relas)
       goto asm_fail;
+  }
+  if (final_data_reloc_count > 0) {
+    elf_data_relas =
+        (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * final_data_reloc_count);
+    if (!elf_data_relas) {
+      if (elf_relas) {
+        free(elf_relas);
+        elf_relas = NULL;
+      }
+      goto asm_fail;
+    }
+  }
+  {
     size_t r_idx = 0;
+    size_t dr_idx = 0;
     for (i = 0; i < reloc_count; i++) {
       if (relocs[i].type != R_X86_64_NONE) {
-        elf_relas[r_idx].offset = relocs[i].offset;
-        elf_relas[r_idx].sym_name = relocs[i].target_name;
-        elf_relas[r_idx].type = relocs[i].type;
-        elf_relas[r_idx].addend = relocs[i].addend;
-        r_idx++;
+        if (relocs[i].segment == 2) {
+          elf_data_relas[dr_idx].offset = relocs[i].offset;
+          elf_data_relas[dr_idx].sym_name = relocs[i].target_name;
+          elf_data_relas[dr_idx].type = relocs[i].type;
+          elf_data_relas[dr_idx].addend = relocs[i].addend;
+          dr_idx++;
+        } else {
+          elf_relas[r_idx].offset = relocs[i].offset;
+          elf_relas[r_idx].sym_name = relocs[i].target_name;
+          elf_relas[r_idx].type = relocs[i].type;
+          elf_relas[r_idx].addend = relocs[i].addend;
+          r_idx++;
+        }
       }
     }
   }
 
-  /* Invoke elf_emit_obj to sibling temp, flush, and replace atomically */
+  /* Invoke elf_emit_obj_full_ex to sibling temp, flush, and replace atomically */
   char tmp_elf_out[1024];
   int ret = -1;
   if (zcc_make_sibling_tmp(out_o_filename, tmp_elf_out, sizeof(tmp_elf_out)) == 0) {
-    ret = elf_emit_obj(tmp_elf_out, text_seg.data, text_seg.size, elf_syms,
-                       final_sym_count, elf_relas, final_reloc_count);
+    ret = elf_emit_obj_full_ex(
+        tmp_elf_out, EM_X86_64, 0, text_seg.data, text_seg.size,
+        data_seg.data, data_seg.size, 0, elf_syms, final_sym_count,
+        elf_relas, final_reloc_count, elf_data_relas, final_data_reloc_count);
     if (ret == 0) {
       if (zcc_fsync_path(tmp_elf_out) != 0 ||
           zcc_atomic_replace(tmp_elf_out, out_o_filename) != 0) {
@@ -6257,6 +6397,8 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
   }
 
   /* Free allocated resources */
+  if (elf_data_relas)
+    free(elf_data_relas);
   if (elf_relas)
     free(elf_relas);
   free(elf_syms);

@@ -11,6 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 ChronoEpochEngine *chrono_spec_engine_create(void) {
     ChronoEpochEngine *engine = calloc(1, sizeof(ChronoEpochEngine));
@@ -63,9 +66,16 @@ void chrono_spec_advance_epoch(ChronoEpochEngine *engine) {
 }
 
 static inline uint64_t chrono_get_time_ns(void) {
+#ifdef _WIN32
+    LARGE_INTEGER freq, cnt;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&cnt);
+    return (freq.QuadPart > 0) ? (uint64_t)((cnt.QuadPart * 1000000000ULL) / (uint64_t)freq.QuadPart) : 0ULL;
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+#endif
 }
 
 double chrono_spec_benchmark_throughput(ChronoEpochEngine *engine, uint32_t total_tx) {

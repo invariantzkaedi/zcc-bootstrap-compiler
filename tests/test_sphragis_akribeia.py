@@ -126,6 +126,9 @@ class TestSphragisAkribeia(unittest.TestCase):
                 repository=auth_fixtures.REPO_NAME,
                 source_commit=auth_fixtures.COMMIT_A,
                 workload_contract_id=auth_fixtures.CONTRACT_SMOKE,
+                git_ref="refs/heads/test-akribeia",
+                workload_profile="ci_smoke",
+                evidence_classification="ci_smoke_local_qualification",
                 zcc_sha256=auth_fixtures.ZCC_SHA,
                 policy_hash=auth_fixtures.POLICY_HASH,
                 gcc_sha256=auth_fixtures.GCC_SHA,
@@ -151,6 +154,8 @@ class TestSphragisAkribeia(unittest.TestCase):
             sphragis_provenance.generate_authenticated_bundle(
                 bundle_dir=b_wf, private_key_path=priv_p, repository=auth_fixtures.REPO_NAME,
                 source_commit=auth_fixtures.COMMIT_A, workload_contract_id=auth_fixtures.CONTRACT_SMOKE,
+                git_ref="refs/heads/test-akribeia", workload_profile="ci_smoke",
+                evidence_classification="ci_smoke_local_qualification",
                 zcc_sha256=auth_fixtures.ZCC_SHA, policy_hash=auth_fixtures.POLICY_HASH,
                 gcc_sha256=auth_fixtures.GCC_SHA, signed_at_utc=auth_fixtures.SIGNED_AT,
             )
@@ -165,6 +170,8 @@ class TestSphragisAkribeia(unittest.TestCase):
             sphragis_provenance.generate_authenticated_bundle(
                 bundle_dir=b_zcc, private_key_path=priv_p, repository=auth_fixtures.REPO_NAME,
                 source_commit=auth_fixtures.COMMIT_A, workload_contract_id=auth_fixtures.CONTRACT_SMOKE,
+                git_ref="refs/heads/test-akribeia", workload_profile="ci_smoke",
+                evidence_classification="ci_smoke_local_qualification",
                 zcc_sha256=auth_fixtures.ZCC_SHA, policy_hash=auth_fixtures.POLICY_HASH,
                 gcc_sha256=auth_fixtures.GCC_SHA, signed_at_utc=auth_fixtures.SIGNED_AT,
             )

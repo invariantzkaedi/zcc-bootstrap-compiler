@@ -4677,12 +4677,14 @@ static Node *parse_func_def(Compiler *cc, Type *ret_type, char *name, int is_sta
 #ifndef MAP_SHARED
 #define MAP_SHARED 1
 #endif
+#ifndef _WIN32
 extern void *mmap(void *addr, size_t length, int prot, int flags, int fd, size_t offset);
 extern int shm_open(const char *name, int oflag, int mode);
 #ifdef __ZCC__
 extern int close(int fd);
 #else
 #include <unistd.h>
+#endif
 #endif
 
 /* ================================================================ */
@@ -4779,12 +4781,16 @@ Node* zcc_build_from_wire(Compiler *cc, const uint8_t *data, size_t len) {
 }
 
 ShmRingBuffer* zcc_shm_ring_open(void) {
+#ifdef _WIN32
+    return NULL;
+#else
     int fd = shm_open("zcc_ast_ring", 2 /* O_RDWR */, 0);
     if (fd < 0) return NULL;
     ShmRingBuffer* ring = (ShmRingBuffer*)mmap(NULL, sizeof(ShmRingBuffer),
                                                1 | 2 /* PROT_READ | PROT_WRITE */, MAP_SHARED, fd, 0);
     close(fd);
     return ring;
+#endif
 }
 
 Node* zcc_shm_ring_read(Compiler *cc, ShmRingBuffer* ring) {

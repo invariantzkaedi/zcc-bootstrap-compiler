@@ -1,6 +1,6 @@
 #include "zcc_telemetry.h"
 
-#ifndef __zcc__
+#if !defined(__zcc__) && !defined(_WIN32)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,8 +49,8 @@ void telemetry_emit_mem(TelemetryOp op, uint64_t ptr_address, size_t size) {
     if (telemetry_sock < 0) return;
     char buffer[256];
     int len = snprintf(buffer, sizeof(buffer), 
-        "{\"op\": %d, \"ptr\": \"0x%llx\", \"size\": %zu, \"ts\": %llu}\n", 
-        op, (unsigned long long)ptr_address, size, (unsigned long long)get_timestamp_ms());
+        "{\"op\": %d, \"ptr\": \"0x%llx\", \"size\": %llu, \"ts\": %llu}\n", 
+        op, (unsigned long long)ptr_address, (unsigned long long)size, (unsigned long long)get_timestamp_ms());
     send(telemetry_sock, buffer, len, MSG_NOSIGNAL);
 }
 

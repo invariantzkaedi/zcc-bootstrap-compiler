@@ -11,10 +11,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#endif
 #include "../../evm_lifter.h"
 #include "../../ir.h"
 
@@ -22,14 +24,22 @@
 #define WARDEN_RX_PIPE "/tmp/warden_rx.pipe"
 
 int ipc_bridge_init(void) {
+#ifdef _WIN32
+    return -1;
+#else
     /* Ensure pipes exist */
     mkfifo(WARDEN_TX_PIPE, 0666);
     mkfifo(WARDEN_RX_PIPE, 0666);
     return 0;
+#endif
 }
 
 /* Streams a chunk of text (AST/IR/C pseudo-code) over the TX pipe */
 int ipc_bridge_stream(const char *payload) {
+#ifdef _WIN32
+    (void)payload;
+    return -1;
+#else
     int fd = open(WARDEN_TX_PIPE, O_WRONLY);
     if (fd < 0) return -1;
     size_t len = strlen(payload);
@@ -42,6 +52,7 @@ int ipc_bridge_stream(const char *payload) {
     write(fd, "\0", 1);
     close(fd);
     return 0;
+#endif
 }
 
 FILE *ipc_bridge_open_tx(void) {
@@ -57,6 +68,9 @@ void ipc_bridge_close_tx(FILE *f) {
 
 /* Blocks and reads the synthesized .ir exploit payload from the RX pipe */
 char *ipc_bridge_receive(void) {
+#ifdef _WIN32
+    return NULL;
+#else
     int fd = open(WARDEN_RX_PIPE, O_RDONLY);
     if (fd < 0) {
         return NULL;
@@ -87,6 +101,7 @@ char *ipc_bridge_receive(void) {
     buf[len] = '\0';
     close(fd);
     return buf;
+#endif
 }
 
 static ir_op_t parse_op_str(const char *op) {
@@ -107,7 +122,13 @@ ir_func_t *ipc_bridge_parse_ir(char *text) {
     strcpy(fn->name, "warden_exploit");
     
     char *saveptr;
-    char *line = strtok_r(text, "\n", &saveptr);
+    char *line = NULL;
+    (void)saveptr;
+#ifdef _WIN32
+    line = strtok(text, "\n");
+#else
+    line = strtok_r(text, "\n", &saveptr);
+#endif
     ir_node_t *tail = NULL;
     while (line) {
         char op_str[64] = {0}, dst[64] = {0}, src1[64] = {0}, src2[64] = {0};
@@ -133,7 +154,11 @@ ir_func_t *ipc_bridge_parse_ir(char *text) {
                 tail = n;
             }
         }
+#ifdef _WIN32
+        line = strtok(NULL, "\n");
+#else
         line = strtok_r(NULL, "\n", &saveptr);
+#endif
     }
     return fn;
 }

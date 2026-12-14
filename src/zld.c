@@ -931,8 +931,8 @@ static int scan_and_load_archive_members(ArchiveFile *ar) {
             int slot = add_obj_slot();
             load_obj_mem(ar->path, mdata, msz, slot, 0);
             if (g_verbose) {
-                printf("[zld] Extracted member from archive '%s' at offset %zu (%zu bytes)\n",
-                       ar->path, off, msz);
+                printf("[zld] Extracted member from archive '%s' at offset %llu (%llu bytes)\n",
+                       ar->path, (unsigned long long)off, (unsigned long long)msz);
             }
             loaded++;
         }

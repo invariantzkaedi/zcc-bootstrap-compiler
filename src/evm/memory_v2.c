@@ -59,14 +59,14 @@ static int ensure_capacity(MemoryModelV2* mem, size_t needed) {
             new_cap *= 2;
         }
         if (new_cap < needed) {
-            fprintf(stderr, "[memory_v2] FATAL: capacity %zu exceeds ceiling\n", needed);
+            fprintf(stderr, "[memory_v2] FATAL: capacity %llu exceeds ceiling\n", (unsigned long long)needed);
             return -1;
         }
 
         /* M2: realloc with old pointer preservation */
         uint8_t *tmp = realloc(mem->bytes, new_cap);
         if (!tmp) {
-            fprintf(stderr, "[memory_v2] FATAL: realloc failed at %zu\n", new_cap);
+            fprintf(stderr, "[memory_v2] FATAL: realloc failed at %llu\n", (unsigned long long)new_cap);
             return -1;  /* old mem->bytes still valid */
         }
 

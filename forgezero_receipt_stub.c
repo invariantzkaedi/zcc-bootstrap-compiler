@@ -91,3 +91,31 @@ int fzr_emit_from_vuln_scan(fzr_emitter_t     *em,
     (void)em; (void)mod;
     return 0;
 }
+
+#if defined(_WIN32) && !defined(__zcc__)
+int setenv(const char *name, const char *value, int overwrite)
+{
+    if (!name || !name[0]) return -1;
+    if (!overwrite && getenv(name) != NULL) return 0;
+    return _putenv_s(name, value ? value : "") == 0 ? 0 : -1;
+}
+
+int unsetenv(const char *name)
+{
+    if (!name || !name[0]) return -1;
+    return _putenv_s(name, "") == 0 ? 0 : -1;
+}
+
+FILE *fmemopen(void *buf, size_t size, const char *mode)
+{
+    (void)buf; (void)size; (void)mode;
+    return NULL;
+}
+
+FILE *open_memstream(char **ptr, size_t *sizeloc)
+{
+    if (ptr) *ptr = NULL;
+    if (sizeloc) *sizeloc = 0;
+    return NULL;
+}
+#endif

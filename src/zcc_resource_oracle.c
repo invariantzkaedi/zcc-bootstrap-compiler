@@ -22,8 +22,10 @@ static size_t s_total_alloc_bytes = 0;
 static size_t s_peak_alloc_bytes = 0;
 static long s_start_time = 0;
 
+#ifndef _WIN32
 static int s_udp_enabled = 0;
 static int s_sock_fd = -1;
+#endif
 static int s_verbose_checked = 0;
 static int s_verbose = 0;
 #ifndef _WIN32
@@ -32,7 +34,9 @@ static struct sockaddr_in s_addr;
 
 /* Dispatch UDP event wrapper matching the Gods Eye envelope */
 static void send_telemetry_event(const char *body_escaped) {
-#ifndef _WIN32
+#ifdef _WIN32
+    (void)body_escaped;
+#else
     if (s_udp_enabled && s_sock_fd >= 0) {
         char pkt[2048];
         int len = snprintf(pkt, sizeof(pkt),
@@ -132,10 +136,10 @@ void zcc_oracle_shutdown(void) {
     if (s_ledger_fp) {
         char escaped_source[512];
         json_escape(s_source_file, escaped_source, sizeof(escaped_source));
-        fprintf(s_ledger_fp, "{\"type\":\"summary\",\"source_file\":\"%s\",\"malloc_count\":%zu,\"free_count\":%zu,\"leak_count\":%zu,\"peak_bytes\":%zu,\"duration_ms\":%.2f}\n",
-                escaped_source, s_malloc_count, s_free_count, 
-                (s_malloc_count >= s_free_count) ? (s_malloc_count - s_free_count) : 0, 
-                s_peak_alloc_bytes, duration_ms);
+        fprintf(s_ledger_fp, "{\"type\":\"summary\",\"source_file\":\"%s\",\"malloc_count\":%llu,\"free_count\":%llu,\"leak_count\":%llu,\"peak_bytes\":%llu,\"duration_ms\":%.2f}\n",
+                escaped_source, (unsigned long long)s_malloc_count, (unsigned long long)s_free_count, 
+                (unsigned long long)((s_malloc_count >= s_free_count) ? (s_malloc_count - s_free_count) : 0), 
+                (unsigned long long)s_peak_alloc_bytes, duration_ms);
         fclose(s_ledger_fp);
         s_ledger_fp = NULL;
     }
@@ -190,16 +194,16 @@ void zcc_oracle_log_allocation(void *ptr, size_t size) {
 
     if (s_verbose) {
         if (s_ledger_fp) {
-            fprintf(s_ledger_fp, "{\"type\":\"alloc\",\"ptr\":\"%p\",\"size\":%zu,\"total_allocated\":%zu}\n",
-                    ptr, size, s_total_alloc_bytes);
+            fprintf(s_ledger_fp, "{\"type\":\"alloc\",\"ptr\":\"%p\",\"size\":%llu,\"total_allocated\":%llu}\n",
+                    ptr, (unsigned long long)size, (unsigned long long)s_total_alloc_bytes);
             fflush(s_ledger_fp);
         }
 
         /* Broadcast OP_ALLOC (op = 2) to visualizer */
         char body[512];
         snprintf(body, sizeof(body), 
-            "{\\\"op\\\":2,\\\"ptr\\\":\\\"%p\\\",\\\"size\\\":%zu,\\\"ts\\\":%ld}",
-            ptr, size, (long)time(NULL));
+            "{\\\"op\\\":2,\\\"ptr\\\":\\\"%p\\\",\\\"size\\\":%llu,\\\"ts\\\":%ld}",
+            ptr, (unsigned long long)size, (long)time(NULL));
         send_telemetry_event(body);
     }
 }
@@ -238,17 +242,17 @@ void zcc_oracle_log_pass(const char *pass_name, const char *function_name,
     json_escape(function_name ? function_name : "_global", esc_func, sizeof(esc_func));
 
     if (s_ledger_fp) {
-        fprintf(s_ledger_fp, "{\"type\":\"pass\",\"pass_name\":\"%s\",\"function\":\"%s\",\"duration_ms\":%.2f,\"heap_bytes\":%zu,\"spills\":%d,\"virtual_regs\":%d,\"physical_regs\":%d}\n",
+        fprintf(s_ledger_fp, "{\"type\":\"pass\",\"pass_name\":\"%s\",\"function\":\"%s\",\"duration_ms\":%.2f,\"heap_bytes\":%llu,\"spills\":%d,\"virtual_regs\":%d,\"physical_regs\":%d}\n",
                 esc_pass, esc_func, 
-                duration_ms, heap_bytes, spills, virtual_regs, physical_regs);
+                duration_ms, (unsigned long long)heap_bytes, spills, virtual_regs, physical_regs);
         fflush(s_ledger_fp);
     }
 
     /* Broadcast OP_PASS_ENTER (op = 10) / OP_PASS_EXIT (op = 11) to visualizer */
     char body[1024];
     snprintf(body, sizeof(body), 
-        "{\\\"op\\\":10,\\\"pass\\\":\\\"%s\\\",\\\"fn\\\":\\\"%s\\\",\\\"duration\\\":%.2f,\\\"heap\\\":%zu,\\\"spills\\\":%d,\\\"vregs\\\":%d}",
-        esc_pass, esc_func, duration_ms, heap_bytes, spills, virtual_regs);
+        "{\\\"op\\\":10,\\\"pass\\\":\\\"%s\\\",\\\"fn\\\":\\\"%s\\\",\\\"duration\\\":%.2f,\\\"heap\\\":%llu,\\\"spills\\\":%d,\\\"vregs\\\":%d}",
+        esc_pass, esc_func, duration_ms, (unsigned long long)heap_bytes, spills, virtual_regs);
     send_telemetry_event(body);
 }
 
@@ -264,9 +268,9 @@ void zcc_oracle_log_elf(const char *obj_name, size_t text_bytes,
     json_escape(obj_name ? obj_name : "unknown", esc_obj, sizeof(esc_obj));
 
     if (s_ledger_fp) {
-        fprintf(s_ledger_fp, "{\"type\":\"elf_geometry\",\"object\":\"%s\",\"text_bytes\":%zu,\"rela_entries\":%d,\"symtab_entries\":%d,\"strtab_bytes\":%zu,\"shstrtab_bytes\":%zu,\"padding_bytes\":%zu,\"relocation_density\":%.4f,\"padding_ratio\":%.4f}\n",
-                esc_obj, text_bytes, rela_entries, symtab_entries, 
-                strtab_bytes, shstrtab_bytes, padding_bytes, 
+        fprintf(s_ledger_fp, "{\"type\":\"elf_geometry\",\"object\":\"%s\",\"text_bytes\":%llu,\"rela_entries\":%d,\"symtab_entries\":%d,\"strtab_bytes\":%llu,\"shstrtab_bytes\":%llu,\"padding_bytes\":%llu,\"relocation_density\":%.4f,\"padding_ratio\":%.4f}\n",
+                esc_obj, (unsigned long long)text_bytes, rela_entries, symtab_entries, 
+                (unsigned long long)strtab_bytes, (unsigned long long)shstrtab_bytes, (unsigned long long)padding_bytes, 
                 relocation_density, padding_ratio);
         fflush(s_ledger_fp);
     }
@@ -274,8 +278,8 @@ void zcc_oracle_log_elf(const char *obj_name, size_t text_bytes,
     /* Broadcast OP_ELF_SECTION (op = 18) to visualizer */
     char body[1024];
     snprintf(body, sizeof(body), 
-        "{\\\"op\\\":18,\\\"object\\\":\\\"%s\\\",\\\"text\\\":%zu,\\\"relas\\\":%d,\\\"syms\\\":%d,\\\"padding\\\":%zu,\\\"ratio\\\":%.4f}",
-        esc_obj, text_bytes, rela_entries, symtab_entries, padding_bytes, padding_ratio);
+        "{\\\"op\\\":18,\\\"object\\\":\\\"%s\\\",\\\"text\\\":%llu,\\\"relas\\\":%d,\\\"syms\\\":%d,\\\"padding\\\":%llu,\\\"ratio\\\":%.4f}",
+        esc_obj, (unsigned long long)text_bytes, rela_entries, symtab_entries, (unsigned long long)padding_bytes, padding_ratio);
     send_telemetry_event(body);
 }
 

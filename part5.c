@@ -2580,8 +2580,11 @@ int zcc_main(int argc, char **argv) {
         return 1;
       }
       if (zcc_verbose_flag) {
-        fprintf(stderr, "Clifford+T Transpiler:\n  gates:       %zu -> %zu\n  T-count:     %zu\n  T-depth:     %zu\n  Clifford:    %zu\n  rotations:   %zu\n  equivalence: %s\n",
-                ct_stats.gates_before, ct_stats.gates_after, ct_stats.t_count, ct_stats.t_depth, ct_stats.clifford_count, ct_stats.rotations_decomposed, ct_stats.equivalence_verified ? "PASS" : "N/A");
+        fprintf(stderr, "Clifford+T Transpiler:\n  gates:       %llu -> %llu\n  T-count:     %llu\n  T-depth:     %llu\n  Clifford:    %llu\n  rotations:   %llu\n  equivalence: %s\n",
+                (unsigned long long)ct_stats.gates_before, (unsigned long long)ct_stats.gates_after,
+                (unsigned long long)ct_stats.t_count, (unsigned long long)ct_stats.t_depth,
+                (unsigned long long)ct_stats.clifford_count, (unsigned long long)ct_stats.rotations_decomposed,
+                ct_stats.equivalence_verified ? "PASS" : "N/A");
       }
       if (explicit_output_file) {
         if (zcc_qasm_emit_file(ct_circ, output_file) != 0) {
@@ -2639,8 +2642,11 @@ int zcc_main(int argc, char **argv) {
         return 1;
       }
       if (zcc_verbose_flag) {
-        fprintf(stderr, "QASM optimizer:\n  gates:       %zu -> %zu\n  removed:     %zu\n  fused:       %zu\n  slid:        %zu\n  rewrites:    %zu\n  iterations:  %zu\n  equivalence: %s\n",
-                stats.gates_before, stats.gates_after, stats.gates_removed, stats.gates_fused, stats.gates_slid, stats.rewrite_count, stats.iterations, stats.equivalence_verified ? "PASS" : "N/A");
+        fprintf(stderr, "QASM optimizer:\n  gates:       %llu -> %llu\n  removed:     %llu\n  fused:       %llu\n  slid:        %llu\n  rewrites:    %llu\n  iterations:  %llu\n  equivalence: %s\n",
+                (unsigned long long)stats.gates_before, (unsigned long long)stats.gates_after,
+                (unsigned long long)stats.gates_removed, (unsigned long long)stats.gates_fused,
+                (unsigned long long)stats.gates_slid, (unsigned long long)stats.rewrite_count,
+                (unsigned long long)stats.iterations, stats.equivalence_verified ? "PASS" : "N/A");
       }
       if (explicit_output_file) {
         if (zcc_qasm_emit_file(opt_circ, output_file) != 0) {
@@ -2813,7 +2819,7 @@ int zcc_main(int argc, char **argv) {
         if (!enable_telemetry_stdout) printf("[WARDEN] Awaiting synthesized IR payload...\n");
         char *payload = ipc_bridge_receive();
         if (payload) {
-            if (!enable_telemetry_stdout) printf("[WARDEN] Exploit payload received. Length: %zu bytes.\n", strlen(payload));
+            if (!enable_telemetry_stdout) printf("[WARDEN] Exploit payload received. Length: %llu bytes.\n", (unsigned long long)strlen(payload));
 
             extern void ipc_bridge_compile_and_strike(char *payload);
             ipc_bridge_compile_and_strike(payload);

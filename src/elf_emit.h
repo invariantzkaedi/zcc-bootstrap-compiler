@@ -234,6 +234,21 @@ int elf_emit_obj_full(const char *out_filename,
                       const zcc_elf_rela_t *relas,
                       size_t rela_count);
 
+int elf_emit_obj_full_ex(const char *out_filename,
+                         zcc_u16 e_machine,
+                         zcc_u32 e_flags,
+                         const unsigned char *code_bytes,
+                         size_t code_size,
+                         const unsigned char *data_bytes,
+                         size_t data_size,
+                         size_t bss_size,
+                         const zcc_elf_sym_t *syms,
+                         size_t sym_count,
+                         const zcc_elf_rela_t *relas,
+                         size_t rela_count,
+                         const zcc_elf_rela_t *data_relas,
+                         size_t data_rela_count);
+
 int elf_emit_exec_arch(const char *out_filename,
                        zcc_u16 e_machine,
                        zcc_u32 e_flags,

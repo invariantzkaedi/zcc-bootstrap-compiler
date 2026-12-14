@@ -133,6 +133,10 @@ static int declare_register_if_needed(SmtProofContext *ctx, const char *clean_na
     return 1;
 }
 
+#ifdef _WIN32
+#include <direct.h>
+#endif
+
 /* Helper to ensure output directory exists */
 static void ensure_proofs_dir(void) {
 #ifdef _WIN32
@@ -412,8 +416,8 @@ void smt_prove_stack_alignment(
     FILE *f = ctx->file;
 
     fprintf(f, "; SMT-LIB2 Proof: 16-Byte Stack Alignment Invariant\n");
-    fprintf(f, "; Function: %s, Requested Stack: %zu, Required Align: %d\n\n",
-            func_name ? func_name : "anon", stack_size, alignment);
+    fprintf(f, "; Function: %s, Requested Stack: %llu, Required Align: %d\n\n",
+            func_name ? func_name : "anon", (unsigned long long)stack_size, alignment);
     fprintf(f, "(declare-const sp_0 (_ BitVec 64))\n");
     fprintf(f, "; Invariant: Initial SP is 16-byte aligned\n");
     fprintf(f, "(assert (= (bvand sp_0 #x000000000000000F) #x0000000000000000))\n\n");

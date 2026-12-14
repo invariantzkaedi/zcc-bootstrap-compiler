@@ -953,8 +953,8 @@ int zcc_qasm_sim_run_file(const char *filename, uint64_t seed, ZCCQasmSimulator 
     ZCCQasmSimulator *sim = zcc_qasm_sim_create(total_qubits, total_clbits, seed);
     if (!sim) {
         if (err_buf && err_buf_size > 0) {
-            snprintf(err_buf, err_buf_size, "simulator allocation failed: requested %zu qubits exceeds maximum limit (%d)",
-                     total_qubits, ZCC_QASM_MAX_SIM_QUBITS);
+            snprintf(err_buf, err_buf_size, "simulator allocation failed: requested %llu qubits exceeds maximum limit (%d)",
+                     (unsigned long long)total_qubits, ZCC_QASM_MAX_SIM_QUBITS);
         }
         zcc_qasm_circuit_free(circ);
         return 0;

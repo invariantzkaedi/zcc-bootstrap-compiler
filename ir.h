@@ -166,8 +166,14 @@ typedef enum {
     IR_TY_COUNT     /* sentinel                                             */
 } ir_type_t;
 
+#ifdef _WIN32
+typedef unsigned long long zcc_limb_u64_t;
+#else
+typedef unsigned long zcc_limb_u64_t;
+#endif
+
 typedef struct {
-    unsigned long limbs[4]; /* 4x64-bit limbs = 256 bits */
+    zcc_limb_u64_t limbs[4]; /* 4x64-bit limbs = 256 bits */
 } uint256_t;
 
 /* ── IR node flags (ir_node_t.flags bitmask) ───────────────────────── */

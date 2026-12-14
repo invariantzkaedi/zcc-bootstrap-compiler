@@ -67,10 +67,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sign-key", default=None, help="External Ed25519 PKCS#8 private PEM key outside repo and bundle")
     p.add_argument("--repository", default="invariantzkaedi/zcc-bootstrap-compiler")
     p.add_argument("--commit", default=None, help="40-char lowercase Git commit SHA")
-    p.add_argument("--git-ref", default="refs/heads/sphragis/authentikos-provenance")
-    p.add_argument("--workload-profile", default="ci_smoke")
-    p.add_argument("--workload-contract", default="voxel-graveyard-ci-smoke-4pass-v1")
-    p.add_argument("--evidence-classification", default="ci_smoke_local_qualification")
+    p.add_argument("--git-ref", default=None, help="Explicit Git ref or DETACHED_HEAD (required with --sign-key)")
+    p.add_argument("--workload-profile", default=None, help="Explicit workload profile (required with --sign-key)")
+    p.add_argument("--workload-contract", default=None, help="Explicit workload contract ID (required with --sign-key)")
+    p.add_argument("--evidence-classification", default=None, help="Explicit evidence classification (required with --sign-key)")
     p.add_argument("--policy-hash", default=None)
     p.add_argument("--max-runtime-seconds", type=float, default=10.0)
     p.add_argument("--zcc-sha256", default=None)
@@ -100,10 +100,14 @@ def main(argv: list[str] | None = None) -> int:
 
     for req_name, req_val in (
         ("--commit", args.commit),
+        ("--git-ref", args.git_ref),
+        ("--workload-profile", args.workload_profile),
+        ("--workload-contract", args.workload_contract),
+        ("--evidence-classification", args.evidence_classification),
         ("--policy-hash", args.policy_hash),
         ("--zcc-sha256", args.zcc_sha256),
     ):
-        if not req_val:
+        if not req_val or not str(req_val).strip():
             raise SystemExit(f"{req_name} is required when --sign-key is specified")
 
     non_prod = True

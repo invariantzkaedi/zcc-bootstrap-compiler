@@ -303,8 +303,8 @@ const char *oracle_finalize(OracleVerdict *v) {
 /* CANONICAL PASS EVENT RECORDER (ZXR FINGERPRINTING)                */
 /* ================================================================= */
 
-unsigned long stable_hash_string(const char *s) {
-    unsigned long h = 1469598103934665603ULL;
+uint64_t stable_hash_string(const char *s) {
+    uint64_t h = 1469598103934665603ULL;
 
     while (*s) {
         h ^= (unsigned char)*s++;
@@ -1746,7 +1746,7 @@ void run_oracle_determinism(void *cc_ptr, const char *input_file, const char *in
         return;
     }
     
-    unsigned long h1 = 1469598103934665603ULL;
+    uint64_t h1 = 1469598103934665603ULL;
     int c;
     while ((c = fgetc(f1)) != EOF) {
         h1 ^= c;
@@ -1754,7 +1754,7 @@ void run_oracle_determinism(void *cc_ptr, const char *input_file, const char *in
     }
     fclose(f1);
     
-    unsigned long h2 = 1469598103934665603ULL;
+    uint64_t h2 = 1469598103934665603ULL;
     while ((c = fgetc(f2)) != EOF) {
         h2 ^= c;
         h2 *= 1099511628211ULL;

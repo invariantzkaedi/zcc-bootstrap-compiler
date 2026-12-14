@@ -17,10 +17,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#endif
 
 #include "ir_telemetry.h"
 
@@ -28,8 +30,10 @@
 
 static int s_enabled  = 0;
 static int s_stdout_enabled = 0;
+#ifndef _WIN32
 static int s_sock_fd  = -1;
 static struct sockaddr_in s_addr;
+#endif
 static int s_compile_counter = 0;
 
 void ir_telemetry_enable_stdout(void) {
@@ -57,15 +61,21 @@ static void send_envelope(const char *body_escaped) {
         fflush(stdout);
     }
 
+#ifndef _WIN32
     if (s_enabled && s_sock_fd >= 0) {
         sendto(s_sock_fd, pkt, len, MSG_DONTWAIT,
                (struct sockaddr *)&s_addr, sizeof(s_addr));
     }
+#endif
 }
 
 /* ── Public API ──────────────────────────────────────────────────────── */
 
 void ir_telem_init(void) {
+#ifdef _WIN32
+    s_enabled = 0;
+    s_compile_counter = 0;
+#else
     const char *env;
     const char *host;
     int port;
@@ -101,6 +111,7 @@ void ir_telem_init(void) {
     s_compile_counter = 0;
 
     fprintf(stderr, "[IR TELEMETRY] Emitting to %s:%d\n", host, port);
+#endif
 }
 
 void ir_telem_pass(const char *pass_name,
@@ -216,10 +227,12 @@ void ir_telem_summary(int total_funcs,
 }
 
 void ir_telem_shutdown(void) {
+#ifndef _WIN32
     if (s_sock_fd >= 0) {
         close(s_sock_fd);
         s_sock_fd = -1;
     }
+#endif
     s_enabled = 0;
 }
 

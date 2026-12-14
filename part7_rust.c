@@ -1457,7 +1457,7 @@ static void rust_dump_name(FILE *out, const char *name, RustDumpNameMode mode) {
     for (i = 0; name[i] != '\0'; i++) {
         unsigned char c = (unsigned char)name[i];
         if (emitted >= RUST_DUMP_NAME_MAX_BYTES) {
-            fprintf(out, "...(len=%zu)", raw_len);
+            fprintf(out, "...(len=%llu)", (unsigned long long)raw_len);
             return;
         }
         if (c == '\n') {

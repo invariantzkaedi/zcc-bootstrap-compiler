@@ -55,6 +55,10 @@ release-sign: release-package
 	  exit 2; \
 	fi
 	@COMMIT="$$(git rev-parse HEAD 2>/dev/null || echo '0000000000000000000000000000000000000000')"; \
+	GIT_REF="$$(git symbolic-ref -q HEAD || echo DETACHED_HEAD)"; \
+	WPROFILE="$${ZCC_WORKLOAD_PROFILE:-teleiotes_omega}"; \
+	WCONTRACT="$${ZCC_WORKLOAD_CONTRACT:-zcc-teleiotes-omega-qualification-v1}"; \
+	ECLASS="$${ZCC_EVIDENCE_CLASSIFICATION:-teleiotes_omega_local_qualification}"; \
 	ZCC_SHA="sha256:$$(sha256sum release_artifacts/zcc | cut -d' ' -f1)"; \
 	POLICY_SHA="$${ZCC_POLICY_HASH:-sha256:$$(sha256sum Makefile | cut -d' ' -f1)}"; \
 	SIGN_MODE="$${ZCC_SIGN_MODE_FLAG:---non-production}"; \
@@ -62,6 +66,10 @@ release-sign: release-package
 	  --bundle-dir release_artifacts \
 	  --sign-key "$$ZCC_RELEASE_SIGN_KEY" \
 	  --commit "$$COMMIT" \
+	  --git-ref "$$GIT_REF" \
+	  --workload-profile "$$WPROFILE" \
+	  --workload-contract "$$WCONTRACT" \
+	  --evidence-classification "$$ECLASS" \
 	  --policy-hash "$$POLICY_SHA" \
 	  --zcc-sha256 "$$ZCC_SHA" \
 	  $$SIGN_MODE && \

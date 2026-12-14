@@ -10,8 +10,8 @@ void zcc_dump_record_layout(FILE *out, Type *type) {
     const char *kind = type->kind == TY_UNION ? "union" : "struct";
 
     fprintf(out, "record=%s %s\n", kind, type->tag[0] ? type->tag : "<anonymous>");
-    fprintf(out, "sizeof=%zu\n", layout.size);
-    fprintf(out, "alignof=%zu\n", layout.align);
+    fprintf(out, "sizeof=%llu\n", (unsigned long long)layout.size);
+    fprintf(out, "alignof=%llu\n", (unsigned long long)layout.align);
 
     if (type->kind == TY_STRUCT) {
         StructField *field = type->fields;

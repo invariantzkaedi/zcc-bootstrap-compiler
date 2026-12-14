@@ -103,7 +103,7 @@ static int wmap_ensure_cap(void) {
         new_cap = s_wmap.capacity * 2;
         new_slots = (warden_entry_t *)calloc(new_cap, sizeof(warden_entry_t));
         if (!new_slots) {
-            fprintf(stderr, "[warden] FATAL: rehash alloc failed at %zu\n", new_cap);
+            fprintf(stderr, "[warden] FATAL: rehash alloc failed at %llu\n", (unsigned long long)new_cap);
             abort();
         }
         /* Rehash all existing entries into the new table */

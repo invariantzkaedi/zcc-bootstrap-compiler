@@ -16,9 +16,10 @@ WARN_FLAGS += -Werror
 endif
 
 PREFIX_MAP_FLAG := -ffile-prefix-map="$(CURDIR)=."
-CODEGEN_STRICT_CFLAGS = -O0 -Wall -Wextra -Werror -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) -Iinclude -I. -Isrc
+MINGW_STDIO_FLAG := $(if $(findstring MINGW,$(UNAME_S))$(findstring MSYS,$(UNAME_S)),-D__USE_MINGW_ANSI_STDIO=1,)
+CODEGEN_STRICT_CFLAGS = -O0 -Wall -Wextra -Werror -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) $(MINGW_STDIO_FLAG) -Iinclude -I. -Isrc
 
-CFLAGS = -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) -Iinclude -I.
+CFLAGS = -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) $(MINGW_STDIO_FLAG) -Iinclude -I.
 LDFLAGS = -lm
 ifneq ($(NO_STRIP),1)
 ifneq ($(UNAME_S),Darwin)
@@ -31,7 +32,7 @@ STRIP_FLAGS := $(if $(filter Darwin,$(UNAME_S)),-x,--strip-all)
 ifeq ($(BASELINE),1)
 CFLAGS += -DZCC_BASELINE
 endif
-FAST_CFLAGS = -O2 -DNDEBUG $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) -Iinclude -I.
+FAST_CFLAGS = -O2 -DNDEBUG $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) $(MINGW_STDIO_FLAG) -Iinclude -I.
 FORTIFY_PACK_DIR ?= fortify_zcc_clean
 CORE_HEADERS = $(wildcard *.h include/*.h src/*.h src/opt/*.h src/evm/*.h src/zk/*.h src/quantum/*.h src/gfx/*.h) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 

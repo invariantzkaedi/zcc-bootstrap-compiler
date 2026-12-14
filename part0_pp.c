@@ -682,6 +682,154 @@ static const char *zcc_posix_ext_text =
     "int dlclose(void *handle);\n"
     "#endif\n";
 
+static const char *zcc_pthread_text =
+    "#ifndef _ZCC_PTHREAD_H_\n"
+    "#define _ZCC_PTHREAD_H_\n"
+    "#ifndef EDEADLK\n"
+    "#define EDEADLK 35\n"
+    "#endif\n"
+    "typedef unsigned long pthread_t;\n"
+    "typedef union { char __size[40]; long __align; } pthread_mutex_t;\n"
+    "typedef union { char __size[4]; int __align; } pthread_mutexattr_t;\n"
+    "typedef union { char __size[48]; long long __align; } pthread_cond_t;\n"
+    "typedef union { char __size[4]; int __align; } pthread_condattr_t;\n"
+    "typedef union { char __size[56]; long __align; } pthread_attr_t;\n"
+    "typedef int pthread_once_t;\n"
+    "typedef unsigned int pthread_key_t;\n"
+    "typedef union { char __size[56]; long __align; } pthread_rwlock_t;\n"
+    "typedef union { char __size[8]; long __align; } pthread_rwlockattr_t;\n"
+    "#define PTHREAD_MUTEX_TIMED_NP 0\n"
+    "#define PTHREAD_MUTEX_NORMAL 0\n"
+    "#define PTHREAD_MUTEX_RECURSIVE_NP 1\n"
+    "#define PTHREAD_MUTEX_RECURSIVE 1\n"
+    "#define PTHREAD_MUTEX_ERRORCHECK_NP 2\n"
+    "#define PTHREAD_MUTEX_ERRORCHECK 2\n"
+    "#define PTHREAD_MUTEX_DEFAULT 0\n"
+    "#define PTHREAD_MUTEX_INITIALIZER {{0}}\n"
+    "#define PTHREAD_COND_INITIALIZER {{0}}\n"
+    "#define PTHREAD_RWLOCK_INITIALIZER {{0}}\n"
+    "#define PTHREAD_ONCE_INIT 0\n"
+    "#define PTHREAD_CREATE_JOINABLE 0\n"
+    "#define PTHREAD_CREATE_DETACHED 1\n"
+    "int pthread_create(pthread_t *thread, const pthread_attr_t *attr, void *(*start_routine)(void *), void *arg);\n"
+    "int pthread_join(pthread_t thread, void **retval);\n"
+    "int pthread_detach(pthread_t thread);\n"
+    "pthread_t pthread_self(void);\n"
+    "int pthread_equal(pthread_t t1, pthread_t t2);\n"
+    "int pthread_attr_init(pthread_attr_t *attr);\n"
+    "int pthread_attr_destroy(pthread_attr_t *attr);\n"
+    "int pthread_attr_setdetachstate(pthread_attr_t *attr, int detachstate);\n"
+    "int pthread_mutexattr_init(pthread_mutexattr_t *attr);\n"
+    "int pthread_mutexattr_destroy(pthread_mutexattr_t *attr);\n"
+    "int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int type);\n"
+    "int pthread_mutexattr_gettype(const pthread_mutexattr_t *attr, int *type);\n"
+    "int pthread_mutex_init(pthread_mutex_t *mutex, const pthread_mutexattr_t *attr);\n"
+    "int pthread_mutex_destroy(pthread_mutex_t *mutex);\n"
+    "int pthread_mutex_lock(pthread_mutex_t *mutex);\n"
+    "int pthread_mutex_trylock(pthread_mutex_t *mutex);\n"
+    "int pthread_mutex_unlock(pthread_mutex_t *mutex);\n"
+    "int pthread_condattr_init(pthread_condattr_t *attr);\n"
+    "int pthread_condattr_destroy(pthread_condattr_t *attr);\n"
+    "int pthread_cond_init(pthread_cond_t *cond, const pthread_condattr_t *attr);\n"
+    "int pthread_cond_destroy(pthread_cond_t *cond);\n"
+    "int pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex);\n"
+    "int pthread_cond_timedwait(pthread_cond_t *cond, pthread_mutex_t *mutex, const struct timespec *abstime);\n"
+    "int pthread_cond_signal(pthread_cond_t *cond);\n"
+    "int pthread_cond_broadcast(pthread_cond_t *cond);\n"
+    "int pthread_once(pthread_once_t *once_control, void (*init_routine)(void));\n"
+    "int pthread_key_create(pthread_key_t *key, void (*destructor)(void *));\n"
+    "int pthread_key_delete(pthread_key_t key);\n"
+    "void *pthread_getspecific(pthread_key_t key);\n"
+    "int pthread_setspecific(pthread_key_t key, const void *value);\n"
+    "int pthread_rwlock_init(pthread_rwlock_t *rwlock, const pthread_rwlockattr_t *attr);\n"
+    "int pthread_rwlock_destroy(pthread_rwlock_t *rwlock);\n"
+    "int pthread_rwlock_rdlock(pthread_rwlock_t *rwlock);\n"
+    "int pthread_rwlock_wrlock(pthread_rwlock_t *rwlock);\n"
+    "int pthread_rwlock_unlock(pthread_rwlock_t *rwlock);\n"
+    "int sched_yield(void);\n"
+    "int usleep(unsigned int usec);\n"
+    "#endif\n";
+
+static const char *zcc_lua_posix_text =
+    "#ifndef _ZCC_LUA_POSIX_H_\n"
+    "#define _ZCC_LUA_POSIX_H_\n"
+    "/* sys/wait.h glibc x86_64 macros */\n"
+    "#define WEXITSTATUS(status) (((status) & 0xff00) >> 8)\n"
+    "#define WTERMSIG(status) ((status) & 0x7f)\n"
+    "#define WIFEXITED(status) (WTERMSIG(status) == 0)\n"
+    "#define WIFSIGNALED(status) (((signed char)(((status) & 0x7f) + 1) >> 1) > 0)\n"
+    "/* stdio.h extras */\n"
+    "int feof(FILE *stream);\n"
+    "int getc(FILE *stream);\n"
+    "int ungetc(int c, FILE *stream);\n"
+    "void clearerr(FILE *stream);\n"
+    "FILE *popen(const char *command, const char *type);\n"
+    "int pclose(FILE *stream);\n"
+    "int rename(const char *oldpath, const char *newpath);\n"
+    "void flockfile(FILE *filehandle);\n"
+    "void funlockfile(FILE *filehandle);\n"
+    "int getc_unlocked(FILE *stream);\n"
+    "int fseeko(FILE *stream, off_t offset, int whence);\n"
+    "off_t ftello(FILE *stream);\n"
+    "/* stdlib.h / unistd.h extras */\n"
+    "int mkstemp(char *tmpl);\n"
+    "int isatty(int fd);\n"
+    "/* ctype.h extras */\n"
+    "int iscntrl(int c);\n"
+    "int isgraph(int c);\n"
+    "int ispunct(int c);\n"
+    "/* time.h extras */\n"
+    "struct tm *gmtime_r(const time_t *timep, struct tm *result);\n"
+    "time_t mktime(struct tm *tm);\n"
+    "double difftime(time_t time1, time_t time0);\n"
+    "/* float.h / math.h IEEE-754 constants */\n"
+    "#define FLT_MANT_DIG 24\n"
+    "#define DBL_MANT_DIG 53\n"
+    "#define LDBL_MANT_DIG 64\n"
+    "#define DBL_MAX_EXP 1024\n"
+    "#define DBL_MIN_EXP (-1021)\n"
+    "#define DBL_MAX_10_EXP 308\n"
+    "#define DBL_MIN_10_EXP (-307)\n"
+    "#define DBL_EPSILON 2.2204460492503131e-16\n"
+    "#define HUGE_VAL (1e308 * 1e308)\n"
+    "/* locale.h */\n"
+    "#define LC_CTYPE 0\n"
+    "#define LC_NUMERIC 1\n"
+    "#define LC_TIME 2\n"
+    "#define LC_COLLATE 3\n"
+    "#define LC_MONETARY 4\n"
+    "#define LC_ALL 6\n"
+    "struct lconv {\n"
+    "  char *decimal_point;\n"
+    "  char *thousands_sep;\n"
+    "  char *grouping;\n"
+    "  char *int_curr_symbol;\n"
+    "  char *currency_symbol;\n"
+    "  char *mon_decimal_point;\n"
+    "  char *mon_thousands_sep;\n"
+    "  char *mon_grouping;\n"
+    "  char *positive_sign;\n"
+    "  char *negative_sign;\n"
+    "};\n"
+    "struct lconv *localeconv(void);\n"
+    "char *setlocale(int category, const char *locale);\n"
+    "/* signal.h glibc x86_64 ABI (sizeof(sigset_t)==128, sizeof(struct sigaction)==152) */\n"
+    "typedef struct { unsigned long __val[16]; } sigset_t;\n"
+    "struct sigaction {\n"
+    "  void (*sa_handler)(int);\n"
+    "  sigset_t sa_mask;\n"
+    "  int sa_flags;\n"
+    "  void (*sa_restorer)(void);\n"
+    "};\n"
+    "#define SIGINT 2\n"
+    "#define SIG_DFL ((void (*)(int))0)\n"
+    "#define SIG_IGN ((void (*)(int))1)\n"
+    "#define SA_RESTART 0x10000000\n"
+    "int sigemptyset(sigset_t *set);\n"
+    "int sigaction(int signum, const struct sigaction *act, struct sigaction *oldact);\n"
+    "void (*signal(int signum, void (*handler)(int)))(int);\n"
+    "#endif\n";
+
 static void pp_emit(PPState *state, char c) {
   if (state->out_len + 1 >= state->out_cap) {
     state->out_cap = (state->out_cap == 0) ? 4096 : state->out_cap * 2;
@@ -1097,7 +1245,11 @@ static int is_stddef_stub(const char *path) {
          strcmp(base, "fake_csmith.h") == 0 || strcmp(base, "csmith.h") == 0 ||
          strcmp(base, "float.h") == 0 ||
          strcmp(base, "fenv.h") == 0 ||
-         strcmp(base, "ioctl.h") == 0;
+         strcmp(base, "ioctl.h") == 0 ||
+         strcmp(base, "pthread.h") == 0 ||
+         strcmp(base, "sched.h") == 0 ||
+         strcmp(base, "wait.h") == 0 ||
+         strcmp(base, "locale.h") == 0;
 }
 
 static int is_simd_stub(const char *path) {
@@ -1255,10 +1407,14 @@ static void pp_process_include(PPState *state, const char *path,
       if (!zcc_stddef_ext_cache) {
         size_t n1 = strlen(zcc_stddef_text);
         size_t n2 = strlen(zcc_posix_ext_text);
-        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + 1);
+        size_t n3 = strlen(zcc_pthread_text);
+        size_t n4 = strlen(zcc_lua_posix_text);
+        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + n3 + n4 + 1);
         if (zcc_stddef_ext_cache) {
           memcpy(zcc_stddef_ext_cache, zcc_stddef_text, n1);
-          memcpy(zcc_stddef_ext_cache + n1, zcc_posix_ext_text, n2 + 1);
+          memcpy(zcc_stddef_ext_cache + n1, zcc_posix_ext_text, n2);
+          memcpy(zcc_stddef_ext_cache + n1 + n2, zcc_pthread_text, n3);
+          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3, zcc_lua_posix_text, n4 + 1);
         }
       }
       file_src = zcc_stddef_ext_cache ? zcc_stddef_ext_cache : (char *)zcc_stddef_text;

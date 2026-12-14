@@ -887,7 +887,7 @@ int zcc_qasm_verify_equivalent(const ZCCQasmCircuit *c1, const ZCCQasmCircuit *c
         if (a_mag <= tolerance && b_mag <= tolerance) continue;
         if (a_mag <= tolerance || b_mag <= tolerance) {
             if (err_buf && err_buf_size > 0) {
-                snprintf(err_buf, err_buf_size, "amplitude magnitude mismatch at basis |%zu>: %.6f vs %.6f", i, a_mag, b_mag);
+                snprintf(err_buf, err_buf_size, "amplitude magnitude mismatch at basis |%llu>: %.6f vs %.6f", (unsigned long long)i, a_mag, b_mag);
             }
             zcc_qasm_sim_free(sim1);
             zcc_qasm_sim_free(sim2);
@@ -921,8 +921,8 @@ int zcc_qasm_verify_equivalent(const ZCCQasmCircuit *c1, const ZCCQasmCircuit *c
         double diff_im = fabs(sim1->amplitudes[i].imag - b_rot_im);
         if (diff_re > tolerance || diff_im > tolerance) {
             if (err_buf && err_buf_size > 0) {
-                snprintf(err_buf, err_buf_size, "statevector divergence at basis |%zu>: (%.6f,%.6fi) vs rotated (%.6f,%.6fi)",
-                         i, sim1->amplitudes[i].real, sim1->amplitudes[i].imag, b_rot_re, b_rot_im);
+                snprintf(err_buf, err_buf_size, "statevector divergence at basis |%llu>: (%.6f,%.6fi) vs rotated (%.6f,%.6fi)",
+                         (unsigned long long)i, sim1->amplitudes[i].real, sim1->amplitudes[i].imag, b_rot_re, b_rot_im);
             }
             zcc_qasm_sim_free(sim1);
             zcc_qasm_sim_free(sim2);

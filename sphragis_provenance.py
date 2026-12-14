@@ -438,8 +438,15 @@ def build_slsa_provenance(
         raise ValueError(f"Invalid repository identity: {repository!r}")
     if not isinstance(source_commit, str) or not COMMIT_HEX_RE.match(source_commit):
         raise ValueError(f"source_commit must be 40-char lowercase hex git SHA: {source_commit!r}")
-    if not isinstance(workload_contract_id, str) or not workload_contract_id:
+    if not isinstance(git_ref, str) or not git_ref.strip():
+        raise ValueError("git_ref is required (pass explicit ref or 'DETACHED_HEAD')")
+    if not isinstance(workload_profile, str) or not workload_profile.strip():
+        raise ValueError("workload_profile is required")
+    if not isinstance(workload_contract_id, str) or not workload_contract_id.strip():
         raise ValueError("workload_contract_id is required")
+    if not isinstance(evidence_classification, str) or not evidence_classification.strip():
+        raise ValueError("evidence_classification is required")
+    git_ref_state = "DETACHED_HEAD" if git_ref == "DETACHED_HEAD" else "BRANCH_OR_TAG"
     if (
         isinstance(max_runtime_seconds, bool)
         or not isinstance(max_runtime_seconds, (int, float))
@@ -501,6 +508,7 @@ def build_slsa_provenance(
                     "repository": repository,
                     "source_commit": source_commit,
                     "git_ref": git_ref,
+                    "git_ref_state": git_ref_state,
                     "workload_profile": workload_profile,
                     "workload_contract_id": workload_contract_id,
                     "evidence_classification": evidence_classification,
@@ -666,9 +674,9 @@ def generate_authenticated_bundle(
     workload_contract_id: str,
     zcc_sha256: str,
     policy_hash: str,
-    git_ref: str = "refs/heads/sphragis/authentikos-provenance",
-    workload_profile: str = "ci_smoke",
-    evidence_classification: str = "ci_smoke_local_qualification",
+    git_ref: str | None = None,
+    workload_profile: str | None = None,
+    evidence_classification: str | None = None,
     max_runtime_seconds: float = 10.0,
     zcc_path: str = "/app/zcc",
     gcc_sha256: str = "",
@@ -684,6 +692,12 @@ def generate_authenticated_bundle(
 ) -> dict[str, Any]:
     if type(non_production_key) is not bool:
         raise ValueError(f"non_production_key must be strict bool: {non_production_key!r}")
+    if not isinstance(git_ref, str) or not git_ref.strip():
+        raise ValueError("git_ref is required (pass explicit ref or 'DETACHED_HEAD')")
+    if not isinstance(workload_profile, str) or not workload_profile.strip():
+        raise ValueError("workload_profile is required")
+    if not isinstance(evidence_classification, str) or not evidence_classification.strip():
+        raise ValueError("evidence_classification is required")
     if _has_symlink_component(bundle_dir) or not bundle_dir.exists() or not bundle_dir.is_dir():
         raise FileNotFoundError(f"Invalid bundle_dir (missing or symlink): {bundle_dir}")
     bundle_dir = bundle_dir.resolve()

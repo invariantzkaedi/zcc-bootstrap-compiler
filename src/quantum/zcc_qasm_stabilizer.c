@@ -626,7 +626,7 @@ static int stab_execute_op(ZCCQasmStabilizer *st, const ZCCQasmCircuit *circ, co
         }
         size_t qidx = stab_resolve_bound_qubit(circ, &op->qubits[0], qubit_names, qubit_indices, n_qbound);
         if (qidx >= st->num_qubits) {
-            snprintf(st->last_error, sizeof(st->last_error), "reset qubit index %zu out of range", qidx);
+            snprintf(st->last_error, sizeof(st->last_error), "reset qubit index %llu out of range", (unsigned long long)qidx);
             return 0;
         }
         stab_reset_qubit(st, qidx);
@@ -643,7 +643,7 @@ static int stab_execute_op(ZCCQasmStabilizer *st, const ZCCQasmCircuit *circ, co
                     size_t qk = (size_t)(qreg->base_offset + k);
                     size_t ck = (size_t)(creg->base_offset + k);
                     if (qk >= st->num_qubits) {
-                        snprintf(st->last_error, sizeof(st->last_error), "measured qubit index %zu out of range", qk);
+                        snprintf(st->last_error, sizeof(st->last_error), "measured qubit index %llu out of range", (unsigned long long)qk);
                         return 0;
                     }
                     int det = 0;
@@ -658,7 +658,7 @@ static int stab_execute_op(ZCCQasmStabilizer *st, const ZCCQasmCircuit *circ, co
         size_t qidx = stab_resolve_bound_qubit(circ, &op->qubits[0], qubit_names, qubit_indices, n_qbound);
         size_t cidx = stab_resolve_idx(circ, &op->meas_target);
         if (qidx >= st->num_qubits) {
-            snprintf(st->last_error, sizeof(st->last_error), "measured qubit index %zu out of range", qidx);
+            snprintf(st->last_error, sizeof(st->last_error), "measured qubit index %llu out of range", (unsigned long long)qidx);
             return 0;
         }
         int det = 0;
@@ -674,7 +674,7 @@ static int stab_execute_op(ZCCQasmStabilizer *st, const ZCCQasmCircuit *circ, co
     for (q = 0; q < op->num_qubits; q++) {
         actual_qubits[q] = stab_resolve_bound_qubit(circ, &op->qubits[q], qubit_names, qubit_indices, n_qbound);
         if (actual_qubits[q] >= st->num_qubits) {
-            snprintf(st->last_error, sizeof(st->last_error), "qubit index %zu out of range", actual_qubits[q]);
+            snprintf(st->last_error, sizeof(st->last_error), "qubit index %llu out of range", (unsigned long long)actual_qubits[q]);
             return 0;
         }
     }
@@ -788,7 +788,8 @@ char *zcc_qasm_stab_dump_state(const ZCCQasmStabilizer *st) {
 
     size_t len = 0;
     len += (size_t)snprintf(buf + len, cap - len,
-                            "# ZCC Stabilizer Tableau: %zu qubits, %zu generators\n", n, n);
+                            "# ZCC Stabilizer Tableau: %llu qubits, %llu generators\n",
+                            (unsigned long long)n, (unsigned long long)n);
 
     size_t row;
     for (row = n; row < 2 * n; row++) {
@@ -796,7 +797,7 @@ char *zcc_qasm_stab_dump_state(const ZCCQasmStabilizer *st) {
         const uint64_t *z = stab_row_z_c(st, row);
 
         if (len + n + 32 >= cap) break;
-        len += (size_t)snprintf(buf + len, cap - len, "S[%zu]: %c", row - n, st->r_bits[row] ? '-' : '+');
+        len += (size_t)snprintf(buf + len, cap - len, "S[%llu]: %c", (unsigned long long)(row - n), st->r_bits[row] ? '-' : '+');
         size_t q;
         for (q = 0; q < n; q++) {
             int xb = stab_get_bit(x, q);
