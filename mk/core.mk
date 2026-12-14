@@ -74,9 +74,34 @@ asan: zcc.c $(PASSES)
 	@echo "ASan build ready. Run: ./zcc_asan zcc.c -o /dev/null"
 
 clean:
-	rm -f -- zcc zcc_fast zcc2 zcc2_fast zcc3 zcc3_fast zcc_asan zcc.c zcc_pp.c *.s *.o
+	rm -f -- zcc zcc-parallel zcc_fast zcc2 zcc2_fast zcc3 zcc3_fast zcc_asan zcc.c zcc_pp.c *.s *.o
 	rm -f -- tools/zcc_topology_auditor tools/zcc_zxr_verify tools/zcc_replay_pack
-	rm -rf .compat_out .compat_logs scratch/replay/ scratch/extracted_replay/ scratch/kernel.zrp $(ZCC_TMP_DIR)
+	rm -rf .compat_out .compat_logs scratch/replay/ scratch/extracted_replay/ scratch/kernel.zrp $(ZCC_TMP_DIR) $(ZCC_OBJ_DIR)
+
+ZCC_OBJ_DIR ?= build/obj
+ZCC_OBJS := $(patsubst %.c,$(ZCC_OBJ_DIR)/%.o,zcc.c $(PASSES))
+ZCC_DEPS := $(ZCC_OBJS:.o=.d)
+
+$(ZCC_OBJ_DIR)/zcc.o: zcc.c $(CORE_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Dmain=zcc_main -MMD -MP -MT $@ -MF $(@:.o=.d).tmp -c $< -o $@.tmp && \
+	  mv -f $(@:.o=.d).tmp $(@:.o=.d) && mv -f $@.tmp $@
+
+$(ZCC_OBJ_DIR)/%.o: %.c $(CORE_HEADERS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Dmain=zcc_main -MMD -MP -MT $@ -MF $(@:.o=.d).tmp -c $< -o $@.tmp && \
+	  mv -f $(@:.o=.d).tmp $(@:.o=.d) && mv -f $@.tmp $@
+
+zcc-parallel: $(ZCC_OBJS)
+	$(CC) $(CFLAGS) -o $@.tmp.$$$$ $(ZCC_OBJS) $(LDFLAGS) && \
+	  { if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) $@.tmp.$$$$; fi; } && \
+	  mv -f $@.tmp.$$$$ $@
+
+.PHONY: clean-parallel
+clean-parallel:
+	rm -rf $(ZCC_OBJ_DIR) zcc-parallel zcc-parallel.tmp.*
+
+-include $(ZCC_DEPS)
 
 zcc-opt: $(OPT_SRCS) $(CORE_HEADERS)
 	$(CC) $(CFLAGS) -Iinclude -I. -o zcc-opt.tmp.$$$$ $(OPT_SRCS) $(LDFLAGS) && mv -f zcc-opt.tmp.$$$$ zcc-opt
