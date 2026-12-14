@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: (sudo apt-get update || true) && sudo apt-get install -y gcc make python3
       - run: make zcc && make swarm-fuzz          # builds zcc and populates swarm_out/
-      - run: make swarm-prove || true   # quarantined from release gate failure
+      - run: make swarm-prove
       - uses: actions/upload-artifact@v4
         if: always()
         with:
