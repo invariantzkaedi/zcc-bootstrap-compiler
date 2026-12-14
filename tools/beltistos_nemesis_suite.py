@@ -87,13 +87,12 @@ def _build_seed_env(td: Path) -> tuple[Path, Path, Path]:
             shutil.rmtree(seed_ev / sub)
 
     nem_p = seed_ev / "G74_NEMESIS_58.json"
-    if not nem_p.is_file():
-        nem_p.write_text(json.dumps({
-            "schema": "zkaedi.beltistos.nemesis58.v1",
-            "total_controls": 58,
-            "passed_controls": 58,
-            "verdict": "PASS",
-        }, indent=2) + "\n", encoding="utf-8")
+    nem_p.write_text(json.dumps({
+        "schema": "zkaedi.beltistos.nemesis58.v1",
+        "total_controls": 58,
+        "passed_controls": 58,
+        "verdict": "PASS",
+    }, indent=2) + "\n", encoding="utf-8")
 
     term_d = json.loads((seed_ev / "TERMINAL_ADJUDICATION.json").read_text(encoding="utf-8"))
     qcommit = term_d["qualified_commit"]
@@ -182,15 +181,23 @@ def main() -> int:
         r01 = run_cmd([str(zcc), "-O2", str(bad_c), "-o", str(ctmp / "nc01")], cwd=ctmp, timeout=20)
         rec("NC-01_SYNTAX_ERROR_REJECTED", r01.returncode != 0, f"rc={r01.returncode}")
 
+        def compile_link(opt: str, src_p: Path, bin_p: Path) -> bool:
+            obj_p = bin_p.with_suffix(".o")
+            rc_c = run_cmd([str(zcc), opt, "-c", str(src_p), "-o", str(obj_p)], cwd=ctmp, timeout=20)
+            if rc_c.returncode != 0 or not obj_p.is_file():
+                return False
+            rc_l = run_cmd(["gcc", "-no-pie", str(obj_p), "-o", str(bin_p)], cwd=ctmp, timeout=20)
+            return rc_l.returncode == 0 and bin_p.is_file()
+
         # NC-02 differential divergence check
         d1, d2 = ctmp / "d1.c", ctmp / "d2.c"
         d1.write_text('#include <stdio.h>\nint main(void){puts("A");return 0;}\n', encoding="utf-8")
         d2.write_text('#include <stdio.h>\nint main(void){puts("B");return 0;}\n', encoding="utf-8")
-        run_cmd([str(zcc), "-O2", str(d1), "-o", str(ctmp / "b1")], cwd=ctmp, timeout=20)
-        run_cmd([str(zcc), "-O2", str(d2), "-o", str(ctmp / "b2")], cwd=ctmp, timeout=20)
-        o1 = run_cmd([str(ctmp / "b1")], cwd=ctmp, timeout=20)
-        o2 = run_cmd([str(ctmp / "b2")], cwd=ctmp, timeout=20)
-        rec("NC-02_DIVERGENCE_DETECTED", o1.stdout != o2.stdout, "distinct outputs distinguished")
+        b1_ok = compile_link("-O2", d1, ctmp / "b1")
+        b2_ok = compile_link("-O2", d2, ctmp / "b2")
+        o1 = run_cmd([str(ctmp / "b1")], cwd=ctmp, timeout=20) if b1_ok else subprocess.CompletedProcess([], 1, "", "")
+        o2 = run_cmd([str(ctmp / "b2")], cwd=ctmp, timeout=20) if b2_ok else subprocess.CompletedProcess([], 1, "", "")
+        rec("NC-02_DIVERGENCE_DETECTED", b1_ok and b2_ok and o1.stdout != o2.stdout, "distinct outputs distinguished")
 
         # NC-03 volatile asm preservation at -O2
         vol_c = ctmp / "vol.c"
@@ -201,8 +208,8 @@ def main() -> int:
             "int main(void) { volatile int q = 2; return probe(&q) != 19; }\n",
             encoding="utf-8",
         )
-        run_cmd([str(zcc), "-O2", "-S", str(vol_c), "-o", str(vol_s)], cwd=ctmp, timeout=20)
-        v_txt = vol_s.read_text(encoding="utf-8", errors="replace") if vol_s.is_file() else ""
+        r_vol = run_cmd([str(zcc), "-O2", "-S", str(vol_c), "-o", str(vol_s)], cwd=ctmp, timeout=20)
+        v_txt = vol_s.read_text(encoding="utf-8", errors="replace") if (r_vol.returncode == 0 and vol_s.is_file()) else ""
         rec("NC-03_VOLATILE_NOT_ELIMINATED", v_txt.count("g_v(%rip)") >= 3, f"g_v_refs={v_txt.count('g_v(%rip)')}")
 
         # NC-04..NC-08 execution semantics -O0 vs -O2
@@ -216,11 +223,11 @@ def main() -> int:
         for cid, src in sem_cases:
             sc = ctmp / f"{cid}.c"
             sc.write_text(src, encoding="utf-8")
-            run_cmd([str(zcc), "-O0", str(sc), "-o", str(ctmp / f"{cid}_0")], cwd=ctmp, timeout=20)
-            run_cmd([str(zcc), "-O2", str(sc), "-o", str(ctmp / f"{cid}_2")], cwd=ctmp, timeout=20)
-            r_0 = run_cmd([str(ctmp / f"{cid}_0")], cwd=ctmp, timeout=20)
-            r_2 = run_cmd([str(ctmp / f"{cid}_2")], cwd=ctmp, timeout=20)
-            rec(cid, r_0.returncode == 0 and r_2.returncode == 0 and r_0.stdout == r_2.stdout and len(r_0.stdout) > 0, r_0.stdout.strip())
+            ok0 = compile_link("-O0", sc, ctmp / f"{cid}_0")
+            ok2 = compile_link("-O2", sc, ctmp / f"{cid}_2")
+            r_0 = run_cmd([str(ctmp / f"{cid}_0")], cwd=ctmp, timeout=20) if ok0 else subprocess.CompletedProcess([], 1, "", "")
+            r_2 = run_cmd([str(ctmp / f"{cid}_2")], cwd=ctmp, timeout=20) if ok2 else subprocess.CompletedProcess([], 1, "", "")
+            rec(cid, ok0 and ok2 and r_0.returncode == 0 and r_2.returncode == 0 and r_0.stdout == r_2.stdout and len(r_0.stdout) > 0, r_0.stdout.strip())
 
         # NC-09 static helper inline in IR-eligible fn (-O2)
         nc09 = ctmp / "nc09.c"
@@ -230,15 +237,18 @@ def main() -> int:
             'int main(void){printf("%d\\n",ir_fn(10));return 0;}\n',
             encoding="utf-8",
         )
-        run_cmd([str(zcc), "-O2", str(nc09), "-o", str(ctmp / "nc09_bin")], cwd=ctmp, timeout=20)
-        r09 = run_cmd([str(ctmp / "nc09_bin")], cwd=ctmp, timeout=20)
-        rec("NC-09_INLINE_IR_ELIGIBILITY_GUARD", r09.returncode == 0 and r09.stdout.strip() == "145", r09.stdout.strip())
+        ok09 = compile_link("-O2", nc09, ctmp / "nc09_bin")
+        r09 = run_cmd([str(ctmp / "nc09_bin")], cwd=ctmp, timeout=20) if ok09 else subprocess.CompletedProcess([], 1, "", "")
+        rec("NC-09_INLINE_IR_ELIGIBILITY_GUARD", ok09 and r09.returncode == 0 and r09.stdout.strip() == "145", r09.stdout.strip())
 
-        # NC-10 zcc-verify malformed IR rejection
-        bad_ir = ctmp / "bad.zir"
-        bad_ir.write_text("ZIR_INVALID_CORRUPT_HEADER\nret ???\n", encoding="utf-8")
-        r10 = run_cmd([str(zcc_verify), str(bad_ir)], cwd=ctmp, timeout=20) if zcc_verify.is_file() else subprocess.CompletedProcess([], 1)
-        rec("NC-10_ZCC_VERIFY_MALFORMED_IR", r10.returncode != 0, f"rc={r10.returncode}")
+        # NC-10 zcc-verify positive valid IR vs undefined-register malformed IR rejection
+        valid_ir = ctmp / "valid.ir"
+        valid_ir.write_text("func @p01() -> i32 {\nbb0:\n  %a = const i32 20\n  ret i32 %a\n}\n", encoding="utf-8")
+        bad_ir = ctmp / "bad.ir"
+        bad_ir.write_text("func @bad() -> i32 {\nbb0:\n  ret i32 %missing_reg\n}\n", encoding="utf-8")
+        r10_pos = run_cmd([str(zcc_verify), str(valid_ir)], cwd=ctmp, timeout=20) if zcc_verify.is_file() else subprocess.CompletedProcess([], 1)
+        r10_neg = run_cmd([str(zcc_verify), str(bad_ir)], cwd=ctmp, timeout=20) if zcc_verify.is_file() else subprocess.CompletedProcess([], 0)
+        rec("NC-10_ZCC_VERIFY_MALFORMED_IR", r10_pos.returncode == 0 and r10_neg.returncode != 0, f"pos_rc={r10_pos.returncode} neg_rc={r10_neg.returncode}")
 
         # NC-11 Predecessor TSV hash intact
         tsv_ok = (REPO_ROOT / "BOOTSTRAP_BASELINES.tsv").is_file() and sha256_file(REPO_ROOT / "BOOTSTRAP_BASELINES.tsv") == "01eb459fd12b66fbd12e4879993677ef3453a4b46e6137325143293c1250575d"
