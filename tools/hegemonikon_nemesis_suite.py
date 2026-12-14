@@ -217,11 +217,12 @@ def run_nc07(td: Path, seed: Path) -> dict:
 
 
 def run_nc08(td: Path, _: Path) -> dict:
+    prov_p = td / "prov_nc08.json"
     reg = td / "reg_nc08.json"
-    r_emit = run_cmd([sys.executable, "-O", "-B", "scripts/bootstrap_provenance.py", "--emit"], REPO_ROOT)
-    if r_emit.returncode != 0:
+    r_emit = run_cmd([sys.executable, "-O", "-B", "scripts/bootstrap_provenance.py", "--output", str(prov_p)], REPO_ROOT)
+    if r_emit.returncode != 0 or not prov_p.is_file():
         return {"id": "NC-08", "name": "incorrect_toolchain_fingerprint", "rejected": False, "detail": r_emit.stderr}
-    prov = json.loads(r_emit.stdout)
+    prov = json.loads(prov_p.read_text(encoding="utf-8"))
     fp = prov["environment_fingerprint_sha256"]
     bad_fp = ("f" if fp[0] != "f" else "0") + fp[1:]
     reg.write_text(json.dumps({
@@ -233,10 +234,11 @@ def run_nc08(td: Path, _: Path) -> dict:
 
 
 def run_nc09(td: Path, _: Path) -> dict:
-    r_emit = run_cmd([sys.executable, "-O", "-B", "scripts/bootstrap_provenance.py", "--emit"], REPO_ROOT)
-    if r_emit.returncode != 0:
+    prov_p = td / "prov_nc09.json"
+    r_emit = run_cmd([sys.executable, "-O", "-B", "scripts/bootstrap_provenance.py", "--output", str(prov_p)], REPO_ROOT)
+    if r_emit.returncode != 0 or not prov_p.is_file():
         return {"id": "NC-09", "name": "unapproved_drifted_bootstrap_hash", "rejected": False}
-    prov = json.loads(r_emit.stdout)
+    prov = json.loads(prov_p.read_text(encoding="utf-8"))
     reg = td / "reg_nc09.json"
     reg.write_text(json.dumps({
         "schema": "zkaedi.chronos.baselines.v2",
@@ -554,8 +556,10 @@ def run_nc43(td: Path, seed: Path) -> dict:
 
 def run_nc44(td: Path, _: Path) -> dict:
     """NC-44 (G48/TE-05): Live SQLite constraint rejection under ZCC-compiled SQLite."""
-    c_p = td / "nc44.c"
-    o_sq, o_c, b_p = td / "sq.o", td / "c.o", td / "nc44"
+    wd = td / "nc44_wd"
+    wd.mkdir(parents=True, exist_ok=True)
+    c_p = wd / "nc44.c"
+    o_sq, o_c, b_p = wd / "sq.o", wd / "c.o", wd / "nc44"
     amal = REPO_ROOT / "third_party" / "upstream_deps" / "sqlite-amalgamation-3450000"
     c_p.write_text(
         '#include "sqlite3.h"\n'
@@ -570,10 +574,10 @@ def run_nc44(td: Path, _: Path) -> dict:
         '}\n',
         encoding="utf-8",
     )
-    r1 = run_cmd([str(REPO_ROOT / "zcc"), "-DSQLITE_THREADSAFE=1", f"-I{amal}", "-c", str(amal / "sqlite3.c"), "-o", str(o_sq)], REPO_ROOT)
-    r2 = run_cmd([str(REPO_ROOT / "zcc"), "-DSQLITE_THREADSAFE=1", f"-I{amal}", "-c", str(c_p), "-o", str(o_c)], REPO_ROOT)
-    r3 = run_cmd(["gcc", "-no-pie", str(o_sq), str(o_c), "-o", str(b_p), "-lpthread", "-ldl", "-lm"], REPO_ROOT)
-    r4 = run_cmd([str(b_p)], REPO_ROOT) if (r1.returncode == 0 and r2.returncode == 0 and r3.returncode == 0) else None
+    r1 = run_cmd([str(REPO_ROOT / "zcc"), "-DSQLITE_THREADSAFE=1", f"-I{amal}", "-c", str(amal / "sqlite3.c"), "-o", str(o_sq)], wd)
+    r2 = run_cmd([str(REPO_ROOT / "zcc"), "-DSQLITE_THREADSAFE=1", f"-I{amal}", "-c", str(c_p), "-o", str(o_c)], wd)
+    r3 = run_cmd(["gcc", "-no-pie", str(o_sq), str(o_c), "-o", str(b_p), "-lpthread", "-ldl", "-lm"], wd)
+    r4 = run_cmd([str(b_p)], wd) if (r1.returncode == 0 and r2.returncode == 0 and r3.returncode == 0) else None
     return {"id": "NC-44", "name": "g48_live_sqlite_constraint_rejected", "rejected": bool(r4 and r4.returncode == 0)}
 
 
