@@ -554,8 +554,9 @@ static int parse_mem_operand(const char *s, int *reg, long long *disp) {
   return 0;
 }
 
-static int encode_mem_rm_op(Segment *seg, const char *mem_str, int reg_op,
-                            unsigned char opcode, int is_64) {
+static int encode_mem_rm_ext(Segment *seg, const char *mem_str, int reg_op,
+                             int has_66, int has_0f, unsigned char opcode,
+                             int is_64, int force_rex) {
   const char *lp = strchr(mem_str, '(');
   const char *rp = lp ? strchr(lp, ')') : NULL;
   if (!lp || !rp)
@@ -597,7 +598,7 @@ static int encode_mem_rm_op(Segment *seg, const char *mem_str, int reg_op,
   int scale = c2 ? atoi(trim(c2 + 1)) : 1;
   int scale_bits = (scale == 1) ? 0 : (scale == 2) ? 1 : (scale == 4) ? 2 : (scale == 8) ? 3 : -1;
   if (base_reg < 0 || base_reg > 15 || (c1 && (idx_reg < 0 || idx_reg > 15 || idx_reg == 4)) || scale_bits < 0) {
-    fprintf(stderr, "assembler error: invalid memory operand '%s' in cmpq\n", mem_str);
+    fprintf(stderr, "assembler error: invalid memory operand '%s' in mem_rm\n", mem_str);
     g_asm_err = 1;
     return -1;
   }
@@ -616,8 +617,16 @@ static int encode_mem_rm_op(Segment *seg, const char *mem_str, int reg_op,
   int need_sib = (idx_reg >= 0) || ((base_reg & 7) == 4);
   unsigned char modrm = (unsigned char)((mod << 6) | ((reg_op & 7) << 3) |
                                         (need_sib ? 0x04 : (base_reg & 7)));
-  if (rex != 0x40)
+  if (has_66) {
+    unsigned char p66 = 0x66;
+    seg_append(seg, &p66, 1);
+  }
+  if (rex != 0x40 || force_rex)
     seg_append(seg, &rex, 1);
+  if (has_0f) {
+    unsigned char p0f = 0x0f;
+    seg_append(seg, &p0f, 1);
+  }
   seg_append(seg, &opcode, 1);
   seg_append(seg, &modrm, 1);
   if (need_sib) {
@@ -637,6 +646,11 @@ static int encode_mem_rm_op(Segment *seg, const char *mem_str, int reg_op,
     seg_append(seg, d, 4);
   }
   return 1;
+}
+
+static int encode_mem_rm_op(Segment *seg, const char *mem_str, int reg_op,
+                            unsigned char opcode, int is_64) {
+  return encode_mem_rm_ext(seg, mem_str, reg_op, 0, 0, opcode, is_64, 0);
 }
 
 static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
@@ -3714,6 +3728,28 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       memcpy(mnemonic, p, plen + 1);
     }
 
+    if (strcmp(mnemonic, "lock") == 0) {
+      unsigned char lock_b = 0xf0;
+      seg_append(&text_seg, &lock_b, 1);
+      if (!args_start || trim(args_start)[0] == '\0') {
+        continue;
+      }
+      p = trim(args_start);
+      args_start = NULL;
+      space = strpbrk(p, " \t");
+      if (space) {
+        size_t mlen = (size_t)(space - p);
+        if (mlen >= sizeof(mnemonic)) goto asm_fail;
+        memcpy(mnemonic, p, mlen);
+        mnemonic[mlen] = '\0';
+        args_start = space + 1;
+      } else {
+        size_t plen = strlen(p);
+        if (plen >= sizeof(mnemonic)) goto asm_fail;
+        memcpy(mnemonic, p, plen + 1);
+      }
+    }
+
 #define REQUIRE_ZERO_ARGS()                                                    \
   do {                                                                         \
     if (args_start && trim(args_start)[0] != '\0') {                           \
@@ -3765,6 +3801,16 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       REQUIRE_ZERO_ARGS();
       unsigned char b = 0x90;
       seg_append(&text_seg, &b, 1);
+      matched = 1;
+    } else if (strcmp(mnemonic, "pause") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[2] = {0xf3, 0x90};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "mfence") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[3] = {0x0f, 0xae, 0xf0};
+      seg_append(&text_seg, b, 3);
       matched = 1;
     } else if (strcmp(mnemonic, "cltq") == 0) {
       REQUIRE_ZERO_ARGS();
@@ -4051,7 +4097,24 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       matched = 1;
     } else if (mnemonic[0] == 'j') {
       char *target = args_start ? trim(args_start) : "";
-      encode_jump(&text_seg, mnemonic, target);
+      if ((strcmp(mnemonic, "jmp") == 0 || strcmp(mnemonic, "jmpq") == 0) &&
+          target[0] == '*') {
+        int ireg = parse_reg(target + 1);
+        if (ireg == -1) {
+          fprintf(stderr,
+                  "assembler error: invalid register '%s' in indirect jump\n",
+                  target);
+          goto asm_fail;
+        }
+        if (ireg >= 8) {
+          unsigned char rex = 0x41;
+          seg_append(&text_seg, &rex, 1);
+        }
+        unsigned char op_mod[2] = {0xff, (unsigned char)(0xe0 | (ireg & 7))};
+        seg_append(&text_seg, op_mod, 2);
+      } else {
+        encode_jump(&text_seg, mnemonic, target);
+      }
       matched = 1;
     } else if (strncmp(mnemonic, "set", 3) == 0 && strlen(mnemonic) <= 5) {
       char *op = args_start ? trim(args_start) : "%al";
@@ -5444,6 +5507,33 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           seg_append(&text_seg, &esc, 1);
           seg_append(&text_seg, &opcode2, 1);
           seg_append(&text_seg, &modrm, 1);
+        } else if (strncmp(mnemonic, "xchg", 4) == 0 ||
+                   strncmp(mnemonic, "xadd", 4) == 0 ||
+                   strncmp(mnemonic, "cmpxchg", 7) == 0) {
+          size_t mlen = strlen(mnemonic);
+          char szc = mnemonic[mlen - 1];
+          int is_64 = (szc == 'q');
+          int is_w = (szc == 'w');
+          int is_b = (szc == 'b');
+          if (!is_64 && !is_w && !is_b && szc != 'l') {
+            fprintf(stderr, "assembler error: unrecognized atomic op '%s'\n", mnemonic);
+            goto asm_fail;
+          }
+          int is_xchg = (strncmp(mnemonic, "xchg", 4) == 0);
+          int is_xadd = (strncmp(mnemonic, "xadd", 4) == 0);
+          unsigned char opc = is_xchg ? (is_b ? 0x86 : 0x87)
+                            : is_xadd ? (is_b ? 0xC0 : 0xC1)
+                                      : (is_b ? 0xB0 : 0xB1);
+          if (strchr(op2, '(') != NULL) {
+            if (encode_mem_rm_ext(&text_seg, op2, reg1, is_w, !is_xchg, opc, is_64, is_b && reg1 >= 4) < 0)
+              goto asm_fail;
+          } else if (is_xchg && strchr(op1, '(') != NULL) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, is_w, 0, opc, is_64, is_b && reg2 >= 4) < 0)
+              goto asm_fail;
+          } else {
+            fprintf(stderr, "assembler error: '%s' requires reg, mem operand pair\n", mnemonic);
+            goto asm_fail;
+          }
         } else {
           fprintf(stderr,
                   "assembler error: unrecognized 2-operand instruction '%s'\n",

@@ -172,7 +172,6 @@ static const char *zcc_stddef_text =
     "#define FLT_MAX 3.402823466e+38F\n"
     "#define FLT_MIN 1.175494351e-38F\n"
     "#define ERANGE 34\n"
-    "#define __builtin_frame_address(x) ((void*)0)\n"
     "#define __x86_64__ 1\n"
     "#ifndef __SIZEOF_POINTER__\n"
     "#define __SIZEOF_POINTER__ 8\n"
@@ -457,13 +456,7 @@ static const char *zcc_stddef_text =
     "#define F_GETFL 3\n"
     "#define F_SETFL 4\n"
     "#define O_NONBLOCK 2048\n"
-    "/* PP-STUB-SATELLITE: stat */\n"
-    "struct stat { unsigned long st_dev; unsigned long st_ino; unsigned long st_nlink; unsigned int st_mode; unsigned int st_uid; unsigned int st_gid; int __pad0; unsigned long st_rdev; long st_size; long st_blksize; long st_blocks; long st_atime; long st_atime_nsec; long st_mtime; long st_mtime_nsec; long st_ctime; long st_ctime_nsec; long __glibc_reserved[3]; };\n"
-    "int stat(const char *path, struct stat *buf);\n"
-    "int fstat(int fd, struct stat *buf);\n"
-    "#define S_ISREG(m) (((m) & 0170000) == 0100000)\n"
-    "#define S_ISDIR(m) (((m) & 0170000) == 0040000)\n"
-    "/* PP-STUB-SATELLITE: time/clock */\n"
+    "/* PP-STUB-SATELLITE: time/clock & stat */\n"
     "typedef long clock_t;\n"
     "typedef long time_t;\n"
     "typedef int clockid_t;\n"
@@ -471,6 +464,14 @@ static const char *zcc_stddef_text =
     "#define CLOCK_MONOTONIC 1\n"
     "#define CLOCKS_PER_SEC 1000000L\n"
     "struct timespec { time_t tv_sec; long tv_nsec; };\n"
+    "struct stat { unsigned long st_dev; unsigned long st_ino; unsigned long st_nlink; unsigned int st_mode; unsigned int st_uid; unsigned int st_gid; int __pad0; unsigned long st_rdev; long st_size; long st_blksize; long st_blocks; struct timespec st_atim; struct timespec st_mtim; struct timespec st_ctim; long __glibc_reserved[3]; };\n"
+    "#define st_atime st_atim.tv_sec\n"
+    "#define st_mtime st_mtim.tv_sec\n"
+    "#define st_ctime st_ctim.tv_sec\n"
+    "int stat(const char *path, struct stat *buf);\n"
+    "int fstat(int fd, struct stat *buf);\n"
+    "#define S_ISREG(m) (((m) & 0170000) == 0100000)\n"
+    "#define S_ISDIR(m) (((m) & 0170000) == 0040000)\n"
     "clock_t clock(void);\n"
     "time_t time(time_t *t);\n"
     "int clock_gettime(clockid_t clk_id, struct timespec *tp);\n"
@@ -837,6 +838,56 @@ static const char *zcc_lua_posix_text =
     "int sigemptyset(sigset_t *set);\n"
     "int sigaction(int signum, const struct sigaction *act, struct sigaction *oldact);\n"
     "void (*signal(int signum, void (*handler)(int)))(int);\n"
+    "/* termios.h glibc x86_64 ABI (sizeof(struct termios) == 60) */\n"
+    "typedef unsigned int tcflag_t;\n"
+    "typedef unsigned char cc_t;\n"
+    "typedef unsigned int speed_t;\n"
+    "#define NCCS 32\n"
+    "struct termios {\n"
+    "  tcflag_t c_iflag;\n"
+    "  tcflag_t c_oflag;\n"
+    "  tcflag_t c_cflag;\n"
+    "  tcflag_t c_lflag;\n"
+    "  cc_t c_line;\n"
+    "  cc_t c_cc[NCCS];\n"
+    "  speed_t c_ispeed;\n"
+    "  speed_t c_ospeed;\n"
+    "};\n"
+    "#define TCSANOW 0\n"
+    "#define TCSADRAIN 1\n"
+    "#define TCSAFLUSH 2\n"
+    "#define ECHO 0x0008\n"
+    "#define ECHONL 0x0040\n"
+    "#define ICANON 0x0002\n"
+    "#define IEXTEN 0x8000\n"
+    "#define ISIG 0x0001\n"
+    "#define IXON 0x0400\n"
+    "#define ICRNL 0x0100\n"
+    "#define OPOST 0x0001\n"
+    "#define CSIZE 0x0030\n"
+    "#define CS8 0x0030\n"
+    "#define PARENB 0x0100\n"
+    "#define VTIME 5\n"
+    "#define VMIN 6\n"
+    "int tcgetattr(int fd, struct termios *termios_p);\n"
+    "int tcsetattr(int fd, int optional_actions, const struct termios *termios_p);\n"
+    "/* stdatomic.h C11 types & fences */\n"
+    "typedef enum {\n"
+    "  memory_order_relaxed = 0,\n"
+    "  memory_order_consume = 1,\n"
+    "  memory_order_acquire = 2,\n"
+    "  memory_order_release = 3,\n"
+    "  memory_order_acq_rel = 4,\n"
+    "  memory_order_seq_cst = 5\n"
+    "} memory_order;\n"
+    "typedef _Atomic(int) atomic_int;\n"
+    "typedef _Atomic(unsigned int) atomic_uint;\n"
+    "typedef _Atomic(long) atomic_long;\n"
+    "typedef _Atomic(unsigned long) atomic_ulong;\n"
+    "typedef _Atomic(size_t) atomic_size_t;\n"
+    "#define ATOMIC_VAR_INIT(val) (val)\n"
+    "#define atomic_thread_fence(order) __asm__ volatile(\"mfence\" ::: \"memory\")\n"
+    "#define atomic_signal_fence(order) __asm__ volatile(\"\" ::: \"memory\")\n"
     "#endif\n";
 
 static void pp_emit(PPState *state, char c) {
@@ -1337,6 +1388,101 @@ static const char *zcc_shell_posix_text =
     "struct passwd *getpwuid(unsigned int uid);\n"
     "unsigned int getuid(void);\n";
 
+static const char *zcc_qjs_posix_text =
+    "/* QuickJS & POSIX process/signal/tty/select extensions */\n"
+    "#ifndef _ZCC_QJS_POSIX_EXT_\n"
+    "#define _ZCC_QJS_POSIX_EXT_\n"
+    "#ifndef S_IFMT\n"
+    "#define S_IFMT 0170000\n"
+    "#define S_IFIFO 0010000\n"
+    "#define S_IFCHR 0020000\n"
+    "#define S_IFDIR 0040000\n"
+    "#define S_IFBLK 0060000\n"
+    "#define S_IFREG 0100000\n"
+    "#define S_IFLNK 0120000\n"
+    "#define S_IFSOCK 0140000\n"
+    "#define S_ISUID 04000\n"
+    "#define S_ISGID 02000\n"
+    "#endif\n"
+    "size_t malloc_usable_size(void *ptr);\n"
+    "char *realpath(const char *path, char *resolved_path);\n"
+    "extern char **environ;\n"
+    "#define RTLD_LOCAL 0\n"
+    "#ifndef EBADF\n"
+    "#define EBADF 9\n"
+    "#endif\n"
+    "#ifndef ENOTDIR\n"
+    "#define ENOTDIR 20\n"
+    "#endif\n"
+    "#ifndef EPIPE\n"
+    "#define EPIPE 32\n"
+    "#endif\n"
+    "#ifndef ENOSYS\n"
+    "#define ENOSYS 38\n"
+    "#endif\n"
+    "#ifndef O_APPEND\n"
+    "#define O_APPEND 0x400\n"
+    "#endif\n"
+    "#ifndef WNOHANG\n"
+    "#define WNOHANG 1\n"
+    "#endif\n"
+    "#ifndef _SC_OPEN_MAX\n"
+    "#define _SC_OPEN_MAX 4\n"
+    "#endif\n"
+    "#ifndef TIOCGWINSZ\n"
+    "#define TIOCGWINSZ 0x5413\n"
+    "#endif\n"
+    "struct winsize { unsigned short ws_row; unsigned short ws_col; unsigned short ws_xpixel; unsigned short ws_ypixel; };\n"
+    "#define IGNBRK 0x0001\n"
+    "#define BRKINT 0x0002\n"
+    "#define PARMRK 0x0008\n"
+    "#define ISTRIP 0x0020\n"
+    "#define INLCR 0x0040\n"
+    "#define IGNCR 0x0080\n"
+    "typedef void (*sighandler_t)(int);\n"
+    "#ifndef SIGHUP\n"
+    "#define SIGHUP 1\n"
+    "#define SIGQUIT 3\n"
+    "#define SIGILL 4\n"
+    "#define SIGTRAP 5\n"
+    "#define SIGABRT 6\n"
+    "#define SIGBUS 7\n"
+    "#define SIGFPE 8\n"
+    "#define SIGKILL 9\n"
+    "#define SIGUSR1 10\n"
+    "#define SIGSEGV 11\n"
+    "#define SIGUSR2 12\n"
+    "#define SIGPIPE 13\n"
+    "#define SIGALRM 14\n"
+    "#define SIGTERM 15\n"
+    "#define SIGCHLD 17\n"
+    "#define SIGCONT 18\n"
+    "#define SIGSTOP 19\n"
+    "#define SIGTSTP 20\n"
+    "#define SIGTTIN 21\n"
+    "#define SIGTTOU 22\n"
+    "#endif\n"
+    "typedef struct { unsigned long fds_bits[16]; } fd_set;\n"
+    "#define FD_ZERO(s) memset((s), 0, sizeof(fd_set))\n"
+    "#define FD_SET(d, s) ((s)->fds_bits[(unsigned)(d) >> 6] |= (1UL << ((unsigned)(d) & 63)))\n"
+    "#define FD_CLR(d, s) ((s)->fds_bits[(unsigned)(d) >> 6] &= ~(1UL << ((unsigned)(d) & 63)))\n"
+    "#define FD_ISSET(d, s) (((s)->fds_bits[(unsigned)(d) >> 6] >> ((unsigned)(d) & 63)) & 1UL)\n"
+    "int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout);\n"
+    "int execve(const char *pathname, char *const argv[], char *const envp[]);\n"
+    "int fork(void);\n"
+    "int dup(int oldfd);\n"
+    "int dup2(int oldfd, int newfd);\n"
+    "int setuid(unsigned int uid);\n"
+    "int setgid(unsigned int gid);\n"
+    "int waitpid(int pid, int *wstatus, int options);\n"
+    "int pipe(int pipefd[2]);\n"
+    "int kill(int pid, int sig);\n"
+    "void perror(const char *s);\n"
+    "int getopt(int argc, char * const argv[], const char *optstring);\n"
+    "extern char *optarg;\n"
+    "extern int optind, opterr, optopt;\n"
+    "#endif\n";
+
 /* PP-INCLUDE-022: Only these exact basenames get the synthesized stub.
  * Everything else must resolve from disk or hard-fail. */
 static int is_stddef_stub(const char *path) {
@@ -1372,7 +1518,10 @@ static int is_stddef_stub(const char *path) {
          strcmp(base, "pthread.h") == 0 ||
          strcmp(base, "sched.h") == 0 ||
          strcmp(base, "wait.h") == 0 ||
-         strcmp(base, "locale.h") == 0;
+         strcmp(base, "locale.h") == 0 ||
+         strcmp(base, "termios.h") == 0 ||
+         strcmp(base, "stdatomic.h") == 0 ||
+         strcmp(base, "malloc.h") == 0;
 }
 
 static int is_simd_stub(const char *path) {
@@ -1533,14 +1682,16 @@ static void pp_process_include(PPState *state, const char *path,
         size_t n4 = strlen(zcc_lua_posix_text);
         size_t n5 = strlen(zcc_longdouble_text);
         size_t n6 = strlen(zcc_shell_posix_text);
-        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + n3 + n4 + n5 + n6 + 1);
+        size_t n7 = strlen(zcc_qjs_posix_text);
+        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + n3 + n4 + n5 + n6 + n7 + 1);
         if (zcc_stddef_ext_cache) {
           memcpy(zcc_stddef_ext_cache, zcc_stddef_text, n1);
           memcpy(zcc_stddef_ext_cache + n1, zcc_posix_ext_text, n2);
           memcpy(zcc_stddef_ext_cache + n1 + n2, zcc_pthread_text, n3);
           memcpy(zcc_stddef_ext_cache + n1 + n2 + n3, zcc_lua_posix_text, n4);
           memcpy(zcc_stddef_ext_cache + n1 + n2 + n3 + n4, zcc_longdouble_text, n5);
-          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3 + n4 + n5, zcc_shell_posix_text, n6 + 1);
+          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3 + n4 + n5, zcc_shell_posix_text, n6);
+          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3 + n4 + n5 + n6, zcc_qjs_posix_text, n7 + 1);
         }
       }
       file_src = zcc_stddef_ext_cache ? zcc_stddef_ext_cache : (char *)zcc_stddef_text;

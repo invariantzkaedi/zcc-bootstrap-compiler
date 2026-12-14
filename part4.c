@@ -3629,6 +3629,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         else if (node->type && node->type->size == 2) fprintf(cc->out, "    shlw $%lld, %%ax\n", sh);
         else fprintf(cc->out, "    shlq $%lld, %%rax\n", sh);
       }
+      if (node->type && !is_pointer(node->type) && type_size(node->type) < 8)
+        emit_node_extend(cc, node);
       return;
     }
     codegen_expr_checked(cc, node->lhs);
@@ -3645,6 +3647,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         else if (node->type && node->type->size == 1) fprintf(cc->out, "    shlb %%cl, %%al\n");
         else if (node->type && node->type->size == 2) fprintf(cc->out, "    shlw %%cl, %%ax\n");
         else fprintf(cc->out, "    shlq %%cl, %%rax\n");
+        if (node->type && !is_pointer(node->type) && type_size(node->type) < 8)
+          emit_node_extend(cc, node);
     }
     ir_emit_binary_op(ND_SHL, node->type, lhs_ir, rhs_ir, node->line);
     return;
@@ -3672,6 +3676,8 @@ void codegen_expr(Compiler *cc, Node *node) {
           else fprintf(cc->out, "    sarq $%lld, %%rax\n", sh);
         }
       }
+      if (node->type && !is_pointer(node->type) && type_size(node->type) < 8)
+        emit_node_extend(cc, node);
       return;
     }
     codegen_expr_checked(cc, node->lhs);
@@ -3702,6 +3708,8 @@ void codegen_expr(Compiler *cc, Node *node) {
             else if (node->type && node->type->size == 2) fprintf(cc->out, "    sarw %%cl, %%ax\n");
             else fprintf(cc->out, "    sarq %%cl, %%rax\n");
         }
+        if (node->type && !is_pointer(node->type) && type_size(node->type) < 8)
+          emit_node_extend(cc, node);
     }
     ir_emit_binary_op(ND_SHR, node->type, lhs_ir, rhs_ir, node->line);
     return;
@@ -4457,8 +4465,8 @@ void codegen_expr(Compiler *cc, Node *node) {
 
   case ND_ADDR_LABEL: {
     /* get address of local label: leaq .Luser_func_label(%rip), %rax */
-    fprintf(cc->out, "    leaq .Luser_%s_%s(%%rip), %%rax\n", cc->current_func, node->label_name);
-    push_reg(cc, "rax");
+    const char *lfn = node->func_name[0] ? node->func_name : cc->current_func;
+    fprintf(cc->out, "    leaq .Luser_%s_%s(%%rip), %%rax\n", lfn, node->label_name);
     return;
   }
 
@@ -5024,8 +5032,23 @@ void codegen_expr(Compiler *cc, Node *node) {
       int esz = 1;
       if (is_pointer(node->lhs->type))
         esz = ptr_elem_size(node->lhs->type);
-      if (backend_ops) fprintf(cc->out, "    mov r0, %s\n", reg); else fprintf(cc->out, "    movq %s, %%rax\n", reg);
-      if (backend_ops) { fprintf(cc->out, "    ldr r3, =%d\n", esz); if (strcmp(reg, "rax") == 0) fprintf(cc->out, "    adds r0, r0, r3\n"); else fprintf(cc->out, "    adds r1, r1, r3\n"); } else fprintf(cc->out, "    addq $%d, %s\n", esz, reg);
+      if (backend_ops) {
+        fprintf(cc->out, "    mov r0, %s\n", reg);
+        fprintf(cc->out, "    ldr r3, =%d\n", esz);
+        if (strcmp(reg, "rax") == 0) fprintf(cc->out, "    adds r0, r0, r3\n");
+        else fprintf(cc->out, "    adds r1, r1, r3\n");
+      } else if (node->lhs->type && !is_pointer(node->lhs->type) &&
+                 type_size(node->lhs->type) < 8) {
+        fprintf(cc->out, "    movq %s, %%r11\n", reg);
+        fprintf(cc->out, "    movq %s, %%rax\n", reg);
+        fprintf(cc->out, "    addq $%d, %%rax\n", esz);
+        emit_node_extend(cc, node->lhs);
+        fprintf(cc->out, "    movq %%rax, %s\n", reg);
+        fprintf(cc->out, "    movq %%r11, %%rax\n");
+      } else {
+        fprintf(cc->out, "    movq %s, %%rax\n", reg);
+        fprintf(cc->out, "    addq $%d, %s\n", esz, reg);
+      }
       return;
     }
     if (!node->lhs) {
@@ -5112,8 +5135,23 @@ void codegen_expr(Compiler *cc, Node *node) {
       int esz = 1;
       if (is_pointer(node->lhs->type))
         esz = ptr_elem_size(node->lhs->type);
-      if (backend_ops) fprintf(cc->out, "    mov r0, %s\n", reg); else fprintf(cc->out, "    movq %s, %%rax\n", reg);
-      if (backend_ops) { fprintf(cc->out, "    ldr r3, =%d\n", esz); if (strcmp(reg, "rax") == 0) fprintf(cc->out, "    subs r0, r0, r3\n"); else fprintf(cc->out, "    subs r1, r1, r3\n"); } else fprintf(cc->out, "    subq $%d, %s\n", esz, reg);
+      if (backend_ops) {
+        fprintf(cc->out, "    mov r0, %s\n", reg);
+        fprintf(cc->out, "    ldr r3, =%d\n", esz);
+        if (strcmp(reg, "rax") == 0) fprintf(cc->out, "    subs r0, r0, r3\n");
+        else fprintf(cc->out, "    subs r1, r1, r3\n");
+      } else if (node->lhs->type && !is_pointer(node->lhs->type) &&
+                 type_size(node->lhs->type) < 8) {
+        fprintf(cc->out, "    movq %s, %%r11\n", reg);
+        fprintf(cc->out, "    movq %s, %%rax\n", reg);
+        fprintf(cc->out, "    subq $%d, %%rax\n", esz);
+        emit_node_extend(cc, node->lhs);
+        fprintf(cc->out, "    movq %%rax, %s\n", reg);
+        fprintf(cc->out, "    movq %%r11, %%rax\n");
+      } else {
+        fprintf(cc->out, "    movq %s, %%rax\n", reg);
+        fprintf(cc->out, "    subq $%d, %s\n", esz, reg);
+      }
       return;
     }
     if (!node->lhs) {
@@ -5287,12 +5325,163 @@ void codegen_expr(Compiler *cc, Node *node) {
       return;
     }
 
+    if (node->func_name[0] && strcmp(node->func_name, "__builtin_frame_address") == 0) {
+      long long lvl = (nargs >= 1 && node->args[0] && node->args[0]->kind == ND_NUM) ? node->args[0]->int_val : 0;
+      if (lvl < 0) lvl = 0;
+      if (lvl > 8) lvl = 8;
+      if (!backend_ops) {
+        fprintf(cc->out, "    movq %%rbp, %%rax\n");
+        for (long long fi = 0; fi < lvl; fi++) {
+          fprintf(cc->out, "    movq (%%rax), %%rax\n");
+        }
+      } else if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
+        fprintf(cc->out, "    mv a0, s0\n");
+      } else if (backend_ops->ptr_size == 8) {
+        fprintf(cc->out, "    mov x0, x29\n");
+        for (long long fi = 0; fi < lvl; fi++) {
+          fprintf(cc->out, "    ldr x0, [x0]\n");
+        }
+      } else if (backend_ops->emit_num) {
+        backend_ops->emit_num(cc, 0);
+      }
+      return;
+    }
+
+    if (node->func_name[0] && strcmp(node->func_name, "__builtin_return_address") == 0) {
+      long long lvl = (nargs >= 1 && node->args[0] && node->args[0]->kind == ND_NUM) ? node->args[0]->int_val : 0;
+      if (!backend_ops) {
+        if (lvl <= 0) {
+          fprintf(cc->out, "    movq 8(%%rbp), %%rax\n");
+        } else {
+          if (lvl > 8) lvl = 8;
+          fprintf(cc->out, "    movq %%rbp, %%rax\n");
+          for (long long fi = 0; fi < lvl; fi++) {
+            fprintf(cc->out, "    movq (%%rax), %%rax\n");
+          }
+          fprintf(cc->out, "    movq 8(%%rax), %%rax\n");
+        }
+      } else if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
+        fprintf(cc->out, "    ld a0, -8(s0)\n");
+      } else if (backend_ops->ptr_size == 8) {
+        fprintf(cc->out, "    ldr x0, [x29, #8]\n");
+      } else if (backend_ops->emit_num) {
+        backend_ops->emit_num(cc, 0);
+      }
+      return;
+    }
+
     if (!backend_ops && node->func_name[0] && nargs == 1 && (strcmp(node->func_name, "alloca") == 0 || strcmp(node->func_name, "__builtin_alloca") == 0)) {
       int lbl = new_label(cc); codegen_expr_checked(cc, node->args[0]);
       fprintf(cc->out, "    addq $15, %%rax\n    andq $-16, %%rax\n    cmpq $16, %%rax\n    jae .Lalloca_ok_%d\n    movq $16, %%rax\n.Lalloca_ok_%d:\n    movq %%rsp, %%r11\n    subq %%rax, %%r11\n.Lalloca_probe_%d:\n    cmpq %%r11, %%rsp\n    jbe .Lalloca_done_%d\n", lbl, lbl, lbl, lbl);
       fprintf(cc->out, "    subq $4096, %%rsp\n    cmpq %%r11, %%rsp\n    jb .Lalloca_clamp_%d\n    orq $0, (%%rsp)\n    jmp .Lalloca_probe_%d\n.Lalloca_clamp_%d:\n    movq %%r11, %%rsp\n    orq $0, (%%rsp)\n.Lalloca_done_%d:\n    movq %%rsp, %%rax\n", lbl, lbl, lbl, lbl);
       { char *dst = ir_bridge_fresh_tmp(); ZCC_EMIT_CALL(ir_map_type(node->type), dst, node->func_name, node->line); }
       return;
+    }
+
+    if (!backend_ops && !g_win64_abi_mode && node->func_name[0] && strncmp(node->func_name, "atomic_", 7) == 0 && nargs >= 1) {
+      const char *afn = node->func_name;
+      int aw = 4;
+      int is_u = 1;
+      if (node->args[0] && node->args[0]->type && node->args[0]->type->kind == TY_PTR && node->args[0]->type->base) {
+        int bsz = type_size(node->args[0]->type->base);
+        if (bsz == 1 || bsz == 2 || bsz == 4 || bsz == 8) aw = bsz;
+        is_u = is_unsigned_type(node->args[0]->type->base);
+      }
+      if (strcmp(afn, "atomic_load") == 0 || strcmp(afn, "atomic_load_explicit") == 0) {
+        codegen_expr_checked(cc, node->args[0]);
+        fprintf(cc->out, "    movq %%rax, %%rcx\n");
+        if (aw == 1) fprintf(cc->out, "    %s (%%rcx), %%eax\n", is_u ? "movzbl" : "movsbl");
+        else if (aw == 2) fprintf(cc->out, "    %s (%%rcx), %%eax\n", is_u ? "movzwl" : "movswl");
+        else if (aw == 4) fprintf(cc->out, "    movl (%%rcx), %%eax\n");
+        else fprintf(cc->out, "    movq (%%rcx), %%rax\n");
+        return;
+      }
+      if ((strcmp(afn, "atomic_store") == 0 || strcmp(afn, "atomic_store_explicit") == 0 ||
+           strcmp(afn, "atomic_init") == 0 || strcmp(afn, "atomic_exchange") == 0 ||
+           strcmp(afn, "atomic_exchange_explicit") == 0) && nargs >= 2) {
+        codegen_expr_checked(cc, node->args[0]);
+        fprintf(cc->out, "    pushq %%rax\n");
+        codegen_expr_checked(cc, node->args[1]);
+        fprintf(cc->out, "    popq %%rcx\n");
+        if (aw == 1) {
+          fprintf(cc->out, "    xchgb %%al, (%%rcx)\n");
+          fprintf(cc->out, "    %s %%al, %%eax\n", is_u ? "movzbl" : "movsbl");
+        } else if (aw == 2) {
+          fprintf(cc->out, "    xchgw %%ax, (%%rcx)\n");
+          fprintf(cc->out, "    %s %%ax, %%eax\n", is_u ? "movzwl" : "movswl");
+        } else if (aw == 4) {
+          fprintf(cc->out, "    xchgl %%eax, (%%rcx)\n");
+        } else {
+          fprintf(cc->out, "    xchgq %%rax, (%%rcx)\n");
+        }
+        return;
+      }
+      if ((strcmp(afn, "atomic_fetch_add") == 0 || strcmp(afn, "atomic_fetch_add_explicit") == 0 ||
+           strcmp(afn, "atomic_fetch_sub") == 0 || strcmp(afn, "atomic_fetch_sub_explicit") == 0) && nargs >= 2) {
+        int is_sub = (strstr(afn, "_sub") != NULL);
+        codegen_expr_checked(cc, node->args[0]);
+        fprintf(cc->out, "    pushq %%rax\n");
+        codegen_expr_checked(cc, node->args[1]);
+        fprintf(cc->out, "    popq %%rcx\n");
+        if (is_sub) fprintf(cc->out, "    negq %%rax\n");
+        if (aw == 1) {
+          fprintf(cc->out, "    lock xaddb %%al, (%%rcx)\n");
+          fprintf(cc->out, "    %s %%al, %%eax\n", is_u ? "movzbl" : "movsbl");
+        } else if (aw == 2) {
+          fprintf(cc->out, "    lock xaddw %%ax, (%%rcx)\n");
+          fprintf(cc->out, "    %s %%ax, %%eax\n", is_u ? "movzwl" : "movswl");
+        } else if (aw == 4) {
+          fprintf(cc->out, "    lock xaddl %%eax, (%%rcx)\n");
+        } else {
+          fprintf(cc->out, "    lock xaddq %%rax, (%%rcx)\n");
+        }
+        return;
+      }
+      if ((strcmp(afn, "atomic_fetch_and") == 0 || strcmp(afn, "atomic_fetch_and_explicit") == 0 ||
+           strcmp(afn, "atomic_fetch_or") == 0 || strcmp(afn, "atomic_fetch_or_explicit") == 0 ||
+           strcmp(afn, "atomic_fetch_xor") == 0 || strcmp(afn, "atomic_fetch_xor_explicit") == 0) && nargs >= 2) {
+        const char *binop = strstr(afn, "_and") ? "andq" : (strstr(afn, "_or") ? "orq" : "xorq");
+        int lbl = new_label(cc);
+        codegen_expr_checked(cc, node->args[0]);
+        fprintf(cc->out, "    pushq %%rax\n");
+        codegen_expr_checked(cc, node->args[1]);
+        fprintf(cc->out, "    movq %%rax, %%r10\n    popq %%rcx\n");
+        fprintf(cc->out, ".Latomic_cas_%d:\n", lbl);
+        if (aw == 1) fprintf(cc->out, "    movzbl (%%rcx), %%eax\n");
+        else if (aw == 2) fprintf(cc->out, "    movzwl (%%rcx), %%eax\n");
+        else if (aw == 4) fprintf(cc->out, "    movl (%%rcx), %%eax\n");
+        else fprintf(cc->out, "    movq (%%rcx), %%rax\n");
+        fprintf(cc->out, "    movq %%rax, %%rdx\n    %s %%r10, %%rdx\n", binop);
+        if (aw == 1) fprintf(cc->out, "    lock cmpxchgb %%dl, (%%rcx)\n");
+        else if (aw == 2) fprintf(cc->out, "    lock cmpxchgw %%dx, (%%rcx)\n");
+        else if (aw == 4) fprintf(cc->out, "    lock cmpxchgl %%edx, (%%rcx)\n");
+        else fprintf(cc->out, "    lock cmpxchgq %%rdx, (%%rcx)\n");
+        fprintf(cc->out, "    jne .Latomic_cas_%d\n", lbl);
+        if (aw == 1 && !is_u) fprintf(cc->out, "    movsbl %%al, %%eax\n");
+        else if (aw == 2 && !is_u) fprintf(cc->out, "    movswl %%ax, %%eax\n");
+        return;
+      }
+      if ((strcmp(afn, "atomic_compare_exchange_strong") == 0 || strcmp(afn, "atomic_compare_exchange_strong_explicit") == 0 ||
+           strcmp(afn, "atomic_compare_exchange_weak") == 0 || strcmp(afn, "atomic_compare_exchange_weak_explicit") == 0) && nargs >= 3) {
+        int lbl = new_label(cc);
+        codegen_expr_checked(cc, node->args[0]);
+        fprintf(cc->out, "    pushq %%rax\n");
+        codegen_expr_checked(cc, node->args[1]);
+        fprintf(cc->out, "    pushq %%rax\n");
+        codegen_expr_checked(cc, node->args[2]);
+        fprintf(cc->out, "    movq %%rax, %%rdx\n    popq %%r10\n    popq %%rcx\n");
+        if (aw == 1) fprintf(cc->out, "    movzbl (%%r10), %%eax\n    lock cmpxchgb %%dl, (%%rcx)\n");
+        else if (aw == 2) fprintf(cc->out, "    movzwl (%%r10), %%eax\n    lock cmpxchgw %%dx, (%%rcx)\n");
+        else if (aw == 4) fprintf(cc->out, "    movl (%%r10), %%eax\n    lock cmpxchgl %%edx, (%%rcx)\n");
+        else fprintf(cc->out, "    movq (%%r10), %%rax\n    lock cmpxchgq %%rdx, (%%rcx)\n");
+        fprintf(cc->out, "    je .Lcas_ok_%d\n", lbl);
+        if (aw == 1) fprintf(cc->out, "    movb %%al, (%%r10)\n");
+        else if (aw == 2) fprintf(cc->out, "    movw %%ax, (%%r10)\n");
+        else if (aw == 4) fprintf(cc->out, "    movl %%eax, (%%r10)\n");
+        else fprintf(cc->out, "    movq %%rax, (%%r10)\n");
+        fprintf(cc->out, "    xorl %%eax, %%eax\n    jmp .Lcas_done_%d\n.Lcas_ok_%d:\n    movl $1, %%eax\n.Lcas_done_%d:\n", lbl, lbl, lbl);
+        return;
+      }
     }
 
     int has_sret = 0;
@@ -6834,7 +7023,6 @@ void codegen_stmt(Compiler *cc, Node *node) {
   case ND_GOTO_COMPUTED: {
     /* GNU C Extension: goto *expr; */
     codegen_expr(cc, node->lhs);
-    pop_reg(cc, "rax");
     fprintf(cc->out, "    jmp *%%rax\n");
     /* IR bridge: unsupported for now. */
     return;
@@ -8589,8 +8777,9 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
                         if (elem_size == 4) fprintf(cc->out, "    .long .Lstr_%d\n", elem->str_id);
                         else fprintf(cc->out, "    .quad .Lstr_%d\n", elem->str_id);
                     } else if (elem->kind == ND_ADDR_LABEL) {
-                        if (elem_size == 4) fprintf(cc->out, "    .long .Luser_%s_%s\n", cc->current_func, elem->label_name);
-                        else fprintf(cc->out, "    .quad .Luser_%s_%s\n", cc->current_func, elem->label_name);
+                        const char *lfn = elem->func_name[0] ? elem->func_name : cc->current_func;
+                        if (elem_size == 4) fprintf(cc->out, "    .long .Luser_%s_%s\n", lfn, elem->label_name);
+                        else fprintf(cc->out, "    .quad .Luser_%s_%s\n", lfn, elem->label_name);
                     } else {
                         char *g_name = NULL;
                         long long g_off = 0;
@@ -8689,8 +8878,9 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
                     if (elem_size == 4) fprintf(cc->out, "    .long .Lstr_%d\n", elem->str_id);
                     else fprintf(cc->out, "    .quad .Lstr_%d\n", elem->str_id);
                 } else if (elem->kind == ND_ADDR_LABEL) {
-                    if (elem_size == 4) fprintf(cc->out, "    .long .Luser_%s_%s\n", cc->current_func, elem->label_name);
-                    else fprintf(cc->out, "    .quad .Luser_%s_%s\n", cc->current_func, elem->label_name);
+                    const char *lfn = elem->func_name[0] ? elem->func_name : cc->current_func;
+                    if (elem_size == 4) fprintf(cc->out, "    .long .Luser_%s_%s\n", lfn, elem->label_name);
+                    else fprintf(cc->out, "    .quad .Luser_%s_%s\n", lfn, elem->label_name);
                 } else {
                     char *g_name = NULL;
                     long long g_off = 0;
@@ -8842,10 +9032,11 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
         fprintf(cc->out, "    .quad 0x%016llx\n", bits);
       }
     } else if (init->kind == ND_ADDR_LABEL) {
+      const char *lfn = init->func_name[0] ? init->func_name : cc->current_func;
       if (size == 4)
-        fprintf(cc->out, "    .long .Luser_%s_%s\n", cc->current_func, init->label_name);
+        fprintf(cc->out, "    .long .Luser_%s_%s\n", lfn, init->label_name);
       else
-        fprintf(cc->out, "    .quad .Luser_%s_%s\n", cc->current_func, init->label_name);
+        fprintf(cc->out, "    .quad .Luser_%s_%s\n", lfn, init->label_name);
     } else if (init->kind == ND_ADDR || init->kind == ND_DEREF || init->kind == ND_ADD || init->kind == ND_VAR || init->kind == ND_MEMBER) {
       char *g_name = NULL;
       long long g_off = 0;

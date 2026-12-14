@@ -2109,6 +2109,32 @@ Node *parse_primary(Compiler *cc) {
                        strcmp(n->name, "__builtin_va_end") == 0 ||
                        strcmp(n->name, "__builtin_va_copy") == 0) {
                 n->type = type_func(cc, cc->ty_void);
+            } else if (strcmp(n->name, "__builtin_frame_address") == 0 ||
+                       strcmp(n->name, "__builtin_return_address") == 0) {
+                n->type = type_func(cc, type_ptr(cc, cc->ty_void));
+            } else if (strncmp(n->name, "atomic_", 7) == 0 &&
+                       (strcmp(n->name, "atomic_load") == 0 ||
+                        strcmp(n->name, "atomic_load_explicit") == 0 ||
+                        strcmp(n->name, "atomic_store") == 0 ||
+                        strcmp(n->name, "atomic_store_explicit") == 0 ||
+                        strcmp(n->name, "atomic_init") == 0 ||
+                        strcmp(n->name, "atomic_exchange") == 0 ||
+                        strcmp(n->name, "atomic_exchange_explicit") == 0 ||
+                        strcmp(n->name, "atomic_fetch_add") == 0 ||
+                        strcmp(n->name, "atomic_fetch_add_explicit") == 0 ||
+                        strcmp(n->name, "atomic_fetch_sub") == 0 ||
+                        strcmp(n->name, "atomic_fetch_sub_explicit") == 0 ||
+                        strcmp(n->name, "atomic_fetch_and") == 0 ||
+                        strcmp(n->name, "atomic_fetch_and_explicit") == 0 ||
+                        strcmp(n->name, "atomic_fetch_or") == 0 ||
+                        strcmp(n->name, "atomic_fetch_or_explicit") == 0 ||
+                        strcmp(n->name, "atomic_fetch_xor") == 0 ||
+                        strcmp(n->name, "atomic_fetch_xor_explicit") == 0 ||
+                        strcmp(n->name, "atomic_compare_exchange_strong") == 0 ||
+                        strcmp(n->name, "atomic_compare_exchange_strong_explicit") == 0 ||
+                        strcmp(n->name, "atomic_compare_exchange_weak") == 0 ||
+                        strcmp(n->name, "atomic_compare_exchange_weak_explicit") == 0)) {
+                n->type = type_func(cc, cc->ty_int);
             } else {
                 /* ZCC SCOPING HARDENING: undeclared identifiers must be rejected    */
                 /* at AST build time. The old silent int decay caused CWE-476 healer */
@@ -2514,10 +2540,22 @@ Node *parse_postfix(Compiler *cc) {
                     } else if (strcmp(call->func_name, "__builtin_bswap64") == 0 ||
                                strcmp(call->func_name, "__builtin_bitreverse64") == 0) {
                         call->type = cc->ty_ulong;
+                    } else if (strcmp(call->func_name, "__builtin_frame_address") == 0 ||
+                               strcmp(call->func_name, "__builtin_return_address") == 0) {
+                        call->type = type_ptr(cc, cc->ty_void);
                     } else if (strcmp(call->func_name, "__builtin_va_start") == 0 ||
                                strcmp(call->func_name, "__builtin_va_end") == 0 ||
-                               strcmp(call->func_name, "__builtin_va_copy") == 0) {
+                               strcmp(call->func_name, "__builtin_va_copy") == 0 ||
+                               strcmp(call->func_name, "atomic_store") == 0 ||
+                               strcmp(call->func_name, "atomic_store_explicit") == 0 ||
+                               strcmp(call->func_name, "atomic_init") == 0) {
                         call->type = cc->ty_void;
+                    } else if (strncmp(call->func_name, "atomic_", 7) == 0 &&
+                               call->num_args >= 1 && call->args[0] &&
+                               call->args[0]->type && call->args[0]->type->kind == TY_PTR &&
+                               call->args[0]->type->base &&
+                               !strstr(call->func_name, "compare_exchange")) {
+                        call->type = call->args[0]->type->base;
                     } else {
                         call->type = cc->ty_int;
                     }
@@ -2796,6 +2834,7 @@ Node *parse_unary(Compiler *cc) {
                         long long member_off = sf->offset;
                         if (cc->tk == TK_DOT) {
                             Type *curr_t = cast_type;
+                            int first_dot = 1;
                             member_off = 0;
                             while (cc->tk == TK_DOT) {
                                 next_token(cc); /* consume '.' */
@@ -2806,6 +2845,10 @@ Node *parse_unary(Compiler *cc) {
                                         sf = matched;
                                         member_off += sub_off;
                                         curr_t = matched->type;
+                                        if (first_dot) {
+                                            root_sf = matched;
+                                            first_dot = 0;
+                                        }
                                     }
                                     next_token(cc); /* consume ident */
                                 }
@@ -2813,7 +2856,6 @@ Node *parse_unary(Compiler *cc) {
                             if (cc->tk == TK_ASSIGN) {
                                 next_token(cc); /* consume '=' */
                             }
-                            root_sf = sf;
                         }
                         int sub_brace = 0;
                         while (cc->tk == TK_LBRACE && sf && sf->type && (sf->type->kind == TY_STRUCT || sf->type->kind == TY_UNION) && sf->type->fields) {
@@ -2983,6 +3025,19 @@ Node *parse_unary(Compiler *cc) {
         n = node_new(cc, ND_ADDR, line);
         n->lhs = parse_unary(cc);
         n->type = type_ptr(cc, n->lhs->type);
+        return n;
+    }
+    if (cc->tk == TK_LAND) {
+        next_token(cc);
+        n = node_new(cc, ND_ADDR_LABEL, line);
+        if (cc->tk == TK_IDENT) {
+            strncpy(n->label_name, cc->tk_text, MAX_IDENT - 1);
+            n->label_name[MAX_IDENT - 1] = '\0';
+            next_token(cc);
+        }
+        strncpy(n->func_name, cc->current_func, MAX_IDENT - 1);
+        n->func_name[MAX_IDENT - 1] = '\0';
+        n->type = type_ptr(cc, cc->ty_void);
         return n;
     }
     if (cc->tk == TK_INC) {
@@ -3450,14 +3505,20 @@ static Node *parse_initializer_list(Compiler *cc, int *out_count) {
         int desig_count = 0;
         int has_desig = 0;
         int desig_idx = -1;
+        int range_hi = -1;
         if (cc->tk == TK_LBRACE) {
             item = parse_initializer_list(cc, NULL);
         } else if (cc->tk == TK_DOT || cc->tk == TK_LBRACKET) {
             if (cc->tk == TK_LBRACKET) {
-                /* C99 array designated initializer: [index] = value */
+                /* C99 array designated initializer: [index] = value or GNU [lo ... hi] = value */
                 next_token(cc); /* consume '[' */
                 long long idx_val = parse_const_expr(cc);
                 cur_idx = desig_idx = (idx_val < 0) ? 0 : (int)idx_val;
+                if (cc->tk == TK_ELLIPSIS) {
+                    next_token(cc); /* consume '...' */
+                    long long hi_val = parse_const_expr(cc);
+                    range_hi = (hi_val < cur_idx) ? cur_idx : (int)hi_val;
+                }
                 expect(cc, TK_RBRACKET);
             }
             /* C99 designated initializer: .field = value
@@ -3486,9 +3547,10 @@ static Node *parse_initializer_list(Compiler *cc, int *out_count) {
             item = parse_assign(cc);
         }
         
-        if (cur_idx >= cap) {
+        int target_end = (range_hi >= cur_idx) ? range_hi : cur_idx;
+        if (target_end >= cap) {
             Node **old_args = list->args;
-            while (cur_idx >= cap) cap *= 2;
+            while (target_end >= cap) cap *= 2;
             list->args = (Node **)cc_alloc(cc, sizeof(Node *) * cap);
             for (int i = 0; i < list->num_args; i++) {
                 list->args[i] = old_args[i];
@@ -3517,7 +3579,10 @@ static Node *parse_initializer_list(Compiler *cc, int *out_count) {
         for (int i = list->num_args; i < cur_idx; i++) {
             list->args[i] = node_num(cc, 0, cc->line);
         }
-        list->args[cur_idx++] = item;
+        for (int idx = cur_idx; idx <= target_end; idx++) {
+            list->args[idx] = item;
+        }
+        cur_idx = target_end + 1;
         if (cur_idx > list->num_args) list->num_args = cur_idx;
         
         if (cc->tk == TK_COMMA) {
@@ -4219,6 +4284,13 @@ Node *parse_stmt_internal(Compiler *cc) {
     if (cc->tk == TK_GOTO) {
         Node *gto;
         next_token(cc);
+        if (cc->tk == TK_STAR) {
+            next_token(cc);
+            gto = node_new(cc, ND_GOTO_COMPUTED, line);
+            gto->lhs = parse_expr(cc);
+            expect(cc, TK_SEMI);
+            return gto;
+        }
         gto = node_new(cc, ND_GOTO, line);
         strncpy(gto->label_name, cc->tk_text, MAX_IDENT - 1);
         next_token(cc);
