@@ -70,7 +70,25 @@ def _run_miniz_workload(zcc: Path, cc: str, is_windows: bool, td: Path) -> dict[
     if p_lz.returncode != 0:
         raise RuntimeError(f"miniz ZCC link failed rc={p_lz.returncode}: {p_lz.stderr}")
 
-    link_gcc = [cc, "-O0", "-w", str(gcc_src), "-o", str(gcc_bin), "-lm"]
+    if is_windows:
+        # Derive an LLP64-safe GCC reference directly from the same miniz_test_zcc.c source
+        # by replacing the LP64 minimal prelude lines (220..244) with standard C headers.
+        src_lines = zcc_src.read_text(encoding="utf-8", errors="replace").splitlines()
+        patched = [
+            "#include <stdio.h>",
+            "#include <stdlib.h>",
+            "#include <string.h>",
+            "#include <stdint.h>",
+        ]
+        for idx, ln in enumerate(src_lines, start=1):
+            if 220 <= idx <= 244:
+                continue
+            patched.append(ln)
+        win_gcc_src = td / "miniz_win_gcc_ref.c"
+        win_gcc_src.write_text("\n".join(patched) + "\n", encoding="utf-8")
+        link_gcc = [cc, "-O0", "-w", str(win_gcc_src), "-o", str(gcc_bin), "-lm"]
+    else:
+        link_gcc = [cc, "-O0", "-w", str(gcc_src), "-o", str(gcc_bin), "-lm"]
     p_lg = subprocess.run(link_gcc, cwd=ROOT, capture_output=True, text=True, timeout=60)
     if p_lg.returncode != 0:
         raise RuntimeError(f"miniz GCC compile failed rc={p_lg.returncode}: {p_lg.stderr}")
