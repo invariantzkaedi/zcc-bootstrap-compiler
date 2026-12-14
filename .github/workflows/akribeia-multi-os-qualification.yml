@@ -12,8 +12,11 @@ jobs:
   linux-x86_64:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Ensure Clang and Python environment
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Ensure Clang and toolchain inventory
         run: |
           if ! command -v clang >/dev/null 2>&1; then
             sudo apt-get update
@@ -23,6 +26,10 @@ jobs:
           clang --version
           make --version
           python3 --version
+          node --version
+      - name: Guard self-tests (AK-01/AK-02/AK-03)
+        id: guard_tests
+        run: python3 -O -B tests/test_ci_qualification_guards.py
       - name: Strict zero-warning builds (GCC and Clang)
         id: build_strict
         run: |
@@ -44,160 +51,204 @@ jobs:
       - name: ARGON-4 courtroom and release gate suite
         id: argon4
         run: make verify-argon4
+      - name: Cross-ISA WASM32 differential suite (12 functions / 96 vectors)
+        id: wasm32_diff
+        run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc gcc --out linux_wasm_diff.json
       - name: Record Linux capability receipt
         if: always()
         env:
+          OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
           OUTCOME_BUILD: ${{ steps.build_strict.outcome }}
           OUTCOME_SELFHOST: ${{ steps.selfhost.outcome }}
           OUTCOME_DIFF: ${{ steps.diff_oracle.outcome }}
           OUTCOME_ARGON4: ${{ steps.argon4.outcome }}
+          OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
         run: |
-          python3 - <<'EOF'
-          import json, os, platform, hashlib, pathlib
+          python3 -O -B - <<'EOF'
+          import datetime
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import platform
+          import subprocess
 
           def sha(name):
               p = pathlib.Path(name)
               return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
 
-          def map_outcome(v, extra_ok=True):
-              if v == "success" and extra_ok:
-                  return "PASS"
-              if v in ("skipped", "cancelled"):
-                  return v.upper()
-              return f"FAIL({v or 'unknown'})"
+          def first_line(cmd):
+              try:
+                  return subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT).splitlines()[0]
+              except Exception:
+                  return "unavailable"
 
-          b_ok = os.environ.get("OUTCOME_BUILD", "") == "success"
-          sh_out = os.environ.get("OUTCOME_SELFHOST", "")
           s2_s, s3_s = sha("zcc2.s"), sha("zcc3.s")
           s2_b, s3_b = sha("zcc2"), sha("zcc3")
           sh_eq = bool(s2_s and s3_s and s2_s == s3_s and s2_b and s3_b and s2_b == s3_b)
 
-          data = {
-              "os": "linux-x86_64",
-              "platform": platform.platform(),
-              "machine": platform.machine(),
-              "stepOutcomes": {
-                  "build_strict": os.environ.get("OUTCOME_BUILD"),
-                  "selfhost": sh_out,
-                  "diff_oracle": os.environ.get("OUTCOME_DIFF"),
-                  "argon4": os.environ.get("OUTCOME_ARGON4"),
-              },
-              "zcc": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
-              "zcc_opt": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-opt").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
-              "zcc_verify": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-verify").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
-              "selfhost_x86_64_elf": "PASS_BIT_IDENTICAL" if (sh_out == "success" and sh_eq) else map_outcome(sh_out, sh_eq),
-              "verify_differential": map_outcome(os.environ.get("OUTCOME_DIFF", "")),
-              "verify_argon4": map_outcome(os.environ.get("OUTCOME_ARGON4", "")),
-              "stage2_s_sha256": s2_s,
-              "stage3_s_sha256": s3_s,
-              "stage2_bin_sha256": s2_b,
-              "stage3_bin_sha256": s3_b,
+          wasm_diff = None
+          wp = pathlib.Path("linux_wasm_diff.json")
+          if wp.exists():
+              wasm_diff = json.loads(wp.read_text(encoding="utf-8"))
+
+          step_outcomes = {
+              "guard_tests": os.environ.get("OUTCOME_GUARDS"),
+              "strict_build": os.environ.get("OUTCOME_BUILD"),
+              "self_host": os.environ.get("OUTCOME_SELFHOST"),
+              "differential_oracle": os.environ.get("OUTCOME_DIFF"),
+              "argon4": os.environ.get("OUTCOME_ARGON4"),
+              "wasm32_differential": os.environ.get("OUTCOME_WASM"),
           }
-          pathlib.Path("linux_capability.json").write_text(json.dumps(data, indent=2) + "\n")
+          bins_ok = all(pathlib.Path(b).exists() for b in ("zcc", "zcc-opt", "zcc-verify"))
+          all_ok = (
+              all(v == "success" for v in step_outcomes.values())
+              and bins_ok
+              and sh_eq
+              and bool(wasm_diff and wasm_diff.get("passed"))
+          )
+
+          data = {
+              "schemaVersion": "2.0",
+              "os": "linux-x86_64",
+              "commit": os.environ.get("GITHUB_SHA", ""),
+              "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "runnerInventory": {
+                  "os": platform.system(),
+                  "arch": platform.machine(),
+                  "platform": platform.platform(),
+                  "runnerName": os.environ.get("RUNNER_NAME", "github-ubuntu"),
+                  "imageOS": os.environ.get("ImageOS", "ubuntu"),
+                  "toolchain": f"{first_line(['gcc', '--version'])} | {first_line(['clang', '--version'])}",
+                  "nodeVersion": first_line(["node", "--version"]),
+                  "pythonVersion": platform.python_version(),
+              },
+              "stepOutcomes": step_outcomes,
+              "selfHosting": {
+                  "zcc2_s_sha256": s2_s,
+                  "zcc3_s_sha256": s3_s,
+                  "zcc2_bin_sha256": s2_b,
+                  "zcc3_bin_sha256": s3_b,
+                  "bitIdentical": sh_eq,
+              },
+              "wasm32_differential": wasm_diff,
+              "overallVerdict": "PASS" if all_ok else "FAIL",
+          }
+          pathlib.Path("linux_capability.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: linux-capability
-          path: linux_capability.json
+          path: |
+            linux_capability.json
+            linux_wasm_diff.json
+      - name: Enforce Linux capability receipt schema (fail-closed AK-03)
+        if: always()
+        run: python3 -O -B tools/ci_qualification_guards.py validate-receipt --receipt linux_capability.json --os linux-x86_64
 
   macos-arm64:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-      - name: Install GNU Make 4.3+
+      - name: Install GNU Make 4.3+ and log inventory
         run: |
           brew install make
           gmake --version
           cc --version
           clang --version
           node --version
+          python3 --version
+      - name: Guard self-tests (AK-01/AK-02/AK-03)
+        id: guard_tests
+        run: python3 -O -B tests/test_ci_qualification_guards.py
       - name: Native macOS Apple Clang strict build
         id: build_strict
         run: |
           gmake clean
           gmake -j$(sysctl -n hw.ncpu) all STRICT_WARNINGS=1
-      - name: Native macOS WASM32 compilation and execution test
-        id: wasm_exec
-        run: |
-          cat <<'C_EOF' > /tmp/mac_smoke.c
-          int add_one(int x) { return x + 1; }
-          int mul_add(int a, int b, int c) { return a * b + c; }
-          C_EOF
-          ./zcc --target=wasm32 /tmp/mac_smoke.c -o /tmp/mac_smoke.wasm
-          node - <<'JS_EOF'
-          const fs = require('fs');
-          const bytes = fs.readFileSync('/tmp/mac_smoke.wasm');
-          if (bytes.subarray(0, 4).toString('binary') !== '\x00asm') {
-            throw new Error('Missing WASM magic header');
-          }
-          WebAssembly.instantiate(bytes, {}).then(({ instance }) => {
-            const r1 = instance.exports.add_one(41);
-            const r2 = instance.exports.mul_add(6, 7, 5);
-            if (r1 !== 42 || r2 !== 47) {
-              throw new Error(`Unexpected WASM outputs: add_one=${r1}, mul_add=${r2}`);
-            }
-            const proof = {
-              wasmBytes: bytes.length,
-              add_one_41: r1,
-              mul_add_6_7_5: r2,
-              executed: true,
-            };
-            fs.writeFileSync('/tmp/mac_wasm_exec.json', JSON.stringify(proof, null, 2) + '\n');
-            console.log('macOS WASM32 executed cleanly:', proof);
-          }).catch((err) => {
-            console.error(err);
-            process.exit(1);
-          });
-          JS_EOF
+      - name: Native macOS WASM32 cross-ISA differential suite (12 functions / 96 vectors)
+        id: wasm32_diff
+        run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc cc --out macos_wasm_diff.json
       - name: Run courtroom schema qualification on macOS
         id: courtroom_schema
         run: PYTHONPATH=courtroom python3 courtroom/test_case_schema.py
       - name: Record macOS capability receipt
         if: always()
         env:
+          OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
           OUTCOME_BUILD: ${{ steps.build_strict.outcome }}
-          OUTCOME_WASM: ${{ steps.wasm_exec.outcome }}
+          OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
           OUTCOME_COURTROOM: ${{ steps.courtroom_schema.outcome }}
         run: |
-          python3 - <<'EOF'
-          import json, os, platform, pathlib
+          python3 -O -B - <<'EOF'
+          import datetime
+          import json
+          import os
+          import pathlib
+          import platform
+          import subprocess
+
+          def first_line(cmd):
+              try:
+                  return subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT).splitlines()[0]
+              except Exception:
+                  return "unavailable"
 
           b_ok = os.environ.get("OUTCOME_BUILD", "") == "success"
-          w_out = os.environ.get("OUTCOME_WASM", "")
-          c_out = os.environ.get("OUTCOME_COURTROOM", "")
-          wasm_exec = None
-          wp = pathlib.Path("/tmp/mac_wasm_exec.json")
+          wasm_diff = None
+          wp = pathlib.Path("macos_wasm_diff.json")
           if wp.exists():
-              wasm_exec = json.loads(wp.read_text())
+              wasm_diff = json.loads(wp.read_text(encoding="utf-8"))
+
+          step_outcomes = {
+              "guard_tests": os.environ.get("OUTCOME_GUARDS"),
+              "zcc_opt": "success" if (b_ok and pathlib.Path("zcc-opt").exists()) else "failure",
+              "zcc_verify": "success" if (b_ok and pathlib.Path("zcc-verify").exists()) else "failure",
+              "zcc": "success" if (b_ok and pathlib.Path("zcc").exists()) else "failure",
+              "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+              "courtroom_schema": os.environ.get("OUTCOME_COURTROOM"),
+          }
+          all_ok = (
+              all(v == "success" for v in step_outcomes.values())
+              and bool(wasm_diff and wasm_diff.get("passed"))
+          )
 
           data = {
+              "schemaVersion": "2.0",
               "os": "macos-arm64",
-              "platform": platform.platform(),
-              "machine": platform.machine(),
-              "stepOutcomes": {
-                  "build_strict": os.environ.get("OUTCOME_BUILD"),
-                  "wasm_exec": w_out,
-                  "courtroom_schema": c_out,
+              "commit": os.environ.get("GITHUB_SHA", ""),
+              "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "runnerInventory": {
+                  "os": platform.system(),
+                  "arch": platform.machine(),
+                  "platform": platform.platform(),
+                  "runnerName": os.environ.get("RUNNER_NAME", "github-macos"),
+                  "imageOS": os.environ.get("ImageOS", "macos"),
+                  "toolchain": first_line(["cc", "--version"]),
+                  "nodeVersion": first_line(["node", "--version"]),
+                  "pythonVersion": platform.python_version(),
               },
-              "zcc": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
-              "zcc_opt": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-opt").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
-              "zcc_verify": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-verify").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
-              "wasm32_execution": "PASS" if (w_out == "success" and wasm_exec and wasm_exec.get("executed")) else f"FAIL({w_out})",
-              "wasm32_execution_proof": wasm_exec,
-              "courtroom_schema": "PASS" if c_out == "success" else f"FAIL({c_out})",
-              "selfhost_x86_64_elf": "UNSUPPORTED_ON_HOST_ARCH_ARM64_DARWIN"
+              "stepOutcomes": step_outcomes,
+              "wasm32_differential": wasm_diff,
+              "selfhost_x86_64_elf": "UNSUPPORTED_ON_HOST_ARCH_ARM64_DARWIN",
+              "overallVerdict": "PASS" if all_ok else "FAIL",
           }
-          pathlib.Path("macos_capability.json").write_text(json.dumps(data, indent=2) + "\n")
+          pathlib.Path("macos_capability.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           EOF
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: macos-capability
-          path: macos_capability.json
+          path: |
+            macos_capability.json
+            macos_wasm_diff.json
+      - name: Enforce macOS capability receipt schema (fail-closed AK-03)
+        if: always()
+        run: python3 -O -B tools/ci_qualification_guards.py validate-receipt --receipt macos_capability.json --os macos-arm64
 
   windows-x86_64:
     runs-on: windows-latest
@@ -205,8 +256,8 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2.34.0
         with:
           msystem: UCRT64
           update: true
@@ -215,6 +266,14 @@ jobs:
             make
             diffutils
             mingw-w64-ucrt-x86_64-python
+      - name: Guard self-tests (AK-01/AK-02/AK-03)
+        id: guard_tests
+        run: python -O -B tests/test_ci_qualification_guards.py
+      - name: Integrity tripwire preflight check (AK-02)
+        id: tripwire_guard
+        run: |
+          test -z "${ZCC_MUTATION_SANDBOX:-}"
+          test ! -f .mutation_sandbox
       - name: Build IR optimizer and verifier strictly on Win64 UCRT64
         id: build_opt_verify
         run: |
@@ -230,64 +289,95 @@ jobs:
           PYTHONPATH=courtroom python courtroom/test_release_energy.py
           PYTHONPATH=courtroom python courtroom/test_ledger_store.py
           PYTHONPATH=courtroom python courtroom/test_tier_parser.py
-      - name: Non-masking classified probe of monolithic zcc build on Win64
+      - name: Non-masking classified probe of monolithic zcc build on Win64 (AK-01/AK-02)
         if: always()
+        id: probe_classify
         env:
+          OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
+          OUTCOME_TRIPWIRE: ${{ steps.tripwire_guard.outcome }}
           OUTCOME_OPT_VERIFY: ${{ steps.build_opt_verify.outcome }}
           OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
         run: |
           set +e
           make zcc STRICT_WARNINGS=1 > win_zcc_probe.log 2>&1
           probe_rc=$?
+          python -O -B tools/ci_qualification_guards.py classify-win64-probe \
+            --log win_zcc_probe.log \
+            --rc "$probe_rc" \
+            --tripwire-ok "$(test '${{ steps.tripwire_guard.outcome }}' = 'success' && echo true || echo false)" \
+            --out win_probe_classified.json
+          cls_rc=$?
           set -e
-          echo "win_zcc_probe_rc=$probe_rc"
-          PROBE_RC="$probe_rc" python - <<'EOF'
-          import json, os, platform, pathlib, re
+          python -O -B - <<'EOF'
+          import datetime
+          import json
+          import os
+          import pathlib
+          import platform
+          import subprocess
 
-          rc = int(os.environ.get("PROBE_RC", "1"))
-          log_text = pathlib.Path("win_zcc_probe.log").read_text(errors="replace")
-          lines = log_text.splitlines()
-          posix_re = re.compile(
-              r"(sys/mman\.h|sys/wait\.h|dlfcn\.h|sys/wait|shm_open|\bmmap\b|\bsetenv\b|\bunsetenv\b|\bfork\b|\bpipe\b)",
-              re.IGNORECASE,
-          )
-          posix_hits = [ln for ln in lines if posix_re.search(ln)][:10]
-          if rc == 0:
-              probe_cls = "PASS_STRICT_WARNINGS_1"
-          elif posix_hits:
-              probe_cls = "BLOCKED_POSIX_DEPENDENCY"
-          elif any("ERROR: zcc.c does not match" in ln for ln in lines):
-              probe_cls = "TRIPWIRE_MISMATCH"
-          else:
-              probe_cls = "UNEXPECTED_REGRESSION"
+          def first_line(cmd):
+              try:
+                  return subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT).splitlines()[0]
+              except Exception:
+                  return "unavailable"
 
           opt_ok = os.environ.get("OUTCOME_OPT_VERIFY", "") == "success"
           crt_ok = os.environ.get("OUTCOME_COURTROOM", "") == "success"
+          grd_ok = os.environ.get("OUTCOME_GUARDS", "") == "success"
+          trp_ok = os.environ.get("OUTCOME_TRIPWIRE", "") == "success"
+
+          probe_cls = json.loads(pathlib.Path("win_probe_classified.json").read_text(encoding="utf-8"))
+          all_ok = (
+              opt_ok
+              and crt_ok
+              and grd_ok
+              and trp_ok
+              and bool(probe_cls.get("allowPass"))
+          )
+          verdict = "FAIL"
+          if all_ok:
+              if probe_cls.get("classification") == "PASS_STRICT_WARNINGS_1":
+                  verdict = "PASS"
+              else:
+                  verdict = "QUALIFIED_PARTIAL_SUPPORT"
+
           data = {
+              "schemaVersion": "2.0",
               "os": "windows-x86_64",
-              "platform": platform.platform(),
-              "machine": platform.machine(),
-              "stepOutcomes": {
-                  "build_opt_verify": os.environ.get("OUTCOME_OPT_VERIFY"),
-                  "courtroom_suite": os.environ.get("OUTCOME_COURTROOM"),
+              "commit": os.environ.get("GITHUB_SHA", ""),
+              "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "runnerInventory": {
+                  "os": platform.system(),
+                  "arch": platform.machine(),
+                  "platform": platform.platform(),
+                  "runnerName": os.environ.get("RUNNER_NAME", "github-windows-msys2"),
+                  "imageOS": os.environ.get("ImageOS", "windows"),
+                  "msystem": os.environ.get("MSYSTEM", "UCRT64"),
+                  "toolchain": first_line(["gcc", "--version"]),
+                  "pythonVersion": platform.python_version(),
               },
-              "zcc_opt": "PASS_STRICT_WARNINGS_1" if opt_ok else f"FAIL({os.environ.get('OUTCOME_OPT_VERIFY')})",
-              "zcc_verify": "PASS_STRICT_WARNINGS_1" if opt_ok else f"FAIL({os.environ.get('OUTCOME_OPT_VERIFY')})",
-              "courtroom_python_suite": "PASS" if crt_ok else f"FAIL({os.environ.get('OUTCOME_COURTROOM')})",
+              "stepOutcomes": {
+                  "guard_tests": os.environ.get("OUTCOME_GUARDS"),
+                  "tripwire_guard": os.environ.get("OUTCOME_TRIPWIRE"),
+                  "zcc_opt": "success" if (opt_ok and (pathlib.Path("zcc-opt.exe").exists() or pathlib.Path("zcc-opt").exists())) else "failure",
+                  "zcc_verify": "success" if (opt_ok and (pathlib.Path("zcc-verify.exe").exists() or pathlib.Path("zcc-verify").exists())) else "failure",
+                  "python_qualification": os.environ.get("OUTCOME_COURTROOM"),
+              },
               "zcc_monolithic_probe": probe_cls,
-              "zcc_probe_exit_code": rc,
-              "zcc_probe_classification_evidence": posix_hits,
-              "zcc_probe_tail": lines[-25:],
+              "overallVerdict": verdict,
           }
-          pathlib.Path("windows_capability.json").write_text(json.dumps(data, indent=2) + "\n")
-          print("windows_capability zcc_monolithic_probe:", probe_cls)
-          if probe_cls == "UNEXPECTED_REGRESSION":
-              raise SystemExit(f"Unexpected Win64 regression in zcc probe (rc={rc})")
+          pathlib.Path("windows_capability.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           EOF
-      - uses: actions/upload-artifact@v4
+          test "$cls_rc" -eq 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: windows-capability
           path: |
             windows_capability.json
+            win_probe_classified.json
             win_zcc_probe.log
+      - name: Enforce Windows capability receipt schema (fail-closed AK-03)
+        if: always()
+        run: python -O -B tools/ci_qualification_guards.py validate-receipt --receipt windows_capability.json --os windows-x86_64

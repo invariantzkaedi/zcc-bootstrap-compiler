@@ -4,7 +4,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install dependencies
         run: |
@@ -20,14 +20,14 @@ jobs:
   bootstrap-hash:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install toolchain
         run: (sudo apt-get update || true) && sudo apt-get install -y gcc make
       - name: Log + drift-check bootstrap hash
         run: bash scripts/log_bootstrap_hash.sh   # exits 1 on unexplained drift
       - name: Persist ledger
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bootstrap-baselines
           path: BOOTSTRAP_BASELINES.tsv
@@ -35,12 +35,81 @@ jobs:
   swarm-verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: (sudo apt-get update || true) && sudo apt-get install -y gcc make python3
-      - run: make zcc && make swarm-fuzz          # builds zcc and populates swarm_out/
-      - run: make swarm-prove
-      - uses: actions/upload-artifact@v4
+      - name: Build zcc and run swarm fuzzer
+        run: make zcc && make swarm-fuzz
+      - name: Run swarm syntactic barrier proof pass
+        id: swarm_prove
+        run: make swarm-prove
+      - name: Run mandatory fault-injection negative control
+        id: fault_injection
+        run: make swarm-prove-fault-injection
+      - name: Emit swarm-prove semantic adjudication receipt
+        if: always()
+        env:
+          OUTCOME_PROVE: ${{ steps.swarm_prove.outcome }}
+          OUTCOME_FAULT_INJ: ${{ steps.fault_injection.outcome }}
+        run: |
+          python3 -O -B - <<'EOF'
+          import collections
+          import datetime
+          import json
+          import os
+          import pathlib
+
+          tsv = pathlib.Path("swarm_prove_results.tsv")
+          counts = collections.Counter()
+          total = 0
+          if tsv.exists():
+              for line in tsv.read_text(encoding="utf-8", errors="replace").splitlines():
+                  if not line.strip():
+                      continue
+                  parts = line.split("\t")
+                  verdict = parts[1] if len(parts) >= 2 else parts[0]
+                  counts[verdict] += 1
+                  total += 1
+
+          prove_ok = os.environ.get("OUTCOME_PROVE") == "success"
+          fi_ok = os.environ.get("OUTCOME_FAULT_INJ") == "success"
+
+          adj = {
+              "schemaVersion": "2.0",
+              "commit": os.environ.get("GITHUB_SHA", ""),
+              "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "verdictSemantics": "SYNTACTIC_BARRIER_ABSENCE_SOUND_BUT_INCOMPLETE",
+              "sourceReference": "src/evm/symbolic.c:58-74 (prove_property counts IR_TAG_EVM_BARRIER ops)",
+              "meaningOfHold": (
+                  "HOLD signifies zero syntactic EVM_REVERT/EVM_INVALID barrier ops in lifted IR "
+                  "(sound for syntactic barrier absence; incomplete for arbitrary semantic path properties)."
+              ),
+              "meaningOfUnknown": (
+                  "UNKNOWN signifies >= 1 barrier op observed in lifted IR; full path analysis required."
+              ),
+              "stepOutcomes": {
+                  "swarm_prove": os.environ.get("OUTCOME_PROVE"),
+                  "swarm_prove_fault_injection": os.environ.get("OUTCOME_FAULT_INJ"),
+              },
+              "totalTargetsEvaluated": total,
+              "countsByVerdict": dict(counts),
+              "faultInjectionNegativeControl": "PASS" if fi_ok else f"FAIL({os.environ.get('OUTCOME_FAULT_INJ')})",
+              "overallVerdict": "PASS" if (prove_ok and fi_ok and total > 0) else "FAIL",
+          }
+          pathlib.Path("swarm_prove_adjudication.json").write_text(json.dumps(adj, indent=2) + "\n", encoding="utf-8")
+          EOF
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: swarm-prove-results
-          path: swarm_prove_results.tsv
+          path: |
+            swarm_prove_results.tsv
+            swarm_prove_adjudication.json
+      - name: Enforce swarm adjudication closure
+        run: |
+          python3 -O -B - <<'EOF'
+          import json, pathlib
+          adj = json.loads(pathlib.Path("swarm_prove_adjudication.json").read_text(encoding="utf-8"))
+          if adj.get("overallVerdict") != "PASS":
+              raise SystemExit(f"swarm-prove adjudication failed: {adj}")
+          print("PASS:", adj["overallVerdict"], adj["countsByVerdict"])
+          EOF
