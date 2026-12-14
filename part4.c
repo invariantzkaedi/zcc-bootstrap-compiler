@@ -17,6 +17,12 @@ int is_complex_type(Type *t);
 #undef ZCC_IR_BRIDGE_ALLOWED
 extern int g_ir_primary;
 int g_win64_abi_mode = 0;
+int g_opt_level = 1;
+int g_opt_size = 0;
+static int g_func_needs_abi_scratch = 0;
+static int g_func_has_vla_or_alloca = 0;
+static int g_func_has_calls = 0;
+static int g_func_has_struct_copy = 0;
 
 #if ZCC_UPGRADE_DIV
 #include "zcc_upgrade_div.h"
@@ -1932,35 +1938,41 @@ void codegen_expr(Compiler *cc, Node *node) {
         return;
       }
       fprintf(cc->out, "    subq $16, %%rsp\n");
+      cc->stack_depth += 2;
       fprintf(cc->out, "    movq %%rax, (%%rsp)\n");
       codegen_expr_checked(cc, node->rhs);
       if (node->rhs->type && !is_sysv_ld(node->rhs->type)) {
         emit_convert_to_sysv_ld(cc, node->rhs->type);
       }
       fprintf(cc->out, "    subq $16, %%rsp\n");
+      cc->stack_depth += 2;
       fprintf(cc->out, "    fstpt (%%rsp)\n");
       fprintf(cc->out, "    movq 16(%%rsp), %%rax\n");
       codegen_load(cc, lt);
       if (!is_sysv_ld(lt)) emit_convert_to_sysv_ld(cc, lt);
       fprintf(cc->out, "    fldt (%%rsp)\n");
       fprintf(cc->out, "    addq $16, %%rsp\n");
+      cc->stack_depth -= 2;
       if (node->compound_op == ND_ADD) fprintf(cc->out, "    faddp %%st, %%st(1)\n");
       else if (node->compound_op == ND_SUB) fprintf(cc->out, "    fsubrp %%st, %%st(1)\n");
       else if (node->compound_op == ND_MUL) fprintf(cc->out, "    fmulp %%st, %%st(1)\n");
       else if (node->compound_op == ND_DIV) fprintf(cc->out, "    fdivrp %%st, %%st(1)\n");
       if (is_sysv_ld(lt)) {
         fprintf(cc->out, "    subq $16, %%rsp\n");
+        cc->stack_depth += 2;
         fprintf(cc->out, "    fstpt (%%rsp)\n");
         fprintf(cc->out, "    movq 16(%%rsp), %%rax\n");
         fprintf(cc->out, "    fldt (%%rsp)\n");
         fprintf(cc->out, "    fstpt (%%rax)\n");
         fprintf(cc->out, "    fldt (%%rsp)\n");
         fprintf(cc->out, "    addq $32, %%rsp\n");
+        cc->stack_depth -= 4;
       } else {
         emit_convert_from_sysv_ld(cc, lt);
         fprintf(cc->out, "    movq %%rax, %%r11\n");
         fprintf(cc->out, "    movq (%%rsp), %%rax\n");
         fprintf(cc->out, "    addq $16, %%rsp\n");
+        cc->stack_depth -= 2;
         switch (type_size(lt)) {
         case 1: fprintf(cc->out, "    movb %%r11b, (%%rax)\n"); break;
         case 2: fprintf(cc->out, "    movw %%r11w, (%%rax)\n"); break;
@@ -2352,6 +2364,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         else        fprintf(cc->out, "    movq %%rax, %%xmm0\n");
       }
       fprintf(cc->out, "    subq $8, %%rsp\n");
+      cc->stack_depth++;
       if (is_f32) fprintf(cc->out, "    movss %%xmm0, (%%rsp)\n");
       else        fprintf(cc->out, "    movsd %%xmm0, (%%rsp)\n");
       codegen_expr_checked(cc, node->rhs);
@@ -2368,6 +2381,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       if (is_f32) { fprintf(cc->out, "    movss (%%rsp), %%xmm1\n"); }
       else        { fprintf(cc->out, "    movsd (%%rsp), %%xmm1\n"); }
       fprintf(cc->out, "    addq $8, %%rsp\n");
+      cc->stack_depth--;
       if (is_f32) { fprintf(cc->out, "    addss %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movd %%xmm0, %%eax\n"); }
       else        { fprintf(cc->out, "    addsd %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movq %%xmm0, %%rax\n"); }
       ir_emit_binary_op(ND_ADD, node->type, lhs_ir, rhs_ir, node->line);
@@ -2479,6 +2493,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         else        fprintf(cc->out, "    movq %%rax, %%xmm0\n");
       }
       fprintf(cc->out, "    subq $8, %%rsp\n");
+      cc->stack_depth++;
       if (is_f32) fprintf(cc->out, "    movss %%xmm0, (%%rsp)\n");
       else        fprintf(cc->out, "    movsd %%xmm0, (%%rsp)\n");
       codegen_expr_checked(cc, node->rhs);
@@ -2495,6 +2510,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       if (is_f32) { fprintf(cc->out, "    movss (%%rsp), %%xmm1\n"); }
       else        { fprintf(cc->out, "    movsd (%%rsp), %%xmm1\n"); }
       fprintf(cc->out, "    addq $8, %%rsp\n");
+      cc->stack_depth--;
       /* note: subsd/subss operand order: xmm1 -= xmm0, then copy to xmm0 */
       if (is_f32) { fprintf(cc->out, "    subss %%xmm0, %%xmm1\n"); fprintf(cc->out, "    movaps %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movd %%xmm0, %%eax\n"); }
       else        { fprintf(cc->out, "    subsd %%xmm0, %%xmm1\n"); fprintf(cc->out, "    movsd %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movq %%xmm0, %%rax\n"); }
@@ -2632,6 +2648,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         else        fprintf(cc->out, "    movq %%rax, %%xmm0\n");
       }
       fprintf(cc->out, "    subq $8, %%rsp\n");
+      cc->stack_depth++;
       if (is_f32) fprintf(cc->out, "    movss %%xmm0, (%%rsp)\n");
       else        fprintf(cc->out, "    movsd %%xmm0, (%%rsp)\n");
       codegen_expr_checked(cc, node->rhs);
@@ -2648,6 +2665,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       if (is_f32) { fprintf(cc->out, "    movss (%%rsp), %%xmm1\n"); }
       else        { fprintf(cc->out, "    movsd (%%rsp), %%xmm1\n"); }
       fprintf(cc->out, "    addq $8, %%rsp\n");
+      cc->stack_depth--;
       if (is_f32) { fprintf(cc->out, "    mulss %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movd %%xmm0, %%eax\n"); }
       else        { fprintf(cc->out, "    mulsd %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movq %%xmm0, %%rax\n"); }
       ir_emit_binary_op(ND_MUL, node->type, lhs_ir, rhs_ir, node->line);
@@ -2845,6 +2863,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         else        fprintf(cc->out, "    movq %%rax, %%xmm0\n");
       }
       fprintf(cc->out, "    subq $8, %%rsp\n");
+      cc->stack_depth++;
       if (is_f32) fprintf(cc->out, "    movss %%xmm0, (%%rsp)\n");
       else        fprintf(cc->out, "    movsd %%xmm0, (%%rsp)\n");
       codegen_expr_checked(cc, node->rhs);
@@ -2861,6 +2880,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       if (is_f32) { fprintf(cc->out, "    movss (%%rsp), %%xmm1\n"); }
       else        { fprintf(cc->out, "    movsd (%%rsp), %%xmm1\n"); }
       fprintf(cc->out, "    addq $8, %%rsp\n");
+      cc->stack_depth--;
       /* divss/divsd: dividend xmm1, divisor xmm0 -> result in xmm1 */
       if (is_f32) { fprintf(cc->out, "    divss %%xmm0, %%xmm1\n"); fprintf(cc->out, "    movaps %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movd %%xmm0, %%eax\n"); }
       else        { fprintf(cc->out, "    divsd %%xmm0, %%xmm1\n"); fprintf(cc->out, "    movsd %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movq %%xmm0, %%rax\n"); }
@@ -4994,6 +5014,7 @@ void codegen_expr(Compiler *cc, Node *node) {
     }
 
     int fp_idx = 0;
+    Type *callee_ftype_saved = 0;
     /* pop args into correct registers: floats->xmm, ints->gpregs independently */
     {
       int callee_has_sret = 0;
@@ -5014,6 +5035,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         else if (lt->kind == TY_PTR && lt->base && lt->base->kind == TY_FUNC)
           callee_ftype = lt->base;
       }
+      callee_ftype_saved = callee_ftype;
       int target_gp[64];
       int target_fp[64];
       for (i = 0; i < nargs; i++) {
@@ -5166,8 +5188,14 @@ void codegen_expr(Compiler *cc, Node *node) {
           }
       }
 
-      if (!backend_ops) {
-          fprintf(cc->out, "    movl $%d, %%eax\n", total_fp_args > 8 ? 8 : total_fp_args);
+      int skip_al = (!g_win64_abi_mode && g_opt_level >= 1 && !g_ir_primary &&
+                     node->func_name[0] && callee_ftype_saved &&
+                     !callee_ftype_saved->is_variadic && callee_ftype_saved->num_params > 0);
+      if (!backend_ops && !skip_al) {
+          if (total_fp_args == 0)
+              fprintf(cc->out, "    xorl %%eax, %%eax\n");
+          else
+              fprintf(cc->out, "    movl $%d, %%eax\n", total_fp_args > 8 ? 8 : total_fp_args);
       }
     if (node->func_name[0] == 0 && node->lhs) {
       if (backend_ops) {
@@ -5179,18 +5207,28 @@ void codegen_expr(Compiler *cc, Node *node) {
       } else {
         /* indirect call: restore callee into r10, call *r10 */
         pop_reg(cc, "r10");
-        int call_lbl = cc->label_count++;
-        fprintf(cc->out, "    movq %%rsp, %%r11\n");
-        fprintf(cc->out, "    andq $15, %%r11\n");
-        fprintf(cc->out, "    testq %%r11, %%r11\n");
-        fprintf(cc->out, "    je .Lcall_ind_aligned_%d\n", call_lbl);
-        fprintf(cc->out, "    subq $8, %%rsp\n");
-        fprintf(cc->out, "    call *%%r10\n");
-        fprintf(cc->out, "    addq $8, %%rsp\n");
-        fprintf(cc->out, "    jmp .Lcall_ind_end_%d\n", call_lbl);
-        fprintf(cc->out, ".Lcall_ind_aligned_%d:\n", call_lbl);
-        fprintf(cc->out, "    call *%%r10\n");
-        fprintf(cc->out, ".Lcall_ind_end_%d:\n", call_lbl);
+        if (g_opt_level >= 1 && !g_func_has_vla_or_alloca) {
+          if ((cc->stack_depth & 1) == 0) {
+            fprintf(cc->out, "    call *%%r10\n");
+          } else {
+            fprintf(cc->out, "    subq $8, %%rsp\n");
+            fprintf(cc->out, "    call *%%r10\n");
+            fprintf(cc->out, "    addq $8, %%rsp\n");
+          }
+        } else {
+          int call_lbl = cc->label_count++;
+          fprintf(cc->out, "    movq %%rsp, %%r11\n");
+          fprintf(cc->out, "    andq $15, %%r11\n");
+          fprintf(cc->out, "    testq %%r11, %%r11\n");
+          fprintf(cc->out, "    je .Lcall_ind_aligned_%d\n", call_lbl);
+          fprintf(cc->out, "    subq $8, %%rsp\n");
+          fprintf(cc->out, "    call *%%r10\n");
+          fprintf(cc->out, "    addq $8, %%rsp\n");
+          fprintf(cc->out, "    jmp .Lcall_ind_end_%d\n", call_lbl);
+          fprintf(cc->out, ".Lcall_ind_aligned_%d:\n", call_lbl);
+          fprintf(cc->out, "    call *%%r10\n");
+          fprintf(cc->out, ".Lcall_ind_end_%d:\n", call_lbl);
+        }
       }
     } else if (strcmp(node->func_name, "__builtin_va_start") == 0) {
       if (backend_ops) {
@@ -5291,6 +5329,22 @@ void codegen_expr(Compiler *cc, Node *node) {
     } else {
       if (backend_ops && backend_ops->emit_call) {
           backend_ops->emit_call(cc, node);
+      } else if (g_opt_level >= 1 && !g_func_has_vla_or_alloca) {
+          if ((cc->stack_depth & 1) == 0) {
+              if (node->func_name[0]) {
+                  fprintf(cc->out, "    call %s\n", node->func_name);
+              } else {
+                  fprintf(cc->out, "    call *%%rax\n");
+              }
+          } else {
+              fprintf(cc->out, "    subq $8, %%rsp\n");
+              if (node->func_name[0]) {
+                  fprintf(cc->out, "    call %s\n", node->func_name);
+              } else {
+                  fprintf(cc->out, "    call *%%rax\n");
+              }
+              fprintf(cc->out, "    addq $8, %%rsp\n");
+          }
       } else {
           int call_lbl = cc->label_count++;
           fprintf(cc->out, "    movq %%rsp, %%r11\n");
@@ -6456,6 +6510,7 @@ static void compute_liveness(Node *n) {
 }
 
 static int allocate_registers(Node *func) {
+  if (g_opt_level == 0) return 0;
   if (getenv("ZCC_DISABLE_REGALLOC")) return 0;
   if (backend_ops) return 0;
   int count = 0;
@@ -6746,15 +6801,56 @@ static void traverse_and_adjust_node(Node *n, Compiler *cc, Node *func, int pars
     exit(1);
   }
 
+  if (n->type && is_complex_type(n->type)) {
+    g_func_needs_abi_scratch = 1;
+    g_func_has_struct_copy = 1;
+  }
+  if (n->kind == ND_ASM) {
+    g_func_has_vla_or_alloca = 1;
+  }
+  if ((n->kind == ND_ASSIGN || n->kind == ND_RETURN) && n->type &&
+      (n->type->kind == TY_STRUCT || n->type->kind == TY_UNION || is_complex_type(n->type) || type_size(n->type) > 8)) {
+    g_func_has_struct_copy = 1;
+  }
   if (n->kind == ND_VAR && n->sym) {
     adjust_sym(cc, n->sym, func, parser_param_limit, shift, param_offsets);
   }
-  if (n->kind == ND_CALL && n->type && (n->type->kind == TY_STRUCT || n->type->kind == TY_UNION)) {
-    abi_class_t eb[2];
-    classify_aggregate(n->type, eb);
-    if (eb[0] == CLASS_MEMORY) {
-      int sz = type_size(n->type);
-      if (sz > g_max_call_sret_size) g_max_call_sret_size = sz;
+  if (n->kind == ND_CALL) {
+    if (!n->func_name[0] ||
+        (strcmp(n->func_name, "__builtin_bswap16") != 0 &&
+         strcmp(n->func_name, "__builtin_bswap32") != 0 &&
+         strcmp(n->func_name, "__builtin_bswap64") != 0 &&
+         strcmp(n->func_name, "__builtin_va_end") != 0 &&
+         strcmp(n->func_name, "__builtin_clz") != 0 &&
+         strcmp(n->func_name, "__builtin_clzl") != 0 &&
+         strcmp(n->func_name, "__builtin_clzll") != 0 &&
+         strcmp(n->func_name, "__builtin_ctz") != 0 &&
+         strcmp(n->func_name, "__builtin_ctzl") != 0 &&
+         strcmp(n->func_name, "__builtin_ctzll") != 0 &&
+         strcmp(n->func_name, "__builtin_popcount") != 0 &&
+         strcmp(n->func_name, "__builtin_popcountl") != 0 &&
+         strcmp(n->func_name, "__builtin_popcountll") != 0)) {
+      g_func_has_calls = 1;
+    }
+    if (n->func_name[0] &&
+        (strcmp(n->func_name, "alloca") == 0 ||
+         strcmp(n->func_name, "__builtin_alloca") == 0 ||
+         strcmp(n->func_name, "_alloca") == 0 ||
+         strcmp(n->func_name, "setjmp") == 0 ||
+         strcmp(n->func_name, "_setjmp") == 0 ||
+         strcmp(n->func_name, "sigsetjmp") == 0)) {
+      g_func_has_vla_or_alloca = 1;
+    }
+    if (n->type && (n->type->kind == TY_STRUCT || n->type->kind == TY_UNION || is_complex_type(n->type) || is_sysv_x87_ret_struct(n->type))) {
+      g_func_needs_abi_scratch = 1;
+      if (n->type->kind == TY_STRUCT || n->type->kind == TY_UNION) {
+        abi_class_t eb[2];
+        classify_aggregate(n->type, eb);
+        if (eb[0] == CLASS_MEMORY) {
+          int sz = type_size(n->type);
+          if (sz > g_max_call_sret_size) g_max_call_sret_size = sz;
+        }
+      }
     }
   }
   traverse_and_adjust_node(n->lhs, cc, func, parser_param_limit, shift, param_offsets);
@@ -6847,6 +6943,10 @@ void codegen_func(Compiler *cc, Node *func) {
   num_adjusted = 0;
   num_visited_nodes = 0;
   g_max_call_sret_size = 0;
+  g_func_needs_abi_scratch = (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION || is_complex_type(ret_type))) ? 1 : 0;
+  g_func_has_vla_or_alloca = 0;
+  g_func_has_calls = 0;
+  g_func_has_struct_copy = 0;
   /* CG-ABI-STRUCT-002: include the sret slot (-8B) in the boundary so
    * trailing memory-class struct params are not misclassified as locals. */
   int parser_param_limit = -(actual_param_space + (g_zsan_mode ? 16 : 0));
@@ -6897,14 +6997,20 @@ void codegen_func(Compiler *cc, Node *func) {
       { int b_est = (func->stack_size + 31) & ~15; if (b_est > g_codegen_max_stack) g_codegen_max_stack = b_est; }
   } else {
       int local_bytes = (func->stack_size + 15) & ~15;
-      stack_size = local_bytes + 40; /* reserve 5x8 byte push slots */
-      int sret_scratch = (g_max_call_sret_size > 224) ? ((g_max_call_sret_size + 32 + 15) & ~15) : 256;
+      int callee_save_bytes = (g_opt_level == 0 || g_zsan_mode || (used_regs & 0x1F) != 0) ? 40 : 0;
+      stack_size = local_bytes + callee_save_bytes; /* reserve 5x8 byte push slots when needed */
+      int sret_scratch = 256;
+      if (g_max_call_sret_size > 224) {
+        sret_scratch = (g_max_call_sret_size + 32 + 15) & ~15;
+      } else if (g_opt_level >= 1 && g_max_call_sret_size == 0 && !g_func_needs_abi_scratch) {
+        sret_scratch = 0;
+      }
       stack_size += sret_scratch;    /* ABI: dynamic scratch for sret aggregate returns and call scratch */
       cc->abi_scratch_offset = -stack_size;
       if (func->func_type && func->func_type->is_variadic) {
           stack_size += 176;
       }
-      if (stack_size < 256)
+      if (g_opt_level == 0 && stack_size < 256)
         stack_size = 256;
       stack_size = (stack_size + 15) & ~15;
       if (stack_size > g_codegen_max_stack) g_codegen_max_stack = stack_size;
@@ -6942,7 +7048,7 @@ void codegen_func(Compiler *cc, Node *func) {
         if (rem > 0) {
           fprintf(cc->out, "    subq $%d, %%rsp\n", rem);
         }
-      } else {
+      } else if (stack_size > 0 || g_opt_level == 0 || g_zsan_mode) {
         fprintf(cc->out, "    subq $%d, %%rsp\n", stack_size);
       }
 

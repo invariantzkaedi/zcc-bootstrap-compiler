@@ -95,6 +95,8 @@ char *g_in_mem_asm_buf = NULL;
 size_t g_in_mem_asm_size = 0;
 int g_use_in_mem_asm = 0;
 int g_ir_primary = 0;
+extern int g_opt_level;
+extern int g_opt_size;
 int zcc_wasm_export_minimal = 0;
 int zcc_wasm_export_runtime = 0;
 uint32_t zcc_wasm_max_pages = 0;
@@ -800,7 +802,9 @@ static void peephole_optimize(char *filename) {
     extern void backend_normalize_asm(char **line_ptrs, int nlines);
     backend_normalize_asm(line_ptrs, nlines);
   }
-  for (pass = 0; !backend_ops && pass < 2; pass++) {
+  int max_peep_passes = (g_opt_level >= 2) ? 4 : 2;
+  for (pass = 0; !backend_ops && pass < max_peep_passes; pass++) {
+    int pass_start_elim = eliminated;
     int active = 0;
     for (i = 0; i < nlines; i++) {
       if (line_ptrs[i][0] != 0) {
@@ -1255,6 +1259,8 @@ static void peephole_optimize(char *filename) {
     }
     i++;
     }
+    if (pass > 0 && eliminated == pass_start_elim)
+      break;
   }
   if (!backend_ops) {
     extern int zcc_x86_peephole_boost(char **line_ptrs, int *nlines_ptr);
@@ -2291,7 +2297,25 @@ int zcc_main(int argc, char **argv) {
         if (include_paths[0]) strncat(include_paths, ":", 4095 - (int)strlen(include_paths));
         strncat(include_paths, ipath, 4095 - (int)strlen(include_paths));
       }
-    } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0 || strncmp(argv[i], "-O", 2) == 0) {
+    } else if (strcmp(argv[i], "-O0") == 0) {
+      g_opt_level = 0;
+      g_opt_size = 0;
+    } else if (strcmp(argv[i], "-O") == 0 || strcmp(argv[i], "-O1") == 0 || strcmp(argv[i], "-Og") == 0) {
+      g_opt_level = 1;
+      g_opt_size = 0;
+    } else if (strcmp(argv[i], "-O2") == 0) {
+      g_opt_level = 2;
+      g_opt_size = 0;
+    } else if (strcmp(argv[i], "-O3") == 0 || strcmp(argv[i], "-Ofast") == 0) {
+      g_opt_level = 3;
+      g_opt_size = 0;
+    } else if (strcmp(argv[i], "-Os") == 0 || strcmp(argv[i], "-Oz") == 0) {
+      g_opt_level = 2;
+      g_opt_size = 1;
+    } else if (strncmp(argv[i], "-O", 2) == 0) {
+      g_opt_level = 2;
+      g_opt_size = 0;
+    } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0) {
       /* ignore linker flags */
     } else if (strcmp(argv[i], "-zld") == 0) {
       g_run_zld = 1;
@@ -2427,7 +2451,7 @@ int zcc_main(int argc, char **argv) {
       codegen_emit_globals_and_strings(cc);
       fclose(cc->out);
       /* cc will be freed and telemetry shut down cleanly at the end of link_phase */
-      int opt_peephole_replay = 1;
+      int opt_peephole_replay = (g_opt_level >= 1 || g_peephole_enabled) ? 1 : 0;
       if (getenv("ZCC_OPT") && strcmp(getenv("ZCC_OPT"), "0") == 0) opt_peephole_replay = 0;
       if (getenv("ZCC_OPT_PEEPHOLE") && strcmp(getenv("ZCC_OPT_PEEPHOLE"), "0") == 0) opt_peephole_replay = 0;
       if (opt_peephole_replay) {
@@ -3429,7 +3453,7 @@ int zcc_main(int argc, char **argv) {
   long p5_start = clock();
   g_peep_instr_before = 0;
   g_peep_instr_after = 0;
-  int opt_peephole = 1;
+  int opt_peephole = (g_opt_level >= 1 || g_peephole_enabled) ? 1 : 0;
   if (getenv("ZCC_OPT") && strcmp(getenv("ZCC_OPT"), "0") == 0) opt_peephole = 0;
   if (getenv("ZCC_OPT_PEEPHOLE") && strcmp(getenv("ZCC_OPT_PEEPHOLE"), "0") == 0) opt_peephole = 0;
   if (opt_peephole || backend_ops) {
