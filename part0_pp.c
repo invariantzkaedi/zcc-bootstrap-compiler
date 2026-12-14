@@ -11,15 +11,25 @@ static int _warned_pp_max_params = 0;
 #define PP_MAX_HIDESET 32 /* max simultaneous blocked macros (hide-set depth)  \
                            */
 
+#define PP_MACRO_BUCKETS 4096
+
 typedef struct {
   char name[128];
   int is_function_like;
   int num_params;
-  char params[PP_MAX_PARAMS][128];
+  char **params;
+  int params_cap;
   char *body;
   int body_cap;
   int active;
+  int next_hash;
 } PPMacro;
+
+typedef struct {
+  PPMacro macros[PP_MAX_MACROS];
+  int num_macros;
+  int buckets[PP_MACRO_BUCKETS];
+} PPMacroTable;
 
 typedef struct {
   const char *src;
@@ -32,8 +42,7 @@ typedef struct {
 } PPInputCtx;
 
 typedef struct {
-  PPMacro macros[PP_MAX_MACROS];
-  int num_macros;
+  PPMacroTable *macro_table;
 
   int cond_stack[64];
   int cond_satisfied[64];
@@ -839,9 +848,17 @@ static void pp_emit(PPState *state, char c) {
 }
 
 static void pp_emit_str(PPState *state, const char *str, int len) {
-  int i;
-  for (i = 0; i < len; i++)
-    pp_emit(state, str[i]);
+  if (len <= 0)
+    return;
+  if (state->out_len + len + 1 >= state->out_cap) {
+    int new_cap = (state->out_cap == 0) ? 4096 : state->out_cap * 2;
+    while (state->out_len + len + 1 >= new_cap)
+      new_cap *= 2;
+    state->out_cap = new_cap;
+    state->out = (char *)realloc(state->out, state->out_cap);
+  }
+  memcpy(state->out + state->out_len, str, (size_t)len);
+  state->out_len += len;
 }
 
 /* HYGIENE-PP-001: explicit frame-drain helper.
@@ -874,10 +891,12 @@ static void pp_drain_frames(PPState *state) {
  * Drain is now explicit: pp_drain_frames at loop guards + inside pp_next. */
 static char pp_peek(PPState *state) {
   static int pp_peek_cnt = 0;
-  if (++pp_peek_cnt % 500000 == 0) {
-    if (getenv("ZCC_DEBUG"))
-      printf("DEBUG zcc2 pp_peek_cnt=%d pos=%d line=%d\n", pp_peek_cnt,
-             state->pos, state->line);
+  static int pp_debug = -1;
+  if (pp_debug < 0)
+    pp_debug = (getenv("ZCC_DEBUG") != NULL);
+  if (pp_debug && ++pp_peek_cnt % 500000 == 0) {
+    printf("DEBUG zcc2 pp_peek_cnt=%d pos=%d line=%d\n", pp_peek_cnt,
+           state->pos, state->line);
     fflush(stdout);
   }
   if (state->pos >= state->len)
@@ -992,12 +1011,26 @@ static void pp_parse_ident(PPState *state, char *out, int max) {
   state->pop_barrier = old_barrier;
 }
 
+static unsigned int pp_hash_name(const char *s) {
+  unsigned int h = 2166136261u;
+  while (*s) {
+    h ^= (unsigned char)*s++;
+    h *= 16777619u;
+  }
+  return h & (PP_MACRO_BUCKETS - 1);
+}
+
 static PPMacro *pp_find_macro(PPState *state, const char *name) {
-  int i;
-  for (i = state->num_macros - 1; i >= 0; i--) {
-    if (state->macros[i].active && strcmp(state->macros[i].name, name) == 0) {
-      return &state->macros[i];
+  PPMacroTable *tbl = state->macro_table;
+  int idx;
+  if (!tbl)
+    return 0;
+  idx = tbl->buckets[pp_hash_name(name)];
+  while (idx >= 0) {
+    if (tbl->macros[idx].active && strcmp(tbl->macros[idx].name, name) == 0) {
+      return &tbl->macros[idx];
     }
+    idx = tbl->macros[idx].next_hash;
   }
   return 0;
 }
@@ -1008,16 +1041,41 @@ static void pp_undef_macro(PPState *state, const char *name) {
     m->active = 0;
 }
 
+static void pp_macro_add_param(PPMacro *m, const char *pname) {
+  int len;
+  char *copy;
+  if (m->num_params >= PP_MAX_PARAMS)
+    return;
+  if (m->num_params >= m->params_cap) {
+    int new_cap = (m->params_cap == 0) ? 8 : m->params_cap * 2;
+    if (new_cap > PP_MAX_PARAMS)
+      new_cap = PP_MAX_PARAMS;
+    m->params = (char **)realloc(m->params, (size_t)new_cap * sizeof(char *));
+    m->params_cap = new_cap;
+  }
+  len = (int)strlen(pname);
+  copy = (char *)malloc((size_t)len + 1);
+  memcpy(copy, pname, (size_t)len + 1);
+  m->params[m->num_params++] = copy;
+}
+
 static PPMacro *pp_add_macro(PPState *state, const char *name) {
+  PPMacroTable *tbl = state->macro_table;
   PPMacro *m_macro;
-  if (state->num_macros >= PP_MAX_MACROS)
+  int idx;
+  unsigned int b;
+  if (!tbl || tbl->num_macros >= PP_MAX_MACROS)
     return 0;
-  m_macro = &state->macros[state->num_macros++];
+  idx = tbl->num_macros++;
+  m_macro = &tbl->macros[idx];
   memset(m_macro, 0, sizeof(PPMacro));
   strncpy(m_macro->name, name, 127);
   m_macro->active = 1;
   m_macro->body_cap = 256;
   m_macro->body = (char *)calloc(1, m_macro->body_cap);
+  b = pp_hash_name(m_macro->name);
+  m_macro->next_hash = tbl->buckets[b];
+  tbl->buckets[b] = idx;
   return m_macro;
 }
 
@@ -1425,7 +1483,6 @@ static void pp_process_include(PPState *state, const char *path,
                                int is_system) {
   char *file_src;
   int file_len;
-  int i;
   int from_disk;
   char resolved_path[1024];
   PPState *sub_state;
@@ -1536,32 +1593,14 @@ static void pp_process_include(PPState *state, const char *path,
   sub_state->include_paths = state->include_paths;
   sub_state->cond_stack[0] = 1;
   sub_state->pop_barrier = 0;
+  sub_state->macro_table = state->macro_table;
 
-  /* Macro table transfer */
-  sub_state->num_macros = state->num_macros;
-  for (i = 0; i < state->num_macros; i++)
-    memcpy(&sub_state->macros[i], &state->macros[i], sizeof(PPMacro));
-
+  int initial_macros = state->macro_table ? state->macro_table->num_macros : 0;
   pp_parse(sub_state);
 
-  int initial_macros = state->num_macros;
-  /* Copy back macros added by the header */
-  for (i = state->num_macros; i < sub_state->num_macros; i++) {
-    if (state->num_macros >= PP_MAX_MACROS) {
-      fprintf(stderr, "MAX MACROS REACHED!\n");
-      break;
-    }
-    memcpy(&state->macros[state->num_macros++], &sub_state->macros[i],
-           sizeof(PPMacro));
-  }
-
+  int final_macros = state->macro_table ? state->macro_table->num_macros : 0;
   fprintf(stderr, "pp_process_include: %s added %d macros, total is %d\n", path,
-          state->num_macros - initial_macros, state->num_macros);
-
-  /* Update active flags (undefs may have occurred) */
-  for (i = 0; i < state->num_macros; i++) {
-    state->macros[i].active = sub_state->macros[i].active;
-  }
+          final_macros - initial_macros, final_macros);
 
   pp_emit_str(state, sub_state->out, sub_state->out_len);
   state->include_errors += sub_state->include_errors;
@@ -1583,7 +1622,9 @@ static void pp_parse_params(PPState *state, PPMacro *m) {
          pp_peek(state) != 0) {
     if (is_ident_start(pp_peek(state))) {
       if (m->num_params < PP_MAX_PARAMS) {
-        pp_parse_ident(state, m->params[m->num_params++], 64);
+        char pbuf[64];
+        pp_parse_ident(state, pbuf, 64);
+        pp_macro_add_param(m, pbuf);
       } else {
         if (!_warned_pp_max_params) {
           printf("zcc: warning: PP_MAX_PARAMS (%d) exceeded at %s:%d — "
@@ -1596,7 +1637,7 @@ static void pp_parse_params(PPState *state, PPMacro *m) {
       }
     } else if (pp_peek(state) == '.') {
       while (pp_peek(state) == '.') pp_next(state);
-      strcpy(m->params[m->num_params++], "__VA_ARGS__");
+      pp_macro_add_param(m, "__VA_ARGS__");
       m->is_function_like = 2;
     } else {
       pp_next(state); /* comma or whitespace */
@@ -2359,14 +2400,11 @@ static void pp_expand_ident(PPState *state, const char *ident) {
   state->pop_barrier = state->input_depth;
   pp_next(state); /* consume '(' */
 
-  /* parse arguments */
+  /* parse arguments (lazy allocation to avoid 128x malloc/free per macro call) */
   char *args[PP_MAX_PARAMS];
   int arg_caps[PP_MAX_PARAMS];
-  for (i = 0; i < PP_MAX_PARAMS; i++) {
-    arg_caps[i] = 256;
-    args[i] = (char *)malloc(arg_caps[i]);
-    args[i][0] = 0;
-  }
+  memset(args, 0, sizeof(args));
+  memset(arg_caps, 0, sizeof(arg_caps));
 
   p_count = 0;
   int paren_level = 0;
@@ -2385,7 +2423,11 @@ static void pp_expand_ident(PPState *state, const char *ident) {
       if (!in_comment && c == '/' && state->src[state->pos + 1] == '*') {
         in_comment = 1;
         if (p_count < PP_MAX_PARAMS) {
-          if (arg_idx >= arg_caps[p_count] - 2) {
+          if (!args[p_count]) {
+            arg_caps[p_count] = 256;
+            args[p_count] = (char *)malloc(256);
+            args[p_count][0] = 0;
+          } else if (arg_idx >= arg_caps[p_count] - 2) {
             arg_caps[p_count] *= 2;
             args[p_count] = (char *)realloc(args[p_count], arg_caps[p_count]);
           }
@@ -2401,7 +2443,11 @@ static void pp_expand_ident(PPState *state, const char *ident) {
       if (in_comment && c == '*' && state->src[state->pos + 1] == '/') {
         in_comment = 0;
         if (p_count < PP_MAX_PARAMS) {
-          if (arg_idx >= arg_caps[p_count] - 2) {
+          if (!args[p_count]) {
+            arg_caps[p_count] = 256;
+            args[p_count] = (char *)malloc(256);
+            args[p_count][0] = 0;
+          } else if (arg_idx >= arg_caps[p_count] - 2) {
             arg_caps[p_count] *= 2;
             args[p_count] = (char *)realloc(args[p_count], arg_caps[p_count]);
           }
@@ -2417,7 +2463,11 @@ static void pp_expand_ident(PPState *state, const char *ident) {
     }
     if (in_comment) {
       if (p_count < PP_MAX_PARAMS) {
-        if (arg_idx >= arg_caps[p_count] - 1) {
+        if (!args[p_count]) {
+          arg_caps[p_count] = 256;
+          args[p_count] = (char *)malloc(256);
+          args[p_count][0] = 0;
+        } else if (arg_idx >= arg_caps[p_count] - 1) {
           arg_caps[p_count] *= 2;
           args[p_count] = (char *)realloc(args[p_count], arg_caps[p_count]);
         }
@@ -2435,7 +2485,11 @@ static void pp_expand_ident(PPState *state, const char *ident) {
         continue;
       }
       if (p_count < PP_MAX_PARAMS) {
-        if (arg_idx >= arg_caps[p_count] - 2) {
+        if (!args[p_count]) {
+          arg_caps[p_count] = 256;
+          args[p_count] = (char *)malloc(256);
+          args[p_count][0] = 0;
+        } else if (arg_idx >= arg_caps[p_count] - 2) {
           arg_caps[p_count] *= 2;
           args[p_count] = (char *)realloc(args[p_count], arg_caps[p_count]);
         }
@@ -2484,7 +2538,11 @@ static void pp_expand_ident(PPState *state, const char *ident) {
     }
 
     if (p_count < PP_MAX_PARAMS) {
-      if (arg_idx >= arg_caps[p_count] - 1) {
+      if (!args[p_count]) {
+        arg_caps[p_count] = 256;
+        args[p_count] = (char *)malloc(256);
+        args[p_count][0] = 0;
+      } else if (arg_idx >= arg_caps[p_count] - 1) {
         arg_caps[p_count] *= 2;
         args[p_count] = (char *)realloc(args[p_count], arg_caps[p_count]);
       }
@@ -2502,6 +2560,13 @@ static void pp_expand_ident(PPState *state, const char *ident) {
     pp_next(state);
   }
   state->pop_barrier = old_barrier;
+
+  for (i = 0; i < p_count && i < PP_MAX_PARAMS; i++) {
+    if (!args[i]) {
+      arg_caps[i] = 1;
+      args[i] = (char *)calloc(1, 1);
+    }
+  }
 
   /* strip leading/trailing spaces from arguments */
   for (i = 0; i < p_count; i++) {
@@ -2526,7 +2591,9 @@ static void pp_expand_ident(PPState *state, const char *ident) {
   char *expanded_args[PP_MAX_PARAMS];
   int expanded_cap[PP_MAX_PARAMS];
   for (i = 0; i < p_count; i++) {
-    expanded_cap[i] = 1024;
+    int need = (int)strlen(args[i]) + 64;
+    if (need < 64) need = 64;
+    expanded_cap[i] = need;
     expanded_args[i] = (char *)malloc(expanded_cap[i]);
   }
   for (i = 0; i < p_count; i++) { /* using p_count which is correctly set */
@@ -2847,6 +2914,10 @@ char *zcc_preprocess(const char *source, int source_len, const char *filename,
   char *result;
   int normalized_len = 0;
   memset(state, 0, sizeof(PPState));
+  state->macro_table = (PPMacroTable *)malloc(sizeof(PPMacroTable));
+  state->macro_table->num_macros = 0;
+  for (int bi = 0; bi < PP_MACRO_BUCKETS; bi++)
+    state->macro_table->buckets[bi] = -1;
 
   {
     int r = 0;
@@ -2991,12 +3062,25 @@ char *zcc_preprocess(const char *source, int source_len, const char *filename,
   if (out_len)
     *out_len = state->out_len - 1;
   result = state->out;
-  for (int i = 0; i < state->num_macros; i++) {
-    if (state->macros[i].body) {
-      free(state->macros[i].body);
-      state->macros[i].body = NULL;
-      state->macros[i].body_cap = 0;
+  if (state->macro_table) {
+    for (int i = 0; i < state->macro_table->num_macros; i++) {
+      PPMacro *pm = &state->macro_table->macros[i];
+      if (pm->body) {
+        free(pm->body);
+        pm->body = NULL;
+        pm->body_cap = 0;
+      }
+      if (pm->params) {
+        for (int j = 0; j < pm->num_params; j++) {
+          if (pm->params[j]) free(pm->params[j]);
+        }
+        free(pm->params);
+        pm->params = NULL;
+        pm->params_cap = 0;
+      }
     }
+    free(state->macro_table);
+    state->macro_table = NULL;
   }
   free(normalized_src);
   free(state);
