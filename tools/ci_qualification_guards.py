@@ -7,13 +7,14 @@ Zero `assert` statements so `python -O -B` never elides checks.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "2.1"
+SCHEMA_VERSION = "2.2"
 
 TRIPWIRE_PATTERNS = (
     re.compile(r"ERROR:\s*zcc\.c does not match", re.IGNORECASE),
@@ -208,16 +209,85 @@ def _validate_opt_parity(opt: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.goldenMatched must be 30 (got {opt.get('goldenMatched')!r})")
     if opt.get("goldenKnownDrift") != 1:
         errors.append(f"{prefix}.goldenKnownDrift must be 1 (got {opt.get('goldenKnownDrift')!r})")
+    if opt.get("pinnedDriftMatched") != 1:
+        errors.append(f"{prefix}.pinnedDriftMatched must be 1 (got {opt.get('pinnedDriftMatched')!r})")
     if opt.get("casesFailed") != 0:
         errors.append(f"{prefix}.casesFailed must be 0 (got {opt.get('casesFailed')!r})")
     if opt.get("verifierPassed") != 24:
         errors.append(f"{prefix}.verifierPassed must be 24 (got {opt.get('verifierPassed')!r})")
     if opt.get("verifierExpectedRejects") != 7:
         errors.append(f"{prefix}.verifierExpectedRejects must be 7 (got {opt.get('verifierExpectedRejects')!r})")
+    if opt.get("pinnedDiagnosticsMatched") != 7:
+        errors.append(
+            f"{prefix}.pinnedDiagnosticsMatched must be 7 (got {opt.get('pinnedDiagnosticsMatched')!r})"
+        )
     if not _is_hex64(opt.get("optParitySha256")):
         errors.append(f"{prefix}.optParitySha256 must be a 64-char sha256 hex digest")
     if opt.get("passed") is not True:
         errors.append(f"{prefix}.passed must be true (got {opt.get('passed')!r})")
+
+
+def _fnv1a_u64_hex(text: str) -> str:
+    h = 14695981039346656037
+    prime = 1099511628211
+    mask = 0xFFFFFFFFFFFFFFFF
+    for byte in text.encode("ascii"):
+        h = ((h ^ byte) * prime) & mask
+    return f"0x{h:016x}"
+
+
+def _fmt_u256_limbs(val: int) -> str:
+    v = val & ((1 << 256) - 1)
+    mask64 = 0xFFFFFFFFFFFFFFFF
+    limbs = [(v >> (64 * i)) & mask64 for i in (3, 2, 1, 0)]
+    return "_".join(f"{limb:016x}" for limb in limbs)
+
+
+def verify_numerical_oracle(num: Any, prefix: str = "llp64Numerical") -> tuple[bool, list[str]]:
+    errors: list[str] = []
+    if not isinstance(num, dict):
+        return False, [f"{prefix} must be an object"]
+
+    mask256 = (1 << 256) - 1
+    if num.get("immHex") != "0x123456789abcdef0":
+        errors.append(f"{prefix}.immHex mismatch (got {num.get('immHex')!r})")
+    if num.get("signFlags") != [1, 1, 0, 1]:
+        errors.append(f"{prefix}.signFlags mismatch (got {num.get('signFlags')!r})")
+
+    exp_h1 = _fnv1a_u64_hex("ZKAEDI_ISODYNAMIA_OMEGA_2026")
+    exp_h2 = _fnv1a_u64_hex("uint256_limb_64bit_llp64_parity")
+    if num.get("fnv1aH1") != exp_h1:
+        errors.append(f"{prefix}.fnv1aH1 expected {exp_h1}, got {num.get('fnv1aH1')!r}")
+    if num.get("fnv1aH2") != exp_h2:
+        errors.append(f"{prefix}.fnv1aH2 expected {exp_h2}, got {num.get('fnv1aH2')!r}")
+
+    vecs = num.get("vectors")
+    if not isinstance(vecs, dict):
+        errors.append(f"{prefix}.vectors must be an object")
+        return len(errors) == 0, errors
+
+    a1 = 0xFFFFFFFFFFFFFFFF
+    b1 = 1
+    a2 = (0x7FFFFFFFFFFFFFFF << 192) | (mask256 >> 64)
+    m1 = (0x0000000100000002 << 64) | 0x123456789ABCDEF0
+    m2 = (0x0000000300000004 << 64) | 0xFEDCBA9876543210
+    val_pos = (0x1122334455667788 << 128) | (0x99AABBCCDDEEFF00 << 64) | 0x0102030405060708
+    neg_val = (-val_pos) & mask256
+
+    expected_vecs = {
+        "carry1": _fmt_u256_limbs((a1 + b1) & mask256),
+        "carryAll": _fmt_u256_limbs((a2 + b1) & mask256),
+        "neg1": _fmt_u256_limbs((0 - b1) & mask256),
+        "mul": _fmt_u256_limbs((m1 * m2) & mask256),
+        "negVal": _fmt_u256_limbs(neg_val),
+        "sdivVal": _fmt_u256_limbs(neg_val),
+    }
+    for key, exp_val in expected_vecs.items():
+        got_val = vecs.get(key)
+        if got_val != exp_val:
+            errors.append(f"{prefix}.vectors.{key} oracle mismatch (expected {exp_val}, got {got_val!r})")
+
+    return len(errors) == 0, errors
 
 
 def _validate_llp64_numerical(num: Any, prefix: str, errors: list[str]) -> None:
@@ -232,6 +302,8 @@ def _validate_llp64_numerical(num: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.outputSha256 must be a 64-char sha256 hex digest")
     if num.get("passed") is not True:
         errors.append(f"{prefix}.passed must be true (got {num.get('passed')!r})")
+    _, oracle_errs = verify_numerical_oracle(num, prefix)
+    errors.extend(oracle_errs)
 
 
 def _validate_win32_compat(wc: Any, prefix: str, errors: list[str]) -> None:
@@ -239,10 +311,27 @@ def _validate_win32_compat(wc: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix} must be an object")
         return
     tp = wc.get("testsPassed")
-    if not isinstance(tp, int) or tp < 6:
-        errors.append(f"{prefix}.testsPassed must be >= 6 (got {tp!r})")
+    if not isinstance(tp, int) or tp < 9:
+        errors.append(f"{prefix}.testsPassed must be >= 9 (got {tp!r})")
     if wc.get("testsFailed") != 0:
         errors.append(f"{prefix}.testsFailed must be 0 (got {wc.get('testsFailed')!r})")
+    subs = wc.get("subsystems")
+    if not isinstance(subs, dict):
+        errors.append(f"{prefix}.subsystems must be an object")
+    else:
+        for req_sub in (
+            "setenv_unsetenv",
+            "shm_open_mmap",
+            "anon_mmap",
+            "mmap_prot_cow",
+            "fmemopen_writeback",
+            "open_memstream",
+            "multithread_stress",
+            "multiprocess_shm",
+            "real_func_reg_info",
+        ):
+            if subs.get(req_sub) is not True:
+                errors.append(f"{prefix}.subsystems.{req_sub} must be true (got {subs.get(req_sub)!r})")
     if wc.get("passed") is not True:
         errors.append(f"{prefix}.passed must be true (got {wc.get('passed')!r})")
 
@@ -252,12 +341,15 @@ def _validate_win64_abi_pe(ab: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix} must be an object")
         return
     ve = ab.get("vectorsEvaluated")
-    if not isinstance(ve, int) or ve < 20:
-        errors.append(f"{prefix}.vectorsEvaluated must be >= 20 (got {ve!r})")
+    if not isinstance(ve, int) or ve < 40:
+        errors.append(f"{prefix}.vectorsEvaluated must be >= 40 (got {ve!r})")
     if ab.get("mismatches") != 0:
         errors.append(f"{prefix}.mismatches must be 0 (got {ab.get('mismatches')!r})")
-    if ab.get("directPeHeaderValid") is not True:
-        errors.append(f"{prefix}.directPeHeaderValid must be true (got {ab.get('directPeHeaderValid')!r})")
+    for bkey in ("fpAbiPassed", "structAbiPassed", "calleeSavedPassed", "directPeHeaderValid", "directPeExecuted"):
+        if ab.get(bkey) is not True:
+            errors.append(f"{prefix}.{bkey} must be true (got {ab.get(bkey)!r})")
+    if ab.get("directPeExitCodes") != [42, 73]:
+        errors.append(f"{prefix}.directPeExitCodes must be [42, 73] (got {ab.get('directPeExitCodes')!r})")
     if ab.get("passed") is not True:
         errors.append(f"{prefix}.passed must be true (got {ab.get('passed')!r})")
 
@@ -390,6 +482,107 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
     return len(errors) == 0, errors
 
 
+def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> tuple[bool, dict[str, Any]]:
+    errors: list[str] = []
+    specs = (
+        ("linux-x86_64", linux_dir, "linux_capability.json", "linux_suite.wasm", "linux_opt_ir_bundle.json"),
+        ("macos-arm64", macos_dir, "macos_capability.json", "macos_suite.wasm", "macos_opt_ir_bundle.json"),
+        ("windows-x86_64", windows_dir, "windows_capability.json", "windows_suite.wasm", "windows_opt_ir_bundle.json"),
+    )
+    receipts: dict[str, dict[str, Any]] = {}
+    wasm_bytes: dict[str, bytes] = {}
+    wasm_shas: dict[str, str] = {}
+    ir_bundles: dict[str, dict[str, str]] = {}
+    opt_shas: dict[str, str] = {}
+    llp_shas: dict[str, str] = {}
+    commits: dict[str, str] = {}
+
+    for os_name, bdir, r_name, w_name, ir_name in specs:
+        rpath = bdir / r_name
+        wpath = bdir / w_name
+        irpath = bdir / ir_name
+        if not rpath.exists():
+            errors.append(f"{os_name}: missing receipt {rpath}")
+            continue
+        rec = json.loads(rpath.read_text(encoding="utf-8"))
+        ok_rec, rec_errs = validate_capability_receipt(rec, os_name)
+        if not ok_rec:
+            errors.extend(f"{os_name}: {e}" for e in rec_errs)
+        receipts[os_name] = rec
+        commits[os_name] = str(rec.get("commit", ""))
+        opt_shas[os_name] = str((rec.get("optParity") or {}).get("optParitySha256", ""))
+        llp_shas[os_name] = str((rec.get("llp64Numerical") or {}).get("outputSha256", ""))
+
+        if not wpath.exists():
+            errors.append(f"{os_name}: missing wasm binary {wpath}")
+        else:
+            wb = wpath.read_bytes()
+            wasm_bytes[os_name] = wb
+            wasm_shas[os_name] = hashlib.sha256(wb).hexdigest()
+
+        if not irpath.exists():
+            errors.append(f"{os_name}: missing opt IR bundle {irpath}")
+        else:
+            ir_obj = json.loads(irpath.read_text(encoding="utf-8"))
+            cases = ir_obj.get("cases")
+            if not isinstance(cases, dict) or len(cases) != 31:
+                errors.append(f"{os_name}: {ir_name} must contain 31 IR cases")
+            else:
+                ir_bundles[os_name] = cases
+                if ir_obj.get("optParitySha256") != opt_shas.get(os_name):
+                    errors.append(f"{os_name}: {ir_name} optParitySha256 disagrees with receipt")
+
+    if len(commits) == 3 and len(set(commits.values())) != 1:
+        errors.append(f"commit mismatch across runners: {commits}")
+
+    wasm_identical = False
+    if len(wasm_bytes) == 3:
+        vals = list(wasm_bytes.values())
+        wasm_identical = (vals[0] == vals[1] == vals[2])
+        if not wasm_identical:
+            errors.append(f"raw .wasm bytes differ across OSes: {wasm_shas}")
+
+    opt_identical = False
+    if len(opt_shas) == 3 and len(ir_bundles) == 3:
+        opt_sha_eq = len(set(opt_shas.values())) == 1
+        keys_ref = sorted(ir_bundles["linux-x86_64"].keys())
+        bundle_diff = []
+        for k in keys_ref:
+            l_txt = ir_bundles["linux-x86_64"].get(k)
+            m_txt = ir_bundles["macos-arm64"].get(k)
+            w_txt = ir_bundles["windows-x86_64"].get(k)
+            if not (l_txt == m_txt == w_txt):
+                bundle_diff.append(k)
+        if not opt_sha_eq:
+            errors.append(f"optParitySha256 mismatch across OSes: {opt_shas}")
+        if bundle_diff:
+            errors.append(f"normalized IR bundle diverges on cases: {bundle_diff}")
+        opt_identical = opt_sha_eq and (len(bundle_diff) == 0)
+
+    llp_identical = False
+    if len(llp_shas) == 3:
+        llp_identical = len(set(llp_shas.values())) == 1
+        if not llp_identical:
+            errors.append(f"llp64Numerical.outputSha256 mismatch across OSes: {llp_shas}")
+
+    report = {
+        "schemaVersion": SCHEMA_VERSION,
+        "commit": next(iter(commits.values()), ""),
+        "runnersChecked": sorted(receipts.keys()),
+        "wasmBytesIdentical": wasm_identical,
+        "wasmBytes": len(next(iter(wasm_bytes.values()), b"")),
+        "wasmSha256": next(iter(wasm_shas.values()), ""),
+        "optParityIdentical": opt_identical,
+        "optCasesCompared": 31 if opt_identical else 0,
+        "optParitySha256": next(iter(opt_shas.values()), ""),
+        "llp64NumericalIdentical": llp_identical,
+        "llp64OutputSha256": next(iter(llp_shas.values()), ""),
+        "errors": errors,
+        "overallVerdict": "PASS" if len(errors) == 0 else "FAIL",
+    }
+    return len(errors) == 0, report
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fail-closed CI qualification guards for ZCC.")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -404,6 +597,12 @@ def main(argv: list[str] | None = None) -> int:
     p_val = sub.add_parser("validate-receipt", help="Strictly validate capability receipt JSON.")
     p_val.add_argument("--receipt", type=Path, required=True)
     p_val.add_argument("--os", dest="expected_os", required=True)
+
+    p_rec = sub.add_parser("reconcile-cross-os", help="Reconcile raw .wasm, IR bundles, and receipts across all 3 OSes.")
+    p_rec.add_argument("--linux-dir", type=Path, required=True)
+    p_rec.add_argument("--macos-dir", type=Path, required=True)
+    p_rec.add_argument("--windows-dir", type=Path, required=True)
+    p_rec.add_argument("--out", type=Path, required=False)
 
     args = parser.parse_args(argv)
 
@@ -450,6 +649,15 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         sys.stdout.write(f"PASS: receipt {args.receipt} verified for {args.expected_os}\n")
         return 0
+
+    if args.cmd == "reconcile-cross-os":
+        ok, report = reconcile_cross_os(args.linux_dir, args.macos_dir, args.windows_dir)
+        payload = json.dumps(report, indent=2) + "\n"
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload, encoding="utf-8")
+        sys.stdout.write(payload)
+        return 0 if ok else 1
 
     return 2
 

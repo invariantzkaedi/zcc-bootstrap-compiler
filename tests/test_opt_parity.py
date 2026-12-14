@@ -24,19 +24,19 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 OPT_TESTS_DIR = ROOT / "tests" / "opt"
 
-EXPECTED_VERIFIER_REJECTS = frozenset({
-    "sccp/01_const_true_branch",
-    "sccp/02_const_false_branch",
-    "sccp/03_cmp_driven_prune",
-    "sccp/04_phi_executable_edges_only",
-    "sccp/06_unreachable_loop_removed",
-    "unroll/01_simple_unroll",
-    "mixed/21_unroll_and_inline",
-})
+EXPECTED_VERIFIER_REJECTS: dict[str, str] = {
+    "sccp/01_const_true_branch": "E_TERM_001: Block bb2: missing terminator",
+    "sccp/02_const_false_branch": "E_TERM_001: Block bb1: missing terminator",
+    "sccp/03_cmp_driven_prune": "E_TERM_001: Block bb2: missing terminator",
+    "sccp/04_phi_executable_edges_only": "E_TERM_001: Block bb2: missing terminator",
+    "sccp/06_unreachable_loop_removed": "E_TERM_001: Block bb1: missing terminator",
+    "unroll/01_simple_unroll": "E_TERM_001: Block bb1: missing terminator",
+    "mixed/21_unroll_and_inline": "E_SSA_001: Block bb0: use of undefined value",
+}
 
-KNOWN_GOLDEN_DRIFT = frozenset({
-    "unroll/01_simple_unroll",
-})
+KNOWN_GOLDEN_DRIFT_SHA256: dict[str, str] = {
+    "unroll/01_simple_unroll": "1f8b1146180b8ef9c6d0f4be40fafb8d0e8e9fe8e91be91b2794e84d01399328",
+}
 
 
 def _load_normalizer(path: Path) -> Any:
@@ -48,7 +48,7 @@ def _load_normalizer(path: Path) -> Any:
     return mod
 
 
-def run_suite(zcc_opt: Path, zcc_verify: Path) -> dict[str, Any]:
+def run_suite(zcc_opt: Path, zcc_verify: Path, ir_bundle_out: Path | None = None) -> dict[str, Any]:
     norm_inst = _load_normalizer(OPT_TESTS_DIR / "instcombine" / "normalize_ir.py")
     norm_mixed = _load_normalizer(OPT_TESTS_DIR / "mixed" / "normalize_ir.py")
 
@@ -69,6 +69,7 @@ def run_suite(zcc_opt: Path, zcc_verify: Path) -> dict[str, Any]:
     verifier_expected_rejects = 0
     failures: list[str] = []
     suite_counts: dict[str, int] = {}
+    ir_bundle: dict[str, str] = {}
     canonical_digest = hashlib.sha256()
 
     with tempfile.TemporaryDirectory(prefix="zcc-opt-parity-") as tmp:
@@ -109,9 +110,16 @@ def run_suite(zcc_opt: Path, zcc_verify: Path) -> dict[str, Any]:
                     timeout=30,
                 )
                 if case_id in EXPECTED_VERIFIER_REJECTS:
+                    expected_diag = EXPECTED_VERIFIER_REJECTS[case_id]
                     if proc_ver.returncode == 0:
                         cases_failed += 1
                         failures.append(f"{case_id}: zcc-verify unexpectedly accepted negative-control fixture")
+                        continue
+                    if expected_diag not in proc_ver.stderr:
+                        cases_failed += 1
+                        failures.append(
+                            f"{case_id}: zcc-verify diagnostic mismatch (expected {expected_diag!r}, got {proc_ver.stderr.strip()!r})"
+                        )
                         continue
                     verifier_expected_rejects += 1
                 else:
@@ -127,7 +135,13 @@ def run_suite(zcc_opt: Path, zcc_verify: Path) -> dict[str, Any]:
                 norm_exp = "".join(normalizer.normalize_lines([ln.replace("\r\n", "\n") for ln in exp_lines])).replace("\r\n", "\n")
                 norm_act = "".join(normalizer.normalize_lines([ln.replace("\r\n", "\n") for ln in act_lines])).replace("\r\n", "\n")
 
-                if case_id in KNOWN_GOLDEN_DRIFT:
+                if case_id in KNOWN_GOLDEN_DRIFT_SHA256:
+                    act_sha = hashlib.sha256(norm_act.encode("utf-8")).hexdigest()
+                    exp_sha = KNOWN_GOLDEN_DRIFT_SHA256[case_id]
+                    if act_sha != exp_sha:
+                        cases_failed += 1
+                        failures.append(f"{case_id}: pinned drift SHA mismatch (expected {exp_sha}, got {act_sha})")
+                        continue
                     golden_known_drift += 1
                 elif norm_exp != norm_act:
                     cases_failed += 1
@@ -137,6 +151,7 @@ def run_suite(zcc_opt: Path, zcc_verify: Path) -> dict[str, Any]:
                     golden_matched += 1
 
                 cases_executed += 1
+                ir_bundle[case_id] = norm_act
                 canonical_digest.update(f"{case_id}\n".encode("utf-8"))
                 canonical_digest.update(norm_act.encode("utf-8"))
 
@@ -150,15 +165,31 @@ def run_suite(zcc_opt: Path, zcc_verify: Path) -> dict[str, Any]:
         and verifier_passed == 24
         and verifier_expected_rejects == 7
     )
+    if ir_bundle_out is not None and passed:
+        ir_bundle_out.parent.mkdir(parents=True, exist_ok=True)
+        ir_bundle_out.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": "2.2",
+                    "optParitySha256": digest_hex,
+                    "cases": ir_bundle,
+                },
+                indent=2,
+                sort_keys=True,
+            ) + "\n",
+            encoding="utf-8",
+        )
     return {
-        "schemaVersion": "2.1",
+        "schemaVersion": "2.2",
         "casesTotal": cases_total,
         "casesExecuted": cases_executed,
         "goldenMatched": golden_matched,
         "goldenKnownDrift": golden_known_drift,
+        "pinnedDriftMatched": golden_known_drift,
         "casesFailed": cases_failed,
         "verifierPassed": verifier_passed,
         "verifierExpectedRejects": verifier_expected_rejects,
+        "pinnedDiagnosticsMatched": verifier_expected_rejects,
         "suiteCounts": suite_counts,
         "optParitySha256": digest_hex,
         "failures": failures[:20],
@@ -171,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--zcc-opt", type=Path, default=ROOT / "zcc-opt")
     parser.add_argument("--zcc-verify", type=Path, default=ROOT / "zcc-verify")
     parser.add_argument("--out", type=Path, required=False)
+    parser.add_argument("--save-ir-bundle", type=Path, required=False)
     args = parser.parse_args(argv)
 
     zcc_opt = args.zcc_opt
@@ -184,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"FAIL: missing zcc-opt ({zcc_opt}) or zcc-verify ({zcc_verify})\n")
         return 1
 
-    report = run_suite(zcc_opt.resolve(), zcc_verify.resolve())
+    report = run_suite(zcc_opt.resolve(), zcc_verify.resolve(), args.save_ir_bundle)
     payload = json.dumps(report, indent=2) + "\n"
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)

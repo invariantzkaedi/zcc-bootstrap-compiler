@@ -16,9 +16,12 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from ci_qualification_guards import (  # noqa: E402
     SCHEMA_VERSION,
+    _fnv1a_u64_hex,
     classify_win64_probe,
     main as guards_main,
+    reconcile_cross_os,
     validate_capability_receipt,
+    verify_numerical_oracle,
 )
 
 
@@ -34,9 +37,11 @@ def _sample_opt_parity() -> dict:
         "casesExecuted": 31,
         "goldenMatched": 30,
         "goldenKnownDrift": 1,
+        "pinnedDriftMatched": 1,
         "casesFailed": 0,
         "verifierPassed": 24,
         "verifierExpectedRejects": 7,
+        "pinnedDiagnosticsMatched": 7,
         "optParitySha256": "c" * 64,
         "passed": True,
     }
@@ -47,6 +52,18 @@ def _sample_llp64() -> dict:
         "schemaVersion": SCHEMA_VERSION,
         "sizeofUint256": 32,
         "sizeofIrImm": 8,
+        "immHex": "0x123456789abcdef0",
+        "fnv1aH1": _fnv1a_u64_hex("ZKAEDI_ISODYNAMIA_OMEGA_2026"),
+        "fnv1aH2": _fnv1a_u64_hex("uint256_limb_64bit_llp64_parity"),
+        "signFlags": [1, 1, 0, 1],
+        "vectors": {
+            "carry1": "0000000000000000_0000000000000000_0000000000000001_0000000000000000",
+            "carryAll": "8000000000000000_0000000000000000_0000000000000000_0000000000000000",
+            "neg1": "ffffffffffffffff_ffffffffffffffff_ffffffffffffffff_ffffffffffffffff",
+            "mul": "0000000000000003_0000000b3579be0c_9f353dfe2f195402_236d88fe5618cf00",
+            "negVal": "ffffffffffffffff_eeddccbbaa998877_66554433221100ff_fefdfcfbfaf9f8f8",
+            "sdivVal": "ffffffffffffffff_eeddccbbaa998877_66554433221100ff_fefdfcfbfaf9f8f8",
+        },
         "outputSha256": "d" * 64,
         "passed": True,
     }
@@ -197,14 +214,30 @@ def _sample_windows_full_pass_receipt() -> dict:
         "optParity": _sample_opt_parity(),
         "llp64Numerical": _sample_llp64(),
         "win32Compat": {
-            "testsPassed": 6,
+            "testsPassed": 9,
             "testsFailed": 0,
+            "subsystems": {
+                "setenv_unsetenv": True,
+                "shm_open_mmap": True,
+                "anon_mmap": True,
+                "mmap_prot_cow": True,
+                "fmemopen_writeback": True,
+                "open_memstream": True,
+                "multithread_stress": True,
+                "multiprocess_shm": True,
+                "real_func_reg_info": True,
+            },
             "passed": True,
         },
         "win64AbiPe": {
-            "vectorsEvaluated": 24,
+            "vectorsEvaluated": 42,
             "mismatches": 0,
+            "fpAbiPassed": True,
+            "structAbiPassed": True,
+            "calleeSavedPassed": True,
             "directPeHeaderValid": True,
+            "directPeExecuted": True,
+            "directPeExitCodes": [42, 73],
             "passed": True,
         },
         "overallVerdict": "PASS",
@@ -299,7 +332,23 @@ def run_all() -> None:
     ok_w, _ = validate_capability_receipt(bad_win, "windows-x86_64")
     _check(not ok_w, "NC-06c windows TRIPWIRE_MISMATCH receipt must fail receipt validation")
 
-    # CLI end-to-end check on temp directory
+    # NC-08 / PC-08: Phase II G55 numerical oracle, G57 direct PE exec, G58 cross-OS reconcile
+    bad_num = _sample_llp64()
+    bad_num["fnv1aH1"] = "0x99d163c2160cb6dc"  # old nonstandard offset basis (ISO-07)
+    ok_num, _ = verify_numerical_oracle(bad_num)
+    _check(not ok_num, "NC-08a nonstandard FNV-1a hash must fail G55 oracle")
+
+    bad_mul = _sample_llp64()
+    bad_mul["vectors"]["mul"] = "0000000000000003_0000000b3579be0c_9f353dfe2f195402_236d88fe5618cf01"
+    ok_mul, _ = verify_numerical_oracle(bad_mul)
+    _check(not ok_mul, "NC-08b 1-bit corrupted 256-bit mul vector must fail G55 oracle")
+
+    bad_pe = _sample_windows_full_pass_receipt()
+    bad_pe["win64AbiPe"]["directPeExecuted"] = False
+    ok_pe, _ = validate_capability_receipt(bad_pe, "windows-x86_64")
+    _check(not ok_pe, "NC-08c win64AbiPe without direct PE execution must fail G57")
+
+    # CLI end-to-end check + cross-OS reconciliation positive & negative controls
     with tempfile.TemporaryDirectory() as tmp:
         td = Path(tmp)
         rfile = td / "win.json"
@@ -312,7 +361,28 @@ def run_all() -> None:
         cli_bad = guards_main(["validate-receipt", "--receipt", str(rfile_bad), "--os", "macos-arm64"])
         _check(cli_bad != 0, "CLI validate-receipt negative control must exit non-zero")
 
-    print("PASS: 11/11 CI qualification guard positive and negative controls verified (-O -B safe)")
+        ldir, mdir, wdir = td / "lin", td / "mac", td / "win_dir"
+        ldir.mkdir(); mdir.mkdir(); wdir.mkdir()
+        (ldir / "linux_capability.json").write_text(json.dumps(_sample_linux_receipt()), encoding="utf-8")
+        (mdir / "macos_capability.json").write_text(json.dumps(_sample_macos_receipt()), encoding="utf-8")
+        wfull = _sample_windows_full_pass_receipt()
+        wfull["commit"] = _sample_linux_receipt()["commit"]
+        (wdir / "windows_capability.json").write_text(json.dumps(wfull), encoding="utf-8")
+        fake_wasm = b"\x00asm\x01\x00\x00\x00test"
+        fake_ir = {"schemaVersion": SCHEMA_VERSION, "optParitySha256": "c" * 64, "cases": {f"k{i}": f"v{i}" for i in range(31)}}
+        for d, prefix in ((ldir, "linux"), (mdir, "macos"), (wdir, "windows")):
+            (d / f"{prefix}_suite.wasm").write_bytes(fake_wasm)
+            (d / f"{prefix}_opt_ir_bundle.json").write_text(json.dumps(fake_ir), encoding="utf-8")
+
+        ok_rec, rec_rep = reconcile_cross_os(ldir, mdir, wdir)
+        _check(ok_rec and rec_rep["overallVerdict"] == "PASS", f"PC-08 cross-OS reconcile failed: {rec_rep}")
+
+        # Negative control: 1-byte WASM drift on Windows
+        (wdir / "windows_suite.wasm").write_bytes(b"\x00asm\x01\x00\x00\x01test")
+        ok_rec_bad, _ = reconcile_cross_os(ldir, mdir, wdir)
+        _check(not ok_rec_bad, "NC-08d 1-byte WASM drift must fail cross-OS reconciliation")
+
+    print("PASS: 15/15 CI qualification guard positive and negative controls verified (-O -B safe)")
 
 
 if __name__ == "__main__":

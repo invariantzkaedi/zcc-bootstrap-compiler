@@ -21,7 +21,7 @@ static uint256_t make_u256(uint64_t l3, uint64_t l2, uint64_t l1, uint64_t l0) {
 }
 
 static uint64_t fnv1a_u64(const char *s) {
-    uint64_t h = 1469598103934665603ULL;
+    uint64_t h = 14695981039346656037ULL;
     while (*s) {
         h ^= (unsigned char)*s++;
         h *= 1099511628211ULL;
@@ -90,7 +90,7 @@ int main(void) {
     );
 
     printf("{\n");
-    printf("  \"schemaVersion\": \"2.1\",\n");
+    printf("  \"schemaVersion\": \"2.2\",\n");
     printf("  \"sizeofUint256\": %llu,\n", (unsigned long long)sizeof(uint256_t));
     printf("  \"sizeofIrImm\": %llu,\n", (unsigned long long)sizeof(node.imm));
     printf("  \"immHex\": \"0x%016llx\",\n", (unsigned long long)imm_check);
