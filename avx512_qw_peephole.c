@@ -360,6 +360,7 @@ static int zcc_try_emit_avx512_qw_axpy8(FILE *out,
                                         ir_node_t *start,
                                         const RegAllocator *ra)
 {
+    (void)ra;
     ir_node_t *n;
     ir_node_t *window[ZCC_QW_WINDOW];
     int nw = 0, i, got = 0;
@@ -441,7 +442,7 @@ static int zcc_try_emit_avx512_qw_axpy8(FILE *out,
     }
 
     if (got != ZCC_QW_LANES) {
-        if (zcc_avx512_qw_debug() && fn->name && strstr(fn->name, "qw_step"))
+        if (zcc_avx512_qw_debug() && fn->name[0] && strstr(fn->name, "qw_step"))
             fprintf(stderr,
                     "[avx512-qw] miss got=%d/%d start_op=%d\n",
                     got, ZCC_QW_LANES, (int)start->op);

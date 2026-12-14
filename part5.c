@@ -13,8 +13,10 @@
 #define CLOCKS_PER_SEC 1000000
 #endif
 #endif
+#ifdef __ZCC__
 extern long clock(void);
 extern int rand(void);
+#endif
 #include <unistd.h>
 #include "include/zcc_qasm.h"
 #include "ir_emit_dispatch.h"
@@ -849,7 +851,7 @@ static void peephole_optimize(char *filename) {
           eliminated += 2;
           {
             char details[256];
-            sprintf(details, "Replaced push %s / pop %s with mov %s, %s", tmp1, tmp2, tmp1, tmp2);
+            snprintf(details, sizeof(details), "Replaced push %.32s / pop %.32s with mov %.32s, %.32s", tmp1, tmp2, tmp1, tmp2);
             record_transform("peephole", (uint64_t)i, details);
           }
           i += 2;
@@ -1396,6 +1398,7 @@ static int is_nullable_call(const char *line) {
          strstr(line, "call mmap");
 }
 
+#if 0
 static int is_null_check(const char *line) {
   /* testq %rax, %rax  or  cmpq $0, %rax */
   return strstr(line, "testq %rax") || strstr(line, "cmpq $0, %rax") ||
@@ -1406,6 +1409,7 @@ static int is_rax_deref(const char *line) {
   /* (%rax) — memory access through %rax without offset guard */
   return strstr(line, "(%rax)") != 0;
 }
+#endif
 
 static int is_rax_moved(const char *line) {
   /* movq %rax, %r.. — return value moved to another register */
@@ -1793,7 +1797,7 @@ int zcc_main(int argc, char **argv) {
     if (getcwd(cwd_buf, sizeof(cwd_buf)) != NULL) {
       char escaped_cwd[2048];
       int src_idx = 0, dst_idx = 0;
-      while (cwd_buf[src_idx] && dst_idx < sizeof(escaped_cwd) - 10) {
+      while (cwd_buf[src_idx] && dst_idx < (int)sizeof(escaped_cwd) - 10) {
         if (cwd_buf[src_idx] == '\'') {
           strcpy(escaped_cwd + dst_idx, "'\\''");
           dst_idx += 4;
@@ -1839,6 +1843,7 @@ int zcc_main(int argc, char **argv) {
   int prove_mode = 0;
   char* prove_prop = 0;
   int memory_trace = 0;
+  (void)memory_trace;
   int abi_mode = 0;
   int sculpt_sdf_mode = 0;
   int sculpt_mode = 0;
@@ -2356,7 +2361,8 @@ int zcc_main(int argc, char **argv) {
   }
 
   if (g_emit_ptx) {
-      if (!output_file) output_file = "a.ptx"; compile_only = 1;
+      if (!output_file) output_file = "a.ptx";
+      compile_only = 1;
       extern int ptx_try_compile_gguf(const char *m_opt, const char *in_file, const char *out_file, const char *arch, int quiet);
       int gr = ptx_try_compile_gguf(g_ptx_gguf_model, input_file, output_file, g_ptx_arch, enable_telemetry_stdout);
       if (gr >= 0) return gr;
@@ -3399,7 +3405,7 @@ int zcc_main(int argc, char **argv) {
   if (opt_peephole || backend_ops) {
     peephole_optimize(asm_file);
   }
-  if (g_oneiro_enabled && asm_file) {
+  if (g_oneiro_enabled && asm_file[0]) {
     char oneiro_cmd[1024];
     snprintf(oneiro_cmd, sizeof(oneiro_cmd),
              "python3 zcc_oneirogenesis.py \"%s\" -o \"%s\" --cycles %d --deterministic --no-telemetry",

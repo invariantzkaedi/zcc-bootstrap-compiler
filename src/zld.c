@@ -230,7 +230,9 @@ static int       g_nrules = 0;
 
 static uint64_t  g_entry = 0;
 static char      g_entry_name[64] = "_start";
+#if 0
 static char      g_output[256] = "a.out";
+#endif
 
 static OutSection g_out[32];  /* .text .rodata .data .bss */
 static int        g_nout = 0;

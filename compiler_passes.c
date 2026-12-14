@@ -282,22 +282,23 @@ typedef struct Function {
  * ───────────────────────────────────────────────────────────────────────────
  */
 
-static inline void bs_set(uint64_t *bs, RegID r) {
+#if 0
+static void bs_set(uint64_t *bs, RegID r) {
   bs[r >> 6] |= (1ULL << (r & 63));
 }
-static inline void bs_clear(uint64_t *bs, RegID r) {
+static void bs_clear(uint64_t *bs, RegID r) {
   bs[r >> 6] &= ~(1ULL << (r & 63));
 }
-static inline bool bs_get(uint64_t *bs, RegID r) {
+static bool bs_get(uint64_t *bs, RegID r) {
   return !!(bs[r >> 6] & (1ULL << (r & 63)));
 }
-static inline bool bs_empty(uint64_t *bs) {
+static bool bs_empty(uint64_t *bs) {
   for (int i = 0; i < 8; i++)
     if (bs[i])
       return false;
   return true;
 }
-static inline bool bs_union(uint64_t *dst, const uint64_t *src) {
+static bool bs_union(uint64_t *dst, const uint64_t *src) {
   bool changed = false;
   for (int i = 0; i < 8; i++) {
     uint64_t before = dst[i];
@@ -306,9 +307,10 @@ static inline bool bs_union(uint64_t *dst, const uint64_t *src) {
   }
   return changed;
 }
-static inline void bs_copy(uint64_t *dst, const uint64_t *src) {
+static void bs_copy(uint64_t *dst, const uint64_t *src) {
   memcpy(dst, src, 8 * sizeof(uint64_t));
 }
+#endif
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * PASS 1: DCE → SSA BRIDGE PASS
@@ -1631,9 +1633,12 @@ static AllocaID ea_alloc_of(EscapeCtx *ctx, RegID r) {
   return (r < MAX_INSTRS) ? ctx->points_to[r] : NO_ALLOC;
 }
 
+#if 0
 static bool is_compiler_func(const char *name) {
+  (void)name;
   return getenv("ZCC_IR_BACKEND") == NULL;
 }
+#endif
 
 /**
  * escape_analysis_pass() — Points-to + Escape analysis, then stack promotion.
@@ -1987,11 +1992,13 @@ static RegID trace_address_root_offset(Function *fn, RegID reg, int64_t *offset,
   return trace_address_root_offset_recurse(fn, reg, offset, has_cast, 0);
 }
 
+#if 0
 static RegID trace_address_root(Function *fn, RegID reg) {
   int64_t dummy_offset = 0;
   bool dummy_cast = false;
   return trace_address_root_offset(fn, reg, &dummy_offset, &dummy_cast);
 }
+#endif
 
 static uint32_t local_stack_alias_pass(Function *fn) {
   licm_build_def_block(fn);
@@ -2475,6 +2482,7 @@ static uint32_t multi_block_mem2reg_one(Function *fn, EscapeCtx *ctx,
                                         AllocaRecord *ar,
                                         RegID repl[MAX_INSTRS],
                                         bool repl_valid[MAX_INSTRS]) {
+  (void)ctx;
   RegID base_reg = ar->base_reg;
   if (base_reg >= MAX_INSTRS)
     return 0;
@@ -4921,7 +4929,7 @@ static RegID zcc_lower_expr(LowerCtx *ctx, ZCCNode *node) {
     ins->dst = r;
     ins->is_float = node->is_float;
     ins->dst_size = node->dst_size;
-    if (node->func_name && node->func_name[0]) {
+    if (node->func_name[0]) {
       strncpy(ins->call_name, node->func_name, sizeof(ins->call_name) - 1);
       ins->call_name[sizeof(ins->call_name) - 1] = '\0';
       ins->n_src = 0;
@@ -6847,9 +6855,9 @@ static void gvn_invalidate_loop_variant_loads(Function *fn, BlockID bid) {
         if (getenv("ZCC_DEBUG_GVN")) {
           fprintf(stderr,
                   "[GVN-LOOP-KILL] block %u is loop header, killed load dst=%u "
-                  "base=%u offset=%ld due to loop stores\n",
+                  "base=%u offset=%lld due to loop stores\n",
                   bid, gvn_table[gvni].dst_reg, gvn_table[gvni].sbt_base,
-                  gvn_table[gvni].sbt_offset);
+                  (long long)gvn_table[gvni].sbt_offset);
         }
         gvn_table[gvni].valid = false;
       }
@@ -6934,9 +6942,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
 
       if (getenv("ZCC_DEBUG_GVN")) {
         fprintf(stderr,
-                "[GVN-STORE] ins %u: store into base=%u (vn=%u), offset=%ld, "
+                "[GVN-STORE] ins %u: store into base=%u (vn=%u), offset=%lld, "
                 "has_cast=%d\n",
-                ins->id, root_store, vn_of[root_store], store_offset,
+                ins->id, root_store, vn_of[root_store], (long long)store_offset,
                 store_has_cast);
       }
 
@@ -6953,9 +6961,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
               if (getenv("ZCC_DEBUG_GVN")) {
                 fprintf(stderr,
                         "  -> KILLED by Rule 1 (cast): load dst=%u base=%u "
-                        "offset=%ld has_cast=%d\n",
+                        "offset=%lld has_cast=%d\n",
                         gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                        gvn_table[gvni2].sbt_offset,
+                        (long long)gvn_table[gvni2].sbt_offset,
                         gvn_table[gvni2].sbt_has_cast);
               }
             }
@@ -6978,9 +6986,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
                   if (getenv("ZCC_DEBUG_GVN")) {
                     fprintf(stderr,
                             "  -> KILLED by Rule 2 (same base & overlapping offset): load "
-                            "dst=%u base=%u offset=%ld size=%ld has_cast=%d\n",
+                            "dst=%u base=%u offset=%lld size=%lld has_cast=%d\n",
                             gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                            gvn_table[gvni2].sbt_offset, load_sz,
+                            (long long)gvn_table[gvni2].sbt_offset, (long long)load_sz,
                             gvn_table[gvni2].sbt_has_cast);
                   }
                 } else {
@@ -6999,9 +7007,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
                   if (getenv("ZCC_DEBUG_GVN")) {
                     fprintf(stderr,
                             "  -> KILLED by Rule 3 (local stack): load dst=%u "
-                            "base=%u offset=%ld has_cast=%d\n",
+                            "base=%u offset=%lld has_cast=%d\n",
                             gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                            gvn_table[gvni2].sbt_offset,
+                            (long long)gvn_table[gvni2].sbt_offset,
                             gvn_table[gvni2].sbt_has_cast);
                   }
                 }
@@ -7011,9 +7019,9 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
                   if (getenv("ZCC_DEBUG_GVN")) {
                     fprintf(stderr,
                             "  -> KILLED by Rule 3 (unknown base): load dst=%u "
-                            "base=%u offset=%ld has_cast=%d\n",
+                            "base=%u offset=%lld has_cast=%d\n",
                             gvn_table[gvni2].dst_reg, gvn_table[gvni2].sbt_base,
-                            gvn_table[gvni2].sbt_offset,
+                            (long long)gvn_table[gvni2].sbt_offset,
                             gvn_table[gvni2].sbt_has_cast);
                   }
                 }
@@ -7087,10 +7095,10 @@ static void gvn_walk_domtree(Function *fn, BlockID bid, uint32_t *eliminated) {
 
       if (getenv("ZCC_DEBUG_GVN") && ins->op == OP_LOAD) {
         fprintf(stderr,
-                "[GVN-LOAD-LOOKUP] ins %u: load dst=%u, src0_vn=%u, imm=%ld, "
-                "base=%u (vn=%u), offset=%ld, has_cast=%d\n",
-                ins->id, ins->dst, src1_vn, imm, root_addr, vn_of[root_addr],
-                load_offset, load_has_cast);
+                "[GVN-LOAD-LOOKUP] ins %u: load dst=%u, src0_vn=%u, imm=%lld, "
+                "base=%u (vn=%u), offset=%lld, has_cast=%d\n",
+                ins->id, ins->dst, src1_vn, (long long)imm, root_addr, vn_of[root_addr],
+                (long long)load_offset, load_has_cast);
       }
 
       bool load_is_flt = ins->is_float;
@@ -7983,6 +7991,8 @@ static void ir_asm_number_and_liveness(Function *fn,
 static void ir_asm_linear_scan(Function *fn, const uint32_t *block_order,
                                uint32_t n_block_order, int *def_seq,
                                int *last_use, int *phys_reg_out) {
+  (void)block_order;
+  (void)n_block_order;
   int *vreg_loop_depth;
   int bi2;
 
@@ -8264,7 +8274,9 @@ typedef struct {
   int label_counter;
 } IRAsmCtx;
 
+#if 0
 static int ir_asm_slot(RegID r) { return -8 * (int)(r + 2); }
+#endif
 
 /* Return phys reg index (0..N_PHYS_REGS-1) or -1; if -1, *out_slot is stack
  * offset. */
@@ -10020,6 +10032,7 @@ int zcc_run_passes_emit_body_pgo(ZCCNode *body_ast, const char *profile_path,
       1; /* AST owns prologue/epilogue -- skip push/pop of callee-saved */
   ctx.slot_base = -stack_size; /* CG-IR-008: IR slots start below AST frame */
   int ir_extra = 0;
+  (void)ir_extra;
   for (int i = 0; i < MAX_INSTRS; i++)
     ctx.alloca_off[i] = 0;
   ctx.n_block_order = result->n_blocks <= MAX_BLOCKS ? result->n_blocks : 0;

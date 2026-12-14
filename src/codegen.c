@@ -6010,7 +6010,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
                 break;
               }
             }
-            char companion_name[128];
+            char companion_name[256];
             snprintf(companion_name, sizeof(companion_name), "%s_handler",
                      fn_name);
             uint32_t handler_rva = 0;
@@ -8864,11 +8864,18 @@ static int build_freestanding_rt_archive(const char *ar_path) {
     fclose(of);
     remove(tmp_o);
 
-    char hdr[61];
+    char hdr[80];
     char mem_name[20];
+    char sz_str[24];
     snprintf(mem_name, sizeof(mem_name), "%s/", rt_names[u]);
-    snprintf(hdr, sizeof(hdr), "%-16s%-12s%-6s%-6s%-8s%-10lu%c%c", mem_name,
-             "0", "0", "0", "100644", (unsigned long)sz, 0x60, 0x0a);
+    snprintf(sz_str, sizeof(sz_str), "%lu", (unsigned long)sz);
+    if (strlen(mem_name) > 16 || strlen(sz_str) > 10) {
+      free(buf);
+      fail = 1;
+      break;
+    }
+    snprintf(hdr, sizeof(hdr), "%-16s%-12s%-6s%-6s%-8s%-10s%c%c", mem_name,
+             "0", "0", "0", "100644", sz_str, 0x60, 0x0a);
     fwrite(hdr, 1, 60, ar_f);
     fwrite(buf, 1, sz, ar_f);
     if (sz & 1) {

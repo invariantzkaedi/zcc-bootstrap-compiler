@@ -22,6 +22,7 @@ bool zk_air_to_circom_witness(const ZkAirTraceContext *air_ctx, ZkCircomWitnessI
     for (size_t i = 0; i < steps; i++) {
         bb_elem_t dst_val = air_ctx->matrix[i * ZK_AIR_TRACE_WIDTH + COL_DST_VAL];
         bb_elem_t mem_addr = air_ctx->matrix[i * ZK_AIR_TRACE_WIDTH + COL_MEM_ADDR];
+        (void)mem_addr;
         bb_elem_t is_arith = air_ctx->matrix[i * ZK_AIR_TRACE_WIDTH + COL_IS_ARITH];
 
         witness->mem_snapshot[i * 100] = dst_val;

@@ -43,6 +43,9 @@ static const char *k_quantum_exact_names[] = {
  * Therefore, state-mutating quantum gates are marked non-hoistable unless an effect-safety
  * proof proves idempotence or single-trip execution. */
 bool is_quantum_gate_instr(const Instr *it) {
+    (void)it;
+    (void)k_quantum_gate_prefixes;
+    (void)k_quantum_exact_names;
     /* Conservative effect-safety: state-mutating quantum calls are NOT hoistable */
     return false;
 }

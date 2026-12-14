@@ -7,10 +7,10 @@
 #include <stdlib.h>
 
 
-static bool opt_is_power_of_2(int64_t v) { return v > 0 && (v & (v - 1)) == 0; }
-static int opt_log2_exact(int64_t v) { int n = 0; while (v > 1) { v >>= 1; n++; } return n; }
+static inline bool opt_is_power_of_2(int64_t v) { return v > 0 && (v & (v - 1)) == 0; }
+static inline int opt_log2_exact(int64_t v) { int n = 0; while (v > 1) { v >>= 1; n++; } return n; }
 
-static uint32_t opt_constant_fold_pass(Function *fn) {
+static inline uint32_t opt_constant_fold_pass(Function *fn) {
     uint32_t count = 0;
     licm_build_def_block(fn);
     for (uint32_t bi = 0; bi < fn->n_blocks; bi++) {
@@ -86,7 +86,7 @@ static uint32_t opt_constant_fold_pass(Function *fn) {
     return count;
 }
 
-static uint32_t opt_copy_prop_pass(Function *fn) {
+static inline uint32_t opt_copy_prop_pass(Function *fn) {
     uint32_t count = 0;
     licm_build_def_block(fn);
     
@@ -175,7 +175,7 @@ static RegID opt_create_const(Function *fn, Block *blk, uint32_t block_idx, Inst
     return new_reg;
 }
 
-static uint32_t opt_strength_reduction_pass(Function *fn) {
+static inline uint32_t opt_strength_reduction_pass(Function *fn) {
     uint32_t count = 0;
     licm_build_def_block(fn);
     
@@ -255,7 +255,7 @@ static uint32_t opt_strength_reduction_pass(Function *fn) {
     return count;
 }
 
-static uint32_t opt_peephole_pass(Function *fn) {
+static inline uint32_t opt_peephole_pass(Function *fn) {
     uint32_t count = 0;
     licm_build_def_block(fn);
     for (uint32_t bi = 0; bi < fn->n_blocks; bi++) {
@@ -502,7 +502,7 @@ static uint32_t opt_peephole_pass(Function *fn) {
     return count;
 }
 
-static uint32_t opt_address_mode_folding_pass(Function *fn) {
+static inline uint32_t opt_address_mode_folding_pass(Function *fn) {
     uint32_t count = 0;
     licm_build_def_block(fn);
     for (uint32_t bi = 0; bi < fn->n_blocks; bi++) {

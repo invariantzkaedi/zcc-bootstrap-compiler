@@ -31,6 +31,7 @@
 static int ir_tmp_counter;
 static char ir_tmp_buf[32];         /* scratch for sprintf */
 static char ir_last_result[32];     /* name of the last IR temp produced */
+#if 0
 static int ir_bridge_active;        /* 1 = emit IR alongside asm */
 
 static void ir_bridge_reset(void) {
@@ -38,6 +39,7 @@ static void ir_bridge_reset(void) {
     ir_last_result[0] = 0;
     ir_bridge_active = 1;
 }
+#endif
 
 static char *ir_bridge_fresh_tmp(void) {
     /* Returns a new temporary name like "%t0", "%t1", etc.
@@ -119,15 +121,15 @@ static ir_type_t ir_map_type(Type *ty) {
 /* For ND_VAR nodes, extract the symbol name for IR readability.       */
 /* Falls back to stack offset notation if name is unavailable.         */
 
-static char ir_var_buf[64];
+static char ir_var_buf[256];
 
 static char *ir_var_name(Node *node) {
     if (node->sym && node->sym->stack_offset != 0) {
-        sprintf(ir_var_buf, "%%stack_%d", node->sym->stack_offset);
+        snprintf(ir_var_buf, sizeof(ir_var_buf), "%%stack_%d", node->sym->stack_offset);
     } else if (node->sym && node->sym->name[0]) {
-        sprintf(ir_var_buf, "%%%s", node->sym->name);
+        snprintf(ir_var_buf, sizeof(ir_var_buf), "%%%.128s", node->sym->name);
     } else {
-        sprintf(ir_var_buf, "%%anon");
+        snprintf(ir_var_buf, sizeof(ir_var_buf), "%%anon");
     }
     return ir_var_buf;
 }
@@ -206,6 +208,7 @@ static void ir_emit_binary_op(int nd_kind, Type *ty, char *lhs_tmp,
     ZCC_EMIT_BINARY(op, ir_map_type(ty), dst, lhs_tmp, rhs_tmp, line);
 }
 
+#if 0
 static void ir_emit_var_load(Node *node) {
     char *vname = ir_var_name(node);
     char *dst = ir_bridge_fresh_tmp();
@@ -216,6 +219,7 @@ static void ir_emit_var_load(Node *node) {
         ZCC_EMIT_LOAD(ir_map_type(node->type), dst, vname, node->line);
     }
 }
+#endif
 
 static void ir_emit_bitfield_load(Node *node, const char *addr_ir, char *dst) {
     int bf_q;

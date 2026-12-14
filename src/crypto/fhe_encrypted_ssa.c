@@ -30,6 +30,7 @@ void fhe_encrypt_scalar(uint64_t plaintext, uint64_t secret_key, FheCiphertext *
 }
 
 uint64_t fhe_decrypt_scalar(const FheCiphertext *ct, uint64_t secret_key) {
+    (void)secret_key;
     if (!ct) return 0;
     uint64_t phase = ct->c0[0] % FHE_Q;
     

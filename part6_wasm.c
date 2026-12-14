@@ -200,6 +200,7 @@ static WasmLocalEntry *wasm_local_find_node(WasmLocalMap *map, Node *node) {
     return wasm_local_find_entry(map, wasm_node_var_name(node));
 }
 
+#if 0
 static int wasm_local_lookup(const WasmLocalMap *map, const char *name) {
     if (!map || !name) return -1;
     int i;
@@ -210,6 +211,7 @@ static int wasm_local_lookup(const WasmLocalMap *map, const char *name) {
     }
     return -1;
 }
+#endif
 
 static int wasm_alloc_temp_local(WasmFunction *fn, uint8_t val_type) {
     if (!fn) return -1;
@@ -3276,10 +3278,12 @@ static void wasm_emit_indexed_addr_scaled(Compiler *cc, const WasmModule *mod, W
     wasm_buf_append_u8(&fn->body, WASM_OP_I32_ADD);
 }
 
+#if 0
 static void wasm_emit_indexed_addr4(Compiler *cc, const WasmModule *mod, WasmFunction *fn,
                                     WasmLocalMap *lmap, WasmGlobalMap *gmap, Node *base, Node *ivar) {
     wasm_emit_indexed_addr_scaled(cc, mod, fn, lmap, gmap, base, ivar, 2);
 }
+#endif
 
 static void wasm_try_autovec_for_loop(Compiler *cc, const WasmModule *mod, WasmFunction *fn,
                                       WasmLocalMap *lmap, WasmGlobalMap *gmap, Node *node) {
@@ -5514,6 +5518,8 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
 
     WasmGlobalMap gmap;
     memset(&gmap, 0, sizeof(WasmGlobalMap));
+    WasmLocalMap lmap;
+    memset(&lmap, 0, sizeof(WasmLocalMap));
     WasmLocalMap *active_lmap = NULL;
     memset(wasm_string_offsets, 0, sizeof(wasm_string_offsets));
     wasm_cur_prog = prog;
@@ -5689,7 +5695,7 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
             }
             int p;
             for (p = 0; p < num_params; p++) {
-                Type *ptype = (curr->func_params && curr->func_params->types) ? curr->func_params->types[p] : NULL;
+                Type *ptype = curr->func_params ? curr->func_params->types[p] : NULL;
                 param_types[p] = wasm_valtype_from_ctype(ptype);
             }
             if (curr->func_type && curr->func_type->is_variadic && num_params < MAX_PARAMS) {
@@ -5772,7 +5778,6 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
     while (curr) {
         if (curr->kind == ND_FUNC_DEF && f_cursor < mod.num_funcs) {
             WasmFunction *fn = &mod.funcs[f_cursor++];
-            WasmLocalMap lmap;
             memset(&lmap, 0, sizeof(WasmLocalMap));
             active_lmap = &lmap;
             lmap.fp_local_idx = -1;
@@ -5794,8 +5799,8 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
                 int p;
                 for (p = 0; p < curr->num_params && p < MAX_PARAMS; p++) {
                     const char *pname = curr->func_params->names[p];
-                    Type *ptype = curr->func_params->types ? curr->func_params->types[p] : NULL;
-                    if (pname && pname[0]) {
+                    Type *ptype = curr->func_params->types[p];
+                    if (pname[0]) {
                         int e = wasm_local_alloc_entry(&lmap);
                         if (e < 0) goto fail_cleanup;
                         strncpy(lmap.entries[e].name, pname, sizeof(lmap.entries[e].name) - 1);
@@ -5803,7 +5808,7 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
                         lmap.entries[e].type = ptype;
                         lmap.entries[e].val_type = wasm_valtype_from_ctype(ptype);
                         lmap.entries[e].is_memory = 0;
-                        lmap.entries[e].sym = (curr->func_params->syms && curr->func_params->syms[p]) ? (void *)curr->func_params->syms[p] : NULL;
+                        lmap.entries[e].sym = (void *)curr->func_params->syms[p];
                     }
                 }
             }

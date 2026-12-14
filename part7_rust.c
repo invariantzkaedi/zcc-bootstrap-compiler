@@ -537,6 +537,7 @@ static RustEnum *rust_find_enum(const RustAst *ast, const char *name) {
     return 0;
 }
 
+#if 0
 static int rust_type_size(const RustAst *ast, const char *type_name) {
     if (!type_name || !type_name[0]) return 4;
     if (strcmp(type_name, "i32") == 0 || strcmp(type_name, "f32") == 0 || strcmp(type_name, "bool") == 0) return 4;
@@ -547,6 +548,7 @@ static int rust_type_size(const RustAst *ast, const char *type_name) {
     if (en) return 16;
     return 8;
 }
+#endif
 
 static RustExpr *rust_parse_primary(RustParser *p) {
     RustExpr *e;
@@ -1181,10 +1183,10 @@ static void rust_parse_impl(RustParser *p) {
             RustFunction *fn = rust_parse_function(p);
             if (fn) {
                 char mangled[128];
-                snprintf(mangled, sizeof(mangled), "%s_%s", type_name, fn->name);
+                snprintf(mangled, sizeof(mangled), "%.62s_%.62s", type_name, fn->name);
                 strncpy(fn->name, mangled, 127);
                 if (fn->num_params > 0 && strcmp(fn->param_names[0], "self") == 0) {
-                    snprintf(fn->param_types[0], 64, "&%s", type_name);
+                    snprintf(fn->param_types[0], 64, "&%.62s", type_name);
                 }
                 RustFunction *tail = p->ast.functions;
                 if (!tail) {
@@ -3035,7 +3037,6 @@ int rust_lower_to_ir(RustLowerContext *ctx) {
 int rust_frontend_compile_file(const char *filename, const char *source, int source_len, int dump_ast, int dump_ast_with_symbols, int dump_symbol_table, int dump_ir, int strict_let_annotations, int strict_function_signatures) {
     RustParser p;
     RustAst *ast;
-    int i;
     RustResolveContext rctx;
     RustTypecheckContext tctx;
     RustLowerContext lctx;
@@ -3281,7 +3282,6 @@ static int rust_backend_runtime_stmt_supported(const RustAst *ast, const RustStm
 static int rust_backend_runtime_function_supported(const RustAst *ast, const RustFunction *fn, const RustSymbolId *call_stack, int call_stack_len);
 static int rust_ir_emit_function(const RustAst *ast, const RustFunction *fn);
 static int rust_ir_whitelisted(const char *name);
-static int rust_backend_emit_ir_function_to_x86(FILE *out, const RustAst *ast, const RustFunction *fn);
 
 static int rust_backend_runtime_expr_supported(const RustAst *ast, const RustExpr *e, const RustSymbolId *call_stack, int call_stack_len) {
     if (!e) return 0;
@@ -3346,6 +3346,7 @@ static int rust_backend_runtime_expr_supported(const RustAst *ast, const RustExp
     return 0;
 }
 
+#if 0
 static int rust_backend_runtime_expr_kind(const RustExpr *e) {
     if (!e) return 0;
     if (e->kind == RUST_EXPR_BOOL) return 2;
@@ -3360,6 +3361,7 @@ static int rust_backend_runtime_expr_kind(const RustExpr *e) {
     }
     return 1;
 }
+#endif
 
 static int rust_backend_runtime_stmt_supported(const RustAst *ast, const RustStmt *st, const RustSymbolId *call_stack, int call_stack_len) {
     while (st) {
@@ -3960,6 +3962,7 @@ static int rust_backend_emit_runtime_program(FILE *out, RustParser *p, const Rus
     return 0;
 }
 
+#if 0
 static int rust_backend_lookup_local(const RustBackendLocal *locals, int local_count, RustSymbolId symbol_id, long long *out_value) {
     int i;
     if (!locals || symbol_id == RUST_SYMBOL_INVALID || !out_value) return 0;
@@ -3971,6 +3974,7 @@ static int rust_backend_lookup_local(const RustBackendLocal *locals, int local_c
     }
     return 0;
 }
+#endif
 
 static int rust_backend_lookup_local_typed(const RustBackendLocal *locals, int local_count, RustSymbolId symbol_id, int expected_kind, long long *out_value) {
     int i;

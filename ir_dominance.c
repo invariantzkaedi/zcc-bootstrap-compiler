@@ -37,12 +37,14 @@ int dom_dominates(const dom_cfg_t *cfg, int dominator, int block) {
 
 /* ── BB Graph Construction ───────────────────────────────────────────── */
 
+#if 0
 /*
  * Determine if an opcode terminates a basic block (is a block terminator).
  */
 static int is_terminator(ir_op_t op) {
     return op == IR_BR || op == IR_BR_IF || op == IR_RET || op == IR_RET2;
 }
+#endif
 
 /*
  * Find the block index by label name, or -1 if not found.
@@ -140,6 +142,7 @@ int dom_build_cfg(dom_cfg_t *cfg, ir_func_t *fn) {
             ir_node_t *scan;
             for (scan = fn->head; scan && scan->next != n; scan = scan->next)
                 prev = scan;
+            (void)prev;
             /* prev->next == n, so prev is the last node of the prev block
              * only if we haven't already passed it */
             cfg->blocks[bid].last = scan;

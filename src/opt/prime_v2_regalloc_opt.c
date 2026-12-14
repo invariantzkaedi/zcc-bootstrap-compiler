@@ -107,7 +107,7 @@ uint32_t zcc_opt_prime_v2_pass(Function *fn) {
         memset(cache_set_occupancy, 0, sizeof(cache_set_occupancy));
 
         int inst_count = 0;
-        int reg_count = 0;
+        RegID reg_count = 0;
         int split_load_count = 0;
 
         for (Instr *ins = blk->head; ins; ins = ins->next) {

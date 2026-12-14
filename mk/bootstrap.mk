@@ -23,12 +23,12 @@ selfhost-sovereign: zcc
 zcc2: zcc zcc.c
 	@echo "=== Stage 1: zcc compiles itself -> zcc2 ==="
 	./zcc zcc.c -o zcc2
-	strip --strip-all zcc2
+	strip $(STRIP_FLAGS) zcc2
 
 zcc3: zcc2 zcc.c
 	@echo "=== Stage 2: zcc2 compiles itself -> zcc3 ==="
 	./zcc2 zcc.c -o zcc3
-	strip --strip-all zcc3
+	strip $(STRIP_FLAGS) zcc3
 
 selfhost: verify-lexicon zcc
 	python3 zcc_quest.py --cmd "bash gate.sh" --mode prime

@@ -32,11 +32,13 @@ typedef struct {
     Instr *it;
 } ICtx;
 
+#if 0
 static inline bool is_int_binop(const Instr *it) {
     return it->op==OP_ADD || it->op==OP_SUB || it->op==OP_MUL ||
            it->op==OP_AND || it->op==OP_OR  || it->op==OP_XOR  ||
            it->op==OP_SHL || it->op==OP_SHR || it->op==OP_ASHR;
 }
+#endif
 
 /* ----------------------------
  * Helpers expected from infra:

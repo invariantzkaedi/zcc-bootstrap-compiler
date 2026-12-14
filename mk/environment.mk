@@ -1,21 +1,37 @@
 # ZKAEDI OIKODOME - mk/environment.mk
 
+SOURCE_DATE_EPOCH ?= 1700000000
+export SOURCE_DATE_EPOCH
+
+UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
+
 ZCC_TMP_DIR ?= $(CURDIR)/.zcc_tmp
+ZCC_TMPDIR ?= $(ZCC_TMP_DIR)
 ZCC_PYTHON ?= $(if $(wildcard $(HOME)/.venv/bin/python),$(HOME)/.venv/bin/python,python3)
 ZCC_MODEL_DIR ?= $(CURDIR)/models
 WARN_FLAGS ?= -Wall -Wextra
-CODEGEN_STRICT_CFLAGS = -O0 -Wall -Wextra -Werror -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Iinclude -I. -Isrc
 
-CFLAGS = -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Iinclude -I.
+ifeq ($(STRICT_WARNINGS),1)
+WARN_FLAGS += -Werror
+endif
+
+PREFIX_MAP_FLAG := -ffile-prefix-map="$(CURDIR)=."
+CODEGEN_STRICT_CFLAGS = -O0 -Wall -Wextra -Werror -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) -Iinclude -I. -Isrc
+
+CFLAGS = -O0 $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) -Iinclude -I.
 LDFLAGS = -lm
 ifneq ($(NO_STRIP),1)
+ifneq ($(UNAME_S),Darwin)
 LDFLAGS += -Wl,-s
 endif
+endif
+
+STRIP_FLAGS := $(if $(filter Darwin,$(UNAME_S)),-x,--strip-all)
 
 ifeq ($(BASELINE),1)
 CFLAGS += -DZCC_BASELINE
 endif
-FAST_CFLAGS = -O2 -DNDEBUG $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY -Iinclude -I.
+FAST_CFLAGS = -O2 -DNDEBUG $(WARN_FLAGS) -fno-asynchronous-unwind-tables -g0 -DZCC_REAL_TELEMETRY $(PREFIX_MAP_FLAG) -Iinclude -I.
 FORTIFY_PACK_DIR ?= fortify_zcc_clean
 CORE_HEADERS = $(wildcard *.h include/*.h src/*.h src/opt/*.h src/evm/*.h src/zk/*.h src/quantum/*.h src/gfx/*.h) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 

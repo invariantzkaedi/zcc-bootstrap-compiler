@@ -316,7 +316,7 @@ Symbol *scope_find(Compiler *cc, char *name) {
     return 0;
 }
 
-Symbol *scope_find_local(Compiler *cc, char *name) {
+Symbol *scope_find_local(Compiler *cc, const char *name) {
     Symbol *sym;
     if (!cc->current_scope) return 0;
     sym = cc->current_scope->symbols;
@@ -344,7 +344,7 @@ static int typedef_types_compatible(Type *a, Type *b) {
     return a->kind == b->kind;
 }
 
-Symbol *scope_add(Compiler *cc, char *name, Type *type) {
+Symbol *scope_add(Compiler *cc, const char *name, Type *type) {
     if (!type) {
         error(cc, "symbol declared with NULL type");
         exit(1);
@@ -729,6 +729,7 @@ static int read_escape(Compiler *cc) {
 static void lex_number(Compiler *cc, int c) {
         unsigned long long val;
         int start;
+        (void)start;
         int is_float = 0;
         int i_look = 0;
         char *end;
@@ -1264,8 +1265,6 @@ int g_zcc_tokens_emitted = 0;
 
 void next_token(Compiler *cc) {
     int c;
-    int kw;
-    int entry_pos = cc->pos;
 
     /* if we have a peeked token, use it */
     if (cc->has_peek) {

@@ -86,10 +86,12 @@ static inline ZCCComplex c_add(ZCCComplex a, ZCCComplex b) {
     return z;
 }
 
+#if 0
 static inline ZCCComplex c_sub(ZCCComplex a, ZCCComplex b) {
     ZCCComplex z = { a.real - b.real, a.imag - b.imag };
     return z;
 }
+#endif
 
 static inline ZCCComplex c_mul(ZCCComplex a, ZCCComplex b) {
     ZCCComplex z = {
@@ -544,6 +546,8 @@ static int execute_op(ZCCQasmSimulator *sim, const ZCCQasmCircuit *circ, const Z
 static int execute_gate_by_kind(ZCCQasmSimulator *sim, ZCCQasmOpKind kind, const char *gate_name,
                                 const double *params, int num_params,
                                 const size_t *qubits, int num_qubits) {
+    (void)gate_name;
+    (void)num_qubits;
     switch (kind) {
         case QASM_OP_ID:
             break;

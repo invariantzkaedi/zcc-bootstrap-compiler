@@ -6,6 +6,7 @@
 Compiler *g_cc = 0;
 
 void zcc_diag(DiagLevel level, ErrorCode code, int phase, SourceLoc loc, const char *fmt, ...) {
+    (void)phase;
     char *name = 0;
     int line = loc;
     if (g_cc) {

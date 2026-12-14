@@ -523,6 +523,7 @@ void smt_prove_ir_peephole(
 ) {
     if (!g_emit_smt_proofs) return;
     (void)op_after;
+    (void)val_before;
     (void)has_val_before;
     (void)has_val_after;
 

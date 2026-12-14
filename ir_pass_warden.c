@@ -351,6 +351,7 @@ ir_pass_result_t ir_pass_warden(void *fn_ptr) {
     ir_pass_result_t r;
     int violations = 0;
     int nodes = 0;
+    (void)nodes;
 
     memset(&r, 0, sizeof(r));
     if (!fn || !fn->head) return r;

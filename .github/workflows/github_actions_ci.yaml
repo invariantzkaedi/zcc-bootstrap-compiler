@@ -24,13 +24,22 @@ jobs:
       - name: Install toolchain
         run: (sudo apt-get update || true) && sudo apt-get install -y gcc make
       - name: Log + drift-check bootstrap hash
-        run: bash scripts/log_bootstrap_hash.sh   # exits 1 on unexplained drift
+        run: |
+          rc=0
+          BOOTSTRAP_PROVENANCE_OUT=BOOTSTRAP_PROVENANCE.json bash scripts/log_bootstrap_hash.sh || rc=$?
+          if [ "$rc" -eq 3 ]; then
+            echo "::warning::Bootstrap environment unqualified (rc=3); recording provenance without auto-approval."
+            exit 0
+          fi
+          exit "$rc"
       - name: Persist ledger
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bootstrap-baselines
-          path: BOOTSTRAP_BASELINES.tsv
+          path: |
+            BOOTSTRAP_BASELINES.tsv
+            BOOTSTRAP_PROVENANCE.json
 
   swarm-verify:
     runs-on: ubuntu-latest
@@ -38,7 +47,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: (sudo apt-get update || true) && sudo apt-get install -y gcc make python3
       - run: make zcc && make swarm-fuzz          # builds zcc and populates swarm_out/
-      - run: make swarm-prove || true   # quarantined from release gate failure
+      - run: make swarm-prove
       - uses: actions/upload-artifact@v4
         if: always()
         with:

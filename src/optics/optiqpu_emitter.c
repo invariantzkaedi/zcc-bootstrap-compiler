@@ -35,6 +35,7 @@ bool optiqpu_decompose_unitary(
     uint32_t             dim,
     OptiQpuPhotonicMesh *out_mesh
 ) {
+    (void)unitary_matrix;
     if (!out_mesh || dim > OPTIQPU_MAX_MODES || dim < 2) return false;
 
     memset(out_mesh, 0, sizeof(OptiQpuPhotonicMesh));

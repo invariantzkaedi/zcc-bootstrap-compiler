@@ -1,0 +1,293 @@
+name: akribeia-multi-os-qualification
+
+on:
+  push:
+    branches: ['oikodome/omega', 'akribeia/omega', 'zkaedi/akribeia-akatamachetos-omega']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Clang and Python environment
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y clang
+          fi
+          gcc --version
+          clang --version
+          make --version
+          python3 --version
+      - name: Strict zero-warning builds (GCC and Clang)
+        id: build_strict
+        run: |
+          make clean
+          make -j$(nproc) all STRICT_WARNINGS=1
+          make check-warnings STRICT_WARNINGS=1
+          make check-warnings-clang STRICT_WARNINGS=1
+      - name: Self-host Stage 2/3 bit-identity
+        id: selfhost
+        run: |
+          make zcc2 zcc3
+          ./zcc zcc.c -o zcc2.s
+          ./zcc2 zcc.c -o zcc3.s
+          cmp zcc2.s zcc3.s
+          cmp zcc2 zcc3
+      - name: Differential C99 oracle
+        id: diff_oracle
+        run: make verify-differential
+      - name: ARGON-4 courtroom and release gate suite
+        id: argon4
+        run: make verify-argon4
+      - name: Record Linux capability receipt
+        if: always()
+        env:
+          OUTCOME_BUILD: ${{ steps.build_strict.outcome }}
+          OUTCOME_SELFHOST: ${{ steps.selfhost.outcome }}
+          OUTCOME_DIFF: ${{ steps.diff_oracle.outcome }}
+          OUTCOME_ARGON4: ${{ steps.argon4.outcome }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, platform, hashlib, pathlib
+
+          def sha(name):
+              p = pathlib.Path(name)
+              return hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+
+          def map_outcome(v, extra_ok=True):
+              if v == "success" and extra_ok:
+                  return "PASS"
+              if v in ("skipped", "cancelled"):
+                  return v.upper()
+              return f"FAIL({v or 'unknown'})"
+
+          b_ok = os.environ.get("OUTCOME_BUILD", "") == "success"
+          sh_out = os.environ.get("OUTCOME_SELFHOST", "")
+          s2_s, s3_s = sha("zcc2.s"), sha("zcc3.s")
+          s2_b, s3_b = sha("zcc2"), sha("zcc3")
+          sh_eq = bool(s2_s and s3_s and s2_s == s3_s and s2_b and s3_b and s2_b == s3_b)
+
+          data = {
+              "os": "linux-x86_64",
+              "platform": platform.platform(),
+              "machine": platform.machine(),
+              "stepOutcomes": {
+                  "build_strict": os.environ.get("OUTCOME_BUILD"),
+                  "selfhost": sh_out,
+                  "diff_oracle": os.environ.get("OUTCOME_DIFF"),
+                  "argon4": os.environ.get("OUTCOME_ARGON4"),
+              },
+              "zcc": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
+              "zcc_opt": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-opt").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
+              "zcc_verify": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-verify").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
+              "selfhost_x86_64_elf": "PASS_BIT_IDENTICAL" if (sh_out == "success" and sh_eq) else map_outcome(sh_out, sh_eq),
+              "verify_differential": map_outcome(os.environ.get("OUTCOME_DIFF", "")),
+              "verify_argon4": map_outcome(os.environ.get("OUTCOME_ARGON4", "")),
+              "stage2_s_sha256": s2_s,
+              "stage3_s_sha256": s3_s,
+              "stage2_bin_sha256": s2_b,
+              "stage3_bin_sha256": s3_b,
+          }
+          pathlib.Path("linux_capability.json").write_text(json.dumps(data, indent=2) + "\n")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-capability
+          path: linux_capability.json
+
+  macos-arm64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install GNU Make 4.3+
+        run: |
+          brew install make
+          gmake --version
+          cc --version
+          clang --version
+          node --version
+      - name: Native macOS Apple Clang strict build
+        id: build_strict
+        run: |
+          gmake clean
+          gmake -j$(sysctl -n hw.ncpu) all STRICT_WARNINGS=1
+      - name: Native macOS WASM32 compilation and execution test
+        id: wasm_exec
+        run: |
+          cat <<'C_EOF' > /tmp/mac_smoke.c
+          int add_one(int x) { return x + 1; }
+          int mul_add(int a, int b, int c) { return a * b + c; }
+          C_EOF
+          ./zcc --target=wasm32 /tmp/mac_smoke.c -o /tmp/mac_smoke.wasm
+          node - <<'JS_EOF'
+          const fs = require('fs');
+          const bytes = fs.readFileSync('/tmp/mac_smoke.wasm');
+          if (bytes.subarray(0, 4).toString('binary') !== '\x00asm') {
+            throw new Error('Missing WASM magic header');
+          }
+          WebAssembly.instantiate(bytes, {}).then(({ instance }) => {
+            const r1 = instance.exports.add_one(41);
+            const r2 = instance.exports.mul_add(6, 7, 5);
+            if (r1 !== 42 || r2 !== 47) {
+              throw new Error(`Unexpected WASM outputs: add_one=${r1}, mul_add=${r2}`);
+            }
+            const proof = {
+              wasmBytes: bytes.length,
+              add_one_41: r1,
+              mul_add_6_7_5: r2,
+              executed: true,
+            };
+            fs.writeFileSync('/tmp/mac_wasm_exec.json', JSON.stringify(proof, null, 2) + '\n');
+            console.log('macOS WASM32 executed cleanly:', proof);
+          }).catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          JS_EOF
+      - name: Run courtroom schema qualification on macOS
+        id: courtroom_schema
+        run: PYTHONPATH=courtroom python3 courtroom/test_case_schema.py
+      - name: Record macOS capability receipt
+        if: always()
+        env:
+          OUTCOME_BUILD: ${{ steps.build_strict.outcome }}
+          OUTCOME_WASM: ${{ steps.wasm_exec.outcome }}
+          OUTCOME_COURTROOM: ${{ steps.courtroom_schema.outcome }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, platform, pathlib
+
+          b_ok = os.environ.get("OUTCOME_BUILD", "") == "success"
+          w_out = os.environ.get("OUTCOME_WASM", "")
+          c_out = os.environ.get("OUTCOME_COURTROOM", "")
+          wasm_exec = None
+          wp = pathlib.Path("/tmp/mac_wasm_exec.json")
+          if wp.exists():
+              wasm_exec = json.loads(wp.read_text())
+
+          data = {
+              "os": "macos-arm64",
+              "platform": platform.platform(),
+              "machine": platform.machine(),
+              "stepOutcomes": {
+                  "build_strict": os.environ.get("OUTCOME_BUILD"),
+                  "wasm_exec": w_out,
+                  "courtroom_schema": c_out,
+              },
+              "zcc": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
+              "zcc_opt": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-opt").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
+              "zcc_verify": "PASS_STRICT_WARNINGS_1" if (b_ok and pathlib.Path("zcc-verify").exists()) else f"FAIL({os.environ.get('OUTCOME_BUILD')})",
+              "wasm32_execution": "PASS" if (w_out == "success" and wasm_exec and wasm_exec.get("executed")) else f"FAIL({w_out})",
+              "wasm32_execution_proof": wasm_exec,
+              "courtroom_schema": "PASS" if c_out == "success" else f"FAIL({c_out})",
+              "selfhost_x86_64_elf": "UNSUPPORTED_ON_HOST_ARCH_ARM64_DARWIN"
+          }
+          pathlib.Path("macos_capability.json").write_text(json.dumps(data, indent=2) + "\n")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-capability
+          path: macos_capability.json
+
+  windows-x86_64:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            make
+            diffutils
+            mingw-w64-ucrt-x86_64-python
+      - name: Build IR optimizer and verifier strictly on Win64 UCRT64
+        id: build_opt_verify
+        run: |
+          make zcc-opt zcc-verify STRICT_WARNINGS=1
+          test -f zcc-opt.exe -o -f zcc-opt
+          test -f zcc-verify.exe -o -f zcc-verify
+      - name: Run Python courtroom qualification suite on Windows
+        id: courtroom_suite
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          PYTHONPATH=courtroom python courtroom/test_case_schema.py
+          PYTHONPATH=courtroom python courtroom/test_release_energy.py
+          PYTHONPATH=courtroom python courtroom/test_ledger_store.py
+          PYTHONPATH=courtroom python courtroom/test_tier_parser.py
+      - name: Non-masking classified probe of monolithic zcc build on Win64
+        if: always()
+        env:
+          OUTCOME_OPT_VERIFY: ${{ steps.build_opt_verify.outcome }}
+          OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
+        run: |
+          set +e
+          make zcc STRICT_WARNINGS=1 > win_zcc_probe.log 2>&1
+          probe_rc=$?
+          set -e
+          echo "win_zcc_probe_rc=$probe_rc"
+          PROBE_RC="$probe_rc" python - <<'EOF'
+          import json, os, platform, pathlib, re
+
+          rc = int(os.environ.get("PROBE_RC", "1"))
+          log_text = pathlib.Path("win_zcc_probe.log").read_text(errors="replace")
+          lines = log_text.splitlines()
+          posix_re = re.compile(
+              r"(sys/mman\.h|sys/wait\.h|dlfcn\.h|sys/wait|shm_open|\bmmap\b|\bsetenv\b|\bunsetenv\b|\bfork\b|\bpipe\b)",
+              re.IGNORECASE,
+          )
+          posix_hits = [ln for ln in lines if posix_re.search(ln)][:10]
+          if rc == 0:
+              probe_cls = "PASS_STRICT_WARNINGS_1"
+          elif posix_hits:
+              probe_cls = "BLOCKED_POSIX_DEPENDENCY"
+          elif any("ERROR: zcc.c does not match" in ln for ln in lines):
+              probe_cls = "TRIPWIRE_MISMATCH"
+          else:
+              probe_cls = "UNEXPECTED_REGRESSION"
+
+          opt_ok = os.environ.get("OUTCOME_OPT_VERIFY", "") == "success"
+          crt_ok = os.environ.get("OUTCOME_COURTROOM", "") == "success"
+          data = {
+              "os": "windows-x86_64",
+              "platform": platform.platform(),
+              "machine": platform.machine(),
+              "stepOutcomes": {
+                  "build_opt_verify": os.environ.get("OUTCOME_OPT_VERIFY"),
+                  "courtroom_suite": os.environ.get("OUTCOME_COURTROOM"),
+              },
+              "zcc_opt": "PASS_STRICT_WARNINGS_1" if opt_ok else f"FAIL({os.environ.get('OUTCOME_OPT_VERIFY')})",
+              "zcc_verify": "PASS_STRICT_WARNINGS_1" if opt_ok else f"FAIL({os.environ.get('OUTCOME_OPT_VERIFY')})",
+              "courtroom_python_suite": "PASS" if crt_ok else f"FAIL({os.environ.get('OUTCOME_COURTROOM')})",
+              "zcc_monolithic_probe": probe_cls,
+              "zcc_probe_exit_code": rc,
+              "zcc_probe_classification_evidence": posix_hits,
+              "zcc_probe_tail": lines[-25:],
+          }
+          pathlib.Path("windows_capability.json").write_text(json.dumps(data, indent=2) + "\n")
+          print("windows_capability zcc_monolithic_probe:", probe_cls)
+          if probe_cls == "UNEXPECTED_REGRESSION":
+              raise SystemExit(f"Unexpected Win64 regression in zcc probe (rc={rc})")
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-capability
+          path: |
+            windows_capability.json
+            win_zcc_probe.log

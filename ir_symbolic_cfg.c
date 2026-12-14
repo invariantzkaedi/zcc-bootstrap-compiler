@@ -329,10 +329,10 @@ ir_pass_result_t ir_pass_symbolic_cfg(void *fn_ptr) {
         {
             int pad = 38 - 2;  /* rough padding */
             int i;
-            char buf[8];
-            snprintf(buf, 8, "%d", ghost_count);
+            char buf[16];
+            snprintf(buf, sizeof(buf), "%d", ghost_count);
             pad -= (int)strlen(buf);
-            snprintf(buf, 8, "%d", resolved_count);
+            snprintf(buf, sizeof(buf), "%d", resolved_count);
             pad -= (int)strlen(buf);
             if (pad < 0) pad = 0;
             for (i = 0; i < pad; i++) fputc(' ', stderr);

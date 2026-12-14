@@ -1447,7 +1447,7 @@ Type *parse_declarator(Compiler *cc, Type *base, char *name_out);
 void scope_push(Compiler *cc);
 void scope_pop(Compiler *cc);
 Symbol *scope_find(Compiler *cc, char *name);
-Symbol *scope_add(Compiler *cc, char *name, Type *type);
+Symbol *scope_add(Compiler *cc, const char *name, Type *type);
 Symbol *scope_add_local(Compiler *cc, char *name, Type *type);
 void codegen_program(Compiler *cc, Node *prog);
 void codegen_func(Compiler *cc, Node *func);

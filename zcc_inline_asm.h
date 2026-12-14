@@ -211,6 +211,7 @@ static int get_asm_fixed_reg(const char *c, AsmOperand *op) {
 }
 
 static const char *get_asm_operand_repr(Compiler *cc, AsmOperand *op, char modifier, char *buf, size_t buf_sz) {
+    (void)cc;
     if (op->reg_id == ASM_REG_IMM) {
         if (op->expr && op->expr->kind == ND_NUM) {
             snprintf(buf, buf_sz, "$%lld", (long long)op->expr->int_val);

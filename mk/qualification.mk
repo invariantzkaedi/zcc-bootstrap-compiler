@@ -853,3 +853,20 @@ rebuild-m5-2: zcc2
 	python3 experiments/zcc_eai_006_g3_m5/run_m5_2_bootstrap.py
 	python3 tools/verify_m5_2_noise_bootstrap.py
 	python3 tools/verify_m5_2_noise_bootstrap.py --self-test
+
+check-warnings: zcc.c $(PASSES) $(OPT_SRCS) $(VERIFY_SRCS) $(CORE_HEADERS)
+	@mkdir -p "$(ZCC_TMP_DIR)"
+	@echo "=== [G04/G05] Compiling ZCC, zcc-opt, zcc-verify with GCC $(WARN_FLAGS) ==="
+	$(CC) $(CFLAGS) -Dmain=zcc_main -o "$(ZCC_TMP_DIR)/zcc_warn_gcc" zcc.c $(PASSES) $(LDFLAGS)
+	$(CC) $(CFLAGS) -o "$(ZCC_TMP_DIR)/zcc_opt_warn_gcc" $(OPT_SRCS) $(LDFLAGS)
+	$(CC) $(CFLAGS) -o "$(ZCC_TMP_DIR)/zcc_verify_warn_gcc" $(VERIFY_SRCS) $(LDFLAGS)
+	rm -f "$(ZCC_TMP_DIR)/zcc_warn_gcc" "$(ZCC_TMP_DIR)/zcc_opt_warn_gcc" "$(ZCC_TMP_DIR)/zcc_verify_warn_gcc"
+
+check-warnings-clang: zcc.c $(PASSES) $(OPT_SRCS) $(VERIFY_SRCS) $(CORE_HEADERS)
+	@mkdir -p "$(ZCC_TMP_DIR)"
+	@command -v clang >/dev/null 2>&1 || { echo "BLOCKED [CAPABILITY]: clang missing on PATH" >&2; exit 3; }
+	@echo "=== [G04/G05] Compiling ZCC, zcc-opt, zcc-verify with Clang $(WARN_FLAGS) ==="
+	clang $(CFLAGS) -Dmain=zcc_main -o "$(ZCC_TMP_DIR)/zcc_warn_clang" zcc.c $(PASSES) $(LDFLAGS)
+	clang $(CFLAGS) -o "$(ZCC_TMP_DIR)/zcc_opt_warn_clang" $(OPT_SRCS) $(LDFLAGS)
+	clang $(CFLAGS) -o "$(ZCC_TMP_DIR)/zcc_verify_warn_clang" $(VERIFY_SRCS) $(LDFLAGS)
+	rm -f "$(ZCC_TMP_DIR)/zcc_warn_clang" "$(ZCC_TMP_DIR)/zcc_opt_warn_clang" "$(ZCC_TMP_DIR)/zcc_verify_warn_clang"

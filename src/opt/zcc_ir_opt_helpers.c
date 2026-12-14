@@ -127,15 +127,15 @@ bool replace_all_uses(Function *fn, int old_reg, int new_reg) {
         if (!bb) continue;
         for (Instr *it = bb->head; it; it = it->next) {
             for (uint32_t i = 0; i < it->n_src; i++) {
-                if (is_reg_operand(it->op, i) && it->src[i] == old_reg) {
-                    it->src[i] = new_reg;
+                if (is_reg_operand(it->op, i) && it->src[i] == (RegID)old_reg) {
+                    it->src[i] = (RegID)new_reg;
                     changed = true;
                 }
             }
             if (it->op == OP_PHI) {
                 for (uint32_t i = 0; i < it->n_phi; i++) {
-                    if (it->phi[i].reg == old_reg) {
-                        it->phi[i].reg = new_reg;
+                    if (it->phi[i].reg == (RegID)old_reg) {
+                        it->phi[i].reg = (RegID)new_reg;
                         changed = true;
                     }
                 }
@@ -350,9 +350,9 @@ int fn_max_register(const Function *fn) {
         Block *bb = fn->blocks[bi];
         if (!bb) continue;
         for (Instr *ins = bb->head; ins; ins = ins->next) {
-            if (ins->dst > max_reg && ins->dst < MAX_INSTRS) max_reg = ins->dst;
+            if ((int)ins->dst > max_reg && ins->dst < MAX_INSTRS) max_reg = (int)ins->dst;
             for (int i = 0; i < 2; i++) {
-                if (ins->src[i] > max_reg && ins->src[i] < MAX_INSTRS) max_reg = ins->src[i];
+                if ((int)ins->src[i] > max_reg && ins->src[i] < MAX_INSTRS) max_reg = (int)ins->src[i];
             }
         }
     }

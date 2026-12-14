@@ -227,6 +227,7 @@ static void evm_inject_eip150_clamp(ir_func_t *fn, evm_lifter_t *ls, const char 
     ir_emit(fn, IR_LABEL, IR_TY_VOID, "", "", "", l_end, 0L, ls->pc);
 }
 
+#if 0
 static void evm_inject_memory_expansion_cost(ir_func_t *fn, evm_lifter_t *ls, const char *words_vreg, char *cost_vreg) {
     char linear_cost[IR_NAME_MAX], quad_cost[IR_NAME_MAX], squared[IR_NAME_MAX];
     char const_3[IR_NAME_MAX], const_512[IR_NAME_MAX];
@@ -246,6 +247,7 @@ static void evm_inject_memory_expansion_cost(ir_func_t *fn, evm_lifter_t *ls, co
     
     ir_emit(fn, IR_ADD, IR_TY_I64, cost_vreg, linear_cost, quad_cost, NULL, 0L, ls->pc);
 }
+#endif
 
 static int lift_u256_is_zero(const evm_u256_t *a) {
     int i;

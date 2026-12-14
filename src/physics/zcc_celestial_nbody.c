@@ -16,6 +16,7 @@
 /* ========================================================================= */
 
 bool celestial_init_system(CelestialSystem *sys, uint32_t n_bodies, double dt) {
+    (void)n_bodies;
     if (!sys || dt <= 0.0) return false;
     memset(sys, 0, sizeof(CelestialSystem));
     sys->dt = dt;

@@ -53,21 +53,21 @@ static int add_vreg(weaver_state_t *st, const char *name) {
 }
 
 static void update_liveness(weaver_state_t *st, ir_node_t *n, int line) {
-    if (n->dst) {
+    if (n->dst[0]) {
         int idx = add_vreg(st, n->dst);
         if (idx >= 0) {
             if (st->vregs[idx].start < 0) st->vregs[idx].start = line;
             st->vregs[idx].end = line;
         }
     }
-    if (n->src1) {
+    if (n->src1[0]) {
         int idx = add_vreg(st, n->src1);
         if (idx >= 0) {
             if (st->vregs[idx].start < 0) st->vregs[idx].start = line;
             st->vregs[idx].end = line;
         }
     }
-    if (n->src2) {
+    if (n->src2[0]) {
         int idx = add_vreg(st, n->src2);
         if (idx >= 0) {
             if (st->vregs[idx].start < 0) st->vregs[idx].start = line;
@@ -106,6 +106,7 @@ static void stack_push(weaver_state_t *st, int vreg_id, FILE *out) {
 }
 
 static bool bring_to_top_opt(weaver_state_t *st, int vreg_id, FILE *out, int opt_level, int *rewrites_applied) {
+    (void)rewrites_applied;
     int idx = stack_find(st, vreg_id);
     if (idx >= 0) {
         int top_idx = st->stack_depth - 1;

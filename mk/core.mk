@@ -54,12 +54,12 @@ zcc: zcc.c $(PASSES) $(CORE_HEADERS)
 	  rm -f "$$chk"; \
 	fi
 	$(CC) $(CFLAGS) -Dmain=zcc_main -o zcc.tmp.$$$$ zcc.c $(PASSES) $(LDFLAGS) && \
-	  { if [ "$(NO_STRIP)" != "1" ]; then strip --strip-all zcc.tmp.$$$$; fi; } && \
+	  { if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) zcc.tmp.$$$$; fi; } && \
 	  mv -f zcc.tmp.$$$$ zcc
 
 zcc_fast: zcc.c $(PASSES) $(CORE_HEADERS)
 	$(CC) $(FAST_CFLAGS) -Dmain=zcc_main -o zcc_fast.tmp.$$$$ zcc.c $(PASSES) $(LDFLAGS) && \
-	  { if [ "$(NO_STRIP)" != "1" ]; then strip --strip-all zcc_fast.tmp.$$$$; fi; } && \
+	  { if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) zcc_fast.tmp.$$$$; fi; } && \
 	  mv -f zcc_fast.tmp.$$$$ zcc_fast
 readme:
 	@echo "=== ZCC Documentation Status ==="
