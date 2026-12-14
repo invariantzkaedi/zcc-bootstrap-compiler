@@ -7,6 +7,13 @@
 #include <stdbool.h>
 
 // Global type map populated by parser
+#ifdef _WIN32
+extern char g_reg_types[MAX_INSTRS][16];
+extern bool g_reg_is_param[MAX_INSTRS];
+extern char g_fn_ret_type[16];
+extern int fn_max_register(const Function *fn);
+extern void load_func_reg_info(Function *fn);
+#else
 __attribute__((weak)) char g_reg_types[MAX_INSTRS][16];
 __attribute__((weak)) bool g_reg_is_param[MAX_INSTRS];
 __attribute__((weak)) char g_fn_ret_type[16];
@@ -17,6 +24,7 @@ __attribute__((weak)) int fn_max_register(const Function *fn) {
 __attribute__((weak)) void load_func_reg_info(Function *fn) {
     (void)fn;
 }
+#endif
 
 static void report_error(VerifyReport *out, const char *kind, int bb_id, int inst_id, int reg_id, const char *msg) {
     out->ok = false;

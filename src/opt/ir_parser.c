@@ -229,7 +229,7 @@ static void init_reg_types(ParserFuncCtx *ctx) {
 }
 
 Module *parse_ir_module(const char *filename) {
-    FILE *f = fopen(filename, "r");
+    FILE *f = fopen(filename, "rb");
     if (!f) {
         fprintf(stderr, "Cannot open file %s\n", filename);
         return NULL;
@@ -238,10 +238,18 @@ Module *parse_ir_module(const char *filename) {
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
     fseek(f, 0, SEEK_SET);
+    if (size < 0) {
+        fclose(f);
+        return NULL;
+    }
 
-    char *buf = malloc(size + 1);
-    fread(buf, 1, size, f);
-    buf[size] = '\0';
+    char *buf = malloc((size_t)size + 1);
+    if (!buf) {
+        fclose(f);
+        return NULL;
+    }
+    size_t nread = fread(buf, 1, (size_t)size, f);
+    buf[nread] = '\0';
     fclose(f);
 
     const char *p = buf;

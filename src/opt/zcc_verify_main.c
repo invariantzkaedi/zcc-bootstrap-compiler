@@ -6,6 +6,13 @@
 Module *parse_ir_module(const char *filename);
 void free_ir_module(Module *m);
 
+#ifdef _WIN32
+int fn_max_register(const Function *fn) {
+    (void)fn;
+    return MAX_INSTRS - 1;
+}
+#endif
+
 int main(int argc, char **argv) {
     if (argc < 2) {
         fprintf(stderr, "Usage: %s <file.ir>\n", argv[0]);

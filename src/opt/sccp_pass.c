@@ -8,7 +8,11 @@
 
 bool opt_cfg_simplify_pass(Function *fn, OptMetricsSink *metrics);
 
+#ifdef _WIN32
+extern bool g_reg_is_param[MAX_INSTRS];
+#else
 __attribute__((weak)) bool g_reg_is_param[MAX_INSTRS];
+#endif
 
 typedef enum {
     LATTICE_TOP,
