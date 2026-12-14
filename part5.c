@@ -97,6 +97,15 @@ int g_use_in_mem_asm = 0;
 int g_ir_primary = 0;
 extern int g_opt_level;
 extern int g_opt_size;
+extern int g_opt_inline;
+extern int g_opt_sccp;
+extern int g_opt_dce;
+extern int g_opt_cse;
+extern int g_opt_licm;
+extern int g_opt_peephole;
+extern int g_opt_loadstore;
+extern int g_opt_cfg;
+extern int g_opt_regalloc;
 int zcc_wasm_export_minimal = 0;
 int zcc_wasm_export_runtime = 0;
 uint32_t zcc_wasm_max_pages = 0;
@@ -873,6 +882,7 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
   int pass, i;
 
   /* 1. G68 local peepholes & G61 BB stack load/store elimination */
+  if (g_opt_peephole || g_opt_loadstore) {
   for (pass = 0; pass < 2; pass++) {
     n = belt_compact(ptrs, n);
     int have_slot = 0;
@@ -885,7 +895,7 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
 
       /* G68 pairs looking at next instruction (skipping empty slots) */
       int nxt = (i + 1 < n) ? belt_next_real_idx(ptrs, n, i + 1) : -1;
-      if (nxt >= 0) {
+      if (g_opt_peephole && nxt >= 0) {
         char *s2 = ptrs[nxt];
         /* xorl %eax, %eax + cltq / movl %eax, %eax */
         if (strcmp(s, "    xorl %eax, %eax\n") == 0 &&
@@ -965,10 +975,23 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
           strcpy(s, "    testl %eax, %eax\n");
           elim++; continue;
         }
+        /* andq $pos_imm32, %rax + testl %eax, %eax -> andl $pos_imm32, %eax */
+        if (strncmp(s, "    andq $", 10) == 0 && strcmp(s2, "    testl %eax, %eax\n") == 0) {
+          long long imm = 0;
+          char expect[64];
+          if (sscanf(s, "    andq $%lld, %%rax", &imm) == 1 && imm >= 0 && imm <= 2147483647LL) {
+            sprintf(expect, "    andq $%lld, %%rax\n", imm);
+            if (strcmp(s, expect) == 0) {
+              sprintf(s, "    andl $%lld, %%eax\n", imm);
+              s2[0] = 0;
+              elim++; have_slot = 0; continue;
+            }
+          }
+        }
       }
 
       /* movq $pos_imm32, %rax -> movl $pos_imm32, %eax (zero-extends cleanly) */
-      if (strncmp(s, "    movq $", 10) == 0) {
+      if (g_opt_peephole && strncmp(s, "    movq $", 10) == 0) {
         long long imm = 0;
         char expect[64];
         if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1 && imm > 0 && imm <= 2147483647LL) {
@@ -979,6 +1002,8 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
           }
         }
       }
+
+      if (!g_opt_loadstore) { have_slot = 0; continue; }
 
       /* G61 Basic-Block %rbp Stack Load/Store Elimination */
       int soff = 0, sw = 0;
@@ -1023,9 +1048,10 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
       have_slot = 0;
     }
   }
+  }
 
   /* 2. G65 CFG Simplification: Jump Threading, Fallthrough, Branch Inversion & Dead Tail */
-  for (pass = 0; pass < 2; pass++) {
+  for (pass = 0; g_opt_cfg && pass < 2; pass++) {
     n = belt_compact(ptrs, n);
     /* Collect .L<num>: trampolines pointing straight to jmp .L<num> */
     int *tramp_src = (int *)malloc((size_t)(n + 1) * sizeof(int));
@@ -1220,7 +1246,7 @@ static void peephole_optimize(char *filename) {
     backend_normalize_asm(line_ptrs, nlines);
   }
   int max_peep_passes = (g_opt_level >= 2) ? 4 : 2;
-  for (pass = 0; !backend_ops && pass < max_peep_passes; pass++) {
+  for (pass = 0; !backend_ops && g_opt_peephole && pass < max_peep_passes; pass++) {
     int pass_start_elim = eliminated;
     int active = 0;
     for (i = 0; i < nlines; i++) {
@@ -1679,10 +1705,10 @@ static void peephole_optimize(char *filename) {
     if (pass > 0 && eliminated == pass_start_elim)
       break;
   }
-  if (!backend_ops && g_opt_level >= 1) {
+  if (!backend_ops && g_opt_level >= 1 && (g_opt_peephole || g_opt_loadstore || g_opt_cfg)) {
     eliminated += beltistos_peephole_and_cfg(line_ptrs, &nlines);
   }
-  if (!backend_ops) {
+  if (!backend_ops && g_opt_peephole) {
     extern int zcc_x86_peephole_boost(char **line_ptrs, int *nlines_ptr);
     eliminated += zcc_x86_peephole_boost(line_ptrs, &nlines);
   }
@@ -2735,6 +2761,24 @@ int zcc_main(int argc, char **argv) {
     } else if (strncmp(argv[i], "-O", 2) == 0) {
       g_opt_level = 2;
       g_opt_size = 0;
+    } else if (strcmp(argv[i], "-fno-inline") == 0) {
+      g_opt_inline = 0;
+    } else if (strcmp(argv[i], "-fno-sccp") == 0) {
+      g_opt_sccp = 0;
+    } else if (strcmp(argv[i], "-fno-dce") == 0) {
+      g_opt_dce = 0;
+    } else if (strcmp(argv[i], "-fno-cse") == 0) {
+      g_opt_cse = 0;
+    } else if (strcmp(argv[i], "-fno-licm") == 0) {
+      g_opt_licm = 0;
+    } else if (strcmp(argv[i], "-fno-peephole") == 0) {
+      g_opt_peephole = 0;
+    } else if (strcmp(argv[i], "-fno-loadstore") == 0) {
+      g_opt_loadstore = 0;
+    } else if (strcmp(argv[i], "-fno-cfg") == 0) {
+      g_opt_cfg = 0;
+    } else if (strcmp(argv[i], "-fno-regalloc") == 0) {
+      g_opt_regalloc = 0;
     } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0) {
       /* ignore linker flags */
     } else if (strcmp(argv[i], "-zld") == 0) {
@@ -2871,7 +2915,8 @@ int zcc_main(int argc, char **argv) {
       codegen_emit_globals_and_strings(cc);
       fclose(cc->out);
       /* cc will be freed and telemetry shut down cleanly at the end of link_phase */
-      int opt_peephole_replay = (g_opt_level >= 1 || g_peephole_enabled) ? 1 : 0;
+      int opt_peephole_replay = ((g_opt_level >= 1 || g_peephole_enabled) &&
+                                 (g_opt_peephole || g_opt_loadstore || g_opt_cfg)) ? 1 : 0;
       if (getenv("ZCC_OPT") && strcmp(getenv("ZCC_OPT"), "0") == 0) opt_peephole_replay = 0;
       if (getenv("ZCC_OPT_PEEPHOLE") && strcmp(getenv("ZCC_OPT_PEEPHOLE"), "0") == 0) opt_peephole_replay = 0;
       if (opt_peephole_replay) {
@@ -3873,7 +3918,8 @@ int zcc_main(int argc, char **argv) {
   long p5_start = clock();
   g_peep_instr_before = 0;
   g_peep_instr_after = 0;
-  int opt_peephole = (g_opt_level >= 1 || g_peephole_enabled) ? 1 : 0;
+  int opt_peephole = ((g_opt_level >= 1 || g_peephole_enabled) &&
+                      (g_opt_peephole || g_opt_loadstore || g_opt_cfg)) ? 1 : 0;
   if (getenv("ZCC_OPT") && strcmp(getenv("ZCC_OPT"), "0") == 0) opt_peephole = 0;
   if (getenv("ZCC_OPT_PEEPHOLE") && strcmp(getenv("ZCC_OPT_PEEPHOLE"), "0") == 0) opt_peephole = 0;
   if (opt_peephole || backend_ops) {

@@ -1378,7 +1378,7 @@ static void zcc_beltistos_opt_func(Compiler *cc, Node *func) {
   if (backend_ops || g_opt_level <= 0 || g_ir_primary || g_emit_ir || g_zsan_mode || is_ir_eligible(func)) return;
 
   belt_fold_expr_node(cc, func->body);
-  if (g_opt_level >= 2 || g_opt_size) {
+  if (g_opt_inline && (g_opt_level >= 2 || g_opt_size)) {
     opt_inline_calls(cc, func);
     /* Recompute leaf-function flag if inlining eliminated all calls */
     if (g_func_has_calls) {
@@ -1387,12 +1387,12 @@ static void zcc_beltistos_opt_func(Compiler *cc, Node *func) {
   }
 
   belt_collect_addr_taken(func->body, addr_taken, &num_at);
-  opt_sccp_fold(cc, func, addr_taken, num_at);
-  opt_dce(cc, func->body);
+  if (g_opt_sccp) opt_sccp_fold(cc, func, addr_taken, num_at);
+  if (g_opt_dce) opt_dce(cc, func->body);
 
   if (g_opt_level >= 2 && !g_opt_size) {
-    opt_licm_walk(cc, func, func->body, addr_taken, num_at);
-    belt_cse_block(cc, func, func->body, addr_taken, num_at);
+    if (g_opt_licm) opt_licm_walk(cc, func, func->body, addr_taken, num_at);
+    if (g_opt_cse) belt_cse_block(cc, func, func->body, addr_taken, num_at);
     belt_fold_expr_node(cc, func->body);
   }
 }
