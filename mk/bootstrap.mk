@@ -20,12 +20,12 @@ selfhost-sovereign: zcc
 	$(ZCC_TMP_DIR)/sov_abi3
 	@echo "[PASS] selfhost-sovereign: byte-identical zero-binutils object & ELF emission verified."
 
-zcc2: zcc zcc.c
+zcc2: zcc zcc.c zcc_beltistos_opt.c
 	@echo "=== Stage 1: zcc compiles itself -> zcc2 ==="
 	./zcc zcc.c -o zcc2
 	strip $(STRIP_FLAGS) zcc2
 
-zcc3: zcc2 zcc.c
+zcc3: zcc2 zcc.c zcc_beltistos_opt.c
 	@echo "=== Stage 2: zcc2 compiles itself -> zcc3 ==="
 	./zcc2 zcc.c -o zcc3
 	strip $(STRIP_FLAGS) zcc3

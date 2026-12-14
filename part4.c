@@ -1538,7 +1538,25 @@ static int codegen_cond_branch(Compiler *cc, Node *cond, int target_lbl, int bra
                 type_size(cond->lhs->type) == 4 && type_size(cond->rhs->type) == 4;
     long long imm = 0;
     const char *r64 = NULL;
+    const char *lreg = NULL;
     int soff = 0;
+    if (cond->lhs->type && type_size(cond->lhs->type) >= 4 && is_fast_regvar(cond->lhs, &lreg)) {
+      char l32[16];
+      reg64_to_reg32(lreg, l32);
+      if (is_fast_imm32(cond->rhs, &imm)) {
+        fprintf(cc->out, use32 ? "    cmpl $%lld, %s\n" : "    cmpq $%lld, %s\n", imm, use32 ? l32 : lreg);
+        goto cbr_emit_jcc;
+      } else if (is_fast_regvar(cond->rhs, &r64)) {
+        if (use32) {
+          char r32[16];
+          reg64_to_reg32(r64, r32);
+          fprintf(cc->out, "    cmpl %s, %s\n", r32, l32);
+        } else {
+          fprintf(cc->out, "    cmpq %s, %s\n", r64, lreg);
+        }
+        goto cbr_emit_jcc;
+      }
+    }
     if (is_fast_imm32(cond->rhs, &imm)) {
       codegen_expr_checked(cc, cond->lhs);
       fprintf(cc->out, use32 ? "    cmpl $%lld, %%eax\n" : "    cmpq $%lld, %%rax\n", imm);
@@ -1562,6 +1580,7 @@ static int codegen_cond_branch(Compiler *cc, Node *cond, int target_lbl, int bra
       pop_reg(cc, "rax");
       fprintf(cc->out, use32 ? "    cmpl %%r11d, %%eax\n" : "    cmpq %%r11, %%rax\n");
     }
+cbr_emit_jcc:;
     const char *jmp_op = "jne";
     int k = cond->kind;
     if (!branch_on_true) {
@@ -2001,6 +2020,21 @@ void codegen_expr(Compiler *cc, Node *node) {
       char *reg = node->lhs->sym->assigned_reg;
       codegen_expr_checked(cc, node->rhs);
       ir_save_result(rhs_ir);
+      if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir &&
+          node->lhs->type && !is_pointer(node->lhs->type) &&
+          is_integer(node->lhs->type) && !node->lhs->type->is_volatile &&
+          type_size(node->lhs->type) == 8 &&
+          (node->compound_op == ND_ADD || node->compound_op == ND_SUB ||
+           node->compound_op == ND_BAND || node->compound_op == ND_BOR ||
+           node->compound_op == ND_BXOR)) {
+        const char *opname = (node->compound_op == ND_ADD) ? "addq" :
+                             (node->compound_op == ND_SUB) ? "subq" :
+                             (node->compound_op == ND_BAND) ? "andq" :
+                             (node->compound_op == ND_BOR) ? "orq" : "xorq";
+        fprintf(cc->out, "    %s %%rax, %s\n", opname, reg);
+        fprintf(cc->out, "    movq %s, %%rax\n", reg);
+        return;
+      }
       if (backend_ops) fprintf(cc->out, "    mov r1, r0\n");
       else fprintf(cc->out, "    movq %%rax, %%r11\n");
       if (backend_ops) fprintf(cc->out, "    mov r0, %s\n", reg); else fprintf(cc->out, "    movq %s, %%rax\n", reg);
@@ -2630,6 +2664,14 @@ void codegen_expr(Compiler *cc, Node *node) {
           codegen_expr_checked(cc, node->lhs);
           if (esz == 1) fprintf(cc->out, "    addq %s, %%rax\n", r64);
           else fprintf(cc->out, "    leaq (%%rax,%s,%d), %%rax\n", r64, esz);
+          if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+            fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+          return;
+        } else if (esz > 1) {
+          codegen_expr_checked(cc, node->lhs);
+          fprintf(cc->out, "    movq %s, %%r11\n", r64);
+          EMIT_PTR_SCALE_R11(cc, esz);
+          fprintf(cc->out, "    addq %%r11, %%rax\n");
           if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
             fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
           return;
@@ -6955,6 +6997,21 @@ static void compute_liveness(Node *n) {
     }
   }
 
+  if (n->kind == ND_CALL) {
+    int call_start = pseudo_pc;
+    if (n->args) {
+      for (i = n->num_args - 1; i >= 0; i--)
+        compute_liveness(n->args[i]);
+    }
+    compute_liveness(n->lhs);
+    for (i = 0; i < num_ra_locals; i++) {
+      if (ra_locals[i]->live_start >= call_start) {
+        ra_locals[i]->live_end = pseudo_pc;
+      }
+    }
+    return;
+  }
+
   if (n->kind == ND_ASSIGN) {
     compute_liveness(n->rhs);
     compute_liveness(n->lhs);
@@ -7443,6 +7500,8 @@ static void traverse_and_adjust_node(Node *n, Compiler *cc, Node *func, int pars
 
 int g_codegen_max_stack = 0;
 
+#include "zcc_beltistos_opt.c"
+
 void codegen_func(Compiler *cc, Node *func) {
   char *argregs[6];
   int i;
@@ -7517,6 +7576,7 @@ void codegen_func(Compiler *cc, Node *func) {
   if (shift > 0) {
       func->stack_size += shift;
   }
+  zcc_beltistos_opt_func(cc, func);
 
   if (getenv("ZCC_DEBUG_TRACE")) fprintf(stderr, "ENTER cc_func: %s\n", func->func_def_name);
   cc->used_regs_mask = allocate_registers(func);
@@ -9287,6 +9347,7 @@ void codegen_program(Compiler *cc, Node *prog) {
     n = n->next;
   }
   run_interprocedural_constant_propagation(cc, prog);
+  zcc_beltistos_register_tu(prog);
 
   /* Linux: avoid "missing .note.GNU-stack" linker warning */
 

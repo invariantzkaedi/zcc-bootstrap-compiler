@@ -36,7 +36,7 @@ codegen-strict: src/codegen.c $(CORE_HEADERS)
 
 verify-docs: verify-lexicon verify-templates
 
-zcc: zcc.c $(PASSES) $(CORE_HEADERS)
+zcc: zcc.c zcc_beltistos_opt.c $(PASSES) $(CORE_HEADERS)
 	# Tripwire: reject hand-edited zcc.c — parts are the source of truth.
 	@if [ -n "$$ZCC_MUTATION_SANDBOX" ] || [ -f .mutation_sandbox ]; then \
 	  echo "[TRIPWIRE-AUDIT-NOTICE] MUTATION SANDBOX BYPASS ACTIVE (Source parity tripwire bypassed)"; \
@@ -57,7 +57,7 @@ zcc: zcc.c $(PASSES) $(CORE_HEADERS)
 	  { if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) zcc.tmp.$$$$; fi; } && \
 	  mv -f zcc.tmp.$$$$ zcc
 
-zcc_fast: zcc.c $(PASSES) $(CORE_HEADERS)
+zcc_fast: zcc.c zcc_beltistos_opt.c $(PASSES) $(CORE_HEADERS)
 	$(CC) $(FAST_CFLAGS) -Dmain=zcc_main -o zcc_fast.tmp.$$$$ zcc.c $(PASSES) $(LDFLAGS) && \
 	  { if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) zcc_fast.tmp.$$$$; fi; } && \
 	  mv -f zcc_fast.tmp.$$$$ zcc_fast

@@ -755,6 +755,423 @@ static int zcc_count_asm_instructions(char **ptrs, int count) {
   return total;
 }
 
+static int belt_is_reg64(const char *s) {
+  if (!s) return 0;
+  static const char *const regs[] = {
+    "%rax","%rbx","%rcx","%rdx","%rsi","%rdi","%rbp","%rsp",
+    "%r8","%r9","%r10","%r11","%r12","%r13","%r14","%r15"
+  };
+  for (int i = 0; i < 16; i++) {
+    if (strcmp(s, regs[i]) == 0) return 1;
+  }
+  return 0;
+}
+
+static int belt_parse_rbp_mov_store(const char *s, int *off_out, int *width_out) {
+  int off = 0;
+  char tail[32];
+  if (sscanf(s, "    movq %%rax, %d(%%rbp)%31s", &off, tail) == 1 && off < 0) {
+    /* Verify trailing newline only */
+    char expect[64];
+    sprintf(expect, "    movq %%rax, %d(%%rbp)\n", off);
+    if (strcmp(s, expect) == 0) { *off_out = off; *width_out = 8; return 1; }
+  }
+  if (sscanf(s, "    movl %%eax, %d(%%rbp)%31s", &off, tail) == 1 && off < 0) {
+    char expect[64];
+    sprintf(expect, "    movl %%eax, %d(%%rbp)\n", off);
+    if (strcmp(s, expect) == 0) { *off_out = off; *width_out = 4; return 1; }
+  }
+  return 0;
+}
+
+static int belt_parse_rbp_mov_load(const char *s, int *off_out, int *width_out, char *dst_reg_out) {
+  int off = 0;
+  char dst[32];
+  char expect[80];
+  if (sscanf(s, "    movq %d(%%rbp), %31s", &off, dst) == 2 && off < 0) {
+    sprintf(expect, "    movq %d(%%rbp), %s\n", off, dst);
+    if (strcmp(s, expect) == 0 && belt_is_reg64(dst)) {
+      *off_out = off; *width_out = 8; strcpy(dst_reg_out, dst); return 1;
+    }
+  }
+  if (sscanf(s, "    movl %d(%%rbp), %31s", &off, dst) == 2 && off < 0) {
+    sprintf(expect, "    movl %d(%%rbp), %s\n", off, dst);
+    if (strcmp(s, expect) == 0 && strcmp(dst, "%eax") == 0) {
+      *off_out = off; *width_out = 4; strcpy(dst_reg_out, dst); return 1;
+    }
+  }
+  return 0;
+}
+
+static int belt_is_safe_after_cmp_to_test(const char *s) {
+  if (!s) return 0;
+  if (strncmp(s, "    je ", 7) == 0 || strncmp(s, "    jne ", 8) == 0 ||
+      strncmp(s, "    jl ", 7) == 0 || strncmp(s, "    jle ", 8) == 0 ||
+      strncmp(s, "    jg ", 7) == 0 || strncmp(s, "    jge ", 8) == 0 ||
+      strncmp(s, "    js ", 7) == 0 || strncmp(s, "    jns ", 8) == 0 ||
+      strcmp(s, "    sete %al\n") == 0 || strcmp(s, "    setne %al\n") == 0 ||
+      strcmp(s, "    setl %al\n") == 0 || strcmp(s, "    setle %al\n") == 0 ||
+      strcmp(s, "    setg %al\n") == 0 || strcmp(s, "    setge %al\n") == 0) {
+    return 1;
+  }
+  return 0;
+}
+
+static int belt_is_safe_nonflag_next(const char *s) {
+  if (!s) return 0;
+  if (strncmp(s, "    mov", 7) == 0 || strncmp(s, "    ret", 7) == 0 ||
+      strncmp(s, "    jmp ", 8) == 0 || strncmp(s, "    add", 7) == 0 ||
+      strncmp(s, "    sub", 7) == 0 || strncmp(s, "    imul", 8) == 0 ||
+      strncmp(s, "    push", 8) == 0 || strncmp(s, "    pop", 7) == 0 ||
+      strncmp(s, "    lea", 7) == 0 || strncmp(s, "    cmp", 7) == 0 ||
+      strncmp(s, "    test", 8) == 0 || strncmp(s, "    shl", 7) == 0 ||
+      strncmp(s, "    shr", 7) == 0 || strncmp(s, "    sar", 7) == 0 ||
+      strncmp(s, "    and", 7) == 0 || strncmp(s, "    or", 6) == 0 ||
+      strncmp(s, "    xor", 7) == 0 || strncmp(s, "    call ", 9) == 0) {
+    return 1;
+  }
+  return 0;
+}
+
+static int belt_next_real_idx(char **ptrs, int n, int start) {
+  int k = start;
+  while (k < n) {
+    if (ptrs[k][0] == 0 || ptrs[k][0] == '\n') { k++; continue; }
+    if (strncmp(ptrs[k], "    .loc ", 9) == 0 || strncmp(ptrs[k], "    .file ", 10) == 0) { k++; continue; }
+    return k;
+  }
+  return -1;
+}
+
+static const char *belt_invert_jcc(const char *op) {
+  if (strcmp(op, "je") == 0) return "jne";
+  if (strcmp(op, "jne") == 0) return "je";
+  if (strcmp(op, "jl") == 0) return "jge";
+  if (strcmp(op, "jge") == 0) return "jl";
+  if (strcmp(op, "jle") == 0) return "jg";
+  if (strcmp(op, "jg") == 0) return "jle";
+  if (strcmp(op, "jb") == 0) return "jae";
+  if (strcmp(op, "jae") == 0) return "jb";
+  if (strcmp(op, "jbe") == 0) return "ja";
+  if (strcmp(op, "ja") == 0) return "jbe";
+  if (strcmp(op, "js") == 0) return "jns";
+  if (strcmp(op, "jns") == 0) return "js";
+  return NULL;
+}
+
+static int belt_compact(char **ptrs, int n) {
+  int w = 0;
+  for (int i = 0; i < n; i++) {
+    if (ptrs[i][0] != 0) ptrs[w++] = ptrs[i];
+  }
+  return w;
+}
+
+static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
+  int n = *nlines_ptr;
+  int elim = 0;
+  int pass, i;
+
+  /* 1. G68 local peepholes & G61 BB stack load/store elimination */
+  for (pass = 0; pass < 2; pass++) {
+    n = belt_compact(ptrs, n);
+    int have_slot = 0;
+    int slot_off = 0;
+    int slot_width = 0;
+
+    for (i = 0; i < n; i++) {
+      char *s = ptrs[i];
+      if (!s || !s[0]) continue;
+
+      /* G68 pairs looking at next instruction (skipping empty slots) */
+      int nxt = (i + 1 < n) ? belt_next_real_idx(ptrs, n, i + 1) : -1;
+      if (nxt >= 0) {
+        char *s2 = ptrs[nxt];
+        /* xorl %eax, %eax + cltq / movl %eax, %eax */
+        if (strcmp(s, "    xorl %eax, %eax\n") == 0 &&
+            (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
+          s2[0] = 0; elim++; have_slot = 0; continue;
+        }
+        /* cltq + cltq */
+        if (strcmp(s, "    cltq\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
+          s2[0] = 0; elim++; continue;
+        }
+        /* movslq ..., %rax + cltq */
+        if (strncmp(s, "    movslq ", 11) == 0 && strstr(s, ", %rax\n") && strcmp(s2, "    cltq\n") == 0) {
+          s2[0] = 0; elim++; have_slot = 0; continue;
+        }
+        /* movq $imm32, %rax + cltq */
+        if (strncmp(s, "    movq $", 10) == 0 && strcmp(s2, "    cltq\n") == 0) {
+          long long imm = 0;
+          char expect[64];
+          if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1) {
+            sprintf(expect, "    movq $%lld, %%rax\n", imm);
+            if (strcmp(s, expect) == 0 && imm >= -2147483648LL && imm <= 2147483647LL) {
+              s2[0] = 0; elim++; have_slot = 0; continue;
+            }
+          }
+        }
+        /* 32-bit zero-extending def -> %eax + movl %eax, %eax */
+        if (strcmp(s2, "    movl %eax, %eax\n") == 0 &&
+            (strncmp(s, "    movl ", 9) == 0 || strncmp(s, "    movzbl ", 11) == 0 ||
+             strncmp(s, "    movzwl ", 11) == 0 || strncmp(s, "    shrl ", 9) == 0 ||
+             strncmp(s, "    shll ", 9) == 0 || strncmp(s, "    sarl ", 9) == 0 ||
+             strncmp(s, "    rorl ", 9) == 0) &&
+            strstr(s, ", %eax\n")) {
+          s2[0] = 0; elim++; have_slot = 0; continue;
+        }
+        /* movq $0, %rax -> xorl %eax, %eax when next doesn't read flags */
+        if (strcmp(s, "    movq $0, %rax\n") == 0 && belt_is_safe_nonflag_next(s2)) {
+          strcpy(s, "    xorl %eax, %eax\n");
+          elim++; have_slot = 0; continue;
+        }
+        /* movq %rXX, %rax + leaq (%rax,%rYY,S), %rax -> leaq (%rXX,%rYY,S), %rax */
+        if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    leaq (%rax,", 15) == 0) {
+          char rbase[32], ridx[32];
+          int sc = 0;
+          char ex1[64], ex2[80];
+          if (sscanf(s, "    movq %31[^,], %%rax", rbase) == 1 &&
+              belt_is_reg64(rbase) && strcmp(rbase, "%rax") != 0 &&
+              sscanf(s2, "    leaq (%%rax,%31[^,],%d), %%rax", ridx, &sc) == 2 &&
+              belt_is_reg64(ridx) && strcmp(ridx, "%rax") != 0 &&
+              (sc == 1 || sc == 2 || sc == 4 || sc == 8)) {
+            sprintf(ex1, "    movq %s, %%rax\n", rbase);
+            sprintf(ex2, "    leaq (%%rax,%s,%d), %%rax\n", ridx, sc);
+            if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
+              s[0] = 0;
+              sprintf(s2, "    leaq (%s,%s,%d), %%rax\n", rbase, ridx, sc);
+              elim++; have_slot = 0; continue;
+            }
+          }
+        }
+        /* movq %rax, %rXX + movq %rXX, %rax */
+        if (strncmp(s, "    movq %rax, %", 16) == 0) {
+          char rd[32], ex1[64], ex2[64];
+          if (sscanf(s, "    movq %%rax, %31s", rd) == 1 &&
+              belt_is_reg64(rd) && strcmp(rd, "%rax") != 0) {
+            sprintf(ex1, "    movq %%rax, %s\n", rd);
+            sprintf(ex2, "    movq %s, %%rax\n", rd);
+            if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
+              s2[0] = 0; elim++; continue;
+            }
+          }
+        }
+        /* cmpq $0, %rax / cmpl $0, %eax -> testq / testl before equality/signed conds */
+        if (strcmp(s, "    cmpq $0, %rax\n") == 0 && belt_is_safe_after_cmp_to_test(s2)) {
+          strcpy(s, "    testq %rax, %rax\n");
+          elim++; continue;
+        }
+        if (strcmp(s, "    cmpl $0, %eax\n") == 0 && belt_is_safe_after_cmp_to_test(s2)) {
+          strcpy(s, "    testl %eax, %eax\n");
+          elim++; continue;
+        }
+      }
+
+      /* movq $pos_imm32, %rax -> movl $pos_imm32, %eax (zero-extends cleanly) */
+      if (strncmp(s, "    movq $", 10) == 0) {
+        long long imm = 0;
+        char expect[64];
+        if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1 && imm > 0 && imm <= 2147483647LL) {
+          sprintf(expect, "    movq $%lld, %%rax\n", imm);
+          if (strcmp(s, expect) == 0) {
+            sprintf(s, "    movl $%lld, %%eax\n", imm);
+            elim++; have_slot = 0; continue;
+          }
+        }
+      }
+
+      /* G61 Basic-Block %rbp Stack Load/Store Elimination */
+      int soff = 0, sw = 0;
+      char dstreg[32];
+      if (strncmp(s, "    .loc ", 9) == 0 || strncmp(s, "    .file ", 10) == 0) {
+        continue;
+      }
+      if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
+        have_slot = 1; slot_off = soff; slot_width = sw;
+        continue;
+      }
+      if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
+        if (strcmp(dstreg, "%rax") == 0 || strcmp(dstreg, "%eax") == 0) {
+          if (have_slot && slot_off == soff && slot_width == sw) {
+            s[0] = 0; elim++; continue;
+          }
+          have_slot = 1; slot_off = soff; slot_width = sw;
+          continue;
+        } else if (have_slot && slot_off == soff && slot_width == 8 && sw == 8) {
+          sprintf(s, "    movq %%rax, %s\n", dstreg);
+          elim++;
+          continue;
+        } else {
+          continue;
+        }
+      }
+      /* Non-modifying %rax readers preserve BB cache */
+      if (strcmp(s, "    pushq %rax\n") == 0 || strcmp(s, "    testq %rax, %rax\n") == 0 ||
+          strcmp(s, "    testl %eax, %eax\n") == 0 || strncmp(s, "    cmpq $", 10) == 0 ||
+          strncmp(s, "    cmpl $", 10) == 0) {
+        continue;
+      }
+      if (strncmp(s, "    movq %rax, %", 16) == 0) {
+        char rd[32], ex[64];
+        if (sscanf(s, "    movq %%rax, %31s", rd) == 1 && belt_is_reg64(rd) &&
+            strcmp(rd, "%rbp") != 0 && strcmp(rd, "%rsp") != 0) {
+          sprintf(ex, "    movq %%rax, %s\n", rd);
+          if (strcmp(s, ex) == 0) continue;
+        }
+      }
+      /* Everything else conservatively clears BB %rbp cache */
+      have_slot = 0;
+    }
+  }
+
+  /* 2. G65 CFG Simplification: Jump Threading, Fallthrough, Branch Inversion & Dead Tail */
+  for (pass = 0; pass < 2; pass++) {
+    n = belt_compact(ptrs, n);
+    /* Collect .L<num>: trampolines pointing straight to jmp .L<num> */
+    int *tramp_src = (int *)malloc((size_t)(n + 1) * sizeof(int));
+    int *tramp_dst = (int *)malloc((size_t)(n + 1) * sizeof(int));
+    int n_tramp = 0;
+    if (tramp_src && tramp_dst) {
+      for (i = 0; i < n; i++) {
+        int lsrc = 0, ldst = 0;
+        if (ptrs[i][0] == '.' && ptrs[i][1] == 'L' &&
+            sscanf(ptrs[i], ".L%d:\n", &lsrc) == 1) {
+          char exl[32];
+          sprintf(exl, ".L%d:\n", lsrc);
+          if (strcmp(ptrs[i], exl) == 0) {
+            int nx = belt_next_real_idx(ptrs, n, i + 1);
+            if (nx >= 0 && sscanf(ptrs[nx], "    jmp .L%d", &ldst) == 1) {
+              char exj[40];
+              sprintf(exj, "    jmp .L%d\n", ldst);
+              if (strcmp(ptrs[nx], exj) == 0 && lsrc != ldst) {
+                tramp_src[n_tramp] = lsrc;
+                tramp_dst[n_tramp] = ldst;
+                n_tramp++;
+              }
+            }
+          }
+        }
+      }
+      if (n_tramp > 0) {
+        for (i = 0; i < n; i++) {
+          char jop[16];
+          int ltgt = 0;
+          if (strncmp(ptrs[i], "    j", 5) == 0 &&
+              sscanf(ptrs[i], "    %15s .L%d", jop, &ltgt) == 2) {
+            char exj[64];
+            sprintf(exj, "    %s .L%d\n", jop, ltgt);
+            if (strcmp(ptrs[i], exj) == 0) {
+              int cur = ltgt, hop;
+              for (hop = 0; hop < 8; hop++) {
+                int k, next_l = -1;
+                for (k = 0; k < n_tramp; k++) {
+                  if (tramp_src[k] == cur) { next_l = tramp_dst[k]; break; }
+                }
+                if (next_l < 0 || next_l == ltgt) break;
+                cur = next_l;
+              }
+              if (cur != ltgt) {
+                sprintf(ptrs[i], "    %s .L%d\n", jop, cur);
+                elim++;
+              }
+            }
+          }
+        }
+      }
+    }
+    free(tramp_src);
+    free(tramp_dst);
+
+    for (i = 0; i < n; i++) {
+      char *s = ptrs[i];
+      if (!s || !s[0]) continue;
+      /* Fallthrough jmp .Lx followed by .Lx: */
+      int l1 = 0;
+      if (strncmp(s, "    jmp .L", 10) == 0 && sscanf(s, "    jmp .L%d", &l1) == 1) {
+        char exj[40];
+        sprintf(exj, "    jmp .L%d\n", l1);
+        if (strcmp(s, exj) == 0) {
+          int nx = belt_next_real_idx(ptrs, n, i + 1);
+          if (nx >= 0) {
+            char exl[32];
+            sprintf(exl, ".L%d:\n", l1);
+            if (strcmp(ptrs[nx], exl) == 0) {
+              s[0] = 0; elim++; continue;
+            }
+          }
+        }
+      }
+      /* Branch-over-jmp inversion: jcc .L1; jmp .L2; .L1: -> j!cc .L2; .L1: */
+      char jop[16];
+      int t1 = 0, t2 = 0;
+      if (strncmp(s, "    j", 5) == 0 && strncmp(s, "    jmp ", 8) != 0 &&
+          sscanf(s, "    %15s .L%d", jop, &t1) == 2) {
+        const char *inv = belt_invert_jcc(jop);
+        char ex1[48];
+        sprintf(ex1, "    %s .L%d\n", jop, t1);
+        if (inv && strcmp(s, ex1) == 0) {
+          int nx1 = belt_next_real_idx(ptrs, n, i + 1);
+          if (nx1 >= 0 && sscanf(ptrs[nx1], "    jmp .L%d", &t2) == 1) {
+            char ex2[40];
+            sprintf(ex2, "    jmp .L%d\n", t2);
+            if (strcmp(ptrs[nx1], ex2) == 0) {
+              int nx2 = belt_next_real_idx(ptrs, n, nx1 + 1);
+              if (nx2 >= 0) {
+                char exl[32];
+                sprintf(exl, ".L%d:\n", t1);
+                if (strcmp(ptrs[nx2], exl) == 0) {
+                  sprintf(s, "    %s .L%d\n", inv, t2);
+                  ptrs[nx1][0] = 0;
+                  elim++;
+                  continue;
+                }
+              }
+            }
+          }
+        }
+      }
+      /* Unreachable instruction pruning after jmp or ret */
+      if (strncmp(s, "    jmp ", 8) == 0 || strcmp(s, "    ret\n") == 0) {
+        int k = i + 1;
+        while (k < n) {
+          char *sk = ptrs[k];
+          if (!sk[0] || sk[0] == '\n') { k++; continue; }
+          if (strncmp(sk, "    .", 5) == 0 || sk[0] == '.') {
+            /* Stop at labels (.Lxxx: or non-directive) and section/endproc boundaries */
+            size_t len = strlen(sk);
+            if ((len >= 2 && sk[len - 2] == ':') ||
+                strncmp(sk, "    .cfi_endproc", 16) == 0 ||
+                strncmp(sk, "    .text", 9) == 0 ||
+                strncmp(sk, "    .data", 9) == 0 ||
+                strncmp(sk, "    .section", 12) == 0 ||
+                strncmp(sk, "    .globl", 10) == 0 ||
+                strncmp(sk, "    .type", 9) == 0 ||
+                strncmp(sk, "    .size", 9) == 0) {
+              break;
+            }
+            /* Preserve .cfi_* and .loc/.file directives */
+            k++;
+            continue;
+          }
+          /* Any label line without leading spaces ends unreachable span */
+          {
+            const char *p = sk;
+            while (*p == ' ' || *p == '\t') p++;
+            const char *t = p;
+            while (*t && *t != '\n' && *t != ' ' && *t != '\t') t++;
+            if (t > p && t[-1] == ':') break;
+          }
+          sk[0] = 0;
+          elim++;
+          k++;
+        }
+      }
+    }
+  }
+  *nlines_ptr = belt_compact(ptrs, n);
+  return elim;
+}
+
 static void peephole_optimize(char *filename) {
   FILE *fp;
   int nlines = 0;
@@ -1261,6 +1678,9 @@ static void peephole_optimize(char *filename) {
     }
     if (pass > 0 && eliminated == pass_start_elim)
       break;
+  }
+  if (!backend_ops && g_opt_level >= 1) {
+    eliminated += beltistos_peephole_and_cfg(line_ptrs, &nlines);
   }
   if (!backend_ops) {
     extern int zcc_x86_peephole_boost(char **line_ptrs, int *nlines_ptr);
