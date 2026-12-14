@@ -270,6 +270,8 @@ def main() -> int:
             mutator(c_repo, c_ev, c_cl)
             rc, out = _run_iv(c_ev, c_repo, c_cl, outer)
             rec(cid, rc != 0, f"rejected_rc={rc}")
+            if len(controls) % 10 == 0 or len(controls) == 58:
+                print(f"[nemesis] progress {len(controls)}/58 (last={cid})", flush=True)
 
         def del_file(fname: str):
             return lambda r, e, c: (e / fname).unlink()

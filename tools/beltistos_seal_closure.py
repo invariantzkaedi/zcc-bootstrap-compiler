@@ -58,7 +58,7 @@ def load_json(path: Path) -> dict:
 
 def write_deterministic_targz(dst_path: Path, entries: list[tuple[str, bytes, int]]) -> dict:
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as tf:
+    with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as tf:
         for arcname, payload, mode in sorted(entries, key=lambda x: x[0]):
             ti = tarfile.TarInfo(name=arcname)
             ti.size = len(payload)
@@ -82,27 +82,23 @@ def write_deterministic_targz(dst_path: Path, entries: list[tuple[str, bytes, in
 
 
 def build_minimal_src_capsule(commit: str, dst_path: Path) -> dict:
-    ls = subprocess.run(
-        ["git", "-c", "safe.directory=*", "ls-tree", "-r", "-z", commit],
-        cwd=str(ROOT), capture_output=True, check=True, timeout=60,
+    arch = subprocess.run(
+        ["git", "-c", "safe.directory=*", "archive", "--format=tar", commit],
+        cwd=str(ROOT), capture_output=True, check=True, timeout=120,
     )
     excluded_prefixes = ("evidence/", "scratch/", "artifacts/", "experiments/", "datasets/", "logs/", "models/", ".wrangler/", "third_party/")
     entries: list[tuple[str, bytes, int]] = []
-    for raw_rec in ls.stdout.split(b"\x00"):
-        if not raw_rec:
-            continue
-        meta, rel_b = raw_rec.split(b"\t", 1)
-        mode_s = meta.decode("utf-8").split()[0]
-        rel = rel_b.decode("utf-8")
-        if rel.startswith(excluded_prefixes):
-            continue
-        blob_sha = meta.decode("utf-8").split()[2]
-        cat = subprocess.run(
-            ["git", "-c", "safe.directory=*", "cat-file", "blob", blob_sha],
-            cwd=str(ROOT), capture_output=True, check=True, timeout=30,
-        )
-        mode = 0o755 if mode_s == "100755" else 0o644
-        entries.append((f"zcc-beltistos-src/{rel}", cat.stdout, mode))
+    with tarfile.open(fileobj=io.BytesIO(arch.stdout), mode="r:") as src_tf:
+        for m in src_tf.getmembers():
+            if not m.isfile():
+                continue
+            rel = m.name[2:] if m.name.startswith("./") else m.name
+            if rel.startswith(excluded_prefixes):
+                continue
+            fobj = src_tf.extractfile(m)
+            payload = fobj.read() if fobj else b""
+            mode = 0o755 if (m.mode & 0o111) else 0o644
+            entries.append((f"zcc-beltistos-src/{rel}", payload, mode))
     return write_deterministic_targz(dst_path, entries)
 
 
@@ -170,9 +166,11 @@ def main() -> int:
     if not all_raw_identical:
         raise RuntimeError(f"G73 cross-host raw parity FAILED: {comparisons}")
 
+    print(f"[seal] 21/21 raw parity verified for {commit}; building capsules...", flush=True)
     CLOSURE_DIR.mkdir(parents=True, exist_ok=True)
     src_cap = build_minimal_src_capsule(commit, CLOSURE_DIR / f"beltistos_{short}_minimal_src.tar.gz")
     bin_cap = build_binaries_capsule(loc_dir, CLOSURE_DIR / f"beltistos_{short}_binaries.tar.gz")
+    print(f"[seal] Capsules written: {src_cap['filename']} ({src_cap['size_bytes']}B), {bin_cap['filename']} ({bin_cap['size_bytes']}B)", flush=True)
 
     g73_report = {
         "schema": "zkaedi.beltistos.g73.crosshost.v1",
@@ -265,13 +263,13 @@ def main() -> int:
         subprocess.run(["openssl", "pkey", "-in", str(priv_path), "-pubout", "-out", str(pub_p)], check=True, capture_output=True, timeout=15)
 
         write_sha256sums()
+        print("[seal] Running NEMESIS 58 falsification suite...", flush=True)
         r_nem = subprocess.run(
             [sys.executable, "-O", "-B", str(ROOT / "tools" / "beltistos_nemesis_suite.py")],
-            cwd=str(ROOT), capture_output=True, text=True, timeout=600,
+            cwd=str(ROOT), text=True, timeout=600,
         )
-        print(r_nem.stdout, flush=True)
         if r_nem.returncode != 0:
-            raise RuntimeError(f"NEMESIS 58 suite failed:\n{r_nem.stdout}\n{r_nem.stderr}")
+            raise RuntimeError(f"NEMESIS 58 suite failed (rc={r_nem.returncode})")
 
         hashed_count = write_sha256sums()
 
