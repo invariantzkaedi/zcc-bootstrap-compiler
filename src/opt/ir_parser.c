@@ -21,10 +21,10 @@ typedef struct {
     int n_regs;
 } ParserFuncCtx;
 
-// Global type map for the verifier
-char g_reg_types[MAX_INSTRS][16];
-bool g_reg_is_param[MAX_INSTRS];
-char g_fn_ret_type[16];
+// Global type map owned by ir_verify.c (extern here so PE/COFF + Mach-O never split weak globals)
+extern char g_reg_types[MAX_INSTRS][16];
+extern bool g_reg_is_param[MAX_INSTRS];
+extern char g_fn_ret_type[16];
 
 typedef struct {
     Function *fn;
@@ -229,7 +229,7 @@ static void init_reg_types(ParserFuncCtx *ctx) {
 }
 
 Module *parse_ir_module(const char *filename) {
-    FILE *f = fopen(filename, "r");
+    FILE *f = fopen(filename, "rb");
     if (!f) {
         fprintf(stderr, "Cannot open file %s\n", filename);
         return NULL;
@@ -237,11 +237,16 @@ Module *parse_ir_module(const char *filename) {
 
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
+    if (size < 0) size = 0;
     fseek(f, 0, SEEK_SET);
 
-    char *buf = malloc(size + 1);
-    fread(buf, 1, size, f);
-    buf[size] = '\0';
+    char *buf = malloc((size_t)size + 1);
+    if (!buf) {
+        fclose(f);
+        return NULL;
+    }
+    size_t nread = fread(buf, 1, (size_t)size, f);
+    buf[nread] = '\0';
     fclose(f);
 
     const char *p = buf;

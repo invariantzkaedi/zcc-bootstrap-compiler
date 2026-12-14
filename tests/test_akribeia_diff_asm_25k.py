@@ -26,10 +26,11 @@ from test_aparallaktos_diff_asm import (
     build_instruction_batches,
     disassemble_instructions_and_relocs,
     run_negative_boundaries,
+    run_positive_controls,
 )
 
 SEED = 20261214
-EV_DIR = REPO_ROOT / "evidence" / "akribeia_akatamachetos"
+EV_DIR = REPO_ROOT / "evidence" / "katholikotes_omega"
 
 
 def generate_seeded_batches(seed: int = SEED, total_target: int = 20000, chunk_size: int = 4000) -> dict[str, tuple[str, int]]:
@@ -169,7 +170,9 @@ def main() -> int:
             print(f"[G13] {name}: insns={len(zi)} (align_pad={z_pad}) mism_as={mism_as} mism_clang={mism_cl}", flush=True)
 
         neg_results, neg_fails = run_negative_boundaries(td)
+        pos_results, pos_fails = run_positive_controls(td)
         failures.extend(neg_fails)
+        failures.extend(pos_fails)
 
     as_ver = subprocess.run(["/usr/bin/as", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     cl_ver = subprocess.run(["/usr/bin/clang", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
@@ -180,11 +183,13 @@ def main() -> int:
         "oracles": {"gnu_as": as_ver, "clang_mc": cl_ver},
         "total_instruction_cases": total_cases,
         "negative_cases_checked": len(neg_results),
+        "positive_controls_checked": len(pos_results),
         "batches": batch_results,
         "negative_boundaries": neg_results,
+        "positive_controls": pos_results,
         "failure_count": len(failures),
         "failures": failures,
-        "verdict": "PASS" if (not failures and total_cases >= 25000) else "FAIL",
+        "verdict": "PASS" if (not failures and total_cases >= 25000 and all(v.get("rejected") is True for v in neg_results.values())) else "FAIL",
     }
     out_p = EV_DIR / "EXPANDED_DIFFERENTIAL_REPORT.json"
     out_p.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

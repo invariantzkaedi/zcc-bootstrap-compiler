@@ -104,10 +104,10 @@ clean-parallel:
 -include $(ZCC_DEPS)
 
 zcc-opt: $(OPT_SRCS) $(CORE_HEADERS)
-	$(CC) $(CFLAGS) -Iinclude -I. -o zcc-opt.tmp.$$$$ $(OPT_SRCS) $(LDFLAGS) && mv -f zcc-opt.tmp.$$$$ zcc-opt
+	$(CC) $(CFLAGS) -DZCC_HAS_IR_PARSER -Iinclude -I. -o zcc-opt.tmp.$$$$ $(OPT_SRCS) $(LDFLAGS) && mv -f zcc-opt.tmp.$$$$ zcc-opt
 
 zcc-verify: $(VERIFY_SRCS) $(CORE_HEADERS)
-	$(CC) $(CFLAGS) -Iinclude -I. -o zcc-verify.tmp.$$$$ $(VERIFY_SRCS) $(LDFLAGS) && mv -f zcc-verify.tmp.$$$$ zcc-verify
+	$(CC) $(CFLAGS) -DZCC_HAS_IR_PARSER -Iinclude -I. -o zcc-verify.tmp.$$$$ $(VERIFY_SRCS) $(LDFLAGS) && mv -f zcc-verify.tmp.$$$$ zcc-verify
 
 ghost: zcc_ghost.so
 

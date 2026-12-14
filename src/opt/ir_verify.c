@@ -6,17 +6,19 @@
 #include <string.h>
 #include <stdbool.h>
 
-// Global type map populated by parser
-__attribute__((weak)) char g_reg_types[MAX_INSTRS][16];
-__attribute__((weak)) bool g_reg_is_param[MAX_INSTRS];
-__attribute__((weak)) char g_fn_ret_type[16];
+// Global type map populated by parser (owned here cleanly across ELF/Mach-O/PE)
+char g_reg_types[MAX_INSTRS][16];
+bool g_reg_is_param[MAX_INSTRS];
+char g_fn_ret_type[16];
 __attribute__((weak)) int fn_max_register(const Function *fn) {
     (void)fn;
     return MAX_INSTRS - 1;
 }
+#ifndef ZCC_HAS_IR_PARSER
 __attribute__((weak)) void load_func_reg_info(Function *fn) {
     (void)fn;
 }
+#endif
 
 static void report_error(VerifyReport *out, const char *kind, int bb_id, int inst_id, int reg_id, const char *msg) {
     out->ok = false;

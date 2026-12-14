@@ -617,6 +617,71 @@ static const char *zcc_curl_text =
     "const char *curl_easy_strerror(CURLcode errornum);\n"
     "#endif\n";
 
+static const char *zcc_posix_ext_text =
+    "#ifndef _ZCC_POSIX_EXT_H_\n"
+    "#define _ZCC_POSIX_EXT_H_\n"
+    "#define EPERM 1\n"
+    "#define ENOENT 2\n"
+    "#define EIO 5\n"
+    "#define EAGAIN 11\n"
+    "#define EWOULDBLOCK 11\n"
+    "#define ENOMEM 12\n"
+    "#define EACCES 13\n"
+    "#define EBUSY 16\n"
+    "#define EEXIST 17\n"
+    "#define EISDIR 21\n"
+    "#define EINVAL 22\n"
+    "#define ENOSPC 28\n"
+    "#define ENOLCK 37\n"
+    "#define ETIMEDOUT 110\n"
+    "typedef unsigned long dev_t;\n"
+    "typedef unsigned long ino_t;\n"
+    "typedef unsigned int uid_t;\n"
+    "typedef unsigned int gid_t;\n"
+    "typedef int pid_t;\n"
+    "struct flock { short l_type; short l_whence; off_t l_start; off_t l_len; pid_t l_pid; };\n"
+    "#define O_EXCL 128\n"
+    "#define F_RDLCK 0\n"
+    "#define F_WRLCK 1\n"
+    "#define F_UNLCK 2\n"
+    "#define F_GETLK 5\n"
+    "#define F_SETLK 6\n"
+    "#define F_SETLKW 7\n"
+    "#define MAP_SHARED 1\n"
+    "#define F_OK 0\n"
+    "#define X_OK 1\n"
+    "#define W_OK 2\n"
+    "#define R_OK 4\n"
+    "#define _SC_PAGESIZE 30\n"
+    "#define _SC_PAGE_SIZE 30\n"
+    "#define S_ISLNK(m) (((m) & 0170000) == 0120000)\n"
+    "int lstat(const char *path, struct stat *buf);\n"
+    "int access(const char *pathname, int mode);\n"
+    "int ftruncate(int fd, off_t length);\n"
+    "int fchmod(int fd, unsigned int mode);\n"
+    "int unlink(const char *pathname);\n"
+    "int rmdir(const char *pathname);\n"
+    "int fchown(int fd, uid_t owner, gid_t group);\n"
+    "uid_t geteuid(void);\n"
+    "uid_t getuid(void);\n"
+    "gid_t getgid(void);\n"
+    "long readlink(const char *pathname, char *buf, size_t bufsiz);\n"
+    "off_t lseek(int fd, off_t offset, int whence);\n"
+    "int fsync(int fd);\n"
+    "int fdatasync(int fd);\n"
+    "long sysconf(int name);\n"
+    "int ioctl(int fd, unsigned long request, ...);\n"
+    "int utimes(const char *filename, const struct timeval times[2]);\n"
+    "int nanosleep(const void *req, void *rem);\n"
+    "#define RTLD_LAZY 1\n"
+    "#define RTLD_NOW 2\n"
+    "#define RTLD_GLOBAL 256\n"
+    "void *dlopen(const char *filename, int flags);\n"
+    "char *dlerror(void);\n"
+    "void *dlsym(void *handle, const char *symbol);\n"
+    "int dlclose(void *handle);\n"
+    "#endif\n";
+
 static void pp_emit(PPState *state, char c) {
   if (state->out_len + 1 >= state->out_cap) {
     state->out_cap = (state->out_cap == 0) ? 4096 : state->out_cap * 2;
@@ -1031,7 +1096,8 @@ static int is_stddef_stub(const char *path) {
          strcmp(base, "alloca.h") == 0 ||
          strcmp(base, "fake_csmith.h") == 0 || strcmp(base, "csmith.h") == 0 ||
          strcmp(base, "float.h") == 0 ||
-         strcmp(base, "fenv.h") == 0;
+         strcmp(base, "fenv.h") == 0 ||
+         strcmp(base, "ioctl.h") == 0;
 }
 
 static int is_simd_stub(const char *path) {
@@ -1181,11 +1247,21 @@ static void pp_process_include(PPState *state, const char *path,
       strncpy(resolved_path, path, 1023);
       resolved_path[1023] = '\0';
     } else if (is_stddef_stub(path)) {
+      static char *zcc_stddef_ext_cache = NULL;
       if (!zcc_pp_config.stub_silent) {
         fprintf(stderr, "zcc: warning: using synthesized header stub for %s\n",
                 path);
       }
-      file_src = (char *)zcc_stddef_text;
+      if (!zcc_stddef_ext_cache) {
+        size_t n1 = strlen(zcc_stddef_text);
+        size_t n2 = strlen(zcc_posix_ext_text);
+        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + 1);
+        if (zcc_stddef_ext_cache) {
+          memcpy(zcc_stddef_ext_cache, zcc_stddef_text, n1);
+          memcpy(zcc_stddef_ext_cache + n1, zcc_posix_ext_text, n2 + 1);
+        }
+      }
+      file_src = zcc_stddef_ext_cache ? zcc_stddef_ext_cache : (char *)zcc_stddef_text;
       file_len = strlen(file_src);
       strncpy(resolved_path, path, 1023);
       resolved_path[1023] = '\0';

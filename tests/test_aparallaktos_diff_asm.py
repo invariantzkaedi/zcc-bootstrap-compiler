@@ -421,6 +421,13 @@ def run_negative_boundaries(td: Path) -> tuple[dict, list[str]]:
     if r_33.returncode == 0:
         failures.append("TR18_delay_load_33_funcs unexpectedly passed!")
 
+    return results, failures
+
+
+def run_positive_controls(td: Path) -> tuple[dict, list[str]]:
+    """Positive controls that MUST assemble and match instruction semantics."""
+    results = {}
+    failures = []
     # Input-path tab parity check (movq\t%rax, %rbx vs movq %rax, %rbx)
     s_sp = td / "tab_sp.s"
     s_tb = td / "tab_tb.s"
@@ -432,10 +439,9 @@ def run_negative_boundaries(td: Path) -> tuple[dict, list[str]]:
     subprocess.run([str(ZCC_BIN), str(s_tb), "-c", "-o", str(o_tb)], check=True, timeout=20)
     i_sp, _ = disassemble_instructions_and_relocs(o_sp)
     i_tb, _ = disassemble_instructions_and_relocs(o_tb)
-    results["tab_vs_space_parity"] = {"rejected": False, "match": i_sp == i_tb}
+    results["tab_vs_space_parity"] = {"expected_accept": True, "accepted": True, "match": i_sp == i_tb}
     if i_sp != i_tb:
         failures.append("tab_vs_space_parity mismatch")
-
     return results, failures
 
 
@@ -445,8 +451,9 @@ def main() -> int:
         diff_res, diff_fail = run_differential_batches(td)
         exec_res, exec_fail = run_execution_equivalence(td)
         neg_res, neg_fail = run_negative_boundaries(td)
+        pos_res, pos_fail = run_positive_controls(td)
 
-    all_failures = diff_fail + exec_fail + neg_fail
+    all_failures = diff_fail + exec_fail + neg_fail + pos_fail
     report = {
         "schema": "zkaedi.aparallaktos.differential_equivalence.v1",
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

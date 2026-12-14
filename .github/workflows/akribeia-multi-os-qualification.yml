@@ -2,7 +2,7 @@ name: akribeia-multi-os-qualification
 
 on:
   push:
-    branches: ['oikodome/omega', 'akribeia/omega', 'zkaedi/akribeia-akatamachetos-omega']
+    branches: ['oikodome/omega', 'akribeia/omega', 'zkaedi/akribeia-akatamachetos-omega', 'zkaedi/katholikotes-omega']
   workflow_dispatch:
 
 permissions:
@@ -100,6 +100,74 @@ jobs:
         with:
           name: linux-capability
           path: linux_capability.json
+
+  linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Strict build and ARM64 codegen check on physical ARM64 Linux
+        id: build_strict
+        run: |
+          uname -m
+          make clean
+          make -j$(nproc) all STRICT_WARNINGS=1
+      - name: Compile C suite with ZCC --target=arm64 and execute natively on ARM64 hardware
+        id: arm64_native
+        run: |
+          python3 - <<'EOF'
+          import hashlib, json, pathlib, platform, subprocess, tempfile
+
+          CASES = {
+              "t01_arith_branch": ('#include <stdio.h>\nint main(void){int a=17,b=39;int s=a+b;if(s>50){printf("T01=%d\\n",s);return s;}return 1;}\n', 56, "T01=56\n"),
+              "t02_fib_rec": ('#include <stdio.h>\nint fib(int n){if(n<=1)return n;return fib(n-1)+fib(n-2);}\nint main(void){int v=fib(12);printf("T02=%d\\n",v);return 0;}\n', 0, "T02=144\n"),
+              "t03_bits_unsigned": ('#include <stdio.h>\nint main(void){unsigned int x=0x12345678u;unsigned int y=(x<<5)^(x>>3)^0xdeadbeefu;printf("T03=%u\\n",y);return 0;}\n', 0, "T03=2590112544\n"),
+              "t04_array_loop": ('#include <stdio.h>\nint main(void){int a[10];int s=0;for(int i=0;i<10;i++){a[i]=(i+1)*(i+1);s+=a[i];}printf("T04=%d\\n",s);return 0;}\n', 0, "T04=385\n"),
+              "t05_struct_ptr": ('#include <stdio.h>\nstruct P{int x;int y;long z;};\nint main(void){struct P p={11,22,34};struct P *q=&p;long r=q->x+q->y+q->z;printf("T05=%ld\\n",r);return 0;}\n', 0, "T05=67\n"),
+          }
+          results = []
+          failures = []
+          with tempfile.TemporaryDirectory() as td:
+              tdp = pathlib.Path(td)
+              for name, (src, exp_rc, exp_out) in CASES.items():
+                  c_f = tdp / f"{name}.c"
+                  s_f = tdp / f"{name}.s"
+                  b_z = tdp / f"{name}.zcc_arm64"
+                  b_g = tdp / f"{name}.gcc_arm64"
+                  c_f.write_text(src)
+                  subprocess.run(["./zcc", "--target=arm64", "-S", str(c_f), "-o", str(s_f)], check=True, timeout=30)
+                  subprocess.run(["gcc", "-static", str(s_f), "-o", str(b_z)], check=True, timeout=30)
+                  subprocess.run(["gcc", "-O0", "-static", str(c_f), "-o", str(b_g)], check=True, timeout=30)
+                  rz = subprocess.run([str(b_z)], capture_output=True, text=True, timeout=10)
+                  rg = subprocess.run([str(b_g)], capture_output=True, text=True, timeout=10)
+                  ok = (rz.returncode == rg.returncode == exp_rc and rz.stdout == rg.stdout == exp_out)
+                  results.append({
+                      "name": name,
+                      "execution_mode": "NATIVE_LINUX_ARM64",
+                      "arm64_asm_sha256": hashlib.sha256(s_f.read_bytes()).hexdigest(),
+                      "zcc_rc": rz.returncode, "gcc_rc": rg.returncode,
+                      "stdout": rz.stdout, "parity_match": ok,
+                  })
+                  if not ok:
+                      failures.append(name)
+          rep = {
+              "os": "linux-arm64",
+              "platform": platform.platform(),
+              "machine": platform.machine(),
+              "execution_mode": "NATIVE_LINUX_ARM64",
+              "cases": results,
+              "failures": failures,
+              "verdict": "PASS" if (not failures and platform.machine().lower() in ("aarch64", "arm64")) else "FAIL",
+          }
+          pathlib.Path("linux_arm64_capability.json").write_text(json.dumps(rep, indent=2) + "\n")
+          print("LINUX_ARM64_VERDICT=", rep["verdict"], "machine=", platform.machine(), "cases=", len(results))
+          if rep["verdict"] != "PASS":
+              raise SystemExit(1)
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-arm64-capability
+          path: linux_arm64_capability.json
 
   macos-arm64:
     runs-on: macos-latest
@@ -221,6 +289,28 @@ jobs:
           make zcc-opt zcc-verify STRICT_WARNINGS=1
           test -f zcc-opt.exe -o -f zcc-opt
           test -f zcc-verify.exe -o -f zcc-verify
+      - name: Execute zcc-verify natively across all 24 IR fixtures on Win64
+        id: verify_ir_suite
+        run: |
+          python - <<'EOF'
+          import pathlib, subprocess
+          exe = "zcc-verify.exe" if pathlib.Path("zcc-verify.exe").exists() else "./zcc-verify"
+          pos = sorted(pathlib.Path("tests/verify-positive").glob("*/valid.ir"))
+          neg = sorted(pathlib.Path("tests/verify").glob("*/invalid.ir"))
+          fails = []
+          for f in pos:
+              r = subprocess.run([exe, str(f)], capture_output=True, text=True, timeout=15)
+              if r.returncode != 0:
+                  fails.append((str(f), r.returncode, r.stderr))
+          for f in neg:
+              r = subprocess.run([exe, str(f)], capture_output=True, text=True, timeout=15)
+              if r.returncode == 0:
+                  fails.append((str(f), r.returncode, "unexpected accept"))
+          print(f"WIN64_ZCC_VERIFY_24={len(pos)+len(neg)-len(fails)}/{len(pos)+len(neg)}")
+          if fails or len(pos) != 12 or len(neg) != 12:
+              print("FAILURES:", fails)
+              raise SystemExit(1)
+          EOF
       - name: Run Python courtroom qualification suite on Windows
         id: courtroom_suite
         env:
@@ -234,6 +324,7 @@ jobs:
         if: always()
         env:
           OUTCOME_OPT_VERIFY: ${{ steps.build_opt_verify.outcome }}
+          OUTCOME_VERIFY_IR: ${{ steps.verify_ir_suite.outcome }}
           OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
         run: |
           set +e
@@ -262,6 +353,7 @@ jobs:
               probe_cls = "UNEXPECTED_REGRESSION"
 
           opt_ok = os.environ.get("OUTCOME_OPT_VERIFY", "") == "success"
+          ir_ok = os.environ.get("OUTCOME_VERIFY_IR", "") == "success"
           crt_ok = os.environ.get("OUTCOME_COURTROOM", "") == "success"
           data = {
               "os": "windows-x86_64",
@@ -269,10 +361,12 @@ jobs:
               "machine": platform.machine(),
               "stepOutcomes": {
                   "build_opt_verify": os.environ.get("OUTCOME_OPT_VERIFY"),
+                  "verify_ir_suite": os.environ.get("OUTCOME_VERIFY_IR"),
                   "courtroom_suite": os.environ.get("OUTCOME_COURTROOM"),
               },
               "zcc_opt": "PASS_STRICT_WARNINGS_1" if opt_ok else f"FAIL({os.environ.get('OUTCOME_OPT_VERIFY')})",
               "zcc_verify": "PASS_STRICT_WARNINGS_1" if opt_ok else f"FAIL({os.environ.get('OUTCOME_OPT_VERIFY')})",
+              "zcc_verify_ir_suite_24": "PASS" if ir_ok else f"FAIL({os.environ.get('OUTCOME_VERIFY_IR')})",
               "courtroom_python_suite": "PASS" if crt_ok else f"FAIL({os.environ.get('OUTCOME_COURTROOM')})",
               "zcc_monolithic_probe": probe_cls,
               "zcc_probe_exit_code": rc,
