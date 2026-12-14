@@ -53,6 +53,7 @@ def classify_win64_probe(
     log_text: str,
     rc: int | None,
     tripwire_ok: bool | None = None,
+    approved_additional_errors: int = 0,
 ) -> dict[str, Any]:
     """
     Classify the Windows monolithic `make zcc STRICT_WARNINGS=1` probe log fail-closed.
@@ -63,8 +64,10 @@ def classify_win64_probe(
       3. PASS_STRICT_WARNINGS_1 (if rc == 0 and 0 genuine compiler/linker error lines) -> PASS
       4. Extract ONLY genuine compiler/linker error lines (ignoring comments/prose/warnings):
          - partition into `posixErrorLines` vs `additionalWin64ErrorLines`
-         - if >= 1 POSIX error line -> BLOCKED_POSIX_DEPENDENCY (qualified partial support;
-           `additionalWin64ErrorLines` still surfaced transparently in receipt!)
+         - if >= 1 POSIX error line and `len(additional_win64_error_lines) <= approved_additional_errors`
+           -> BLOCKED_POSIX_DEPENDENCY (qualified partial support)
+         - if >= 1 POSIX error line and `len(additional_win64_error_lines) > approved_additional_errors`
+           -> UNEXPECTED_REGRESSION -> FAIL (unapproved non-POSIX errors must not hide behind POSIX blocks!)
          - if 0 POSIX error lines and >= 1 compiler/linker error lines -> UNEXPECTED_REGRESSION -> FAIL
          - if rc != 0 and 0 genuine compiler/linker error lines -> UNKNOWN_MISSING_EVIDENCE -> FAIL
     """
@@ -129,12 +132,20 @@ def classify_win64_probe(
         return base
 
     if len(posix_error_lines) > 0:
+        if len(additional_win64_error_lines) > approved_additional_errors:
+            base["classification"] = "UNEXPECTED_REGRESSION"
+            base["allowPass"] = False
+            base["reason"] = (
+                f"Detected {len(additional_win64_error_lines)} unapproved non-POSIX Win64/LLP64 error(s) "
+                f"(allowed={approved_additional_errors}) alongside {len(posix_error_lines)} POSIX error(s)."
+            )
+            return base
         base["classification"] = "BLOCKED_POSIX_DEPENDENCY"
         base["allowPass"] = True
         if len(additional_win64_error_lines) > 0:
             base["reason"] = (
                 f"Blocked by {len(posix_error_lines)} genuine POSIX compiler/linker error(s); "
-                f"{len(additional_win64_error_lines)} additional non-POSIX Win64/LLP64 error(s) also surfaced."
+                f"{len(additional_win64_error_lines)} baseline-approved Win64/LLP64 error(s) also surfaced."
             )
         else:
             base["reason"] = f"Blocked by {len(posix_error_lines)} genuine POSIX compiler/linker error(s)."
@@ -260,6 +271,7 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
                 errors.append(f"windows stepOutcomes.{s} must be 'success' (got {steps.get(s)!r})")
 
         probe = receipt.get("zcc_monolithic_probe")
+        cls = None
         if not isinstance(probe, dict):
             errors.append("windows zcc_monolithic_probe must be an object")
         else:
@@ -273,7 +285,17 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
             if probe.get("tripwireViolated") is not False:
                 errors.append("windows zcc_monolithic_probe.tripwireViolated must be false")
 
-        if receipt.get("overallVerdict") not in ("PASS", "QUALIFIED_PARTIAL_SUPPORT"):
+        if cls == "PASS_STRICT_WARNINGS_1":
+            if steps.get("wasm32_differential") != "success":
+                errors.append(
+                    f"windows stepOutcomes.wasm32_differential must be 'success' when monolithic zcc passes (got {steps.get('wasm32_differential')!r})"
+                )
+            _validate_wasm32_diff(receipt.get("wasm32_differential"), "windows.wasm32_differential", errors)
+            if receipt.get("overallVerdict") != "PASS":
+                errors.append(
+                    f"windows overallVerdict must be 'PASS' when zcc_monolithic_probe passed (got {receipt.get('overallVerdict')!r})"
+                )
+        elif receipt.get("overallVerdict") not in ("PASS", "QUALIFIED_PARTIAL_SUPPORT"):
             errors.append(
                 f"windows overallVerdict must be 'PASS' or 'QUALIFIED_PARTIAL_SUPPORT' (got {receipt.get('overallVerdict')!r})"
             )
@@ -291,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
     p_cls.add_argument("--log", type=Path, required=True)
     p_cls.add_argument("--rc", type=int, required=True)
     p_cls.add_argument("--tripwire-ok", choices=("true", "false"), default="true")
+    p_cls.add_argument("--approved-additional-errors", type=int, default=0)
     p_cls.add_argument("--out", type=Path, required=False)
 
     p_val = sub.add_parser("validate-receipt", help="Strictly validate capability receipt JSON.")
@@ -302,11 +325,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "classify-win64-probe":
         tripwire_ok = args.tripwire_ok == "true"
         if not args.log.exists():
-            result = classify_win64_probe("", None, tripwire_ok=tripwire_ok)
+            result = classify_win64_probe(
+                "",
+                None,
+                tripwire_ok=tripwire_ok,
+                approved_additional_errors=args.approved_additional_errors,
+            )
             result["reason"] = f"Missing probe log file: {args.log}"
         else:
             log_text = args.log.read_text(encoding="utf-8", errors="replace")
-            result = classify_win64_probe(log_text, args.rc, tripwire_ok=tripwire_ok)
+            result = classify_win64_probe(
+                log_text,
+                args.rc,
+                tripwire_ok=tripwire_ok,
+                approved_additional_errors=args.approved_additional_errors,
+            )
 
         payload = json.dumps(result, indent=2) + "\n"
         if args.out is not None:

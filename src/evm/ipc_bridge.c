@@ -22,10 +22,15 @@
 #define WARDEN_RX_PIPE "/tmp/warden_rx.pipe"
 
 int ipc_bridge_init(void) {
+#ifdef _WIN32
+    fprintf(stderr, "[ipc_bridge] POSIX FIFO unsupported on Win32; returning -1\n");
+    return -1;
+#else
     /* Ensure pipes exist */
     mkfifo(WARDEN_TX_PIPE, 0666);
     mkfifo(WARDEN_RX_PIPE, 0666);
     return 0;
+#endif
 }
 
 /* Streams a chunk of text (AST/IR/C pseudo-code) over the TX pipe */

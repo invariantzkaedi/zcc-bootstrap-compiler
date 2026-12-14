@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 
 #define SSA_ENABLED 1
 #define MAX_PHI_PREDS 32
@@ -100,7 +101,7 @@ static void rename_dfs_recursive(ir_func_t *fn, int block_id, const dom_cfg_t *c
 
         // 1. Update active def if we hit a PHI node
         if (n->op == IR_PHI) {
-            int idx = get_alloca_idx((const char*)n->imm); // We assume imm holds the alloca ptr/name
+            int idx = get_alloca_idx((const char *)(uintptr_t)n->imm); // We assume imm holds the alloca ptr/name
             if (idx >= 0) strncpy(active_defs[idx], n->dst, IR_NAME_MAX);
         }
         // 2. STORE -> Update active def, convert to NOP (annihilate)
@@ -130,7 +131,7 @@ static void rename_dfs_recursive(ir_func_t *fn, int block_id, const dom_cfg_t *c
         const dom_bb_t *succ_block = &cfg->blocks[succ_id];
         
         for (ir_node_t *phi = succ_block->first; phi && phi->op == IR_PHI; phi = phi->next) {
-            int idx = get_alloca_idx((const char*)phi->imm);
+            int idx = get_alloca_idx((const char *)(uintptr_t)phi->imm);
             if (idx >= 0) {
                 // Find empty slot and inject active_def
                 for (int p = 0; p < phi->phi_capacity; p++) {
@@ -182,7 +183,7 @@ void ssa_rename_function(ir_func_t *fn, const dom_cfg_t *cfg) {
  * Currently a skeleton that logs; the bitset arrays are sized and
  * ready for real propagation once we flip SSA_ENABLED.
  */
-typedef unsigned long liveness_word_t;  /* 64-bit on LP64 */
+typedef uint64_t liveness_word_t;  /* 64-bit across LP64 and LLP64 */
 #define LV_WORDS ((MAX_VARS + 63) / 64)
 
 static void compute_liveness(ir_func_t *fn, const dom_cfg_t *cfg) {

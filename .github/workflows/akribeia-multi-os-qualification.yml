@@ -53,7 +53,7 @@ jobs:
         run: make verify-argon4
       - name: Cross-ISA WASM32 differential suite (12 functions / 96 vectors)
         id: wasm32_diff
-        run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc gcc --out linux_wasm_diff.json
+        run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc gcc --out linux_wasm_diff.json --save-wasm linux_suite.wasm
       - name: Record Linux capability receipt
         if: always()
         env:
@@ -143,6 +143,7 @@ jobs:
           path: |
             linux_capability.json
             linux_wasm_diff.json
+            linux_suite.wasm
       - name: Enforce Linux capability receipt schema (fail-closed AK-03)
         if: always()
         run: python3 -O -B tools/ci_qualification_guards.py validate-receipt --receipt linux_capability.json --os linux-x86_64
@@ -172,7 +173,7 @@ jobs:
           gmake -j$(sysctl -n hw.ncpu) all STRICT_WARNINGS=1
       - name: Native macOS WASM32 cross-ISA differential suite (12 functions / 96 vectors)
         id: wasm32_diff
-        run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc cc --out macos_wasm_diff.json
+        run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc cc --out macos_wasm_diff.json --save-wasm macos_suite.wasm
       - name: Run courtroom schema qualification on macOS
         id: courtroom_schema
         run: PYTHONPATH=courtroom python3 courtroom/test_case_schema.py
@@ -246,6 +247,7 @@ jobs:
           path: |
             macos_capability.json
             macos_wasm_diff.json
+            macos_suite.wasm
       - name: Enforce macOS capability receipt schema (fail-closed AK-03)
         if: always()
         run: python3 -O -B tools/ci_qualification_guards.py validate-receipt --receipt macos_capability.json --os macos-arm64
@@ -266,6 +268,9 @@ jobs:
             make
             diffutils
             mingw-w64-ucrt-x86_64-python
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
       - name: Guard self-tests (AK-01/AK-02/AK-03)
         id: guard_tests
         run: python -O -B tests/test_ci_qualification_guards.py
@@ -289,25 +294,37 @@ jobs:
           PYTHONPATH=courtroom python courtroom/test_release_energy.py
           PYTHONPATH=courtroom python courtroom/test_ledger_store.py
           PYTHONPATH=courtroom python courtroom/test_tier_parser.py
-      - name: Non-masking classified probe of monolithic zcc build on Win64 (AK-01/AK-02)
-        if: always()
+      - name: Native Win64 strict build and guard classification of monolithic zcc
         id: probe_classify
-        env:
-          OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
-          OUTCOME_TRIPWIRE: ${{ steps.tripwire_guard.outcome }}
-          OUTCOME_OPT_VERIFY: ${{ steps.build_opt_verify.outcome }}
-          OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
         run: |
           set +e
           make zcc STRICT_WARNINGS=1 > win_zcc_probe.log 2>&1
           probe_rc=$?
+          set -e
+          echo "win_zcc_probe_rc=$probe_rc"
+          tail -n 30 win_zcc_probe.log || true
           python -O -B tools/ci_qualification_guards.py classify-win64-probe \
             --log win_zcc_probe.log \
             --rc "$probe_rc" \
             --tripwire-ok "$(test '${{ steps.tripwire_guard.outcome }}' = 'success' && echo true || echo false)" \
             --out win_probe_classified.json
-          cls_rc=$?
-          set -e
+          test -f zcc.exe
+      - name: Native Win64 WASM32 cross-ISA differential suite (12 functions / 96 vectors)
+        id: wasm32_diff
+        run: |
+          ZCC_BIN="./zcc.exe"
+          test -f "$ZCC_BIN" || ZCC_BIN="./zcc"
+          node tests/test_wasm32_differential.mjs --zcc "$ZCC_BIN" --cc gcc --out windows_wasm_diff.json --save-wasm windows_suite.wasm
+      - name: Record Windows capability receipt
+        if: always()
+        env:
+          OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
+          OUTCOME_TRIPWIRE: ${{ steps.tripwire_guard.outcome }}
+          OUTCOME_OPT_VERIFY: ${{ steps.build_opt_verify.outcome }}
+          OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
+          OUTCOME_PROBE: ${{ steps.probe_classify.outcome }}
+          OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+        run: |
           python -O -B - <<'EOF'
           import datetime
           import json
@@ -326,21 +343,30 @@ jobs:
           crt_ok = os.environ.get("OUTCOME_COURTROOM", "") == "success"
           grd_ok = os.environ.get("OUTCOME_GUARDS", "") == "success"
           trp_ok = os.environ.get("OUTCOME_TRIPWIRE", "") == "success"
+          prb_ok = os.environ.get("OUTCOME_PROBE", "") == "success"
+          wsm_ok = os.environ.get("OUTCOME_WASM", "") == "success"
 
-          probe_cls = json.loads(pathlib.Path("win_probe_classified.json").read_text(encoding="utf-8"))
+          probe_cls = {}
+          pc_path = pathlib.Path("win_probe_classified.json")
+          if pc_path.exists():
+              probe_cls = json.loads(pc_path.read_text(encoding="utf-8"))
+
+          wasm_diff = None
+          wp = pathlib.Path("windows_wasm_diff.json")
+          if wp.exists():
+              wasm_diff = json.loads(wp.read_text(encoding="utf-8"))
+
           all_ok = (
               opt_ok
               and crt_ok
               and grd_ok
               and trp_ok
+              and prb_ok
+              and probe_cls.get("classification") == "PASS_STRICT_WARNINGS_1"
               and bool(probe_cls.get("allowPass"))
+              and wsm_ok
+              and bool(wasm_diff and wasm_diff.get("passed"))
           )
-          verdict = "FAIL"
-          if all_ok:
-              if probe_cls.get("classification") == "PASS_STRICT_WARNINGS_1":
-                  verdict = "PASS"
-              else:
-                  verdict = "QUALIFIED_PARTIAL_SUPPORT"
 
           data = {
               "schemaVersion": "2.0",
@@ -355,6 +381,7 @@ jobs:
                   "imageOS": os.environ.get("ImageOS", "windows"),
                   "msystem": os.environ.get("MSYSTEM", "UCRT64"),
                   "toolchain": first_line(["gcc", "--version"]),
+                  "nodeVersion": first_line(["node", "--version"]),
                   "pythonVersion": platform.python_version(),
               },
               "stepOutcomes": {
@@ -362,14 +389,16 @@ jobs:
                   "tripwire_guard": os.environ.get("OUTCOME_TRIPWIRE"),
                   "zcc_opt": "success" if (opt_ok and (pathlib.Path("zcc-opt.exe").exists() or pathlib.Path("zcc-opt").exists())) else "failure",
                   "zcc_verify": "success" if (opt_ok and (pathlib.Path("zcc-verify.exe").exists() or pathlib.Path("zcc-verify").exists())) else "failure",
+                  "zcc": "success" if (prb_ok and (pathlib.Path("zcc.exe").exists() or pathlib.Path("zcc").exists())) else "failure",
                   "python_qualification": os.environ.get("OUTCOME_COURTROOM"),
+                  "wasm32_differential": os.environ.get("OUTCOME_WASM"),
               },
               "zcc_monolithic_probe": probe_cls,
-              "overallVerdict": verdict,
+              "wasm32_differential": wasm_diff,
+              "overallVerdict": "PASS" if all_ok else "FAIL",
           }
           pathlib.Path("windows_capability.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
           EOF
-          test "$cls_rc" -eq 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -378,6 +407,8 @@ jobs:
             windows_capability.json
             win_probe_classified.json
             win_zcc_probe.log
+            windows_wasm_diff.json
+            windows_suite.wasm
       - name: Enforce Windows capability receipt schema (fail-closed AK-03)
         if: always()
         run: python -O -B tools/ci_qualification_guards.py validate-receipt --receipt windows_capability.json --os windows-x86_64

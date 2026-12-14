@@ -22,11 +22,11 @@ static size_t s_total_alloc_bytes = 0;
 static size_t s_peak_alloc_bytes = 0;
 static long s_start_time = 0;
 
-static int s_udp_enabled = 0;
-static int s_sock_fd = -1;
 static int s_verbose_checked = 0;
 static int s_verbose = 0;
 #ifndef _WIN32
+static int s_udp_enabled = 0;
+static int s_sock_fd = -1;
 static struct sockaddr_in s_addr;
 #endif
 
@@ -42,6 +42,8 @@ static void send_telemetry_event(const char *body_escaped) {
                    (struct sockaddr *)&s_addr, sizeof(s_addr));
         }
     }
+#else
+    (void)body_escaped;
 #endif
 }
 

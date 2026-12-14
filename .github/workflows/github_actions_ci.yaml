@@ -72,6 +72,9 @@ jobs:
 
           prove_ok = os.environ.get("OUTCOME_PROVE") == "success"
           fi_ok = os.environ.get("OUTCOME_FAULT_INJ") == "success"
+          recognized_verdicts = {"HOLD", "UNKNOWN", "VIOLATED", "ERROR"}
+          recognized_only = set(counts.keys()).issubset(recognized_verdicts)
+          coverage_ok = (total == 5000 and dict(counts) == {"HOLD": 5000} and recognized_only)
 
           adj = {
               "schemaVersion": "2.0",
@@ -90,10 +93,12 @@ jobs:
                   "swarm_prove": os.environ.get("OUTCOME_PROVE"),
                   "swarm_prove_fault_injection": os.environ.get("OUTCOME_FAULT_INJ"),
               },
+              "expectedTargets": 5000,
               "totalTargetsEvaluated": total,
               "countsByVerdict": dict(counts),
+              "recognizedVerdictsOnly": recognized_only,
               "faultInjectionNegativeControl": "PASS" if fi_ok else f"FAIL({os.environ.get('OUTCOME_FAULT_INJ')})",
-              "overallVerdict": "PASS" if (prove_ok and fi_ok and total > 0) else "FAIL",
+              "overallVerdict": "PASS" if (prove_ok and fi_ok and coverage_ok) else "FAIL",
           }
           pathlib.Path("swarm_prove_adjudication.json").write_text(json.dumps(adj, indent=2) + "\n", encoding="utf-8")
           EOF
@@ -111,5 +116,11 @@ jobs:
           adj = json.loads(pathlib.Path("swarm_prove_adjudication.json").read_text(encoding="utf-8"))
           if adj.get("overallVerdict") != "PASS":
               raise SystemExit(f"swarm-prove adjudication failed: {adj}")
-          print("PASS:", adj["overallVerdict"], adj["countsByVerdict"])
+          if adj.get("totalTargetsEvaluated") != 5000 or adj.get("countsByVerdict") != {"HOLD": 5000}:
+              raise SystemExit(f"swarm-prove coverage/verdict mismatch: {adj}")
+          if not adj.get("recognizedVerdictsOnly"):
+              raise SystemExit(f"swarm-prove unrecognized verdict label: {adj}")
+          if adj.get("faultInjectionNegativeControl") != "PASS":
+              raise SystemExit(f"swarm-prove negative control failed: {adj}")
+          print("PASS:", adj["overallVerdict"], adj["totalTargetsEvaluated"], adj["countsByVerdict"])
           EOF

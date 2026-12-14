@@ -167,7 +167,11 @@ typedef enum {
 } ir_type_t;
 
 typedef struct {
+#ifdef _WIN32
+    unsigned long long limbs[4]; /* 4x64-bit limbs = 256 bits */
+#else
     unsigned long limbs[4]; /* 4x64-bit limbs = 256 bits */
+#endif
 } uint256_t;
 
 /* ── IR node flags (ir_node_t.flags bitmask) ───────────────────────── */
@@ -210,7 +214,11 @@ typedef struct ir_node_t {
 
     char              *asm_string;          /* assembly string            */
 
+#ifdef _WIN32
+    long long          imm;      /* integer immediate (CONST, ALLOCA)     */
+#else
     long               imm;      /* integer immediate (CONST, ALLOCA)     */
+#endif
     uint256_t          imm256;   /* 256-bit wide integer immediate        */
     int                lineno;   /* source file line number               */
 
@@ -293,9 +301,15 @@ ir_node_t   *ir_node_alloc(void);
 void         ir_append(ir_func_t *fn, ir_node_t *n);
 
 /* Create and append a node in one call. Returns the new node. */
+#ifdef _WIN32
+ir_node_t   *ir_emit(ir_func_t *fn, ir_op_t op, ir_type_t ty,
+                     const char *dst, const char *src1, const char *src2,
+                     const char *label, long long imm, int lineno);
+#else
 ir_node_t   *ir_emit(ir_func_t *fn, ir_op_t op, ir_type_t ty,
                      const char *dst, const char *src1, const char *src2,
                      const char *label, long imm, int lineno);
+#endif
 
 /* Fresh temporaries and labels (function-scoped counters) */
 void         ir_fresh_tmp(ir_func_t *fn, char *buf);    /* writes "t<N>" */

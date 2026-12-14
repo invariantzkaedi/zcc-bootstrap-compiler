@@ -187,10 +187,17 @@ static void safe_copy(char *dst, const char *src, int max) {
 
 /* ── Primary emit function ────────────────────────────────────────────── */
 
+#ifdef _WIN32
+ir_node_t *ir_emit(ir_func_t *fn, ir_op_t op, ir_type_t ty,
+                   const char *dst,  const char *src1,
+                   const char *src2, const char *label,
+                   long long imm, int lineno) {
+#else
 ir_node_t *ir_emit(ir_func_t *fn, ir_op_t op, ir_type_t ty,
                    const char *dst,  const char *src1,
                    const char *src2, const char *label,
                    long imm, int lineno) {
+#endif
     ir_node_t *n = ir_node_alloc();
     n->op     = op;
     n->type   = ty;
@@ -392,7 +399,11 @@ void ir_func_emit_text(const ir_func_t *fn, FILE *fp) {
 
         /* imm — only print for ops that use it */
         if (n->op == IR_CONST || n->op == IR_ALLOCA || n->op == IR_FCONST) {
+#ifdef _WIN32
+            fprintf(fp, "  imm=%lld", n->imm);
+#else
             fprintf(fp, "  imm=%ld", n->imm);
+#endif
         }
 
         /* lineno annotation */

@@ -1,7 +1,12 @@
 // src/evm/jit.c
 #include "../../evm_lifter.h"
 #include "../../ir.h"
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
@@ -33,7 +38,13 @@ void* evm_jit_compile(ir_func_t* func, void* mem_v2, size_t* out_size) {
     if (out_size) *out_size = 0;
 
     JITBuffer buf = { .capacity = 64*1024, .size = 0 };
+#ifdef _WIN32
+    buf.code = (uint8_t *)VirtualAlloc(NULL, buf.capacity, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!buf.code) return NULL;
+#else
     buf.code = mmap(NULL, buf.capacity, PROT_READ|PROT_WRITE|PROT_EXEC, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
+    if (buf.code == MAP_FAILED) return NULL;
+#endif
 
     // Prologue: setup stack / registers
     uint8_t prologue[] = {0x55, 0x48, 0x89, 0xe5}; // push rbp; mov rbp, rsp
@@ -66,7 +77,14 @@ void* evm_jit_compile(ir_func_t* func, void* mem_v2, size_t* out_size) {
     uint8_t ret[] = {0xc3}; // ret
     jit_emit(&buf, ret, 1);
 
+#ifdef _WIN32
+    {
+        DWORD old_prot = 0;
+        VirtualProtect(buf.code, buf.size, PAGE_EXECUTE_READ, &old_prot);
+    }
+#else
     mprotect(buf.code, buf.size, PROT_READ|PROT_EXEC);
+#endif
     if (out_size) *out_size = buf.size;
     return buf.code;
 }

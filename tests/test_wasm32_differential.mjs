@@ -19,7 +19,7 @@ const repoRoot = path.resolve(__dirname, "..");
 const srcPath = path.join(repoRoot, "tests", "wasm32_differential_suite.c");
 
 function parseArgs(argv) {
-  const out = { zcc: "./zcc", cc: process.env.CC || "cc", out: null };
+  const out = { zcc: "./zcc", cc: process.env.CC || "cc", out: null, saveWasm: null };
   for (let i = 2; i < argv.length; i += 1) {
     if (argv[i] === "--zcc" && i + 1 < argv.length) {
       out.zcc = argv[++i];
@@ -27,6 +27,8 @@ function parseArgs(argv) {
       out.cc = argv[++i];
     } else if (argv[i] === "--out" && i + 1 < argv.length) {
       out.out = argv[++i];
+    } else if (argv[i] === "--save-wasm" && i + 1 < argv.length) {
+      out.saveWasm = argv[++i];
     } else {
       throw new Error(`Unknown or incomplete flag: ${argv[i]}`);
     }
@@ -163,6 +165,10 @@ try {
     passed: mismatchList.length === 0 && n >= 80 && coveredFns.size === 12,
   };
 
+  if (args.saveWasm) {
+    fs.mkdirSync(path.dirname(args.saveWasm), { recursive: true });
+    fs.writeFileSync(args.saveWasm, wasmBytes);
+  }
   if (args.out) {
     fs.mkdirSync(path.dirname(args.out), { recursive: true });
     fs.writeFileSync(args.out, JSON.stringify(report, null, 2) + "\n", "utf8");

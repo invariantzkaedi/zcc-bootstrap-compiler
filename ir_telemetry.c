@@ -14,6 +14,17 @@
  *   When unset, all functions early-return (zero overhead).
  */
 
+#ifdef _WIN32
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#else
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +32,7 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#endif
 
 #include "ir_telemetry.h"
 
@@ -28,8 +40,13 @@
 
 static int s_enabled  = 0;
 static int s_stdout_enabled = 0;
+#ifdef _WIN32
+static SOCKET s_sock_fd = INVALID_SOCKET;
+static int s_wsa_started = 0;
+#else
 static int s_sock_fd  = -1;
-static struct sockaddr_in s_addr;
+#endif
+static struct sockaddr_in s_telem_addr;
 static int s_compile_counter = 0;
 
 void ir_telemetry_enable_stdout(void) {
@@ -57,10 +74,17 @@ static void send_envelope(const char *body_escaped) {
         fflush(stdout);
     }
 
+#ifdef _WIN32
+    if (s_enabled && s_sock_fd != INVALID_SOCKET) {
+        sendto(s_sock_fd, pkt, len, 0,
+               (const struct sockaddr *)&s_telem_addr, (int)sizeof(s_telem_addr));
+    }
+#else
     if (s_enabled && s_sock_fd >= 0) {
         sendto(s_sock_fd, pkt, len, MSG_DONTWAIT,
-               (struct sockaddr *)&s_addr, sizeof(s_addr));
+               (struct sockaddr *)&s_telem_addr, sizeof(s_telem_addr));
     }
+#endif
 }
 
 /* ── Public API ──────────────────────────────────────────────────────── */
@@ -70,10 +94,17 @@ void ir_telem_init(void) {
     const char *host;
     int port;
 
+#ifdef _WIN32
+    if (s_sock_fd != INVALID_SOCKET) {
+        closesocket(s_sock_fd);
+        s_sock_fd = INVALID_SOCKET;
+    }
+#else
     if (s_sock_fd >= 0) {
         close(s_sock_fd);
         s_sock_fd = -1;
     }
+#endif
     s_enabled = 0;
 
     env = getenv("ZCC_EMIT_TELEMETRY");
@@ -86,16 +117,36 @@ void ir_telem_init(void) {
     env = getenv("GODS_EYE_PORT");
     if (env) port = atoi(env);
 
+#ifdef _WIN32
+    if (!s_wsa_started) {
+        WSADATA wsa;
+        if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+            s_enabled = 0;
+            return;
+        }
+        s_wsa_started = 1;
+    }
+    s_sock_fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (s_sock_fd == INVALID_SOCKET) {
+        s_enabled = 0;
+        return;
+    }
+    memset(&s_telem_addr, 0, sizeof(s_telem_addr));
+    s_telem_addr.sin_family = AF_INET;
+    s_telem_addr.sin_port = htons((unsigned short)port);
+    inet_pton(AF_INET, host, &s_telem_addr.sin_addr);
+#else
     s_sock_fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (s_sock_fd < 0) {
         s_enabled = 0;
         return;
     }
 
-    memset(&s_addr, 0, sizeof(s_addr));
-    s_addr.sin_family = AF_INET;
-    s_addr.sin_port = htons(port);
-    inet_pton(AF_INET, host, &s_addr.sin_addr);
+    memset(&s_telem_addr, 0, sizeof(s_telem_addr));
+    s_telem_addr.sin_family = AF_INET;
+    s_telem_addr.sin_port = htons(port);
+    inet_pton(AF_INET, host, &s_telem_addr.sin_addr);
+#endif
 
     s_enabled = 1;
     s_compile_counter = 0;
@@ -216,10 +267,17 @@ void ir_telem_summary(int total_funcs,
 }
 
 void ir_telem_shutdown(void) {
+#ifdef _WIN32
+    if (s_sock_fd != INVALID_SOCKET) {
+        closesocket(s_sock_fd);
+        s_sock_fd = INVALID_SOCKET;
+    }
+#else
     if (s_sock_fd >= 0) {
         close(s_sock_fd);
         s_sock_fd = -1;
     }
+#endif
     s_enabled = 0;
 }
 

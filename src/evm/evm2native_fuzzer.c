@@ -11,6 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 #if defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
@@ -68,9 +72,17 @@ bool evm2native_process_bytecode(const uint8_t *bytecode, size_t len, const char
 }
 
 static inline uint64_t get_time_ns(void) {
+#ifdef _WIN32
+    static LARGE_INTEGER freq = {{0}};
+    LARGE_INTEGER now;
+    if (freq.QuadPart == 0) QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&now);
+    return (uint64_t)((now.QuadPart * 1000000000ULL) / (uint64_t)freq.QuadPart);
+#else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+#endif
 }
 
 /* Simulated Uniswap V3 concentrated liquidity swap tick step */
@@ -114,6 +126,9 @@ MevBenchmarkResult evm2native_benchmark_mev(uint32_t iterations) {
         v_sink += scalar_evm_uniswap_v3_swap_tick(1500000 + i, 8000000, 5000);
     }
 #endif
+    if ((dummy_sink ^ v_sink) == 0ULL && iterations == 0) {
+        res.swaps_executed = 0;
+    }
     uint64_t t3 = get_time_ns();
     res.avx2_jit_avg_ns = (double)(t3 - t2) / (double)iterations;
     if (res.avx2_jit_avg_ns < 0.1) res.avx2_jit_avg_ns = 0.1;

@@ -113,10 +113,47 @@ def _sample_windows_receipt() -> dict:
             "classification": "BLOCKED_POSIX_DEPENDENCY",
             "allowPass": True,
             "tripwireViolated": False,
-            "posixErrorCount": 4,
-            "additionalWin64ErrorCount": 2,
+            "posixErrorCount": 2,
+            "additionalWin64ErrorCount": 0,
         },
         "overallVerdict": "QUALIFIED_PARTIAL_SUPPORT",
+    }
+
+
+def _sample_windows_full_pass_receipt() -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "os": "windows-x86_64",
+        "commit": "092ae4b03c0131a0d46ef285fb069fd568c62df5",
+        "timestampUtc": "2026-12-14T01:30:00Z",
+        "runnerInventory": {
+            "os": "Windows",
+            "arch": "AMD64",
+            "runnerName": "windows-2025-msys2-ucrt64",
+            "toolchain": "gcc 16.2.0",
+        },
+        "stepOutcomes": {
+            "guard_tests": "success",
+            "tripwire_guard": "success",
+            "zcc_opt": "success",
+            "zcc_verify": "success",
+            "python_qualification": "success",
+            "wasm32_differential": "success",
+        },
+        "zcc_monolithic_probe": {
+            "classification": "PASS_STRICT_WARNINGS_1",
+            "allowPass": True,
+            "tripwireViolated": False,
+            "posixErrorCount": 0,
+            "additionalWin64ErrorCount": 0,
+        },
+        "wasm32_differential": {
+            "functionsCovered": 12,
+            "vectorsEvaluated": 96,
+            "mismatches": 0,
+            "passed": True,
+        },
+        "overallVerdict": "PASS",
     }
 
 
@@ -151,31 +188,46 @@ def run_all() -> None:
     _check(res3["classification"] == "UNKNOWN_MISSING_EVIDENCE", f"NC-03 got {res3}")
     _check(res3["allowPass"] is False, "NC-03 must fail")
 
-    # PC-04: Genuine POSIX errors + additional Win64 errors -> BLOCKED_POSIX_DEPENDENCY with both surfaced
-    log_real_mix = (
+    # NC-04: Genuine POSIX errors + unapproved non-POSIX error -> MUST fail as UNEXPECTED_REGRESSION (AK-01 closure)
+    log_posix_plus_unapproved = (
         "src/evm/jit.c:4:10: fatal error: sys/mman.h: No such file or directory\n"
         "src/evm/ipc_bridge.c:26:5: error: implicit declaration of function 'mkfifo'\n"
         "src/ir_ssa.c:90:12: error: cast from pointer to integer [-Werror=int-to-pointer-cast]\n"
     )
-    res4 = classify_win64_probe(log_real_mix, rc=2, tripwire_ok=True)
+    res4_fail = classify_win64_probe(log_posix_plus_unapproved, rc=2, tripwire_ok=True)
+    _check(res4_fail["classification"] == "UNEXPECTED_REGRESSION", f"NC-04 got {res4_fail}")
+    _check(res4_fail["allowPass"] is False, "NC-04 unapproved non-POSIX errors must disallow pass even with POSIX errors")
+    _check(res4_fail["posixErrorCount"] == 2, f"NC-04 expected 2 POSIX errors, got {res4_fail['posixErrorCount']}")
+    _check(res4_fail["additionalWin64ErrorCount"] == 1, "NC-04 must surface additional Win64 error")
+
+    # PC-04: Pure POSIX blocker only (0 unapproved Win64 errors) -> BLOCKED_POSIX_DEPENDENCY
+    log_pure_posix = (
+        "src/evm/jit.c:4:10: fatal error: sys/mman.h: No such file or directory\n"
+        "src/evm/ipc_bridge.c:26:5: error: implicit declaration of function 'mkfifo'\n"
+    )
+    res4 = classify_win64_probe(log_pure_posix, rc=2, tripwire_ok=True)
     _check(res4["classification"] == "BLOCKED_POSIX_DEPENDENCY", f"PC-04 got {res4}")
-    _check(res4["allowPass"] is True, "PC-04 qualified partial support allows pass")
-    _check(res4["posixErrorCount"] == 2, f"PC-04 expected 2 POSIX errors, got {res4['posixErrorCount']}")
-    _check(res4["additionalWin64ErrorCount"] == 1, "PC-04 must surface additional Win64 error")
+    _check(res4["allowPass"] is True, "PC-04 pure POSIX blocker allows qualified partial pass")
 
     # PC-05: Clean Win64 monolithic build
     res5 = classify_win64_probe("gcc -O2 zcc.c -o zcc.exe\nBuild succeeded.\n", rc=0, tripwire_ok=True)
     _check(res5["classification"] == "PASS_STRICT_WARNINGS_1", f"PC-05 got {res5}")
     _check(res5["allowPass"] is True, "PC-05 must allow pass")
 
-    # NC-06 / PC-06: Receipt schema validation negative & positive controls
+    # NC-06 / PC-06 / PC-07 / NC-07: Receipt schema validation negative & positive controls
     for os_name, builder in (
         ("linux-x86_64", _sample_linux_receipt),
         ("macos-arm64", _sample_macos_receipt),
         ("windows-x86_64", _sample_windows_receipt),
+        ("windows-x86_64", _sample_windows_full_pass_receipt),
     ):
         ok, errs = validate_capability_receipt(builder(), os_name)
-        _check(ok and len(errs) == 0, f"PC-06 valid {os_name} receipt rejected: {errs}")
+        _check(ok and len(errs) == 0, f"PC-06/07 valid {os_name} receipt rejected: {errs}")
+
+    bad_win_full = _sample_windows_full_pass_receipt()
+    bad_win_full["wasm32_differential"]["mismatches"] = 1
+    ok_wf, _ = validate_capability_receipt(bad_win_full, "windows-x86_64")
+    _check(not ok_wf, "NC-07 windows PASS_STRICT_WARNINGS_1 with WASM mismatch must fail")
 
     bad_linux = _sample_linux_receipt()
     bad_linux["selfHosting"]["zcc3_bin_sha256"] = "b" * 64

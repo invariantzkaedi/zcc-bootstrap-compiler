@@ -6,6 +6,9 @@
 #include <ctype.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#ifdef _WIN32
+#include <direct.h>
+#endif
 
 int g_emit_smt_proofs = 0;
 char g_smt_proofs_dir[256] = "/tmp/zcc_proofs";
