@@ -92,7 +92,7 @@ int fzr_emit_from_vuln_scan(fzr_emitter_t     *em,
     return 0;
 }
 
-#if defined(_WIN32) && !defined(__zcc__)
+#if defined(_WIN32) && !defined(__zcc__) && !defined(__ZCC__)
 int setenv(const char *name, const char *value, int overwrite)
 {
     if (!name || !name[0]) return -1;

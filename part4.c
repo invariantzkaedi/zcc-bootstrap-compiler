@@ -6911,18 +6911,37 @@ void codegen_stmt(Compiler *cc, Node *node) {
       }
       case_labels[i] = new_label(cc);
       if (backend_ops) {
-        if (node->cases[i]->case_val >= 0 && node->cases[i]->case_val <= 255) {
-          fprintf(cc->out, "    cmp r0, #%lld\n", node->cases[i]->case_val);
+        long long cv = node->cases[i]->case_val;
+        if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
+          fprintf(cc->out, "    li t0, %lld\n", cv);
+          fprintf(cc->out, "    beq a0, t0, .L%d\n", case_labels[i]);
+        } else if (backend_ops->ptr_size == 8) {
+          int is_32 = (node->cond && node->cond->type && type_size(node->cond->type) <= 4);
+          const char *r0 = is_32 ? "w0" : "x0";
+          const char *r1 = is_32 ? "w1" : "x1";
+          if (cv >= 0 && cv <= 4095) {
+            fprintf(cc->out, "    cmp %s, #%lld\n", r0, cv);
+          } else {
+            fprintf(cc->out, "    ldr %s, =%lld\n", r1, cv);
+            fprintf(cc->out, "    cmp %s, %s\n", r0, r1);
+          }
+          emit_label_fmt(cc, case_labels[i], FMT_JE);
         } else {
-          fprintf(cc->out, "    ldr r1, =%lld\n", node->cases[i]->case_val);
-          fprintf(cc->out, "    cmp r0, r1\n");
+          if (cv >= 0 && cv <= 255) {
+            fprintf(cc->out, "    cmp r0, #%lld\n", cv);
+          } else {
+            fprintf(cc->out, "    ldr r1, =%lld\n", cv);
+            fprintf(cc->out, "    cmp r0, r1\n");
+          }
+          emit_label_fmt(cc, case_labels[i], FMT_JE);
         }
       } else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
         fprintf(cc->out, "    cmpl $%lld, %%eax\n", node->cases[i]->case_val);
+        emit_label_fmt(cc, case_labels[i], FMT_JE);
       } else {
         fprintf(cc->out, "    cmpq $%lld, %%rax\n", node->cases[i]->case_val);
+        emit_label_fmt(cc, case_labels[i], FMT_JE);
       }
-      emit_label_fmt(cc, case_labels[i], FMT_JE);
 
       {
         char case_const_ir[32];

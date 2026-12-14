@@ -1477,6 +1477,7 @@ static const char *zcc_qjs_posix_text =
     "int waitpid(int pid, int *wstatus, int options);\n"
     "int pipe(int pipefd[2]);\n"
     "int kill(int pid, int sig);\n"
+    "int raise(int sig);\n"
     "void perror(const char *s);\n"
     "int getopt(int argc, char * const argv[], const char *optstring);\n"
     "extern char *optarg;\n"

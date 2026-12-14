@@ -57,6 +57,7 @@ extern int _getpid(void);
 long long strtoll(const char *nptr, char **endptr, int base) { return _strtoi64(nptr, endptr, base); }
 unsigned long long strtoull(const char *nptr, char **endptr, int base) { return _strtoui64(nptr, endptr, base); }
 long long atoll(const char *nptr) { return _atoi64(nptr); }
+long double strtold(const char *nptr, char **endptr) { return (long double)strtod(nptr, endptr); }
 int getpid(void) { return _getpid(); }
 
 /* POSIX memory mapping and shared memory stubs on Windows */

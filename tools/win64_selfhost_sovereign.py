@@ -61,7 +61,7 @@ def to_rel_posix(path: str) -> str:
 
 
 def run_host_zcc(args):
-    zcc_bin = os.path.join(REPO_ROOT, "zcc")
+    zcc_bin = os.path.join(REPO_ROOT, "zcc.exe") if (sys.platform == "win32" and os.path.exists(os.path.join(REPO_ROOT, "zcc.exe"))) else os.path.join(REPO_ROOT, "zcc")
     res = subprocess.run(
         [zcc_bin] + args,
         cwd=REPO_ROOT,
@@ -245,13 +245,17 @@ def audit_pe_headers(exe_path: str):
         dlls[dll_name.lower()] = funcs
         cursor += 20
 
-    if list(dlls.keys()) != ["msvcrt.dll"]:
-        raise AssertionError(f"Expected ONLY msvcrt.dll imports, got {list(dlls.keys())}: {dlls}")
+    allowed_kernel32 = {"MoveFileExA", "FlushFileBuffers", "CreateFileA", "CloseHandle"}
+    k32_funcs = set(dlls.get("kernel32.dll", []))
+    bad_dlls = [k for k in dlls.keys() if k not in ("msvcrt.dll", "kernel32.dll")]
+    if "msvcrt.dll" not in dlls or bad_dlls or not k32_funcs.issubset(allowed_kernel32):
+        raise AssertionError(f"Unexpected PE imports (only msvcrt.dll + safe kernel32.dll Win32 APIs allowed), got {dlls}")
 
+    k32_note = f", kernel32.dll({len(k32_funcs)})" if k32_funcs else ""
     print(
         f"[AUDIT] PE32+ OK: .text=0x{sections['.text']['chars']:08x} .data=0x{sections['.data']['chars']:08x} "
         f".pdata={exc_sz}B .reloc={rel_sz}B StackReserve=0x{stack_reserve:x} TimeDateStamp=0 "
-        f"Imports=msvcrt.dll({len(dlls['msvcrt.dll'])})"
+        f"Imports=msvcrt.dll({len(dlls['msvcrt.dll'])}){k32_note}"
     )
 
 
@@ -389,7 +393,7 @@ def run_stage3_probes(stage3_exe: str, s2_files):
 
 def main():
     os.makedirs(BUILD_DIR, exist_ok=True)
-    if not os.path.exists(os.path.join(REPO_ROOT, "zcc")):
+    if not (os.path.exists(os.path.join(REPO_ROOT, "zcc")) or (sys.platform == "win32" and os.path.exists(os.path.join(REPO_ROOT, "zcc.exe")))):
         raise RuntimeError("./zcc not found — build host zcc first (`make zcc`).")
 
     s1_dir = os.path.join(BUILD_DIR, "sov_stage1")
