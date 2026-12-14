@@ -190,6 +190,109 @@ def openssl_verify_ed25519(pub_path: Path, message: bytes, sig_b64: str) -> tupl
         return True, ossl, "OK"
 
 
+def _run_three_workloads(zcc_bin: Path, lua_src: Path, amal: Path, tmp: Path, timeout: int = 120) -> list[dict]:
+    cases = []
+
+    # Case 1: Independent C99 + 80-bit x87 SysV long double oracle
+    ld_c = tmp / "ld_replay.c"
+    ld_c.write_text(
+        "#include <stdio.h>\n"
+        "#include <stdalign.h>\n"
+        "long double sum_mix(long double a, long double b) { return (a * 3.0L + b) / 7.0L; }\n"
+        "int main(void) {\n"
+        "  long double r = sum_mix(1.0L / 3.0L, 1.0L / 5.0L);\n"
+        "  unsigned char *p = (unsigned char *)&r;\n"
+        "  printf(\"SZ=%zu AL=%zu HEX=\", sizeof(long double), alignof(long double));\n"
+        "  for (int i = 0; i < 10; i++) printf(\"%02x\", p[i]);\n"
+        "  printf(\"\\nVAL=%.18Lf\\n\", r);\n"
+        "  return 0;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    z_obj = tmp / "ld_zcc.o"
+    z_bin = tmp / "ld_zcc"
+    g_bin = tmp / "ld_gcc"
+    r_zc = subprocess.run([str(zcc_bin), "-c", str(ld_c), "-o", str(z_obj)], cwd=str(tmp), capture_output=True, text=True, timeout=60)
+    r_zl = subprocess.run(["gcc", "-no-pie", str(z_obj), "-o", str(z_bin), "-lm"], cwd=str(tmp), capture_output=True, text=True, timeout=60) if r_zc.returncode == 0 else r_zc
+    r_gc = subprocess.run(["gcc", "-O2", str(ld_c), "-o", str(g_bin)], cwd=str(tmp), capture_output=True, text=True, timeout=60)
+    if r_zc.returncode != 0 or r_zl.returncode != 0 or r_gc.returncode != 0:
+        raise RuntimeError(f"Replay compile failed: zcc={r_zc.returncode} zl={r_zl.returncode} gcc={r_gc.returncode}")
+    rz = subprocess.run([str(z_bin)], capture_output=True, text=True, timeout=30)
+    rg = subprocess.run([str(g_bin)], capture_output=True, text=True, timeout=30)
+    ld_ok = (rz.returncode == 0 and rg.returncode == 0 and rz.stdout == rg.stdout and "SZ=16 AL=16" in rz.stdout)
+    cases.append({
+        "id": "replay_c99_x87_long_double_80bit",
+        "pass": ld_ok,
+        "zcc_stdout": rz.stdout.strip(),
+        "gcc_stdout": rg.stdout.strip(),
+    })
+
+    # Case 2: Unmodified Lua 5.4.6 arithmetic + coroutine + 64-bit integer replay
+    lua_c_files = sorted(p for p in lua_src.glob("*.c") if p.name != "luac.c")
+    if len(lua_c_files) != 33:
+        raise RuntimeError(f"Expected 33 Lua runtime .c files (excluding luac.c), got {len(lua_c_files)}")
+    lua_objs = []
+    lua_obj_dir = tmp / "lua_objs"
+    lua_obj_dir.mkdir(parents=True, exist_ok=True)
+    for cf in lua_c_files:
+        ob = lua_obj_dir / (cf.stem + ".o")
+        rc_obj = subprocess.run([str(zcc_bin), "-DLUA_USE_POSIX", f"-I{lua_src}", "-c", str(cf), "-o", str(ob)],
+                                cwd=str(tmp), capture_output=True, text=True, timeout=60)
+        if rc_obj.returncode != 0:
+            raise RuntimeError(f"Lua compile failed on {cf.name}: {rc_obj.stdout[-300:]} {rc_obj.stderr[-300:]}")
+        lua_objs.append(str(ob))
+    lua_bin = tmp / "lua_replay"
+    rc_ll = subprocess.run(["gcc", "-no-pie", *lua_objs, "-o", str(lua_bin), "-lm", "-ldl"],
+                           cwd=str(tmp), capture_output=True, text=True, timeout=60)
+    if rc_ll.returncode != 0:
+        raise RuntimeError(f"Lua link failed: {rc_ll.stderr}")
+    lua_script = (
+        "local co = coroutine.create(function(a) for i=1,5 do a = a + i; coroutine.yield(a) end return a end)\n"
+        "local outs = {}\n"
+        "for i=1,5 do local ok, v = coroutine.resume(co, i == 1 and 100 or nil); table.insert(outs, v) end\n"
+        "print(math.maxinteger // 10, string.format('%d:%d', outs[1], outs[5]))\n"
+    )
+    rl = subprocess.run([str(lua_bin), "-e", lua_script], capture_output=True, text=True, timeout=30)
+    want_lua = f"{(2**63 - 1) // 10}\t101:115"
+    lua_ok = (rl.returncode == 0 and rl.stdout.strip() == want_lua)
+    cases.append({
+        "id": "replay_lua_5_4_6_coroutines_int64",
+        "pass": lua_ok,
+        "stdout": rl.stdout.strip(),
+        "expected": want_lua,
+    })
+
+    # Case 3: Unmodified SQLite 3.45.0 WAL + recursive CTE + trigger replay
+    sq_o = tmp / "sqlite3.o"
+    sh_o = tmp / "shell.o"
+    sq_bin = tmp / "sqlite3_replay"
+    for src_name, dst_o in [("sqlite3.c", sq_o), ("shell.c", sh_o)]:
+        rc_s = subprocess.run([str(zcc_bin), "-DSQLITE_THREADSAFE=1", f"-I{amal}", "-c", str(amal / src_name), "-o", str(dst_o)],
+                              cwd=str(tmp), capture_output=True, text=True, timeout=timeout)
+        if rc_s.returncode != 0:
+            raise RuntimeError(f"SQLite compile failed on {src_name}: rc={rc_s.returncode} {rc_s.stdout[-300:]} {rc_s.stderr[-300:]}")
+    rc_sl = subprocess.run(["gcc", "-no-pie", str(sq_o), str(sh_o), "-o", str(sq_bin), "-lpthread", "-ldl", "-lm"],
+                           cwd=str(tmp), capture_output=True, text=True, timeout=60)
+    if rc_sl.returncode != 0:
+        raise RuntimeError(f"SQLite link failed: {rc_sl.stderr}")
+    db_f = tmp / "replay.db"
+    sql_in = (
+        "PRAGMA journal_mode=WAL;\n"
+        "CREATE TABLE t(x INT);\n"
+        "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<10) INSERT INTO t SELECT n*n FROM r;\n"
+        "SELECT sqlite_version(), COUNT(*), SUM(x) FROM t;\n"
+    )
+    rsq = subprocess.run([str(sq_bin), str(db_f)], input=sql_in, capture_output=True, text=True, timeout=30)
+    sq_ok = (rsq.returncode == 0 and "3.45.0|10|385" in rsq.stdout)
+    cases.append({
+        "id": "replay_sqlite_3_45_0_wal_cte",
+        "pass": sq_ok,
+        "stdout": rsq.stdout.strip(),
+        "expected_substring": "3.45.0|10|385",
+    })
+    return cases
+
+
 def replay_independent_workloads(repo_root: Path, timeout: int = 120) -> dict:
     """G53: Re-execute real ZCC workloads from scratch against independent oracles."""
     zcc = repo_root / "zcc"
@@ -197,114 +300,105 @@ def replay_independent_workloads(repo_root: Path, timeout: int = 120) -> dict:
         return {"verdict": "FAIL", "error": f"Compiler binary missing: {zcc}"}
 
     t0 = time.monotonic()
-    cases = []
-    with tempfile.TemporaryDirectory(prefix="zcc_g53_replay_") as tmp_str:
-        tmp = Path(tmp_str)
-
-        # Case 1: Independent C99 + 80-bit x87 SysV long double oracle
-        ld_c = tmp / "ld_replay.c"
-        ld_c.write_text(
-            "#include <stdio.h>\n"
-            "#include <stdalign.h>\n"
-            "long double sum_mix(long double a, long double b) { return (a * 3.0L + b) / 7.0L; }\n"
-            "int main(void) {\n"
-            "  long double r = sum_mix(1.0L / 3.0L, 1.0L / 5.0L);\n"
-            "  unsigned char *p = (unsigned char *)&r;\n"
-            "  printf(\"SZ=%zu AL=%zu HEX=\", sizeof(long double), alignof(long double));\n"
-            "  for (int i = 0; i < 10; i++) printf(\"%02x\", p[i]);\n"
-            "  printf(\"\\nVAL=%.18Lf\\n\", r);\n"
-            "  return 0;\n"
-            "}\n",
-            encoding="utf-8",
-        )
-        z_obj = tmp / "ld_zcc.o"
-        z_bin = tmp / "ld_zcc"
-        g_bin = tmp / "ld_gcc"
-        r_zc = subprocess.run([str(zcc), "-c", str(ld_c), "-o", str(z_obj)], capture_output=True, text=True, timeout=60)
-        r_zl = subprocess.run(["gcc", "-no-pie", str(z_obj), "-o", str(z_bin), "-lm"], capture_output=True, text=True, timeout=60) if r_zc.returncode == 0 else r_zc
-        r_gc = subprocess.run(["gcc", "-O2", str(ld_c), "-o", str(g_bin)], capture_output=True, text=True, timeout=60)
-        if r_zc.returncode != 0 or r_zl.returncode != 0 or r_gc.returncode != 0:
-            return {"verdict": "FAIL", "error": f"Replay compile failed: zcc={r_zc.returncode} zl={r_zl.returncode} gcc={r_gc.returncode}"}
-        rz = subprocess.run([str(z_bin)], capture_output=True, text=True, timeout=30)
-        rg = subprocess.run([str(g_bin)], capture_output=True, text=True, timeout=30)
-        ld_ok = (rz.returncode == 0 and rg.returncode == 0 and rz.stdout == rg.stdout and "SZ=16 AL=16" in rz.stdout)
-        cases.append({
-            "id": "replay_c99_x87_long_double_80bit",
-            "pass": ld_ok,
-            "zcc_stdout": rz.stdout.strip(),
-            "gcc_stdout": rg.stdout.strip(),
-        })
-
-        # Case 2: Unmodified Lua 5.4.6 arithmetic + coroutine + 64-bit integer replay
-        lua_src = repo_root / "third_party" / "upstream_deps" / "lua-5.4.6" / "src"
-        lua_c_files = sorted(p for p in lua_src.glob("*.c") if p.name != "luac.c")
-        if len(lua_c_files) != 33:
-            return {"verdict": "FAIL", "error": f"Expected 33 Lua runtime .c files (excluding luac.c), got {len(lua_c_files)}"}
-        lua_objs = []
-        lua_obj_dir = tmp / "lua_objs"
-        lua_obj_dir.mkdir(parents=True, exist_ok=True)
-        for cf in lua_c_files:
-            ob = lua_obj_dir / (cf.stem + ".o")
-            rc_obj = subprocess.run([str(zcc), "-DLUA_USE_POSIX", f"-I{lua_src}", "-c", str(cf), "-o", str(ob)],
-                                    capture_output=True, text=True, timeout=60)
-            if rc_obj.returncode != 0:
-                return {"verdict": "FAIL", "error": f"Lua compile failed on {cf.name}"}
-            lua_objs.append(str(ob))
-        lua_bin = tmp / "lua_replay"
-        rc_ll = subprocess.run(["gcc", "-no-pie", *lua_objs, "-o", str(lua_bin), "-lm", "-ldl"],
-                               capture_output=True, text=True, timeout=60)
-        if rc_ll.returncode != 0:
-            return {"verdict": "FAIL", "error": f"Lua link failed: {rc_ll.stderr}"}
-        lua_script = (
-            "local co = coroutine.create(function(a) for i=1,5 do a = a + i; coroutine.yield(a) end return a end)\n"
-            "local outs = {}\n"
-            "for i=1,5 do local ok, v = coroutine.resume(co, i == 1 and 100 or nil); table.insert(outs, v) end\n"
-            "print(math.maxinteger // 10, string.format('%d:%d', outs[1], outs[5]))\n"
-        )
-        rl = subprocess.run([str(lua_bin), "-e", lua_script], capture_output=True, text=True, timeout=30)
-        want_lua = f"{(2**63 - 1) // 10}\t101:115"
-        lua_ok = (rl.returncode == 0 and rl.stdout.strip() == want_lua)
-        cases.append({
-            "id": "replay_lua_5_4_6_coroutines_int64",
-            "pass": lua_ok,
-            "stdout": rl.stdout.strip(),
-            "expected": want_lua,
-        })
-
-        # Case 3: Unmodified SQLite 3.45.0 WAL + recursive CTE + trigger replay
-        amal = repo_root / "third_party" / "upstream_deps" / "sqlite-amalgamation-3450000"
-        sq_o = tmp / "sqlite3.o"
-        sh_o = tmp / "shell.o"
-        sq_bin = tmp / "sqlite3_replay"
-        for src_name, dst_o in [("sqlite3.c", sq_o), ("shell.c", sh_o)]:
-            rc_s = subprocess.run([str(zcc), "-DSQLITE_THREADSAFE=1", f"-I{amal}", "-c", str(amal / src_name), "-o", str(dst_o)],
-                                  capture_output=True, text=True, timeout=timeout)
-            if rc_s.returncode != 0:
-                return {"verdict": "FAIL", "error": f"SQLite compile failed on {src_name}"}
-        rc_sl = subprocess.run(["gcc", "-no-pie", str(sq_o), str(sh_o), "-o", str(sq_bin), "-lpthread", "-ldl", "-lm"],
-                               capture_output=True, text=True, timeout=60)
-        if rc_sl.returncode != 0:
-            return {"verdict": "FAIL", "error": f"SQLite link failed: {rc_sl.stderr}"}
-        db_f = tmp / "replay.db"
-        sql_in = (
-            "PRAGMA journal_mode=WAL;\n"
-            "CREATE TABLE t(x INT);\n"
-            "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<10) INSERT INTO t SELECT n*n FROM r;\n"
-            "SELECT sqlite_version(), COUNT(*), SUM(x) FROM t;\n"
-        )
-        rsq = subprocess.run([str(sq_bin), str(db_f)], input=sql_in, capture_output=True, text=True, timeout=30)
-        sq_ok = (rsq.returncode == 0 and "3.45.0|10|385" in rsq.stdout)
-        cases.append({
-            "id": "replay_sqlite_3_45_0_wal_cte",
-            "pass": sq_ok,
-            "stdout": rsq.stdout.strip(),
-            "expected_substring": "3.45.0|10|385",
-        })
+    lua_src = repo_root / "third_party" / "upstream_deps" / "lua-5.4.6" / "src"
+    amal = repo_root / "third_party" / "upstream_deps" / "sqlite-amalgamation-3450000"
+    try:
+        with tempfile.TemporaryDirectory(prefix="zcc_g53_replay_") as tmp_str:
+            cases = _run_three_workloads(zcc, lua_src, amal, Path(tmp_str), timeout=timeout)
+    except Exception as exc:
+        return {"verdict": "FAIL", "error": str(exc)}
 
     all_pass = all(c["pass"] for c in cases)
     return {
         "schema": "zkaedi.hegemonikon.independent_replay.v1",
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "elapsed_s": round(time.monotonic() - t0, 3),
+        "cases_total": len(cases),
+        "cases_passed": sum(1 for c in cases if c["pass"]),
+        "cases": cases,
+        "verdict": "PASS" if all_pass else "FAIL",
+    }
+
+
+def cleanroom_replay_from_capsules(src_cap: Path, src_sha: str, deps_cap: Path, deps_sha: str, timeout: int = 240) -> dict:
+    """HG-03: Authenticate both capsules, extract fresh source + deps, build zcc from scratch, and replay live workloads."""
+    t0 = time.monotonic()
+    got_src_sha = sha256_file(src_cap)
+    got_deps_sha = sha256_file(deps_cap)
+    if got_src_sha != src_sha:
+        return {"verdict": "FAIL", "error": f"Source capsule SHA-256 mismatch: {got_src_sha} != {src_sha}"}
+    if got_deps_sha != deps_sha:
+        return {"verdict": "FAIL", "error": f"Upstream deps capsule SHA-256 mismatch: {got_deps_sha} != {deps_sha}"}
+
+    with tempfile.TemporaryDirectory(prefix="zcc_hg03_cleanroom_") as tmp_str:
+        tmp = Path(tmp_str)
+        src_dir = tmp / "clean_src"
+        deps_dir = tmp / "deps"
+        work_dir = tmp / "work"
+        src_dir.mkdir(parents=True, exist_ok=True)
+        deps_dir.mkdir(parents=True, exist_ok=True)
+        work_dir.mkdir(parents=True, exist_ok=True)
+
+        src_files = 0
+        with tarfile.open(src_cap, "r:gz") as tf:
+            for m in tf.getmembers():
+                if not m.isfile():
+                    continue
+                rel = m.name[2:] if m.name.startswith("./") else m.name
+                out_p = src_dir / rel
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                fobj = tf.extractfile(m)
+                out_p.write_bytes(fobj.read() if fobj else b"")
+                os.chmod(out_p, 0o755 if (m.mode & 0o111) else 0o644)
+                src_files += 1
+
+        with tarfile.open(deps_cap, "r:gz") as tf:
+            for m in tf.getmembers():
+                if not m.isfile():
+                    continue
+                rel = m.name[2:] if m.name.startswith("./") else m.name
+                out_p = deps_dir / rel
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                fobj = tf.extractfile(m)
+                out_p.write_bytes(fobj.read() if fobj else b"")
+
+        lua_tgz = deps_dir / "upstream_deps" / "lua-5.4.6.tar.gz"
+        sq_zip = deps_dir / "upstream_deps" / "sqlite-amalgamation-3450000.zip"
+        if sha256_file(lua_tgz) != EXPECTED_LUA_SRC_SHA256:
+            return {"verdict": "FAIL", "error": "Extracted nested lua-5.4.6.tar.gz SHA-256 mismatch"}
+        if sha256_file(sq_zip) != EXPECTED_SQLITE_AMAL_SHA256:
+            return {"verdict": "FAIL", "error": "Extracted nested sqlite-amalgamation-3450000.zip SHA-256 mismatch"}
+
+        up_ext = deps_dir / "extracted"
+        up_ext.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(lua_tgz, "r:gz") as ltf:
+            ltf.extractall(up_ext)
+        with zipfile.ZipFile(sq_zip, "r") as szf:
+            szf.extractall(up_ext)
+
+        r_build = subprocess.run(
+            ["make", "-j8", "codegen-strict", "all", "STRICT_WARNINGS=1"],
+            cwd=str(src_dir), capture_output=True, text=True, timeout=timeout,
+        )
+        if r_build.returncode != 0:
+            return {"verdict": "FAIL", "error": f"Cleanroom zcc build failed: {r_build.stderr}"}
+
+        zcc_fresh = src_dir / "zcc"
+        zcc_sha = sha256_file(zcc_fresh)
+        lua_src = up_ext / "lua-5.4.6" / "src"
+        amal = up_ext / "sqlite-amalgamation-3450000"
+        cases = _run_three_workloads(zcc_fresh, lua_src, amal, work_dir, timeout=120)
+
+    all_pass = all(c["pass"] for c in cases)
+    return {
+        "schema": "zkaedi.hegemonikon.hg03.unified_cleanroom_replay.v1",
+        "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source_capsule": src_cap.name,
+        "source_capsule_sha256": got_src_sha,
+        "source_files_extracted": src_files,
+        "deps_capsule": deps_cap.name,
+        "deps_capsule_sha256": got_deps_sha,
+        "fresh_zcc_sha256": zcc_sha,
         "elapsed_s": round(time.monotonic() - t0, 3),
         "cases_total": len(cases),
         "cases_passed": sum(1 for c in cases if c["pass"]),
@@ -409,6 +503,11 @@ def main() -> int:
     ap.add_argument("--evidence-dir", type=Path, default=None)
     ap.add_argument("--closure-dir", type=Path, default=None)
     ap.add_argument("--replay-workloads", action="store_true")
+    ap.add_argument("--cleanroom-replay", action="store_true")
+    ap.add_argument("--src-capsule", type=Path, default=None)
+    ap.add_argument("--src-sha256", default="")
+    ap.add_argument("--deps-capsule", type=Path, default=None)
+    ap.add_argument("--deps-sha256", default="")
     ap.add_argument("--write-receipt", type=Path, default=None)
     ap.add_argument("--verify-outer", action="store_true")
     args = ap.parse_args()
@@ -416,6 +515,16 @@ def main() -> int:
     repo_root = args.repo_root.resolve()
     ev_dir = (args.evidence_dir or (repo_root / "evidence" / "hegemonikon_omega")).resolve()
     closure_dir = (args.closure_dir or (repo_root / "evidence" / "hegemonikon_omega_closure")).resolve()
+
+    if args.cleanroom_replay:
+        if not (args.src_capsule and args.src_sha256 and args.deps_capsule and args.deps_sha256):
+            raise RuntimeError("--cleanroom-replay requires --src-capsule, --src-sha256, --deps-capsule, --deps-sha256")
+        rep = cleanroom_replay_from_capsules(args.src_capsule.resolve(), args.src_sha256, args.deps_capsule.resolve(), args.deps_sha256)
+        if args.write_receipt:
+            args.write_receipt.parent.mkdir(parents=True, exist_ok=True)
+            args.write_receipt.write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
+        print(f"CLEANROOM_REPLAY_VERDICT={rep['verdict']} cases={rep.get('cases_passed')}/{rep.get('cases_total')}", flush=True)
+        return 0 if rep["verdict"] == "PASS" else 1
 
     if args.replay_workloads:
         rep = replay_independent_workloads(repo_root)

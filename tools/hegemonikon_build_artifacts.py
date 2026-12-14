@@ -158,9 +158,13 @@ def build_g45_and_minimal_src(commit: str, tree_sha: str, short: str) -> tuple[d
         for member in src_tf.getmembers():
             if not member.isfile():
                 continue
-            arc = member.name.lstrip("./")
+            arc = member.name[2:] if member.name.startswith("./") else member.name
             if ".wrangler" in arc or arc.startswith("evidence/") or arc.startswith("third_party/"):
                 raise RuntimeError(f"Forbidden path leaked into git archive: {arc}")
+            if arc not in tracked_blobs:
+                raise RuntimeError(f"Archive path does not match committed Git tree: {arc}")
+            if git_blob_sha1(payload) != tracked_blobs[arc][1]:
+                raise RuntimeError(f"Archive member blob SHA-1 mismatch: {arc}")
             fobj = src_tf.extractfile(member)
             payload = fobj.read() if fobj else b""
             mode = 0o755 if (member.mode & 0o111) else 0o644

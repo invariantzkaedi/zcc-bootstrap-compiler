@@ -3,16 +3,18 @@
 Zero assert statements; stdlib-only; safe under python3 -O -B.
 """
 
+import argparse
 import json
 import os
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_JSON = ROOT / "evidence" / "hegemonikon_omega" / "CLEANROOM_INSTALLATION_REPORT.json"
+DEFAULT_OUT_JSON = ROOT / "evidence" / "hegemonikon_omega" / "CLEANROOM_INSTALLATION_REPORT.json"
 
 
 def run_cmd(cmd, cwd, env=None, timeout=180):
@@ -65,8 +67,40 @@ def export_clean_source_tree(dst_src: Path) -> int:
     return count
 
 
+def extract_clean_archive(arch_path: Path, dst_src: Path) -> tuple[int, str]:
+    import hashlib
+    h = hashlib.sha256()
+    with arch_path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    arch_sha = h.hexdigest()
+    count = 0
+    with tarfile.open(arch_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            if member.isdir():
+                continue
+            if not member.isfile():
+                raise RuntimeError(f"Non-regular member in cleanroom archive: {member.name}")
+            rel = member.name[2:] if member.name.startswith("./") else member.name
+            if rel.startswith("/") or ".." in Path(rel).parts:
+                raise RuntimeError(f"Unsafe path in cleanroom archive: {rel}")
+            out_p = dst_src / rel
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            fobj = tf.extractfile(member)
+            out_p.write_bytes(fobj.read() if fobj else b"")
+            os.chmod(out_p, 0o755 if (member.mode & 0o111) else 0o644)
+            count += 1
+    return count, arch_sha
+
+
 def main() -> int:
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--from-archive", type=Path, default=None, help="Extract exact source tarball instead of exporting git ls-files")
+    ap.add_argument("--out-json", type=Path, default=DEFAULT_OUT_JSON)
+    args = ap.parse_args()
+
+    out_json = args.out_json.resolve()
+    out_json.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="zcc_g54_cleanroom_") as tmp_str:
         tmp = Path(tmp_str)
         src_dir = tmp / "clean_src"
@@ -76,7 +110,13 @@ def main() -> int:
         stage_dir.mkdir(parents=True, exist_ok=True)
         dev_dir.mkdir(parents=True, exist_ok=True)
 
-        copied_files = export_clean_source_tree(src_dir)
+        source_archive_sha = None
+        if args.from_archive:
+            copied_files, source_archive_sha = extract_clean_archive(args.from_archive.resolve(), src_dir)
+            source_mode = f"archive:{args.from_archive.name}"
+        else:
+            copied_files = export_clean_source_tree(src_dir)
+            source_mode = "git_ls_files"
         # Verify cleanroom preconditions: no .git, no prebuilt compiler binaries
         preclean_ok = (
             not (src_dir / ".git").exists()
@@ -222,6 +262,8 @@ def main() -> int:
     report = {
         "gate": "G54",
         "title": "Cleanroom External Developer Install, Standalone Usage, Incremental Rebuild & Uninstall",
+        "source_mode": source_mode,
+        "source_archive_sha256": source_archive_sha,
         "copied_tracked_files": copied_files,
         "preclean_isolation_ok": preclean_ok,
         "cleanroom_build": {"rc": build_res["rc"], "elapsed_s": build_res["elapsed_s"]},
@@ -245,8 +287,8 @@ def main() -> int:
         },
         "verdict": "PASS",
     }
-    OUT_JSON.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"G54_VERDICT=PASS headers={len(installed_headers)} copied={copied_files}")
+    out_json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"G54_VERDICT=PASS mode={source_mode} headers={len(installed_headers)} copied={copied_files}")
     return 0
 
 

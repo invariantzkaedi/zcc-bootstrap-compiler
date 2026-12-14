@@ -877,3 +877,4 @@ h:/
 *.sqlite-shm
 *.sqlite-wal
 evidence/
+.beltistos_baseline_bins/
