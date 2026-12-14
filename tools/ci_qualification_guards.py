@@ -432,6 +432,107 @@ def _validate_g49_standalone(g49: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.passed must be true (got {g49.get('passed')!r})")
 
 
+HENOSIS_WORKLOAD_KEYS = ("lua546", "sqlite345", "quickjs2024", "micropython124", "doom110")
+
+
+def _validate_henosis_wasi(hw: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(hw, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    if hw.get("mode") != "wasi":
+        errors.append(f"{prefix}.mode must be 'wasi' (got {hw.get('mode')!r})")
+    if hw.get("verdict") != "PASS":
+        errors.append(f"{prefix}.verdict must be 'PASS' (got {hw.get('verdict')!r})")
+    sh = hw.get("wasiSelfhost")
+    if not isinstance(sh, dict):
+        errors.append(f"{prefix}.wasiSelfhost must be an object")
+    else:
+        for hk in ("zccWasmSha256", "zcc2WasmSha256", "zcc3WasmSha256"):
+            if not _is_hex64(sh.get(hk)):
+                errors.append(f"{prefix}.wasiSelfhost.{hk} must be a 64-char sha256 hex digest")
+        if sh.get("zcc2WasmSha256") != sh.get("zcc3WasmSha256"):
+            errors.append(f"{prefix}.wasiSelfhost Stage 2 vs Stage 3 sha256 mismatch")
+        if sh.get("stage2EqStage3") is not True or sh.get("verdict") != "PASS":
+            errors.append(f"{prefix}.wasiSelfhost must report stage2EqStage3=true and verdict='PASS'")
+    wl = hw.get("workloads")
+    if not isinstance(wl, dict):
+        errors.append(f"{prefix}.workloads must be an object")
+    else:
+        for k in HENOSIS_WORKLOAD_KEYS:
+            item = wl.get(k)
+            if not isinstance(item, dict):
+                errors.append(f"{prefix}.workloads.{k} missing")
+                continue
+            if item.get("v8Valid") is not True or item.get("zeroEnvImports") is not True:
+                errors.append(f"{prefix}.workloads.{k} must have v8Valid=true and zeroEnvImports=true")
+            if not _is_hex64(item.get("wasmSha256")):
+                errors.append(f"{prefix}.workloads.{k}.wasmSha256 must be a valid sha256 digest")
+            if item.get("verdict") != "PASS":
+                errors.append(f"{prefix}.workloads.{k}.verdict must be 'PASS' (got {item.get('verdict')!r})")
+
+
+def _validate_henosis_win64(hw: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(hw, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    if hw.get("mode") != "win64":
+        errors.append(f"{prefix}.mode must be 'win64' (got {hw.get('mode')!r})")
+    if hw.get("verdict") != "PASS":
+        errors.append(f"{prefix}.verdict must be 'PASS' (got {hw.get('verdict')!r})")
+    sh = hw.get("win64Selfhost")
+    if not isinstance(sh, dict):
+        errors.append(f"{prefix}.win64Selfhost must be an object")
+    else:
+        for hk in ("stage1Sha256", "stage2Sha256", "stage3Sha256"):
+            if not _is_hex64(sh.get(hk)):
+                errors.append(f"{prefix}.win64Selfhost.{hk} must be a 64-char sha256 hex digest")
+        if sh.get("stage2Sha256") != sh.get("stage3Sha256"):
+            errors.append(f"{prefix}.win64Selfhost Stage 2 vs Stage 3 sha256 mismatch")
+        if sh.get("stage2EqStage3") is not True or sh.get("fcBNoDifferences") is not True or sh.get("verdict") != "PASS":
+            errors.append(f"{prefix}.win64Selfhost must pass stage2EqStage3, fcBNoDifferences, and verdict='PASS'")
+    wl = hw.get("workloads")
+    if not isinstance(wl, dict):
+        errors.append(f"{prefix}.workloads must be an object")
+    else:
+        for k in HENOSIS_WORKLOAD_KEYS:
+            item = wl.get(k)
+            if not isinstance(item, dict):
+                errors.append(f"{prefix}.workloads.{k} missing")
+                continue
+            if not _is_hex64(item.get("hostSeedSha256")) or not _is_hex64(item.get("stage3Sha256")):
+                errors.append(f"{prefix}.workloads.{k} must have valid hostSeedSha256 and stage3Sha256")
+            if item.get("hostSeedSha256") != item.get("stage3Sha256") or item.get("hostEqStage3") is not True:
+                errors.append(f"{prefix}.workloads.{k} host vs stage3 PE32+ mismatch")
+            if item.get("verdict") != "PASS":
+                errors.append(f"{prefix}.workloads.{k}.verdict must be 'PASS' (got {item.get('verdict')!r})")
+
+
+def _validate_linux_arm64(rec: Any, expected_commit: str, errors: list[str]) -> None:
+    if not isinstance(rec, dict):
+        errors.append("linux-arm64 receipt must be a JSON object")
+        return
+    if rec.get("os") != "linux-arm64":
+        errors.append(f"linux-arm64 os mismatch (got {rec.get('os')!r})")
+    if rec.get("execution_mode") != "NATIVE_LINUX_ARM64":
+        errors.append(f"linux-arm64 execution_mode mismatch (got {rec.get('execution_mode')!r})")
+    if str(rec.get("machine", "")).lower() not in ("aarch64", "arm64"):
+        errors.append(f"linux-arm64 must run on aarch64/arm64 hardware (got {rec.get('machine')!r})")
+    if expected_commit and rec.get("commit") and rec.get("commit") != expected_commit:
+        errors.append(f"linux-arm64 commit mismatch ({rec.get('commit')} != {expected_commit})")
+    cases = rec.get("cases")
+    if not isinstance(cases, list) or len(cases) < 5:
+        errors.append(f"linux-arm64 must include >= 5 native parity cases (got {len(cases) if isinstance(cases, list) else type(cases).__name__})")
+    else:
+        for idx, c in enumerate(cases):
+            if not isinstance(c, dict) or c.get("parity_match") is not True or not _is_hex64(c.get("arm64_asm_sha256")):
+                errors.append(f"linux-arm64 case[{idx}] failed parity_match or asm sha256 check")
+    failures = rec.get("failures")
+    if not isinstance(failures, list) or len(failures) != 0:
+        errors.append(f"linux-arm64 failures must be empty (got {failures!r})")
+    if rec.get("verdict") != "PASS":
+        errors.append(f"linux-arm64 verdict must be 'PASS' (got {rec.get('verdict')!r})")
+
+
 def audit_standalone_deps(binary: Path, target_os: str) -> dict[str, Any]:
     if not binary.exists():
         return {
@@ -553,6 +654,12 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
         _validate_opt_parity(receipt.get("optParity"), "linux.optParity", errors)
         _validate_llp64_numerical(receipt.get("llp64Numerical"), "linux.llp64Numerical", errors)
 
+        if "henosisWasi" in receipt or steps.get("henosis_wasi") is not None:
+            for hs in ("henosis_compiler_gates", "henosis_wasi"):
+                if steps.get(hs) != "success":
+                    errors.append(f"linux stepOutcomes.{hs} must be 'success' (got {steps.get(hs)!r})")
+            _validate_henosis_wasi(receipt.get("henosisWasi"), "linux.henosisWasi", errors)
+
         if receipt.get("overallVerdict") != "PASS":
             errors.append(f"linux overallVerdict must be 'PASS' (got {receipt.get('overallVerdict')!r})")
 
@@ -628,6 +735,10 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
             _validate_g49_standalone(receipt.get("g49StandaloneAudit"), "windows.g49StandaloneAudit", errors)
             _validate_win32_compat(receipt.get("win32Compat"), "windows.win32Compat", errors)
             _validate_win64_abi_pe(receipt.get("win64AbiPe"), "windows.win64AbiPe", errors)
+            if "henosisWin64" in receipt or steps.get("henosis_win64") is not None:
+                if steps.get("henosis_win64") != "success":
+                    errors.append(f"windows stepOutcomes.henosis_win64 must be 'success' (got {steps.get('henosis_win64')!r})")
+                _validate_henosis_win64(receipt.get("henosisWin64"), "windows.henosisWin64", errors)
             if receipt.get("overallVerdict") != "PASS":
                 errors.append(
                     f"windows overallVerdict must be 'PASS' when zcc_monolithic_probe passed (got {receipt.get('overallVerdict')!r})"
@@ -642,7 +753,12 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
     return len(errors) == 0, errors
 
 
-def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> tuple[bool, dict[str, Any]]:
+def reconcile_cross_os(
+    linux_dir: Path,
+    macos_dir: Path,
+    windows_dir: Path,
+    linux_arm64_dir: Path | None = None,
+) -> tuple[bool, dict[str, Any]]:
     errors: list[str] = []
     specs = (
         ("linux-x86_64", linux_dir, "linux_capability.json", "linux_suite.wasm", "linux_g45_10k.wasm", "linux_opt_ir_bundle.json"),
@@ -756,10 +872,49 @@ def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> t
         if not llp_identical:
             errors.append(f"llp64Numerical.outputSha256 mismatch across OSes: {llp_shas}")
 
+    runners_checked = sorted(receipts.keys())
+    linux_arm64_verified: bool | None = None
+    henosis_wasi_verified: bool | None = None
+    henosis_win64_verified: bool | None = None
+
+    if linux_arm64_dir is not None:
+        arm_rec_path = linux_arm64_dir / "linux_arm64_capability.json"
+        if not arm_rec_path.exists():
+            errors.append(f"linux-arm64: missing receipt {arm_rec_path}")
+            linux_arm64_verified = False
+        else:
+            arm_rec = json.loads(arm_rec_path.read_text(encoding="utf-8"))
+            arm_errs: list[str] = []
+            _validate_linux_arm64(arm_rec, next(iter(commits.values()), ""), arm_errs)
+            errors.extend(arm_errs)
+            linux_arm64_verified = len(arm_errs) == 0
+            if linux_arm64_verified:
+                runners_checked = sorted(runners_checked + ["linux-arm64"])
+
+        hwasi_path = linux_dir / "henosis_wasi_receipt.json"
+        if not hwasi_path.exists():
+            errors.append(f"linux-x86_64: missing HENOSIS WASI receipt {hwasi_path}")
+            henosis_wasi_verified = False
+        else:
+            hwasi_errs: list[str] = []
+            _validate_henosis_wasi(json.loads(hwasi_path.read_text(encoding="utf-8")), "linux.henosisWasiFile", hwasi_errs)
+            errors.extend(hwasi_errs)
+            henosis_wasi_verified = len(hwasi_errs) == 0
+
+        hwin_path = windows_dir / "henosis_win64_receipt.json"
+        if not hwin_path.exists():
+            errors.append(f"windows-x86_64: missing HENOSIS Win64 receipt {hwin_path}")
+            henosis_win64_verified = False
+        else:
+            hwin_errs: list[str] = []
+            _validate_henosis_win64(json.loads(hwin_path.read_text(encoding="utf-8")), "windows.henosisWin64File", hwin_errs)
+            errors.extend(hwin_errs)
+            henosis_win64_verified = len(hwin_errs) == 0
+
     report = {
         "schemaVersion": SCHEMA_VERSION,
         "commit": next(iter(commits.values()), ""),
-        "runnersChecked": sorted(receipts.keys()),
+        "runnersChecked": runners_checked,
         "wasmBytesIdentical": wasm_identical,
         "wasmBytes": len(next(iter(wasm_bytes.values()), b"")),
         "wasmSha256": next(iter(wasm_shas.values()), ""),
@@ -775,6 +930,9 @@ def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> t
         "optParitySha256": next(iter(opt_shas.values()), ""),
         "llp64NumericalIdentical": llp_identical,
         "llp64OutputSha256": next(iter(llp_shas.values()), ""),
+        "linuxArm64Verified": linux_arm64_verified,
+        "henosisWasiVerified": henosis_wasi_verified,
+        "henosisWin64Verified": henosis_win64_verified,
         "errors": errors,
         "overallVerdict": "PASS" if len(errors) == 0 else "FAIL",
     }
@@ -796,10 +954,11 @@ def main(argv: list[str] | None = None) -> int:
     p_val.add_argument("--receipt", type=Path, required=True)
     p_val.add_argument("--os", dest="expected_os", required=True)
 
-    p_rec = sub.add_parser("reconcile-cross-os", help="Reconcile raw .wasm, IR bundles, and receipts across all 3 OSes.")
+    p_rec = sub.add_parser("reconcile-cross-os", help="Reconcile raw .wasm, IR bundles, and receipts across all 3/4 OSes.")
     p_rec.add_argument("--linux-dir", type=Path, required=True)
     p_rec.add_argument("--macos-dir", type=Path, required=True)
     p_rec.add_argument("--windows-dir", type=Path, required=True)
+    p_rec.add_argument("--linux-arm64-dir", type=Path, required=False, default=None)
     p_rec.add_argument("--out", type=Path, required=False)
 
     p_dep = sub.add_parser("audit-standalone-deps", help="Audit shared library/DLL dependencies for standalone binary distribution (G49).")
@@ -854,7 +1013,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "reconcile-cross-os":
-        ok, report = reconcile_cross_os(args.linux_dir, args.macos_dir, args.windows_dir)
+        ok, report = reconcile_cross_os(args.linux_dir, args.macos_dir, args.windows_dir, args.linux_arm64_dir)
         payload = json.dumps(report, indent=2) + "\n"
         if args.out is not None:
             args.out.parent.mkdir(parents=True, exist_ok=True)

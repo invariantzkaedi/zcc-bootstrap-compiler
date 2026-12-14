@@ -306,7 +306,7 @@ int zcc_stark_synthesize_proof(ir_module_t *mod, const char *output_path) {
     fprintf(fout, "\n");
     fclose(fout);
 
-    printf("[ZCC-STARK] Proof Synthesis Complete: %zu bytes calldata emitted to '%s'\n", sizeof(cd), output_path);
+    printf("[ZCC-STARK] Proof Synthesis Complete: %llu bytes calldata emitted to '%s'\n", (unsigned long long)sizeof(cd), output_path);
     printf("    -> Merkle Root: 0x");
     for (int i = 0; i < 32; i++) printf("%02x", root[i]);
     printf("\n    -> Trajectory:  l0=%llu, l1=%llu, l2=%llu\n", (unsigned long long)l0, (unsigned long long)l1, (unsigned long long)l2);

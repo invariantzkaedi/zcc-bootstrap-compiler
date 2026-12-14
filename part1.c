@@ -984,6 +984,8 @@ struct Node {
     int is_static;          /* ND_GLOBAL_VAR */
     int is_extern;
     int is_weak;
+    int is_constructor;
+    int is_destructor;
     int is_tls;
     int is_bitfield;        /* ND_BITFIELD (IR bridge) */
     int bit_offset;
@@ -1256,9 +1258,11 @@ struct Compiler {
     int current_requested_align; /* _Alignas override for active declaration */
 
     /* pending __attribute__ flags — set by lexer, consumed by parse_struct_or_union / top-level decl */
-    int pending_packed;     /* __attribute__((packed)) seen before struct keyword */
-    int pending_weak;       /* __attribute__((weak)) seen before function or global decl */
-    int pending_aligned_n;  /* __attribute__((aligned(N))) value, 0 = none */
+    int pending_packed;      /* __attribute__((packed)) seen before struct keyword */
+    int pending_weak;        /* __attribute__((weak)) seen before function or global decl */
+    int pending_constructor; /* __attribute__((constructor)) */
+    int pending_destructor;  /* __attribute__((destructor)) */
+    int pending_aligned_n;   /* __attribute__((aligned(N))) value, 0 = none */
     int pending_tbfp;       /* transparent bitfield packing flag, consumed by parse_struct_or_union */
     /* pragma pack stack state */
     int pragma_pack_stack[64];

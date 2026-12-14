@@ -111,7 +111,7 @@ int evm_symbolic_check_reentrancy_invariant(const unsigned char* bytecode, size_
         /* 0x55 = SSTORE */
         if (op == 0x55 && call_seen) {
             reentrancy_detected = 1;
-            printf("[EVM SYMBOLIC] Reentrancy Invariant Violation: SSTORE (0x55) after CALL at offset %zu\n", i);
+            printf("[EVM SYMBOLIC] Reentrancy Invariant Violation: SSTORE (0x55) after CALL at offset %llu\n", (unsigned long long)i);
         }
         /* PUSH opcodes skip immediate bytes */
         if (op >= 0x60 && op <= 0x7F) {

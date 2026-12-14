@@ -87,17 +87,17 @@ void arm64_emit_prologue(ARM64AsmBuffer *buf, const char *func_name, size_t stac
 
     /* Save Frame Pointer (x29) and Link Register (x30) onto stack, allocate stack space */
     if (aligned_stack <= 504) {
-        snprintf(line, sizeof(line), "\tstp x29, x30, [sp, #-%zu]!", aligned_stack);
+        snprintf(line, sizeof(line), "\tstp x29, x30, [sp, #-%llu]!", (unsigned long long)aligned_stack);
         arm64_asm_emit_line(buf, line);
         arm64_asm_emit_line(buf, "\tmov x29, sp");
     } else {
         arm64_asm_emit_line(buf, "\tstp x29, x30, [sp, #-16]!");
         arm64_asm_emit_line(buf, "\tmov x29, sp");
         if (aligned_stack <= 4095) {
-            snprintf(line, sizeof(line), "\tsub sp, sp, #%zu", aligned_stack);
+            snprintf(line, sizeof(line), "\tsub sp, sp, #%llu", (unsigned long long)aligned_stack);
             arm64_asm_emit_line(buf, line);
         } else {
-            snprintf(line, sizeof(line), "\tldr x16, =%zu", aligned_stack);
+            snprintf(line, sizeof(line), "\tldr x16, =%llu", (unsigned long long)aligned_stack);
             arm64_asm_emit_line(buf, line);
             arm64_asm_emit_line(buf, "\tsub sp, sp, x16");
         }
@@ -109,7 +109,7 @@ void arm64_emit_epilogue(ARM64AsmBuffer *buf, size_t stack_size) {
     size_t aligned_stack = arm64_align_stack_frame(stack_size);
 
     if (aligned_stack <= 504) {
-        snprintf(line, sizeof(line), "\tldp x29, x30, [sp], #%zu", aligned_stack);
+        snprintf(line, sizeof(line), "\tldp x29, x30, [sp], #%llu", (unsigned long long)aligned_stack);
         arm64_asm_emit_line(buf, line);
     } else {
         arm64_asm_emit_line(buf, "\tmov sp, x29");

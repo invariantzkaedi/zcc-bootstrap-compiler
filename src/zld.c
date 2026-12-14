@@ -219,6 +219,7 @@ static ArchiveFile *g_archives = NULL;
 static int       g_archives_cap = 0;
 static int       g_narchives = 0;
 static int       g_need_crt0 = 0;
+static int       g_has_user_script = 0;
 
 static GlobalSym *g_syms = NULL;
 static int       g_syms_cap = 0;
@@ -230,14 +231,11 @@ static int       g_nrules = 0;
 
 static uint64_t  g_entry = 0;
 static char      g_entry_name[64] = "_start";
-#if 0
-static char      g_output[256] = "a.out";
-#endif
 
 static OutSection g_out[32];  /* .text .rodata .data .bss */
 static int        g_nout = 0;
 
-#define MAX_GOT 512
+#define MAX_GOT 8192
 typedef struct {
     char name[256];
     int is_global;
@@ -247,6 +245,17 @@ typedef struct {
 static GotEntry g_got[MAX_GOT];
 static uint64_t g_got_offsets[MAX_GOT];
 static int g_got_cnt = 0;
+
+#define MAX_IFUNC 256
+#define R_X86_64_IRELATIVE_NUM 37
+typedef struct {
+    char     name[128];
+    int      got_idx;
+    uint64_t resolver_vma;
+    uint64_t stub_vma;
+} IpltEntry;
+static IpltEntry g_ifuncs[MAX_IFUNC];
+static int       g_nifunc = 0;
 
 static uint64_t resolve_sym_value(ObjFile *o, uint32_t sym_idx);
 
@@ -338,6 +347,7 @@ static void *xrealloc(void *ptr, size_t sz) {
 static void cleanup_linker_state(void) {
     int i;
     g_got_cnt = 0;
+    g_nifunc = 0;
     g_tls_vma = 0;
     g_aligned_tls_sz = 0;
     if (g_attest_data) {
@@ -809,12 +819,6 @@ static void load_obj_mem(const char *path, uint8_t *data, size_t size, int idx, 
     }
 }
 
-static void load_obj(const char *path, int idx) {
-    size_t sz = 0;
-    uint8_t *data = read_file(path, &sz);
-    load_obj_mem(path, data, sz, idx, 1);
-}
-
 static void add_archive(const char *path) {
     if (g_narchives >= g_archives_cap) {
         int old_cap = g_archives_cap;
@@ -931,8 +935,8 @@ static int scan_and_load_archive_members(ArchiveFile *ar) {
             int slot = add_obj_slot();
             load_obj_mem(ar->path, mdata, msz, slot, 0);
             if (g_verbose) {
-                printf("[zld] Extracted member from archive '%s' at offset %zu (%zu bytes)\n",
-                       ar->path, off, msz);
+                printf("[zld] Extracted member from archive '%s' at offset %llu (%llu bytes)\n",
+                       ar->path, (unsigned long long)off, (unsigned long long)msz);
             }
             loaded++;
         }
@@ -1017,6 +1021,136 @@ static uint64_t get_section_base(const char *out_name) {
 static GlobalSym *find_sym(const char *name);
 static GlobalSym *add_sym(const char *name);
 
+
+static OutSection *find_out_section(const char *name);
+static const char *ifunc_redirect_target(const char *name) {
+    static const struct { const char *from; const char *to; } redirects[] = {
+        {"memcpy", "__memcpy_sse2_unaligned"},
+        {"__memcpy", "__memcpy_sse2_unaligned"},
+        {"memmove", "__memmove_sse2_unaligned"},
+        {"__memmove", "__memmove_sse2_unaligned"},
+        {"memset", "__memset_sse2_unaligned"},
+        {"__memset", "__memset_sse2_unaligned"},
+        {"mempcpy", "__mempcpy_sse2_unaligned"},
+        {"__mempcpy", "__mempcpy_sse2_unaligned"},
+        {"strcmp", "__strcmp_sse2_unaligned"},
+        {"__strcmp", "__strcmp_sse2_unaligned"},
+        {"strlen", "__strlen_sse2"},
+        {"__strlen", "__strlen_sse2"},
+        {"strcpy", "__strcpy_sse2_unaligned"},
+        {"__strcpy", "__strcpy_sse2_unaligned"},
+        {"strncmp", "__strncmp_sse2"},
+        {"__strncmp", "__strncmp_sse2"},
+        {"strchr", "__strchr_sse2"},
+        {"__strchr", "__strchr_sse2"},
+        {"memchr", "__memchr_sse2"},
+        {"__memchr", "__memchr_sse2"},
+        {"memcmp", "__memcmp_sse2"},
+        {"__memcmp", "__memcmp_sse2"},
+        {"strnlen", "__strnlen_sse2"},
+        {"__strnlen", "__strnlen_sse2"},
+        {"strchrnul", "__strchrnul_sse2"},
+        {"__strchrnul", "__strchrnul_sse2"},
+        {"strrchr", "__strrchr_sse2"},
+        {"__strrchr", "__strrchr_sse2"},
+        {"stpcpy", "__stpcpy_sse2_unaligned"},
+        {"__stpcpy", "__stpcpy_sse2_unaligned"},
+        {"strcasecmp", "__strcasecmp_sse2"},
+        {"__strcasecmp", "__strcasecmp_sse2"},
+        {"strncasecmp", "__strncasecmp_sse2"},
+        {"__strncasecmp", "__strncasecmp_sse2"},
+        {"strcat", "__strcat_sse2_unaligned"},
+        {"__strcat", "__strcat_sse2_unaligned"},
+        {"strncat", "__strncat_sse2_unaligned"},
+        {"__strncat", "__strncat_sse2_unaligned"},
+        {"strncpy", "__strncpy_sse2_unaligned"},
+        {"__strncpy", "__strncpy_sse2_unaligned"},
+        {"wcslen", "__wcslen_sse2"},
+        {"__wcslen", "__wcslen_sse2"},
+        {"wmemchr", "__wmemchr_sse2"},
+        {"__wmemchr", "__wmemchr_sse2"},
+        {"strspn", "__strspn_generic"},
+        {"__strspn", "__strspn_generic"},
+        {"strcspn", "__strcspn_generic"},
+        {"__strcspn", "__strcspn_generic"},
+        {"wcsnlen", "__wcsnlen_generic"},
+        {"__wcsnlen", "__wcsnlen_generic"},
+        {"strstr", "__strstr_sse2_unaligned"},
+        {"__strstr", "__strstr_sse2_unaligned"},
+        {"wmemset", "__wmemset_sse2_unaligned"},
+        {"__wmemset", "__wmemset_sse2_unaligned"},
+        {"sin", "__sin_sse2"},
+        {"__sin", "__sin_sse2"},
+        {"cos", "__cos_sse2"},
+        {"__cos", "__cos_sse2"},
+        {"sinf", "__sinf_sse2"},
+        {"__sinf", "__sinf_sse2"},
+        {"cosf", "__cosf_sse2"},
+        {"__cosf", "__cosf_sse2"},
+        {"tan", "__tan_sse2"},
+        {"__tan", "__tan_sse2"},
+        {"atan", "__atan_sse2"},
+        {"__atan", "__atan_sse2"},
+        {"expf", "__expf_sse2"},
+        {"__expf", "__expf_sse2"},
+        {"logf", "__logf_sse2"},
+        {"__logf", "__logf_sse2"},
+        {"powf", "__powf_sse2"},
+        {"__powf", "__powf_sse2"},
+        {"sincos", "__sincos_sse2"},
+        {"__sincos", "__sincos_sse2"},
+        {"sincosf", "__sincosf_sse2"},
+        {"__sincosf", "__sincosf_sse2"},
+        {"fma", "__fma_sse2"},
+        {"__fma", "__fma_sse2"},
+        {"fmaf", "__fmaf_sse2"},
+        {"__fmaf", "__fmaf_sse2"},
+        {"log2", "__log2_sse2"},
+        {"__log2", "__log2_sse2"},
+        {"log2f", "__log2f_sse2"},
+        {"__log2f", "__log2f_sse2"},
+        {"exp2f", "__exp2f_sse2"},
+        {"__exp2f", "__exp2f_sse2"},
+        {"expm1", "__expm1_sse2"},
+        {"__expm1", "__expm1_sse2"},
+        {"tanh", "__tanh_sse2"},
+        {"__tanh", "__tanh_sse2"},
+        {"__log1p", "__log1p_sse2"},
+        {"__exp10m1f", "__exp10m1f_sse2"},
+        {"__exp2m1f", "__exp2m1f_sse2"},
+        {"__ieee754_acos", "__ieee754_acos_sse2"},
+        {"__ieee754_asin", "__ieee754_asin_sse2"},
+        {"__ieee754_atan2", "__ieee754_atan2_sse2"},
+        {"__ieee754_atanh", "__ieee754_atanh_sse2"},
+        {"__ieee754_exp", "__ieee754_exp_sse2"},
+        {"__ieee754_log", "__ieee754_log_sse2"},
+        {"__ieee754_pow", "__ieee754_pow_sse2"},
+        {"__ieee754_sinh", "__ieee754_sinh_sse2"},
+        {NULL, NULL}
+    };
+    int k;
+    for (k = 0; redirects[k].from != NULL; k++) {
+        if (strcmp(redirects[k].from, name) == 0) return redirects[k].to;
+    }
+    return NULL;
+}
+
+static int has_defined_obj_sym(const char *name) {
+    int oi;
+    for (oi = 0; oi < g_nobj; oi++) {
+        ObjFile *o = &g_objs[oi];
+        uint32_t si;
+        if (!o->symtab) continue;
+        for (si = 0; si < o->symcnt; si++) {
+            Elf64_Sym *sym = &o->symtab[si];
+            if (sym->st_shndx == SHN_UNDEF || sym->st_shndx == SHN_COMMON) continue;
+            if (ELF64_ST_BIND(sym->st_info) != STB_GLOBAL && ELF64_ST_BIND(sym->st_info) != STB_WEAK) continue;
+            if (strcmp(o->strtab + sym->st_name, name) == 0) return 1;
+        }
+    }
+    return 0;
+}
+
 static int has_strong_definition(const char *name) {
     int oi;
     for (oi = 0; oi < g_nobj; oi++) {
@@ -1049,7 +1183,7 @@ static int is_rw_section_name(const char *oname) {
 /* ── Layout pass: assign VMAs to all input sections ─────────────────────── */
 static void layout(void) {
     static const char *out_order[] = {
-        ".init", ".text", ".fini", ".rodata",
+        ".init", ".text", ".iplt", ".fini", ".rodata", ".rela.iplt",
         ".note", ".note.zcc.tensor", ".note.zcc.build", ".zcc_tensor_attest",
         ".init_array", ".fini_array", ".tdata", ".tbss", ".got", ".data", ".bss",
         NULL
@@ -1083,6 +1217,39 @@ static void layout(void) {
         }
     }
 
+    /* Collect remaining un-redirected STT_GNU_IFUNC (type=10) global/weak symbols for .iplt + .rela.iplt */
+    g_nifunc = 0;
+    for (i = 0; i < g_nobj; i++) {
+        ObjFile *o = &g_objs[i];
+        uint32_t si;
+        if (!o->symtab) continue;
+        for (si = 0; si < o->symcnt; si++) {
+            Elf64_Sym *sym = &o->symtab[si];
+            int bind = ELF64_ST_BIND(sym->st_info);
+            if (ELF64_ST_TYPE(sym->st_info) != 10) continue;
+            if (sym->st_shndx == SHN_UNDEF || sym->st_shndx == SHN_COMMON) continue;
+            if (bind != STB_GLOBAL && bind != STB_WEAK) continue;
+            const char *name = o->strtab + sym->st_name;
+            if (!name[0]) continue;
+            const char *redir = ifunc_redirect_target(name);
+            if (redir && has_defined_obj_sym(redir)) continue;
+            int dup = 0, k;
+            for (k = 0; k < g_nifunc; k++) {
+                if (strcmp(g_ifuncs[k].name, name) == 0) { dup = 1; break; }
+            }
+            if (!dup && g_nifunc < MAX_IFUNC && g_got_cnt < MAX_GOT) {
+                int gi = g_got_cnt++;
+                memset(&g_got[gi], 0, sizeof(GotEntry));
+                strncpy(g_got[gi].name, name, sizeof(g_got[gi].name) - 1);
+                g_got[gi].is_global = -1;
+                memset(&g_ifuncs[g_nifunc], 0, sizeof(IpltEntry));
+                strncpy(g_ifuncs[g_nifunc].name, name, sizeof(g_ifuncs[g_nifunc].name) - 1);
+                g_ifuncs[g_nifunc].got_idx = gi;
+                g_nifunc++;
+            }
+        }
+    }
+
     for (i = 0; i < g_nobj; i++) {
         if (g_objs[i].ehdr->e_shnum > max_shnum) {
             max_shnum = g_objs[i].ehdr->e_shnum;
@@ -1098,7 +1265,7 @@ static void layout(void) {
         if (base == 0) {
             int prev_idx;
             int has_prev_rw = 0;
-            uint64_t prev_end = 0x100000;
+            uint64_t prev_end = g_has_user_script ? 0x100000 : 0x101000;
             for (prev_idx = 0; prev_idx < oi; prev_idx++) {
                 OutSection *prev_sec = get_out_section(out_order[prev_idx], SHF_ALLOC);
                 if (prev_sec->size > 0 && prev_sec->vma + prev_sec->size > prev_end) {
@@ -1270,6 +1437,24 @@ static void layout(void) {
             out->lma = original_base;
             out->size = cursor - original_base;
 
+            if (strcmp(oname, ".iplt") == 0 && g_nifunc > 0) {
+                cursor = ALIGN_UP(cursor, 16);
+                out = get_out_section(".iplt", SHF_ALLOC | SHF_EXECINSTR);
+                out->vma = cursor;
+                out->lma = cursor;
+                out->align = 16;
+                cursor += (uint64_t)g_nifunc * 8;
+                out->size = (uint64_t)g_nifunc * 8;
+            }
+            if (strcmp(oname, ".rela.iplt") == 0 && g_nifunc > 0) {
+                cursor = ALIGN_UP(cursor, 8);
+                out = get_out_section(".rela.iplt", SHF_ALLOC);
+                out->vma = cursor;
+                out->lma = cursor;
+                out->align = 8;
+                cursor += (uint64_t)g_nifunc * 24;
+                out->size = (uint64_t)g_nifunc * 24;
+            }
             if (strcmp(oname, ".got") == 0 && g_got_cnt > 0) {
                 cursor = ALIGN_UP(cursor, 8);
                 out->vma = cursor;
@@ -1471,12 +1656,13 @@ static void collect_symbols(void) {
                     continue;
                 }
                 if (existing_bind != STB_WEAK) {
-                    /* Both are strong: first one wins, ignore new. */
-                    if (g_verbose) {
-                        printf("zld: warning: duplicate strong symbol '%s' in %s (first in %s wins)\n",
-                               name, o->path, g_objs[gs->obj_idx].path);
+                    const char *allow_multi = getenv("ZLD_ALLOW_MULTI_DEF");
+                    if (allow_multi && strcmp(allow_multi, "1") == 0) {
+                        continue;
                     }
-                    continue;
+                    fprintf(stderr, "zld: error: [DUPLICATE_CONFLICTING_SYMBOL_REJECT] duplicate strong symbol '%s' in %s (already defined in %s)\n",
+                            name, o->path, g_objs[gs->obj_idx].path);
+                    exit(1);
                 }
                 /* Existing was weak, new is strong: override. */
             }
@@ -1613,82 +1799,40 @@ static void collect_symbols(void) {
         }
     }
 
-    /* Redirect IFUNC symbols to concrete SSE2 implementations to bypass resolver calls */
+    /* Redirect known libc/libm IFUNC symbols to concrete SSE2 targets, and bind remaining STT_GNU_IFUNC via .iplt + .rela.iplt */
     {
-        struct {
-            const char *from;
-            const char *to;
-        } redirects[] = {
-            {"memcpy", "__memcpy_sse2_unaligned"},
-            {"__memcpy", "__memcpy_sse2_unaligned"},
-            {"memmove", "__memmove_sse2_unaligned"},
-            {"__memmove", "__memmove_sse2_unaligned"},
-            {"memset", "__memset_sse2_unaligned"},
-            {"__memset", "__memset_sse2_unaligned"},
-            {"mempcpy", "__mempcpy_sse2_unaligned"},
-            {"__mempcpy", "__mempcpy_sse2_unaligned"},
-            {"strcmp", "__strcmp_sse2_unaligned"},
-            {"__strcmp", "__strcmp_sse2_unaligned"},
-            {"strlen", "__strlen_sse2"},
-            {"__strlen", "__strlen_sse2"},
-            {"strcpy", "__strcpy_sse2_unaligned"},
-            {"__strcpy", "__strcpy_sse2_unaligned"},
-            {"strncmp", "__strncmp_sse2"},
-            {"__strncmp", "__strncmp_sse2"},
-            {"strchr", "__strchr_sse2"},
-            {"__strchr", "__strchr_sse2"},
-            {"memchr", "__memchr_sse2"},
-            {"__memchr", "__memchr_sse2"},
-            {"memcmp", "__memcmp_sse2"},
-            {"__memcmp", "__memcmp_sse2"},
-            {"strnlen", "__strnlen_sse2"},
-            {"__strnlen", "__strnlen_sse2"},
-            {"strchrnul", "__strchrnul_sse2"},
-            {"__strchrnul", "__strchrnul_sse2"},
-            {"strrchr", "__strrchr_sse2"},
-            {"__strrchr", "__strrchr_sse2"},
-            {"stpcpy", "__stpcpy_sse2_unaligned"},
-            {"__stpcpy", "__stpcpy_sse2_unaligned"},
-            {"strcasecmp", "__strcasecmp_sse2"},
-            {"__strcasecmp", "__strcasecmp_sse2"},
-            {"strncasecmp", "__strncasecmp_sse2"},
-            {"__strncasecmp", "__strncasecmp_sse2"},
-            {"strcat", "__strcat_sse2_unaligned"},
-            {"__strcat", "__strcat_sse2_unaligned"},
-            {"strncat", "__strncat_sse2_unaligned"},
-            {"__strncat", "__strncat_sse2_unaligned"},
-            {"strncpy", "__strncpy_sse2_unaligned"},
-            {"__strncpy", "__strncpy_sse2_unaligned"},
-            {"wcslen", "__wcslen_sse2"},
-            {"__wcslen", "__wcslen_sse2"},
-            {"wmemchr", "__wmemchr_sse2"},
-            {"__wmemchr", "__wmemchr_sse2"},
-            {"strspn", "__strspn_generic"},
-            {"__strspn", "__strspn_generic"},
-            {"strcspn", "__strcspn_generic"},
-            {"__strcspn", "__strcspn_generic"},
-            {"wcsnlen", "__wcsnlen_generic"},
-            {"__wcsnlen", "__wcsnlen_generic"},
-            {"strstr", "__strstr_sse2_unaligned"},
-            {"__strstr", "__strstr_sse2_unaligned"},
-            {"wmemset", "__wmemset_sse2_unaligned"},
-            {"__wmemset", "__wmemset_sse2_unaligned"},
-            {NULL, NULL}
-        };
-        int r_idx;
-        for (r_idx = 0; redirects[r_idx].from != NULL; r_idx++) {
-            GlobalSym *from_sym = find_sym(redirects[r_idx].from);
-            GlobalSym *to_sym = find_sym(redirects[r_idx].to);
-            if (from_sym && to_sym && to_sym->defined) {
+        for (i = 0; i < g_nsym; i++) {
+            GlobalSym *from_sym = &g_syms[i];
+            const char *to_name = ifunc_redirect_target(from_sym->name);
+            if (!to_name) continue;
+            GlobalSym *to_sym = find_sym(to_name);
+            if (to_sym && to_sym->defined) {
                 from_sym->value = to_sym->value;
                 from_sym->defined = 1;
                 from_sym->obj_idx = to_sym->obj_idx;
                 from_sym->sym_idx = to_sym->sym_idx;
-                if (g_verbose) {
-                    printf("zld: redirected IFUNC '%s' to concrete '%s' (0x%llx)\n",
-                           redirects[r_idx].from, redirects[r_idx].to, (unsigned long long)to_sym->value);
+            }
+        }
+        if (g_nifunc > 0) {
+            OutSection *iplt_sec = find_out_section(".iplt");
+            OutSection *riplt_sec = find_out_section(".rela.iplt");
+            int k;
+            for (k = 0; k < g_nifunc; k++) {
+                GlobalSym *gs = find_sym(g_ifuncs[k].name);
+                if (gs && gs->defined && iplt_sec) {
+                    g_ifuncs[k].resolver_vma = gs->value;
+                    g_ifuncs[k].stub_vma = iplt_sec->vma + (uint64_t)k * 8;
+                    gs->value = g_ifuncs[k].stub_vma;
                 }
             }
+            GlobalSym *rs = find_sym("__rela_iplt_start");
+            if (!rs) rs = add_sym("__rela_iplt_start");
+            rs->value = riplt_sec ? riplt_sec->vma : 0;
+            rs->defined = 1;
+            GlobalSym *re = find_sym("__rela_iplt_end");
+            if (!re) re = add_sym("__rela_iplt_end");
+            re->value = riplt_sec ? (riplt_sec->vma + riplt_sec->size) : 0;
+            re->defined = 1;
         }
     }
 
@@ -1968,7 +2112,9 @@ static void copy_sections(void) {
         int g;
         for (g = 0; g < g_got_cnt; g++) {
             int64_t offset = 0;
-            if (g_got[g].is_global) {
+            if (g_got[g].is_global == -1) {
+                offset = 0;
+            } else if (g_got[g].is_global) {
                 GlobalSym *gs = find_sym(g_got[g].name);
                 if (gs && gs->defined) {
                     ObjFile *o = &g_objs[gs->obj_idx];
@@ -1995,6 +2141,29 @@ static void copy_sections(void) {
             if (g_verbose) {
                 printf("zld: GOT[%d] for '%s' (global=%d, obj=%d, sym=%d) = %lld\n",
                        g, g_got[g].name, g_got[g].is_global, g_got[g].obj_idx, g_got[g].sym_idx, (long long)offset);
+            }
+        }
+    }
+
+    if (g_nifunc > 0) {
+        OutSection *iplt_out = find_out_section(".iplt");
+        OutSection *riplt_out = find_out_section(".rela.iplt");
+        OutSection *got_out = find_out_section(".got");
+        if (iplt_out && riplt_out && got_out) {
+            int k;
+            for (k = 0; k < g_nifunc; k++) {
+                uint64_t slot_vma = got_out->vma + (uint64_t)g_ifuncs[k].got_idx * 8;
+                uint64_t stub_vma = iplt_out->vma + (uint64_t)k * 8;
+                int32_t disp = (int32_t)((int64_t)slot_vma - (int64_t)(stub_vma + 6));
+                uint8_t stub[8] = {0xff, 0x25, 0, 0, 0, 0, 0x90, 0x90};
+                memcpy(stub + 2, &disp, 4);
+                outsec_append(iplt_out, stub, 8, 1);
+
+                Elf64_Rela rel;
+                rel.r_offset = slot_vma;
+                rel.r_info = (uint64_t)R_X86_64_IRELATIVE_NUM;
+                rel.r_addend = (int64_t)g_ifuncs[k].resolver_vma;
+                outsec_append(riplt_out, (const uint8_t *)&rel, sizeof(Elf64_Rela), 8);
             }
         }
     }
@@ -2082,8 +2251,8 @@ static uint64_t resolve_sym_value(ObjFile *o, uint32_t sym_idx) {
         if (strcmp(name, "__pthread_initialize_minimal") == 0) return 0;
         if (strcmp(name, "_dl_rtld_map") == 0) return 0;
         if (strcmp(name, "__call_tls_dtors") == 0) return 0;
-        if (strcmp(name, "__rela_iplt_start") == 0) return 0;
-        if (strcmp(name, "__rela_iplt_end") == 0) return 0;
+        if (strcmp(name, "__rela_iplt_start") == 0) { OutSection *s = find_out_section(".rela.iplt"); return s ? s->vma : 0; }
+        if (strcmp(name, "__rela_iplt_end") == 0) { OutSection *s = find_out_section(".rela.iplt"); return s ? (s->vma + s->size) : 0; }
         if (strcmp(name, "realloc") == 0 || strcmp(name, "malloc") == 0 ||
             strcmp(name, "calloc") == 0 || strcmp(name, "free") == 0) {
             OutSection *text = find_out_section(".text");
@@ -2206,8 +2375,9 @@ static void apply_relocations(void) {
                 case R_X86_64_32: {
                     uint64_t val = S + A;
                     if (val >> 32) {
-                        fprintf(stderr, "zld: R_X86_64_32 overflow at VMA 0x%llx\n",
-                                (unsigned long long)P);
+                        fprintf(stderr, "zld: error: [R_X86_64_32_OVERFLOW_REJECT] at VMA 0x%llx (val=0x%llx)\n",
+                                (unsigned long long)P, (unsigned long long)val);
+                        exit(1);
                     }
                     uint32_t v32 = (uint32_t)val;
                     memcpy(loc, &v32, 4);
@@ -2215,6 +2385,11 @@ static void apply_relocations(void) {
                 }
                 case R_X86_64_32S: {
                     int64_t val = (int64_t)(S + A);
+                    if (val < -2147483648LL || val > 2147483647LL) {
+                        fprintf(stderr, "zld: error: [R_X86_64_32S_OVERFLOW_REJECT] at VMA 0x%llx (val=%lld)\n",
+                                (unsigned long long)P, (long long)val);
+                        exit(1);
+                    }
                     int32_t v32 = (int32_t)val;
                     memcpy(loc, &v32, 4);
                     break;
@@ -2351,9 +2526,9 @@ static void apply_relocations(void) {
                     break;
                 }
                 default:
-                    fprintf(stderr, "zld: unhandled reloc type %u at 0x%llx\n",
+                    fprintf(stderr, "zld: error: [UNSUPPORTED_RELOCATION_REJECT] unsupported reloc type %u at 0x%llx\n",
                             rtype, (unsigned long long)P);
-                    break;
+                    exit(1);
                 }
             }
         }
@@ -2399,7 +2574,7 @@ static void write_output(const char *path) {
     uint64_t rx_vaddr = 0;
     uint64_t rx_filesz = 0;
     uint64_t rx_memsz = 0;
-    uint32_t rx_flags = PF_R | PF_W;
+    uint32_t rx_flags = PF_R;
     uint64_t rw_file_off = 0;
     uint64_t rw_vaddr = 0;
     uint64_t rw_filesz = 0;
@@ -2444,6 +2619,8 @@ static void write_output(const char *path) {
     uint64_t tbss_sz = tbss_sec ? tbss_sec->size : 0;
     uint64_t tls_sz = tdata_sz + tbss_sz;
 
+    int emit_hdr_seg = (!g_has_user_script && (rx_count == 0 || rx_sections[0]->vma >= 0x101000));
+    if (emit_hdr_seg) phnum++;
     if (rx_count > 0) phnum++;
     if (rw_count > 0) phnum++;
     if (note_first) phnum++;  /* one spanning PT_NOTE covers all note sections */
@@ -2453,6 +2630,19 @@ static void write_output(const char *path) {
     phdr_size = sizeof(Elf64_Phdr);
     headers_size = ehdr_size + phnum * phdr_size;
     data_offset = ALIGN_UP(headers_size, 0x1000);
+
+    if (emit_hdr_seg) {
+        memset(&phdrs[ph_idx], 0, sizeof(Elf64_Phdr));
+        phdrs[ph_idx].p_type   = PT_LOAD;
+        phdrs[ph_idx].p_flags  = PF_R;
+        phdrs[ph_idx].p_offset = 0;
+        phdrs[ph_idx].p_vaddr  = 0x100000;
+        phdrs[ph_idx].p_paddr  = 0x100000;
+        phdrs[ph_idx].p_filesz = data_offset;
+        phdrs[ph_idx].p_memsz  = data_offset;
+        phdrs[ph_idx].p_align  = 0x1000;
+        ph_idx++;
+    }
 
     rx_file_off = data_offset;
     if (rx_count > 0) {
@@ -2777,6 +2967,109 @@ static void write_output(const char *path) {
 }
 
 /* ── zld_link ───────────────────────────────────────────────────────────── */
+static void load_input_path(const char *fpath, int depth) {
+    if (depth > 8) {
+        fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] nested input script depth > 8 (%s)\n", fpath);
+        exit(1);
+    }
+    size_t sz = 0;
+    uint8_t *raw = read_file(fpath, &sz);
+    if (sz >= 8 && memcmp(raw, "!<arch>\n", 8) == 0) {
+        free(raw);
+        add_archive(strdup(fpath));
+        return;
+    }
+    if (sz >= 4 && raw[0] == ELFMAG0 && raw[1] == ELFMAG1 && raw[2] == ELFMAG2 && raw[3] == ELFMAG3) {
+        int slot = add_obj_slot();
+        load_obj_mem(strdup(fpath), raw, sz, slot, 1);
+        return;
+    }
+    int has_nul = 0;
+    for (size_t k = 0; k < sz; k++) {
+        if (raw[k] == 0) { has_nul = 1; break; }
+    }
+    if (sz == 0 || sz > 65536 || has_nul) {
+        free(raw);
+        size_t flen = strlen(fpath);
+        if (flen > 2 && strcmp(fpath + flen - 2, ".a") == 0) {
+            fprintf(stderr, "zld: error: [BAD_ARCHIVE_MAGIC_REJECT] %s is not a valid archive or ld script\n", fpath);
+        } else {
+            fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] invalid input file %s\n", fpath);
+        }
+        exit(1);
+    }
+    char *scr = xmalloc(sz + 1);
+    memcpy(scr, raw, sz);
+    scr[sz] = '\0';
+    free(raw);
+    const char *p = scr;
+    int saw_group_or_input = 0;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+        if (!*p) break;
+        if (p[0] == '/' && p[1] == '*') {
+            p += 2;
+            while (*p && !(p[0] == '*' && p[1] == '/')) p++;
+            if (!*p) {
+                fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] unterminated comment in %s\n", fpath);
+                exit(1);
+            }
+            p += 2;
+            continue;
+        }
+        if (strncmp(p, "OUTPUT_FORMAT", 13) == 0 || strncmp(p, "OUTPUT_ARCH", 11) == 0) {
+            while (*p && *p != '(') p++;
+            if (*p != '(') {
+                fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] malformed directive in %s\n", fpath);
+                exit(1);
+            }
+            int par = 0;
+            while (*p) {
+                if (*p == '(') par++;
+                else if (*p == ')') { par--; if (par == 0) { p++; break; } }
+                p++;
+            }
+            continue;
+        }
+        if (strncmp(p, "GROUP", 5) == 0 || strncmp(p, "INPUT", 5) == 0) {
+            saw_group_or_input = 1;
+            p += 5;
+            while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
+            if (*p != '(') {
+                fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] expected '(' after GROUP/INPUT in %s\n", fpath);
+                exit(1);
+            }
+            p++;
+            int par = 1;
+            while (*p && par > 0) {
+                while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r' || *p == ',') p++;
+                if (*p == '(') { par++; p++; continue; }
+                if (*p == ')') { par--; p++; continue; }
+                if (!*p) break;
+                if (strncmp(p, "AS_NEEDED", 9) == 0) { p += 9; continue; }
+                const char *ts = p;
+                while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && *p != '(' && *p != ')' && *p != ',') p++;
+                size_t tlen = (size_t)(p - ts);
+                if (tlen > 0) {
+                    char tok[1024];
+                    if (tlen >= sizeof(tok)) tlen = sizeof(tok) - 1;
+                    memcpy(tok, ts, tlen);
+                    tok[tlen] = '\0';
+                    load_input_path(tok, depth + 1);
+                }
+            }
+            continue;
+        }
+        fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] unsupported linker script token near '%.24s' in %s\n", p, fpath);
+        exit(1);
+    }
+    free(scr);
+    if (!saw_group_or_input) {
+        fprintf(stderr, "zld: error: [UNSUPPORTED_LINKER_SCRIPT_REJECT] no GROUP/INPUT in %s\n", fpath);
+        exit(1);
+    }
+}
+
 int zld_link(const char **obj_files, int obj_count, const char *out_path, const char *script_path, const char *tensor_attest_bin_path, const char *tensor_note_json_path, const char *build_attest_bin_path) {
     int i;
     char *env_verb = getenv("ZLD_VERBOSE");
@@ -2823,14 +3116,21 @@ int zld_link(const char **obj_files, int obj_count, const char *out_path, const 
     if (g_verbose) {
         printf("[zld] Initiating static link campaign: output=%s\n", out_path);
     }
+    g_has_user_script = (script_path != NULL);
     if (script_path) {
         parse_ld_script(script_path);
     } else {
-        /* Default hardcoded layout rules */
+        /* Default hardcoded layout rules: keep .init/.fini separate from .init_array and .fini_array */
         LdRule *r;
         strncpy(g_entry_name, "_start", sizeof(g_entry_name)-1);
         r = add_rule();
-        strcpy(r->out_name, ".init"); strcpy(r->in_pattern, ".init*");
+        strcpy(r->out_name, ".init_array"); strcpy(r->in_pattern, ".init_array*");
+        r->addr = 0; r->has_addr = 0;
+        r = add_rule();
+        strcpy(r->out_name, ".fini_array"); strcpy(r->in_pattern, ".fini_array*");
+        r->addr = 0; r->has_addr = 0;
+        r = add_rule();
+        strcpy(r->out_name, ".init"); strcpy(r->in_pattern, ".init");
         r->addr = 0; r->has_addr = 0;
         r = add_rule();
         strcpy(r->out_name, ".text"); strcpy(r->in_pattern, ".text*");
@@ -2839,7 +3139,7 @@ int zld_link(const char **obj_files, int obj_count, const char *out_path, const 
         strcpy(r->out_name, ".text"); strcpy(r->in_pattern, ".multiboot");
         r->addr = 0; r->has_addr = 0;
         r = add_rule();
-        strcpy(r->out_name, ".fini"); strcpy(r->in_pattern, ".fini*");
+        strcpy(r->out_name, ".fini"); strcpy(r->in_pattern, ".fini");
         r->addr = 0; r->has_addr = 0;
         r = add_rule();
         strcpy(r->out_name, ".rodata"); strcpy(r->in_pattern, ".rodata*");
@@ -2852,30 +3152,9 @@ int zld_link(const char **obj_files, int obj_count, const char *out_path, const 
         r->addr = 0; r->has_addr = 0;
     }
 
-    /* Ingest input files: separate .o from .a (or check magic) */
+    /* Ingest input files (.o, .a archive, or validated GNU ld GROUP/INPUT script) */
     for (i = 0; i < obj_count; i++) {
-        const char *fpath = obj_files[i];
-        size_t flen = strlen(fpath);
-        int is_archive = 0;
-        if (flen > 2 && strcmp(fpath + flen - 2, ".a") == 0) {
-            is_archive = 1;
-        } else {
-            FILE *tf = fopen(fpath, "rb");
-            if (tf) {
-                char hdr[8];
-                if (fread(hdr, 1, 8, tf) == 8 && memcmp(hdr, "!<arch>\n", 8) == 0) {
-                    is_archive = 1;
-                }
-                fclose(tf);
-            }
-        }
-
-        if (is_archive) {
-            add_archive(fpath);
-        } else {
-            int slot = add_obj_slot();
-            load_obj(fpath, slot);
-        }
+        load_input_path(obj_files[i], 0);
     }
 
     /* Multi-pass topological resolution against archives */

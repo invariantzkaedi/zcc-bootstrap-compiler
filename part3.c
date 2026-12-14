@@ -3723,6 +3723,34 @@ static void emit_local_initializer(Compiler *cc, Node *block, int *cnt, int *cap
                 }
             }
         }
+        if (elem_type && (elem_type->kind == TY_CHAR || elem_type->kind == TY_UCHAR) &&
+            init_list->num_args == 1 && init_list->args[0] && init_list->args[0]->kind == ND_STR) {
+            Node *str_node = init_list->args[0];
+            char *s = cc->strings[str_node->str_id].data;
+            int slen = cc->strings[str_node->str_id].len;
+            int copy_len = slen + 1;
+            if (curr_type->array_len > 0 && copy_len > curr_type->array_len)
+                copy_len = curr_type->array_len;
+            for (int k = 0; k < copy_len; k++) {
+                Node *cast_base = node_new(cc, ND_CAST, cc->line);
+                cast_base->lhs = base_var;
+                cast_base->cast_type = type_ptr(cc, cc->ty_char);
+                cast_base->type = type_ptr(cc, cc->ty_char);
+                Node *add = node_new(cc, ND_ADD, cc->line);
+                add->lhs = cast_base;
+                add->rhs = node_num(cc, offset + k, cc->line);
+                add->type = type_ptr(cc, cc->ty_char);
+                Node *deref = node_new(cc, ND_DEREF, cc->line);
+                deref->lhs = add;
+                deref->type = elem_type;
+                Node *asgn = node_new(cc, ND_ASSIGN, cc->line);
+                asgn->lhs = deref;
+                asgn->rhs = ensure_type(cc, node_num(cc, (unsigned char)s[k], cc->line), elem_type);
+                asgn->type = elem_type;
+                append_init_stmt(cc, block, cnt, cap, asgn);
+            }
+            return;
+        }
         for (int i = 0; i < init_list->num_args; i++) {
             Node *item = init_list->args[i];
             if (item->kind == ND_INIT_LIST) {
@@ -4491,6 +4519,10 @@ static Node *parse_func_def(Compiler *cc, Type *ret_type, char *name, int is_sta
     strncpy(func->func_def_name, name, MAX_IDENT - 1);
     func->is_static = is_static;
     func->is_weak = is_weak;
+    func->is_constructor = cc->pending_constructor;
+    func->is_destructor = cc->pending_destructor;
+    cc->pending_constructor = 0;
+    cc->pending_destructor = 0;
 
     /* parse parameters */
     expect(cc, TK_LPAREN);
@@ -4677,12 +4709,14 @@ static Node *parse_func_def(Compiler *cc, Type *ret_type, char *name, int is_sta
 #ifndef MAP_SHARED
 #define MAP_SHARED 1
 #endif
+#ifndef _WIN32
 extern void *mmap(void *addr, size_t length, int prot, int flags, int fd, size_t offset);
 extern int shm_open(const char *name, int oflag, int mode);
 #ifdef __ZCC__
 extern int close(int fd);
 #else
 #include <unistd.h>
+#endif
 #endif
 
 /* ================================================================ */
@@ -4779,12 +4813,16 @@ Node* zcc_build_from_wire(Compiler *cc, const uint8_t *data, size_t len) {
 }
 
 ShmRingBuffer* zcc_shm_ring_open(void) {
+#ifdef _WIN32
+    return NULL;
+#else
     int fd = shm_open("zcc_ast_ring", 2 /* O_RDWR */, 0);
     if (fd < 0) return NULL;
     ShmRingBuffer* ring = (ShmRingBuffer*)mmap(NULL, sizeof(ShmRingBuffer),
                                                1 | 2 /* PROT_READ | PROT_WRITE */, MAP_SHARED, fd, 0);
     close(fd);
     return ring;
+#endif
 }
 
 Node* zcc_shm_ring_read(Compiler *cc, ShmRingBuffer* ring) {
@@ -5079,6 +5117,8 @@ Node *parse_program(Compiler *cc) {
             expect(cc, TK_RPAREN);
             if (cc->tk == TK_SEMI) next_token(cc);
             cc->pending_weak = 0;
+            cc->pending_constructor = 0;
+            cc->pending_destructor = 0;
             continue;
         }
 
@@ -5316,6 +5356,9 @@ Node *parse_program(Compiler *cc) {
             after_name:
             /* handle bare struct/enum definitions (no name) */
             if (!name[0]) {
+                cc->pending_weak = 0;
+                cc->pending_constructor = 0;
+                cc->pending_destructor = 0;
                 if (cc->tk == TK_SEMI) {
                     next_token(cc);
                     continue;
@@ -5378,6 +5421,8 @@ Node *parse_program(Compiler *cc) {
         if (is_typedef_kw) {
             Symbol *sym;
             cc->pending_weak = 0;
+            cc->pending_constructor = 0;
+            cc->pending_destructor = 0;
             sym = scope_add(cc, name, dtype);
             sym->is_typedef = 1;
             /* handle multiple typedef names */
@@ -5396,6 +5441,8 @@ Node *parse_program(Compiler *cc) {
         {
             Node *gvar;
             if (cc->pending_weak) { is_weak = 1; cc->pending_weak = 0; }
+            cc->pending_constructor = 0;
+            cc->pending_destructor = 0;
             gvar = node_new(cc, ND_GLOBAL_VAR, line);
             strncpy(gvar->name, name, MAX_IDENT - 1);
             gvar->type = dtype;

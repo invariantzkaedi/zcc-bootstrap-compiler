@@ -17,11 +17,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
+import zipfile
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_WASM = os.path.join(REPO_ROOT, "build_wasm")
 ZCC_BIN = os.path.join(REPO_ROOT, "zcc")
 ZCC_WASM = os.path.join(BUILD_WASM, "zcc.wasm")
+SQLITE_ZIP_URL = "https://sqlite.org/2024/sqlite-amalgamation-3450000.zip"
+SQLITE_ZIP_SHA256 = "bde30d13ebdf84926ddd5e8b6df145be03a577a48fd075a087a5dd815bcdf740"
 DEFAULT_BUNDLE = os.path.join(BUILD_WASM, "sqlite3_wasi_bundle.c")
 DEFAULT_OUT = os.path.join(BUILD_WASM, "sqlite3.wasm")
 
@@ -70,7 +74,38 @@ console.log(JSON.stringify({valid, compiled, bytes: b.length, imports, err}));
     return json.loads(res.stdout.strip().splitlines()[-1])
 
 
+def ensure_sqlite_sources() -> None:
+    src_dir = os.path.join(REPO_ROOT, "src")
+    c_path = os.path.join(src_dir, "sqlite3.c")
+    h_path = os.path.join(src_dir, "sqlite3.h")
+    if os.path.isfile(c_path) and os.path.isfile(h_path):
+        return
+    os.makedirs(src_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="zcc-sqlite-src-") as td:
+        zip_path = os.path.join(td, "sqlite-amalgamation-3450000.zip")
+        print(f"[FETCH] Downloading SQLite 3.45.0 from {SQLITE_ZIP_URL}", flush=True)
+        req = urllib.request.Request(SQLITE_ZIP_URL, headers={"User-Agent": "ZKAEDI-ZCC-CI/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = resp.read()
+        got_sha = hashlib.sha256(data).hexdigest()
+        if got_sha != SQLITE_ZIP_SHA256:
+            raise RuntimeError(
+                f"SQLite 3.45.0 zip SHA-256 mismatch: expected {SQLITE_ZIP_SHA256}, got {got_sha}"
+            )
+        with open(zip_path, "wb") as f:
+            f.write(data)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            for name in zf.namelist():
+                base = os.path.basename(name)
+                if base in ("sqlite3.c", "sqlite3.h"):
+                    with open(os.path.join(src_dir, base), "wb") as out_f:
+                        out_f.write(zf.read(name))
+    if not os.path.isfile(c_path) or not os.path.isfile(h_path):
+        raise RuntimeError("Missing src/sqlite3.c or src/sqlite3.h after extraction")
+
+
 def generate_bundle(bundle_path: str = DEFAULT_BUNDLE) -> str:
+    ensure_sqlite_sources()
     os.makedirs(os.path.dirname(bundle_path), exist_ok=True)
     for req in ("src/wasm_wasi_rt.c", "src/sqlite3.c", "src/sqlite3.h", "src/wasm_sqlite_wasi_vfs.c"):
         full = os.path.join(REPO_ROOT, req)

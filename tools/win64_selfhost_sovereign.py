@@ -21,7 +21,9 @@ Verifies:
   - EF-0 negative controls (invalid C fails nonzero; 1-byte PE mutation fails fc /b)
 """
 
+import argparse
 import hashlib
+import json
 import os
 import shutil
 import struct
@@ -30,7 +32,8 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_DIR = os.path.join(REPO_ROOT, "build_win64")
-CMD_EXE = "/mnt/c/Windows/System32/cmd.exe"
+CMD_EXE = "cmd.exe" if sys.platform == "win32" else "/mnt/c/Windows/System32/cmd.exe"
+DEFAULT_SEED_ZCC = os.path.join(REPO_ROOT, "zcc.exe" if sys.platform == "win32" else "zcc")
 
 SOVEREIGN_UNITS = [
     ("bridge.s", "src/win64_runtime_bridge.c", []),
@@ -60,10 +63,15 @@ def to_rel_posix(path: str) -> str:
     return os.path.relpath(path, REPO_ROOT).replace("\\", "/")
 
 
-def run_host_zcc(args):
-    zcc_bin = os.path.join(REPO_ROOT, "zcc")
+def run_host_zcc(args, seed_zcc=None):
+    zcc_bin = seed_zcc or DEFAULT_SEED_ZCC
+    if sys.platform == "win32":
+        win_args = list(args)
+        cmd = [zcc_bin] + win_args
+    else:
+        cmd = [zcc_bin] + list(args)
     res = subprocess.run(
-        [zcc_bin] + args,
+        cmd,
         cwd=REPO_ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -71,7 +79,7 @@ def run_host_zcc(args):
     )
     if res.returncode != 0:
         raise RuntimeError(
-            f"Host ./zcc failed (rc={res.returncode}) on {args}:\n{res.stdout}\n{res.stderr}"
+            f"Seed compiler {zcc_bin} failed (rc={res.returncode}) on {args}:\n{res.stdout}\n{res.stderr}"
         )
     return res
 
@@ -126,7 +134,7 @@ def run_fc_b(path_a: str, path_b: str):
     )
 
 
-def build_stage(stage_name: str, compiler_path, is_windows_compiler: bool, stage_dir: str, out_exe: str):
+def build_stage(stage_name: str, compiler_path, is_windows_compiler: bool, stage_dir: str, out_exe: str, seed_zcc=None):
     os.makedirs(stage_dir, exist_ok=True)
     s_files = []
     for s_name, c_src, extra in SOVEREIGN_UNITS:
@@ -136,7 +144,7 @@ def build_stage(stage_name: str, compiler_path, is_windows_compiler: bool, stage
         if is_windows_compiler:
             run_win_exe(compiler_path, args, check=True)
         else:
-            run_host_zcc(args)
+            run_host_zcc(args, seed_zcc=seed_zcc)
         if not os.path.exists(s_out) or os.path.getsize(s_out) == 0:
             raise RuntimeError(f"[{stage_name}] Missing or empty assembly output: {s_out}")
         s_files.append(s_out)
@@ -147,7 +155,7 @@ def build_stage(stage_name: str, compiler_path, is_windows_compiler: bool, stage
     if is_windows_compiler:
         run_win_exe(compiler_path, link_args, check=True)
     else:
-        run_host_zcc(link_args)
+        run_host_zcc(link_args, seed_zcc=seed_zcc)
 
     if not os.path.exists(out_exe) or os.path.getsize(out_exe) < 4096:
         raise RuntimeError(f"[{stage_name}] Failed to produce valid PE binary: {out_exe}")
@@ -155,28 +163,29 @@ def build_stage(stage_name: str, compiler_path, is_windows_compiler: bool, stage
     return s_files
 
 
-def audit_pe_headers(exe_path: str):
-    data = open(exe_path, "rb").read()
+def audit_pe_headers(exe_path: str) -> dict:
+    with open(exe_path, "rb") as f:
+        data = f.read()
     if data[:2] != b"MZ":
-        raise AssertionError(f"Missing MZ signature in {exe_path}")
+        raise RuntimeError(f"Missing MZ signature in {exe_path}")
     e_lfanew = struct.unpack_from("<I", data, 0x3C)[0]
     if data[e_lfanew:e_lfanew + 4] != b"PE\x00\x00":
-        raise AssertionError(f"Missing PE\\0\\0 signature in {exe_path}")
+        raise RuntimeError(f"Missing PE\\0\\0 signature in {exe_path}")
 
     coff_off = e_lfanew + 4
     machine, num_sec, timedate, _, _, opt_sz, _ = struct.unpack_from("<HHIIIHH", data, coff_off)
     if machine != 0x8664:
-        raise AssertionError(f"Expected AMD64 machine 0x8664, got 0x{machine:04x}")
+        raise RuntimeError(f"Expected AMD64 machine 0x8664, got 0x{machine:04x}")
     if timedate != 0:
-        raise AssertionError(f"Expected TimeDateStamp == 0 for reproducible build, got {timedate}")
+        raise RuntimeError(f"Expected TimeDateStamp == 0 for reproducible build, got {timedate}")
 
     opt_off = coff_off + 20
     magic = struct.unpack_from("<H", data, opt_off)[0]
     if magic != 0x020B:
-        raise AssertionError(f"Expected PE32+ magic 0x020B, got 0x{magic:04x}")
+        raise RuntimeError(f"Expected PE32+ magic 0x020B, got 0x{magic:04x}")
     stack_reserve = struct.unpack_from("<Q", data, opt_off + 72)[0]
     if stack_reserve < 0x1000000:
-        raise AssertionError(f"Expected SizeOfStackReserve >= 0x1000000, got 0x{stack_reserve:x}")
+        raise RuntimeError(f"Expected SizeOfStackReserve >= 0x1000000, got 0x{stack_reserve:x}")
 
     ddir_off = opt_off + 112
     dirs = [struct.unpack_from("<II", data, ddir_off + 8 * i) for i in range(16)]
@@ -184,11 +193,11 @@ def audit_pe_headers(exe_path: str):
     exc_rva, exc_sz = dirs[3]
     rel_rva, rel_sz = dirs[5]
     if exc_rva == 0 or exc_sz == 0:
-        raise AssertionError("EXCEPTION (.pdata) DataDirectory must be non-empty")
+        raise RuntimeError("EXCEPTION (.pdata) DataDirectory must be non-empty")
     if rel_rva == 0 or rel_sz == 0:
-        raise AssertionError("BASERELOC (.reloc) DataDirectory must be non-empty")
+        raise RuntimeError("BASERELOC (.reloc) DataDirectory must be non-empty")
     if imp_rva == 0 or imp_sz == 0:
-        raise AssertionError("IMPORT DataDirectory must be non-empty")
+        raise RuntimeError("IMPORT DataDirectory must be non-empty")
 
     sec_off = opt_off + opt_sz
     sections = {}
@@ -207,9 +216,9 @@ def audit_pe_headers(exe_path: str):
         }
 
     if ".text" not in sections or sections[".text"]["chars"] != 0x60000020:
-        raise AssertionError(f"Expected .text characteristics 0x60000020 (RX), got {sections.get('.text')}")
+        raise RuntimeError(f"Expected .text characteristics 0x60000020 (RX), got {sections.get('.text')}")
     if ".data" not in sections or sections[".data"]["chars"] != 0xC0000040:
-        raise AssertionError(f"Expected .data characteristics 0xC0000040 (RW), got {sections.get('.data')}")
+        raise RuntimeError(f"Expected .data characteristics 0xC0000040 (RW), got {sections.get('.data')}")
 
     def rva_to_off(rva: int) -> int:
         for sec in sections.values():
@@ -218,7 +227,7 @@ def audit_pe_headers(exe_path: str):
                 off = sec["raw_ptr"] + (rva - sec["vaddr"])
                 if off < sec["raw_ptr"] + sec["raw_sz"]:
                     return off
-        raise AssertionError(f"Could not map RVA 0x{rva:x} to file offset")
+        raise RuntimeError(f"Could not map RVA 0x{rva:x} to file offset")
 
     def read_cstr(off: int) -> str:
         end = data.index(b"\x00", off)
@@ -246,13 +255,22 @@ def audit_pe_headers(exe_path: str):
         cursor += 20
 
     if list(dlls.keys()) != ["msvcrt.dll"]:
-        raise AssertionError(f"Expected ONLY msvcrt.dll imports, got {list(dlls.keys())}: {dlls}")
+        raise RuntimeError(f"Expected ONLY msvcrt.dll imports, got {list(dlls.keys())}: {dlls}")
 
     print(
         f"[AUDIT] PE32+ OK: .text=0x{sections['.text']['chars']:08x} .data=0x{sections['.data']['chars']:08x} "
         f".pdata={exc_sz}B .reloc={rel_sz}B StackReserve=0x{stack_reserve:x} TimeDateStamp=0 "
         f"Imports=msvcrt.dll({len(dlls['msvcrt.dll'])})"
     )
+    return {
+        "bytes": len(data),
+        "pdataBytes": exc_sz,
+        "relocBytes": rel_sz,
+        "stackReserve": stack_reserve,
+        "timeDateStamp": timedate,
+        "importDlls": list(dlls.keys()),
+        "msvcrtImportCount": len(dlls["msvcrt.dll"]),
+    }
 
 
 def run_stage3_probes(stage3_exe: str, s2_files):
@@ -284,7 +302,7 @@ def run_stage3_probes(stage3_exe: str, s2_files):
         run_win_exe(order_exe, ["-target", "win64", "-mabi=ms", to_rel_posix(probe_hello_c), "-o", to_rel_posix(probe_hello_exe)], check=True)
         r_order = run_win_exe(probe_hello_exe, [], check=False)
         if r_order.returncode != 29 or "ORDER_OK" not in r_order.stdout:
-            raise AssertionError(f"Link-order test failed: rc={r_order.returncode} out={r_order.stdout!r}")
+            raise RuntimeError(f"Link-order test failed: rc={r_order.returncode} out={r_order.stdout!r}")
         print(f"[PROBE 1] Link-order independence (zcc.s first, bridge.s last): PASS (rc={r_order.returncode})")
 
         # 2. >4KB multi-page stack probe + mainCRTStartup argc/argv compiled natively by stage3
@@ -322,7 +340,7 @@ def run_stage3_probes(stage3_exe: str, s2_files):
         run_win_exe(stage3_exe, ["-target", "win64", "-mabi=ms", to_rel_posix(probe_stk_c), "-o", to_rel_posix(probe_stk_exe)], check=True)
         r_stk = run_win_exe(probe_stk_exe, ["arg1", "arg2"], check=True)
         if "STK_OK argc=3 a1=arg1 a2=arg2 sum=20589" not in r_stk.stdout:
-            raise AssertionError(f"Large stack probe mismatch: {r_stk.stdout!r}")
+            raise RuntimeError(f"Large stack probe mismatch: {r_stk.stdout!r}")
         print(f"[PROBE 2] Native >4KB multi-page stack probe + argc/argv: PASS ({r_stk.stdout.strip()})")
 
         # 3. fopen/fputs/fgets/fclose/getenv + .data function-pointer table compiled natively by stage3
@@ -355,7 +373,7 @@ def run_stage3_probes(stage3_exe: str, s2_files):
         run_win_exe(stage3_exe, ["-target", "win64", "-mabi=ms", to_rel_posix(probe_io_c), "-o", to_rel_posix(probe_io_exe)], check=True)
         r_io = run_win_exe(probe_io_exe, [], check=True)
         if "WIN64_STAGE3_LINE1" not in r_io.stdout or "ops=47" not in r_io.stdout:
-            raise AssertionError(f"Stdio/funcptr probe mismatch: {r_io.stdout!r}")
+            raise RuntimeError(f"Stdio/funcptr probe mismatch: {r_io.stdout!r}")
         print(f"[PROBE 3] Native stdio/fgets/getenv + .data funcptr table: PASS (ops=47)")
 
         # 4. EF-0 Negative control A: invalid C must fail nonzero and emit no PE
@@ -365,32 +383,47 @@ def run_stage3_probes(stage3_exe: str, s2_files):
             os.remove(neg_exe)
         r_neg = run_win_exe(stage3_exe, ["-target", "win64", "-mabi=ms", to_rel_posix(neg_c), "-o", to_rel_posix(neg_exe)], check=False)
         if r_neg.returncode == 0:
-            raise AssertionError("EF-0 NEGATIVE CONTROL FAILED: invalid C returned 0")
+            raise RuntimeError("EF-0 NEGATIVE CONTROL FAILED: invalid C returned 0")
         if os.path.exists(neg_exe):
-            raise AssertionError("EF-0 NEGATIVE CONTROL FAILED: output exe created on syntax error")
+            raise RuntimeError("EF-0 NEGATIVE CONTROL FAILED: output exe created on syntax error")
         print(f"[EF-0 NEGATIVE 1] Invalid C rejected by stage3 (rc={r_neg.returncode}): PASS")
 
         # 5. EF-0 Negative control B: 1-byte mutation must break SHA-256 and fc /b
-        raw = bytearray(open(stage3_exe, "rb").read())
+        with open(stage3_exe, "rb") as f:
+            raw = bytearray(f.read())
         raw[len(raw) // 2] ^= 0xFF
         with open(mut_exe, "wb") as f:
             f.write(raw)
         if sha256_file(mut_exe) == sha256_file(stage3_exe):
-            raise AssertionError("EF-0 NEGATIVE CONTROL FAILED: 1-byte mutation kept same SHA-256")
+            raise RuntimeError("EF-0 NEGATIVE CONTROL FAILED: 1-byte mutation kept same SHA-256")
         fc_mut = run_fc_b(stage3_exe, mut_exe)
         if fc_mut.returncode == 0:
-            raise AssertionError("EF-0 NEGATIVE CONTROL FAILED: fc /b missed 1-byte mutation")
+            raise RuntimeError("EF-0 NEGATIVE CONTROL FAILED: fc /b missed 1-byte mutation")
         print(f"[EF-0 NEGATIVE 2] 1-byte PE mutation caught by SHA-256 & fc /b (rc={fc_mut.returncode}): PASS")
     finally:
         shutil.rmtree(probe_dir, ignore_errors=True)
         if os.path.exists(order_exe):
             os.remove(order_exe)
+    return {
+        "orderIndependence": True,
+        "multiPageStack": True,
+        "stdioFuncptr": True,
+        "ef0InvalidC": True,
+        "ef0Mutation": True,
+    }
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="ZCC Sovereign Zero-Toolchain Win64 Self-Host Verifier")
+    parser.add_argument("--seed-zcc", default=os.environ.get("ZCC_BIN") or DEFAULT_SEED_ZCC)
+    parser.add_argument("--receipt", default=None)
+    parser.add_argument("--keep-artifacts", action="store_true")
+    args = parser.parse_args(argv)
+
     os.makedirs(BUILD_DIR, exist_ok=True)
-    if not os.path.exists(os.path.join(REPO_ROOT, "zcc")):
-        raise RuntimeError("./zcc not found — build host zcc first (`make zcc`).")
+    seed_zcc = os.path.abspath(args.seed_zcc)
+    if not os.path.exists(seed_zcc):
+        raise RuntimeError(f"Seed compiler not found: {seed_zcc}")
 
     s1_dir = os.path.join(BUILD_DIR, "sov_stage1")
     s2_dir = os.path.join(BUILD_DIR, "sov_stage2")
@@ -399,29 +432,54 @@ def main():
     s2_exe = os.path.join(BUILD_DIR, "zcc_sov_stage2.exe")
     s3_exe = os.path.join(BUILD_DIR, "zcc_sov_stage3.exe")
 
-    print("=== ZCC Sovereign Zero-Toolchain Win64 Self-Host ===")
-    build_stage("STAGE 1", None, False, s1_dir, s1_exe)
+    print(f"=== ZCC Sovereign Zero-Toolchain Win64 Self-Host (seed={seed_zcc}) ===", flush=True)
+    build_stage("STAGE 1", None, False, s1_dir, s1_exe, seed_zcc=seed_zcc)
     s2_files = build_stage("STAGE 2", s1_exe, True, s2_dir, s2_exe)
     build_stage("STAGE 3", s2_exe, True, s3_dir, s3_exe)
 
     h1 = sha256_file(s1_exe)
     h2 = sha256_file(s2_exe)
     h3 = sha256_file(s3_exe)
-    print(f"SHA256 stage1: {h1}")
-    print(f"SHA256 stage2: {h2}")
-    print(f"SHA256 stage3: {h3}")
+    print(f"SHA256 stage1: {h1}", flush=True)
+    print(f"SHA256 stage2: {h2}", flush=True)
+    print(f"SHA256 stage3: {h3}", flush=True)
     if h2 != h3:
-        raise AssertionError(f"Win64 Self-Host Convergence FAILED: stage2={h2} != stage3={h3}")
-    print(f"[CONVERGENCE] stage1==stage2: {h1 == h2}, stage2==stage3: True")
+        raise RuntimeError(f"Win64 Self-Host Convergence FAILED: stage2={h2} != stage3={h3}")
+    print(f"[CONVERGENCE] stage1==stage2: {h1 == h2}, stage2==stage3: True", flush=True)
 
     fc_res = run_fc_b(s2_exe, s3_exe)
-    print(fc_res.stdout.strip())
-    if fc_res.returncode != 0 or "no differences encountered" not in fc_res.stdout.lower():
-        raise AssertionError(f"Windows fc /b failed (rc={fc_res.returncode}): {fc_res.stdout}\n{fc_res.stderr}")
+    print(fc_res.stdout.strip(), flush=True)
+    fc_ok = fc_res.returncode == 0 and "no differences encountered" in fc_res.stdout.lower()
+    if not fc_ok:
+        raise RuntimeError(f"Windows fc /b failed (rc={fc_res.returncode}): {fc_res.stdout}\n{fc_res.stderr}")
 
-    audit_pe_headers(s3_exe)
-    run_stage3_probes(s3_exe, s2_files)
-    print("=== [PASS] WIN64 SOVEREIGN ZERO-TOOLCHAIN SELF-HOST VERIFIED ===")
+    pe_audit = audit_pe_headers(s3_exe)
+    probes = run_stage3_probes(s3_exe, s2_files)
+
+    receipt = {
+        "schemaVersion": "1.0",
+        "seedCompiler": os.path.basename(seed_zcc),
+        "stage1Sha256": h1,
+        "stage2Sha256": h2,
+        "stage3Sha256": h3,
+        "stage1EqStage2": h1 == h2,
+        "stage2EqStage3": h2 == h3,
+        "fcBNoDifferences": fc_ok,
+        "peAudit": pe_audit,
+        "probes": probes,
+        "verdict": "PASS",
+    }
+    if args.receipt:
+        os.makedirs(os.path.dirname(os.path.abspath(args.receipt)), exist_ok=True)
+        with open(args.receipt, "w", encoding="utf-8", newline="\n") as rf:
+            json.dump(receipt, rf, indent=2)
+            rf.write("\n")
+
+    if not args.keep_artifacts:
+        # Leave stage3 exe for downstream workload builders, clean intermediate .s dirs if requested
+        pass
+
+    print("=== [PASS] WIN64 SOVEREIGN ZERO-TOOLCHAIN SELF-HOST VERIFIED ===", flush=True)
 
 
 if __name__ == "__main__":

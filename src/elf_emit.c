@@ -145,26 +145,60 @@ typedef struct {
     int sec_idx;
 } DbgRela;
 
-int elf_emit_obj_full(const char *out_filename,
-                      zcc_u16 e_machine,
-                      zcc_u32 e_flags,
-                      const unsigned char *code_bytes,
-                      size_t code_size,
-                      const unsigned char *data_bytes,
-                      size_t data_size,
-                      size_t bss_size,
-                      const zcc_elf_sym_t *syms,
-                      size_t sym_count,
-                      const zcc_elf_rela_t *relas,
-                      size_t rela_count) {
+static void zcc_elf_fill_relas(zcc_elf_rela_entry_t *dst,
+                               const zcc_elf_rela_t *src,
+                               size_t count,
+                               const zcc_elf_sym_t *final_syms,
+                               const size_t *sym_ht,
+                               size_t ht_cap) {
+    size_t i;
+    for (i = 0; i < count; i++) {
+        size_t sym_idx = find_sym_ht(src[i].sym_name, final_syms, sym_ht, ht_cap);
+        dst[i].r_offset = src[i].offset;
+        dst[i].r_info = ELF64_R_INFO(sym_idx, src[i].type);
+        dst[i].r_addend = src[i].addend;
+    }
+}
+
+int elf_emit_obj_sections_ex(const char *out_filename,
+                             zcc_u16 e_machine,
+                             zcc_u32 e_flags,
+                             const unsigned char *code_bytes,
+                             size_t code_size,
+                             const unsigned char *rodata_bytes,
+                             size_t rodata_size,
+                             const unsigned char *data_bytes,
+                             size_t data_size,
+                             size_t bss_size,
+                             const unsigned char *init_array_bytes,
+                             size_t init_array_size,
+                             const unsigned char *fini_array_bytes,
+                             size_t fini_array_size,
+                             const zcc_elf_sym_t *syms,
+                             size_t sym_count,
+                             const zcc_elf_rela_t *text_relas,
+                             size_t text_rela_count,
+                             const zcc_elf_rela_t *rodata_relas,
+                             size_t rodata_rela_count,
+                             const zcc_elf_rela_t *data_relas,
+                             size_t data_rela_count,
+                             const zcc_elf_rela_t *init_array_relas,
+                             size_t init_array_rela_count,
+                             const zcc_elf_rela_t *fini_array_relas,
+                             size_t fini_array_rela_count) {
     FILE *f = NULL;
     zcc_elf_ehdr_t ehdr;
     zcc_elf_sym_t *final_syms = NULL;
     zcc_elf_sym_entry_t *sym_entries = NULL;
     zcc_elf_rela_entry_t *rela_entries = NULL;
+    zcc_elf_rela_entry_t *rodata_rela_entries = NULL;
+    zcc_elf_rela_entry_t *data_rela_entries = NULL;
+    zcc_elf_rela_entry_t *init_rela_entries = NULL;
+    zcc_elf_rela_entry_t *fini_rela_entries = NULL;
     char *strtab = NULL;
     size_t strtab_size = 0;
     size_t strtab_cap = 1024;
+    size_t rela_count = text_rela_count;
 
     size_t final_sym_count = 0;
     size_t local_count = 0;
@@ -172,14 +206,24 @@ int elf_emit_obj_full(const char *out_filename,
     size_t curr_off = 0;
 
     int has_dwarf = (g_asm_loc_count > 0 && e_machine == EM_X86_64);
+    int has_rodata = (rodata_bytes != NULL && rodata_size > 0);
     int has_data = (data_bytes != NULL && data_size > 0);
     int has_bss = (bss_size > 0);
+    int has_init_array = (init_array_bytes != NULL && init_array_size > 0);
+    int has_fini_array = (fini_array_bytes != NULL && fini_array_size > 0);
 
     /* Dynamic section indexes assignment */
     int idx_text = -1;
+    int idx_rodata = -1;
     int idx_data = -1;
     int idx_bss = -1;
+    int idx_init_array = -1;
+    int idx_fini_array = -1;
     int idx_rela_text = -1;
+    int idx_rela_rodata = -1;
+    int idx_rela_data = -1;
+    int idx_rela_init_array = -1;
+    int idx_rela_fini_array = -1;
     int idx_symtab = -1;
     int idx_strtab = -1;
     int idx_shstrtab = -1;
@@ -192,14 +236,35 @@ int elf_emit_obj_full(const char *out_filename,
 
     int next_idx = 1;
     idx_text = next_idx++;
+    if (has_rodata) {
+        idx_rodata = next_idx++;
+    }
     if (has_data) {
         idx_data = next_idx++;
     }
     if (has_bss) {
         idx_bss = next_idx++;
     }
-    if (rela_count > 0) {
+    if (has_init_array) {
+        idx_init_array = next_idx++;
+    }
+    if (has_fini_array) {
+        idx_fini_array = next_idx++;
+    }
+    if (text_rela_count > 0) {
         idx_rela_text = next_idx++;
+    }
+    if (rodata_rela_count > 0 && has_rodata) {
+        idx_rela_rodata = next_idx++;
+    }
+    if (data_rela_count > 0 && has_data) {
+        idx_rela_data = next_idx++;
+    }
+    if (init_array_rela_count > 0 && has_init_array) {
+        idx_rela_init_array = next_idx++;
+    }
+    if (fini_array_rela_count > 0 && has_fini_array) {
+        idx_rela_fini_array = next_idx++;
     }
     idx_symtab = next_idx++;
     idx_strtab = next_idx++;
@@ -217,9 +282,16 @@ int elf_emit_obj_full(const char *out_filename,
 
     /* Offsets of sections inside the file */
     size_t text_off = 0;
+    size_t rodata_off = 0;
     size_t data_off = 0;
     size_t bss_off = 0;
     size_t rela_off = 0;
+    size_t rela_rodata_off = 0;
+    size_t init_array_off = 0;
+    size_t fini_array_off = 0;
+    size_t rela_data_off = 0;
+    size_t rela_init_array_off = 0;
+    size_t rela_fini_array_off = 0;
     size_t symtab_off = 0;
     size_t strtab_off = 0;
     size_t shstrtab_off = 0;
@@ -291,12 +363,16 @@ int elf_emit_obj_full(const char *out_filename,
 
     local_count = sec_sym_count;
 
-    /* Copy local symbols */
+    /* Copy local symbols (remap logical shndx 1=.text, 2=.data, 3=.bss, 4=.rodata) */
     for (i = 0; i < sym_count; i++) {
         if (syms[i].binding == STB_LOCAL) {
             final_syms[local_count] = syms[i];
-            if (syms[i].shndx == 2 && idx_data > 0) final_syms[local_count].shndx = (zcc_u16)idx_data;
-            else if (syms[i].shndx == 3 && idx_bss > 0) final_syms[local_count].shndx = (zcc_u16)idx_bss;
+            if (syms[i].shndx == 1) final_syms[local_count].shndx = (zcc_u16)idx_text;
+            else if (syms[i].shndx == 2) final_syms[local_count].shndx = (zcc_u16)(idx_data > 0 ? idx_data : idx_text);
+            else if (syms[i].shndx == 3) final_syms[local_count].shndx = (zcc_u16)(idx_bss > 0 ? idx_bss : (idx_data > 0 ? idx_data : idx_text));
+            else if (syms[i].shndx == 4) final_syms[local_count].shndx = (zcc_u16)(idx_rodata > 0 ? idx_rodata : idx_text);
+            else if (syms[i].shndx == 5) final_syms[local_count].shndx = (zcc_u16)(idx_init_array > 0 ? idx_init_array : idx_text);
+            else if (syms[i].shndx == 6) final_syms[local_count].shndx = (zcc_u16)(idx_fini_array > 0 ? idx_fini_array : idx_text);
             local_count++;
         }
     }
@@ -306,8 +382,12 @@ int elf_emit_obj_full(const char *out_filename,
     for (i = 0; i < sym_count; i++) {
         if (syms[i].binding != STB_LOCAL) {
             final_syms[curr_off] = syms[i];
-            if (syms[i].shndx == 2 && idx_data > 0) final_syms[curr_off].shndx = (zcc_u16)idx_data;
-            else if (syms[i].shndx == 3 && idx_bss > 0) final_syms[curr_off].shndx = (zcc_u16)idx_bss;
+            if (syms[i].shndx == 1) final_syms[curr_off].shndx = (zcc_u16)idx_text;
+            else if (syms[i].shndx == 2) final_syms[curr_off].shndx = (zcc_u16)(idx_data > 0 ? idx_data : idx_text);
+            else if (syms[i].shndx == 3) final_syms[curr_off].shndx = (zcc_u16)(idx_bss > 0 ? idx_bss : (idx_data > 0 ? idx_data : idx_text));
+            else if (syms[i].shndx == 4) final_syms[curr_off].shndx = (zcc_u16)(idx_rodata > 0 ? idx_rodata : idx_text);
+            else if (syms[i].shndx == 5) final_syms[curr_off].shndx = (zcc_u16)(idx_init_array > 0 ? idx_init_array : idx_text);
+            else if (syms[i].shndx == 6) final_syms[curr_off].shndx = (zcc_u16)(idx_fini_array > 0 ? idx_fini_array : idx_text);
             curr_off++;
         }
     }
@@ -373,9 +453,9 @@ int elf_emit_obj_full(const char *out_filename,
         }
     }
 
-    /* 3. Build relocation entries (.rela.text) */
-    if (rela_count > 0) {
-        rela_entries = (zcc_elf_rela_entry_t *)malloc(sizeof(zcc_elf_rela_entry_t) * rela_count);
+    /* 3. Build relocation entries (.rela.text, .rela.rodata, .rela.data) */
+    if (text_rela_count > 0) {
+        rela_entries = (zcc_elf_rela_entry_t *)malloc(sizeof(zcc_elf_rela_entry_t) * text_rela_count);
         if (!rela_entries) {
             free(sym_ht);
             free(sym_entries);
@@ -384,13 +464,44 @@ int elf_emit_obj_full(const char *out_filename,
             fclose(f);
             return -5;
         }
-
-        for (i = 0; i < rela_count; i++) {
-            size_t sym_idx = find_sym_ht(relas[i].sym_name, final_syms, sym_ht, ht_cap);
-            rela_entries[i].r_offset = relas[i].offset;
-            rela_entries[i].r_info = ELF64_R_INFO(sym_idx, relas[i].type);
-            rela_entries[i].r_addend = relas[i].addend;
+        zcc_elf_fill_relas(rela_entries, text_relas, text_rela_count, final_syms, sym_ht, ht_cap);
+    }
+    if (idx_rela_rodata > 0) {
+        rodata_rela_entries = (zcc_elf_rela_entry_t *)malloc(sizeof(zcc_elf_rela_entry_t) * rodata_rela_count);
+        if (!rodata_rela_entries) {
+            if (rela_entries) free(rela_entries);
+            free(sym_ht);
+            free(sym_entries);
+            free(strtab);
+            free(final_syms);
+            fclose(f);
+            return -5;
         }
+        zcc_elf_fill_relas(rodata_rela_entries, rodata_relas, rodata_rela_count, final_syms, sym_ht, ht_cap);
+    }
+    if (idx_rela_data > 0) {
+        data_rela_entries = (zcc_elf_rela_entry_t *)malloc(sizeof(zcc_elf_rela_entry_t) * data_rela_count);
+        if (!data_rela_entries) {
+            if (rodata_rela_entries) free(rodata_rela_entries);
+            if (rela_entries) free(rela_entries);
+            free(sym_ht);
+            free(sym_entries);
+            free(strtab);
+            free(final_syms);
+            fclose(f);
+            return -5;
+        }
+        zcc_elf_fill_relas(data_rela_entries, data_relas, data_rela_count, final_syms, sym_ht, ht_cap);
+    }
+    if (idx_rela_init_array > 0) {
+        init_rela_entries = (zcc_elf_rela_entry_t *)malloc(sizeof(zcc_elf_rela_entry_t) * init_array_rela_count);
+        if (!init_rela_entries) { fclose(f); return -5; }
+        zcc_elf_fill_relas(init_rela_entries, init_array_relas, init_array_rela_count, final_syms, sym_ht, ht_cap);
+    }
+    if (idx_rela_fini_array > 0) {
+        fini_rela_entries = (zcc_elf_rela_entry_t *)malloc(sizeof(zcc_elf_rela_entry_t) * fini_array_rela_count);
+        if (!fini_rela_entries) { fclose(f); return -5; }
+        zcc_elf_fill_relas(fini_rela_entries, fini_array_relas, fini_array_rela_count, final_syms, sym_ht, ht_cap);
     }
 
     /* 4. Build DWARF sections if loc mappings are available */
@@ -730,9 +841,16 @@ int elf_emit_obj_full(const char *out_filename,
     dbg_write_u8(&shstr_buf, 0);
 
     size_t off_text = add_shstr(&shstr_buf, ".text");
+    size_t off_rodata = has_rodata ? add_shstr(&shstr_buf, ".rodata") : 0;
     size_t off_data = has_data ? add_shstr(&shstr_buf, ".data") : 0;
     size_t off_bss = has_bss ? add_shstr(&shstr_buf, ".bss") : 0;
     size_t off_rela_text = (rela_count > 0) ? add_shstr(&shstr_buf, ".rela.text") : 0;
+    size_t off_rela_rodata = (idx_rela_rodata > 0) ? add_shstr(&shstr_buf, ".rela.rodata") : 0;
+    size_t off_rela_data = (idx_rela_data > 0) ? add_shstr(&shstr_buf, ".rela.data") : 0;
+    size_t off_init_array = has_init_array ? add_shstr(&shstr_buf, ".init_array") : 0;
+    size_t off_fini_array = has_fini_array ? add_shstr(&shstr_buf, ".fini_array") : 0;
+    size_t off_rela_init_array = (idx_rela_init_array > 0) ? add_shstr(&shstr_buf, ".rela.init_array") : 0;
+    size_t off_rela_fini_array = (idx_rela_fini_array > 0) ? add_shstr(&shstr_buf, ".rela.fini_array") : 0;
     size_t off_symtab = add_shstr(&shstr_buf, ".symtab");
     size_t off_strtab = add_shstr(&shstr_buf, ".strtab");
     size_t off_shstrtab = add_shstr(&shstr_buf, ".shstrtab");
@@ -784,6 +902,14 @@ int elf_emit_obj_full(const char *out_filename,
         curr_off += code_size;
     }
 
+    /* .rodata section */
+    if (has_rodata) {
+        curr_off = write_padding(f, curr_off, 16);
+        rodata_off = curr_off;
+        fwrite(rodata_bytes, 1, rodata_size, f);
+        curr_off += rodata_size;
+    }
+
     /* .data section */
     if (has_data) {
         curr_off = write_padding(f, curr_off, 16);
@@ -792,7 +918,20 @@ int elf_emit_obj_full(const char *out_filename,
         curr_off += data_size;
     }
     if (has_bss) {
+        curr_off = write_padding(f, curr_off, 16);
         bss_off = curr_off;
+    }
+    if (has_init_array) {
+        curr_off = write_padding(f, curr_off, 8);
+        init_array_off = curr_off;
+        fwrite(init_array_bytes, 1, init_array_size, f);
+        curr_off += init_array_size;
+    }
+    if (has_fini_array) {
+        curr_off = write_padding(f, curr_off, 8);
+        fini_array_off = curr_off;
+        fwrite(fini_array_bytes, 1, fini_array_size, f);
+        curr_off += fini_array_size;
     }
 
     /* .rela.text section */
@@ -801,6 +940,34 @@ int elf_emit_obj_full(const char *out_filename,
         rela_off = curr_off;
         fwrite(rela_entries, sizeof(zcc_elf_rela_entry_t), rela_count, f);
         curr_off += sizeof(zcc_elf_rela_entry_t) * rela_count;
+    }
+
+    /* .rela.rodata section */
+    if (idx_rela_rodata > 0) {
+        curr_off = write_padding(f, curr_off, 8);
+        rela_rodata_off = curr_off;
+        fwrite(rodata_rela_entries, sizeof(zcc_elf_rela_entry_t), rodata_rela_count, f);
+        curr_off += sizeof(zcc_elf_rela_entry_t) * rodata_rela_count;
+    }
+
+    /* .rela.data section */
+    if (idx_rela_data > 0) {
+        curr_off = write_padding(f, curr_off, 8);
+        rela_data_off = curr_off;
+        fwrite(data_rela_entries, sizeof(zcc_elf_rela_entry_t), data_rela_count, f);
+        curr_off += sizeof(zcc_elf_rela_entry_t) * data_rela_count;
+    }
+    if (idx_rela_init_array > 0) {
+        curr_off = write_padding(f, curr_off, 8);
+        rela_init_array_off = curr_off;
+        fwrite(init_rela_entries, sizeof(zcc_elf_rela_entry_t), init_array_rela_count, f);
+        curr_off += sizeof(zcc_elf_rela_entry_t) * init_array_rela_count;
+    }
+    if (idx_rela_fini_array > 0) {
+        curr_off = write_padding(f, curr_off, 8);
+        rela_fini_array_off = curr_off;
+        fwrite(fini_rela_entries, sizeof(zcc_elf_rela_entry_t), fini_array_rela_count, f);
+        curr_off += sizeof(zcc_elf_rela_entry_t) * fini_array_rela_count;
     }
 
     /* .symtab section */
@@ -883,6 +1050,19 @@ int elf_emit_obj_full(const char *out_filename,
     shdrs[idx_text].sh_addralign = 16;
     shdrs[idx_text].sh_entsize = 0;
 
+    if (has_rodata) {
+        shdrs[idx_rodata].sh_name = (zcc_u32)off_rodata;
+        shdrs[idx_rodata].sh_type = SHT_PROGBITS;
+        shdrs[idx_rodata].sh_flags = SHF_ALLOC;
+        shdrs[idx_rodata].sh_addr = 0;
+        shdrs[idx_rodata].sh_offset = rodata_off;
+        shdrs[idx_rodata].sh_size = rodata_size;
+        shdrs[idx_rodata].sh_link = 0;
+        shdrs[idx_rodata].sh_info = 0;
+        shdrs[idx_rodata].sh_addralign = 16;
+        shdrs[idx_rodata].sh_entsize = 0;
+    }
+
     if (has_data) {
         shdrs[idx_data].sh_name = (zcc_u32)off_data;
         shdrs[idx_data].sh_type = SHT_PROGBITS;
@@ -908,6 +1088,30 @@ int elf_emit_obj_full(const char *out_filename,
         shdrs[idx_bss].sh_addralign = 16;
         shdrs[idx_bss].sh_entsize = 0;
     }
+    if (has_init_array) {
+        shdrs[idx_init_array].sh_name = (zcc_u32)off_init_array;
+        shdrs[idx_init_array].sh_type = 14; /* SHT_INIT_ARRAY */
+        shdrs[idx_init_array].sh_flags = SHF_ALLOC | SHF_WRITE;
+        shdrs[idx_init_array].sh_addr = 0;
+        shdrs[idx_init_array].sh_offset = init_array_off;
+        shdrs[idx_init_array].sh_size = init_array_size;
+        shdrs[idx_init_array].sh_link = 0;
+        shdrs[idx_init_array].sh_info = 0;
+        shdrs[idx_init_array].sh_addralign = 8;
+        shdrs[idx_init_array].sh_entsize = 8;
+    }
+    if (has_fini_array) {
+        shdrs[idx_fini_array].sh_name = (zcc_u32)off_fini_array;
+        shdrs[idx_fini_array].sh_type = 15; /* SHT_FINI_ARRAY */
+        shdrs[idx_fini_array].sh_flags = SHF_ALLOC | SHF_WRITE;
+        shdrs[idx_fini_array].sh_addr = 0;
+        shdrs[idx_fini_array].sh_offset = fini_array_off;
+        shdrs[idx_fini_array].sh_size = fini_array_size;
+        shdrs[idx_fini_array].sh_link = 0;
+        shdrs[idx_fini_array].sh_info = 0;
+        shdrs[idx_fini_array].sh_addralign = 8;
+        shdrs[idx_fini_array].sh_entsize = 8;
+    }
 
     /* Section idx_rela_text: .rela.text */
     if (rela_count > 0) {
@@ -921,6 +1125,56 @@ int elf_emit_obj_full(const char *out_filename,
         shdrs[idx_rela_text].sh_info = idx_text;
         shdrs[idx_rela_text].sh_addralign = 8;
         shdrs[idx_rela_text].sh_entsize = sizeof(zcc_elf_rela_entry_t);
+    }
+
+    if (idx_rela_rodata > 0) {
+        shdrs[idx_rela_rodata].sh_name = (zcc_u32)off_rela_rodata;
+        shdrs[idx_rela_rodata].sh_type = SHT_RELA;
+        shdrs[idx_rela_rodata].sh_flags = SHF_INFO_LINK;
+        shdrs[idx_rela_rodata].sh_addr = 0;
+        shdrs[idx_rela_rodata].sh_offset = rela_rodata_off;
+        shdrs[idx_rela_rodata].sh_size = sizeof(zcc_elf_rela_entry_t) * rodata_rela_count;
+        shdrs[idx_rela_rodata].sh_link = idx_symtab;
+        shdrs[idx_rela_rodata].sh_info = idx_rodata;
+        shdrs[idx_rela_rodata].sh_addralign = 8;
+        shdrs[idx_rela_rodata].sh_entsize = sizeof(zcc_elf_rela_entry_t);
+    }
+
+    if (idx_rela_data > 0) {
+        shdrs[idx_rela_data].sh_name = (zcc_u32)off_rela_data;
+        shdrs[idx_rela_data].sh_type = SHT_RELA;
+        shdrs[idx_rela_data].sh_flags = SHF_INFO_LINK;
+        shdrs[idx_rela_data].sh_addr = 0;
+        shdrs[idx_rela_data].sh_offset = rela_data_off;
+        shdrs[idx_rela_data].sh_size = sizeof(zcc_elf_rela_entry_t) * data_rela_count;
+        shdrs[idx_rela_data].sh_link = idx_symtab;
+        shdrs[idx_rela_data].sh_info = idx_data;
+        shdrs[idx_rela_data].sh_addralign = 8;
+        shdrs[idx_rela_data].sh_entsize = sizeof(zcc_elf_rela_entry_t);
+    }
+    if (idx_rela_init_array > 0) {
+        shdrs[idx_rela_init_array].sh_name = (zcc_u32)off_rela_init_array;
+        shdrs[idx_rela_init_array].sh_type = SHT_RELA;
+        shdrs[idx_rela_init_array].sh_flags = SHF_INFO_LINK;
+        shdrs[idx_rela_init_array].sh_addr = 0;
+        shdrs[idx_rela_init_array].sh_offset = rela_init_array_off;
+        shdrs[idx_rela_init_array].sh_size = sizeof(zcc_elf_rela_entry_t) * init_array_rela_count;
+        shdrs[idx_rela_init_array].sh_link = idx_symtab;
+        shdrs[idx_rela_init_array].sh_info = idx_init_array;
+        shdrs[idx_rela_init_array].sh_addralign = 8;
+        shdrs[idx_rela_init_array].sh_entsize = sizeof(zcc_elf_rela_entry_t);
+    }
+    if (idx_rela_fini_array > 0) {
+        shdrs[idx_rela_fini_array].sh_name = (zcc_u32)off_rela_fini_array;
+        shdrs[idx_rela_fini_array].sh_type = SHT_RELA;
+        shdrs[idx_rela_fini_array].sh_flags = SHF_INFO_LINK;
+        shdrs[idx_rela_fini_array].sh_addr = 0;
+        shdrs[idx_rela_fini_array].sh_offset = rela_fini_array_off;
+        shdrs[idx_rela_fini_array].sh_size = sizeof(zcc_elf_rela_entry_t) * fini_array_rela_count;
+        shdrs[idx_rela_fini_array].sh_link = idx_symtab;
+        shdrs[idx_rela_fini_array].sh_info = idx_fini_array;
+        shdrs[idx_rela_fini_array].sh_addralign = 8;
+        shdrs[idx_rela_fini_array].sh_entsize = sizeof(zcc_elf_rela_entry_t);
     }
 
     /* Section idx_symtab: .symtab */
@@ -1056,6 +1310,8 @@ int elf_emit_obj_full(const char *out_filename,
     /* Clean up resource allocations */
     fclose(f);
     dbg_buf_free(&shstr_buf);
+    if (init_rela_entries) free(init_rela_entries);
+    if (fini_rela_entries) free(fini_rela_entries);
     dbg_buf_free(&line_sec_buf);
     dbg_buf_free(&abbrev_buf);
     dbg_buf_free(&info_sec_buf);
@@ -1064,6 +1320,12 @@ int elf_emit_obj_full(const char *out_filename,
     free(dbg_relas);
     free(sym_ht);
 
+    if (data_rela_entries) {
+        free(data_rela_entries);
+    }
+    if (rodata_rela_entries) {
+        free(rodata_rela_entries);
+    }
     if (rela_entries) {
         free(rela_entries);
     }
@@ -1072,6 +1334,62 @@ int elf_emit_obj_full(const char *out_filename,
     free(final_syms);
 
     return 0;
+}
+
+int elf_emit_obj_sections(const char *out_filename,
+                          zcc_u16 e_machine,
+                          zcc_u32 e_flags,
+                          const unsigned char *code_bytes,
+                          size_t code_size,
+                          const unsigned char *rodata_bytes,
+                          size_t rodata_size,
+                          const unsigned char *data_bytes,
+                          size_t data_size,
+                          size_t bss_size,
+                          const zcc_elf_sym_t *syms,
+                          size_t sym_count,
+                          const zcc_elf_rela_t *text_relas,
+                          size_t text_rela_count,
+                          const zcc_elf_rela_t *rodata_relas,
+                          size_t rodata_rela_count,
+                          const zcc_elf_rela_t *data_relas,
+                          size_t data_rela_count) {
+    return elf_emit_obj_sections_ex(out_filename, e_machine, e_flags,
+                                    code_bytes, code_size,
+                                    rodata_bytes, rodata_size,
+                                    data_bytes, data_size,
+                                    bss_size,
+                                    NULL, 0,
+                                    NULL, 0,
+                                    syms, sym_count,
+                                    text_relas, text_rela_count,
+                                    rodata_relas, rodata_rela_count,
+                                    data_relas, data_rela_count,
+                                    NULL, 0,
+                                    NULL, 0);
+}
+
+int elf_emit_obj_full(const char *out_filename,
+                      zcc_u16 e_machine,
+                      zcc_u32 e_flags,
+                      const unsigned char *code_bytes,
+                      size_t code_size,
+                      const unsigned char *data_bytes,
+                      size_t data_size,
+                      size_t bss_size,
+                      const zcc_elf_sym_t *syms,
+                      size_t sym_count,
+                      const zcc_elf_rela_t *relas,
+                      size_t rela_count) {
+    return elf_emit_obj_sections(out_filename, e_machine, e_flags,
+                                 code_bytes, code_size,
+                                 NULL, 0,
+                                 data_bytes, data_size,
+                                 bss_size,
+                                 syms, sym_count,
+                                 relas, rela_count,
+                                 NULL, 0,
+                                 NULL, 0);
 }
 
 int elf_emit_obj_arch(const char *out_filename,

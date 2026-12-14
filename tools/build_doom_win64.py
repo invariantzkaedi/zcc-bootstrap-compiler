@@ -44,11 +44,16 @@ DEFAULT_BUNDLE = os.path.join(BUILD_DIR, "doom_win64_bundle.c")
 DEFAULT_OUT = os.path.join(BUILD_DIR, "doom.exe")
 DEFAULT_HOST_OUT = os.path.join(BUILD_DIR, "doom_host_zcc.exe")
 
+SYS32_DIR = (
+    os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+    if sys.platform == "win32"
+    else "/mnt/c/Windows/System32"
+)
 SYSTEM32_DLL_PATHS = {
     "msvcrt.dll": MSVCRT_PATH,
-    "KERNEL32.dll": "/mnt/c/Windows/System32/kernel32.dll",
-    "USER32.dll": "/mnt/c/Windows/System32/user32.dll",
-    "GDI32.dll": "/mnt/c/Windows/System32/gdi32.dll",
+    "KERNEL32.dll": os.path.join(SYS32_DIR, "kernel32.dll"),
+    "USER32.dll": os.path.join(SYS32_DIR, "user32.dll"),
+    "GDI32.dll": os.path.join(SYS32_DIR, "gdi32.dll"),
 }
 
 WIN64_DOOM_PRELUDE = """/* Auto-generated Upstream DOOM 1.10 Native Win64 Dual-Mode Bundle */
@@ -443,7 +448,7 @@ def main() -> int:
         fc = run_fc_b(host_out, args.output)
         print(f"[FC /B] {fc.stdout.strip()}", flush=True)
         if host_sha != win_sha or fc.returncode != 0 or "no differences encountered" not in fc.stdout.lower():
-            raise AssertionError(f"Parity mismatch between ./zcc and zcc_sov_stage3.exe: {host_sha} vs {win_sha}")
+            raise RuntimeError(f"Parity mismatch between ./zcc and zcc_sov_stage3.exe: {host_sha} vs {win_sha}")
         print("[PARITY] Byte-identical DOOM Win64 .exe produced by BOTH ./zcc and build_win64/zcc_sov_stage3.exe!", flush=True)
 
     audit = audit_pe32plus_win32_dlls(args.output)

@@ -18,13 +18,25 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
+import urllib.request
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_DIR = os.path.join(REPO_ROOT, "build_win64")
-ZCC_BIN = os.path.join(REPO_ROOT, "zcc")
+ZCC_BIN = os.environ.get("ZCC_BIN") or os.path.join(
+    REPO_ROOT, "zcc.exe" if sys.platform == "win32" else "zcc"
+)
 ZCC_WIN64 = os.path.join(BUILD_DIR, "zcc_sov_stage3.exe")
-CMD_EXE = "/mnt/c/Windows/System32/cmd.exe"
-MSVCRT_PATH = "/mnt/c/Windows/System32/msvcrt.dll"
+CMD_EXE = "cmd.exe" if sys.platform == "win32" else "/mnt/c/Windows/System32/cmd.exe"
+MSVCRT_PATH = (
+    os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "msvcrt.dll")
+    if sys.platform == "win32"
+    else "/mnt/c/Windows/System32/msvcrt.dll"
+)
+LUA_DIR = os.path.join(REPO_ROOT, "tests", "embedded_lua")
+LUA_TARBALL_URL = "https://www.lua.org/ftp/lua-5.4.6.tar.gz"
+LUA_TARBALL_SHA256 = "7d5ea1b9cb6aa0b59ca3dde1c6adcb57ef83a1ba8e5432c0ecd06bf439b3ad88"
 DEFAULT_BUNDLE = os.path.join(BUILD_DIR, "lua_win64_bundle.c")
 DEFAULT_OUT = os.path.join(BUILD_DIR, "lua.exe")
 DEFAULT_HOST_OUT = os.path.join(BUILD_DIR, "lua_host_zcc.exe")
@@ -278,13 +290,52 @@ def compile_and_link_win64_units(
         raise RuntimeError(f"Link failed ({out_exe}, rc={res.returncode}):\n{res.stdout}\n{res.stderr}")
 
 
+def ensure_lua_sources(lua_dir: str = LUA_DIR) -> None:
+    if all(os.path.isfile(os.path.join(lua_dir, f)) for f in LUA_CORE_FILES):
+        return
+    os.makedirs(lua_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="zcc-lua-src-") as td:
+        tgz_path = os.path.join(td, "lua-5.4.6.tar.gz")
+        print(f"[FETCH] Downloading Lua 5.4.6 from {LUA_TARBALL_URL}", flush=True)
+        req = urllib.request.Request(LUA_TARBALL_URL, headers={"User-Agent": "ZKAEDI-ZCC-CI/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = resp.read()
+        got_sha = hashlib.sha256(data).hexdigest()
+        if got_sha != LUA_TARBALL_SHA256:
+            raise RuntimeError(
+                f"Lua 5.4.6 tarball SHA-256 mismatch: expected {LUA_TARBALL_SHA256}, got {got_sha}"
+            )
+        with open(tgz_path, "wb") as f:
+            f.write(data)
+        with tarfile.open(tgz_path, "r:gz") as tf:
+            for member in tf.getmembers():
+                if not member.isfile():
+                    continue
+                parts = member.name.replace("\\", "/").split("/")
+                if len(parts) == 3 and parts[0] == "lua-5.4.6" and parts[1] == "src":
+                    base = parts[2]
+                    if base.endswith(".c") or base.endswith(".h"):
+                        src_f = tf.extractfile(member)
+                        if src_f is not None:
+                            with open(os.path.join(lua_dir, base), "wb") as out_f:
+                                out_f.write(src_f.read())
+    for fname in LUA_CORE_FILES:
+        full = os.path.join(lua_dir, fname)
+        if not os.path.isfile(full):
+            raise RuntimeError(f"Missing Lua source file after extraction: {full}")
+
+
 def generate_bundle(bundle_path: str = DEFAULT_BUNDLE) -> str:
+    ensure_lua_sources(LUA_DIR)
     os.makedirs(os.path.dirname(bundle_path), exist_ok=True)
     lines = [
         "/* Auto-generated Standalone Lua 5.4.6 Native Win64 Bundle */\n",
         "#define LUA_USE_JUMPTABLE 0\n",
         "#define LUA_USE_LONGJMP 1\n",
         "#include <stdio.h>\n",
+        "#ifndef getc\n",
+        "#define getc(stream) fgetc(stream)\n",
+        "#endif\n",
         "#include <stdlib.h>\n",
         "#include <string.h>\n",
     ]
@@ -339,7 +390,7 @@ def main() -> int:
         fc = run_fc_b(host_out, args.output)
         print(f"[FC /B] {fc.stdout.strip()}", flush=True)
         if host_sha != win_sha or fc.returncode != 0 or "no differences encountered" not in fc.stdout.lower():
-            raise AssertionError(f"Parity mismatch between ./zcc and zcc_sov_stage3.exe: {host_sha} vs {win_sha}")
+            raise RuntimeError(f"Parity mismatch between ./zcc and zcc_sov_stage3.exe: {host_sha} vs {win_sha}")
         print("[PARITY] Byte-identical Lua 5.4.6 Win64 .exe produced by BOTH ./zcc and build_win64/zcc_sov_stage3.exe!", flush=True)
 
     audit = audit_pe32plus_msvcrt(args.output)

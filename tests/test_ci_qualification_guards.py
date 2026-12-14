@@ -458,7 +458,90 @@ def run_all() -> None:
         ok_g49, _ = validate_capability_receipt(bad_g49, "windows-x86_64")
         _check(not ok_g49, "NC-09b non-system Windows DLL dependency must fail G49")
 
-    print("PASS: 17/17 CI qualification guard positive and negative controls verified (-O -B safe)")
+        # PC-10 / NC-10: HENOSIS WASI, Win64 sovereign + 5 workloads, and physical ARM64 reconciliation
+        (wdir / "windows_suite.wasm").write_bytes(fake_wasm)
+        wl_keys = ("lua546", "sqlite345", "quickjs2024", "micropython124", "doom110")
+        hwasi = {
+            "schemaVersion": "1.0",
+            "mode": "wasi",
+            "wasiSelfhost": {
+                "zccWasmSha256": "1" * 64,
+                "zcc2WasmSha256": "1" * 64,
+                "zcc3WasmSha256": "1" * 64,
+                "stage2EqStage3": True,
+                "verdict": "PASS",
+            },
+            "workloads": {
+                k: {"wasmSha256": "2" * 64, "v8Valid": True, "zeroEnvImports": True, "verdict": "PASS"}
+                for k in wl_keys
+            },
+            "verdict": "PASS",
+        }
+        hwin64 = {
+            "schemaVersion": "1.0",
+            "mode": "win64",
+            "win64Selfhost": {
+                "stage1Sha256": "3" * 64,
+                "stage2Sha256": "3" * 64,
+                "stage3Sha256": "3" * 64,
+                "stage2EqStage3": True,
+                "fcBNoDifferences": True,
+                "verdict": "PASS",
+            },
+            "workloads": {
+                k: {"hostSeedSha256": "4" * 64, "stage3Sha256": "4" * 64, "hostEqStage3": True, "verdict": "PASS"}
+                for k in wl_keys
+            },
+            "verdict": "PASS",
+        }
+        arm_dir = td / "arm64_dir"
+        arm_dir.mkdir()
+        arm_rec = {
+            "os": "linux-arm64",
+            "commit": _sample_linux_receipt()["commit"],
+            "machine": "aarch64",
+            "execution_mode": "NATIVE_LINUX_ARM64",
+            "cases": [{"name": f"t{i}", "arm64_asm_sha256": "5" * 64, "parity_match": True} for i in range(5)],
+            "failures": [],
+            "verdict": "PASS",
+        }
+        (arm_dir / "linux_arm64_capability.json").write_text(json.dumps(arm_rec), encoding="utf-8")
+        (ldir / "henosis_wasi_receipt.json").write_text(json.dumps(hwasi), encoding="utf-8")
+        (wdir / "henosis_win64_receipt.json").write_text(json.dumps(hwin64), encoding="utf-8")
+
+        lin_hen = _sample_linux_receipt()
+        lin_hen["stepOutcomes"]["henosis_compiler_gates"] = "success"
+        lin_hen["stepOutcomes"]["henosis_wasi"] = "success"
+        lin_hen["henosisWasi"] = hwasi
+        ok_lh, errs_lh = validate_capability_receipt(lin_hen, "linux-x86_64")
+        _check(ok_lh and not errs_lh, f"PC-10a linux HENOSIS receipt failed: {errs_lh}")
+
+        win_hen = _sample_windows_full_pass_receipt()
+        win_hen["commit"] = lin_hen["commit"]
+        win_hen["stepOutcomes"]["henosis_win64"] = "success"
+        win_hen["henosisWin64"] = hwin64
+        ok_wh, errs_wh = validate_capability_receipt(win_hen, "windows-x86_64")
+        _check(ok_wh and not errs_wh, f"PC-10b windows HENOSIS receipt failed: {errs_wh}")
+
+        ok_4os, rep_4os = reconcile_cross_os(ldir, mdir, wdir, arm_dir)
+        _check(
+            ok_4os and rep_4os["linuxArm64Verified"] and rep_4os["henosisWasiVerified"] and rep_4os["henosisWin64Verified"],
+            f"PC-10c 4-OS HENOSIS reconcile failed: {rep_4os}",
+        )
+
+        # Negative controls: Win64 stage mismatch + ARM64 failure
+        bad_win_hen = json.loads(json.dumps(win_hen))
+        bad_win_hen["henosisWin64"]["workloads"]["doom110"]["hostEqStage3"] = False
+        ok_bad_wh, _ = validate_capability_receipt(bad_win_hen, "windows-x86_64")
+        _check(not ok_bad_wh, "NC-10a Win64 hostEqStage3=False must fail receipt validation")
+
+        bad_arm = json.loads(json.dumps(arm_rec))
+        bad_arm["machine"] = "x86_64"
+        (arm_dir / "linux_arm64_capability.json").write_text(json.dumps(bad_arm), encoding="utf-8")
+        ok_bad_arm, _ = reconcile_cross_os(ldir, mdir, wdir, arm_dir)
+        _check(not ok_bad_arm, "NC-10b ARM64 receipt claiming x86_64 must fail 4-OS reconciliation")
+
+    print("PASS: 22/22 CI qualification guard positive and negative controls verified (-O -B safe)")
 
 
 if __name__ == "__main__":

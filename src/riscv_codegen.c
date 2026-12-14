@@ -77,10 +77,10 @@ void riscv_emit_prologue(RISCVAsmBuffer *buf, const char *func_name, size_t stac
     riscv_asm_emit_line(buf, "\tsd s0, 0(sp)");
     riscv_asm_emit_line(buf, "\tmv s0, sp");
     if (aligned_stack <= 2032) {
-        snprintf(line, sizeof(line), "\taddi sp, sp, -%zu", aligned_stack);
+        snprintf(line, sizeof(line), "\taddi sp, sp, -%llu", (unsigned long long)aligned_stack);
         riscv_asm_emit_line(buf, line);
     } else {
-        snprintf(line, sizeof(line), "\tli t0, %zu", aligned_stack);
+        snprintf(line, sizeof(line), "\tli t0, %llu", (unsigned long long)aligned_stack);
         riscv_asm_emit_line(buf, line);
         riscv_asm_emit_line(buf, "\tsub sp, sp, t0");
     }

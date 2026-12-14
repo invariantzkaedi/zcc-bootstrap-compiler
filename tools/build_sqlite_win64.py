@@ -29,6 +29,7 @@ from build_lua_win64 import (  # noqa: E402
     sha256_file,
     to_rel_posix,
 )
+from build_sqlite_wasm import ensure_sqlite_sources  # noqa: E402
 
 DEFAULT_WRAPPER = os.path.join(BUILD_DIR, "sqlite3_win64_unit.c")
 DEFAULT_OUT = os.path.join(BUILD_DIR, "sqlite3.exe")
@@ -36,6 +37,7 @@ DEFAULT_HOST_OUT = os.path.join(BUILD_DIR, "sqlite3_host_zcc.exe")
 
 
 def generate_sqlite_wrapper(wrapper_path: str = DEFAULT_WRAPPER) -> str:
+    ensure_sqlite_sources()
     os.makedirs(os.path.dirname(wrapper_path), exist_ok=True)
     for req in ("src/sqlite3.c", "src/sqlite3.h", "src/win64_app_crt.c", "src/win64_sqlite_driver.c"):
         full = os.path.join(REPO_ROOT, req)
@@ -93,7 +95,7 @@ def main() -> int:
         fc = run_fc_b(host_out, args.output)
         print(f"[FC /B] {fc.stdout.strip()}", flush=True)
         if host_sha != win_sha or fc.returncode != 0 or "no differences encountered" not in fc.stdout.lower():
-            raise AssertionError(f"Parity mismatch between ./zcc and zcc_sov_stage3.exe: {host_sha} vs {win_sha}")
+            raise RuntimeError(f"Parity mismatch between ./zcc and zcc_sov_stage3.exe: {host_sha} vs {win_sha}")
         print("[PARITY] Byte-identical SQLite 3.45.0 Win64 .exe produced by BOTH ./zcc and build_win64/zcc_sov_stage3.exe!", flush=True)
 
     audit = audit_pe32plus_msvcrt(args.output)

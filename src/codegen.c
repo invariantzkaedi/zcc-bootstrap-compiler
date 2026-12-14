@@ -6,17 +6,106 @@
 #include "riscv_elf_emit.c"
 #include "win64_pe_emit.h"
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #if defined(_MSC_VER) || defined(__MINGW32__)
+#include <fcntl.h>
+#include <io.h>
 #include <process.h>
 #else
 extern int _getpid(void);
 #endif
+#if defined(_MSC_VER) || defined(__MINGW32__)
+#ifndef ZCC_HAVE_MOVEFILEEXA
+extern __declspec(dllimport) int __stdcall MoveFileExA(
+    const char *lpExistingFileName, const char *lpNewFileName,
+    unsigned long dwFlags);
+#endif
+#define ZCC_MOVEFILE_REPLACE_EXISTING 0x00000001UL
+#define ZCC_MOVEFILE_WRITE_THROUGH 0x00000008UL
+#endif
 #else
+#include <fcntl.h>
 #include <unistd.h>
+#endif
+
+#if defined(_MSC_VER)
+#define ZCC_TLS __declspec(thread)
+#elif defined(__GNUC__)
+#define ZCC_TLS __thread
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define ZCC_TLS _Thread_local
+#else
+#define ZCC_TLS
+#endif
+
+#if defined(__GNUC__) || defined(__clang__)
+#define ZCC_UNUSED_FN __attribute__((unused))
+#else
+#define ZCC_UNUSED_FN
+#endif
+
+#ifdef ZCC_MEM_DEBUG
+static size_t zcc_dbg_seq = 0;
+static size_t zcc_dbg_live = 0;
+static size_t zcc_dbg_peak = 0;
+static size_t zcc_dbg_fail_at = 0;
+static int zcc_dbg_fail_init = 0;
+static int zcc_dbg_should_fail(void) {
+  if (!zcc_dbg_fail_init) {
+    const char *e = getenv("ZCC_FAIL_ALLOC_AT");
+    zcc_dbg_fail_at = e ? (size_t)strtoul(e, NULL, 10) : 0;
+    zcc_dbg_fail_init = 1;
+  }
+  zcc_dbg_seq++;
+  return (zcc_dbg_fail_at > 0 && zcc_dbg_seq == zcc_dbg_fail_at);
+}
+static void *zcc_dbg_malloc(size_t sz) {
+  if (zcc_dbg_should_fail()) return NULL;
+  void *p = (malloc)(sz);
+  if (p) { zcc_dbg_live++; if (zcc_dbg_live > zcc_dbg_peak) zcc_dbg_peak = zcc_dbg_live; }
+  return p;
+}
+static void *zcc_dbg_calloc(size_t n, size_t sz) {
+  if (zcc_dbg_should_fail()) return NULL;
+  void *p = (calloc)(n, sz);
+  if (p) { zcc_dbg_live++; if (zcc_dbg_live > zcc_dbg_peak) zcc_dbg_peak = zcc_dbg_live; }
+  return p;
+}
+static void *zcc_dbg_realloc(void *ptr, size_t sz) {
+  if (zcc_dbg_should_fail()) return NULL;
+  int was_null = (ptr == NULL);
+  void *p = (realloc)(ptr, sz);
+  if (p && was_null) { zcc_dbg_live++; if (zcc_dbg_live > zcc_dbg_peak) zcc_dbg_peak = zcc_dbg_live; }
+  return p;
+}
+static void zcc_dbg_free(void *ptr) {
+  if (ptr) { if (zcc_dbg_live > 0) zcc_dbg_live--; (free)(ptr); }
+}
+static char *zcc_dbg_strdup(const char *s) {
+  if (!s) return NULL;
+  size_t l = strlen(s) + 1;
+  char *d = (char *)zcc_dbg_malloc(l);
+  if (d) memcpy(d, s, l);
+  return d;
+}
+static void zcc_dbg_report(void) {
+  const char *rep = getenv("ZCC_MEM_DEBUG_REPORT");
+  if (rep && strcmp(rep, "1") == 0) {
+    fprintf(stderr, "ZCC_MEM_DEBUG seq=%lu live=%lu peak=%lu\n",
+            (unsigned long)zcc_dbg_seq, (unsigned long)zcc_dbg_live,
+            (unsigned long)zcc_dbg_peak);
+  }
+}
+#define malloc(sz) zcc_dbg_malloc(sz)
+#define calloc(n, sz) zcc_dbg_calloc((n), (sz))
+#define realloc(p, sz) zcc_dbg_realloc((p), (sz))
+#define free(p) zcc_dbg_free(p)
+#undef strdup
+#define strdup(s) zcc_dbg_strdup(s)
 #endif
 
 #ifndef __GNUC_MINOR__
@@ -34,7 +123,9 @@ int _builtin_popcount(unsigned int x) {
 extern int zcc_main(int argc, char **argv);
 
 /* External POSIX signature and in-memory stream globals */
+#ifndef _WIN32
 extern FILE *fmemopen(void *buf, size_t size, const char *mode);
+#endif
 extern char *g_in_mem_asm_buf;
 extern size_t g_in_mem_asm_size;
 extern int g_use_in_mem_asm;
@@ -44,8 +135,21 @@ int g_win64_ms_abi = 0;
 const char *g_win64_cert_file = NULL;
 const char *g_win64_delay_dlls[16] = {0};
 const char *g_win64_delay_funcs[16][32] = {{0}};
+static char *g_delay_dlls_owned[16] = {0};
+static char *g_delay_funcs_owned[16][32] = {{0}};
 size_t g_win64_delay_func_counts[16] = {0};
 size_t g_win64_delay_dll_count = 0;
+static void codegen_driver_cleanup(void) {
+  for (size_t di = 0; di < 16; di++) {
+    free(g_delay_dlls_owned[di]);
+    g_delay_dlls_owned[di] = NULL;
+    for (size_t fi = 0; fi < 32; fi++) {
+      free(g_delay_funcs_owned[di][fi]);
+      g_delay_funcs_owned[di][fi] = NULL;
+    }
+  }
+  g_win64_delay_dll_count = 0;
+}
 
 static char g_temp_o_to_remove[256] = {0};
 static char g_temp_s_to_remove[256] = {0};
@@ -87,33 +191,84 @@ typedef struct {
   size_t cap;
 } Segment;
 
-static void seg_append(Segment *seg, const unsigned char *bytes, size_t size) {
-  if (seg->size + size > seg->cap) {
-    if (!seg->cap)
-      seg->cap = 4096;
-    while (seg->size + size > seg->cap) {
-      seg->cap *= 2;
-    }
-    seg->data = (unsigned char *)realloc(seg->data, seg->cap);
-  }
-  memcpy(seg->data + seg->size, bytes, size);
-  seg->size += size;
-}
+/* Label / Symbol tracking moved into ZccAssemblerContext */
 
-/* Label / Symbol tracking */
+#define LABEL_HASH_BUCKETS 524288
+
 typedef struct {
   char name[128];
   size_t offset;
   int is_global;
-  int segment; /* 1 = .text, 2 = .data, 3 = SHN_COMMON */
-  size_t size; /* for COMMON */
+  int is_local_forced;
+  int segment; /* 1=.text, 2=.data, 3=SHN_COMMON, 4=.tls, 5=.rodata, 6=.bss, 7=.init_array, 8=.fini_array */
+  size_t size; /* for COMMON/.bss */
 } Label;
 
-static Label *labels = NULL;
-static size_t label_count = 0;
+typedef struct {
+  size_t offset;
+  char target_name[128];
+  int type;
+  int segment; /* 1=.text, 2=.data, 5=.rodata, 7=.init_array, 8=.fini_array */
+  long long addend;
+} Reloc;
 
-#define LABEL_HASH_BUCKETS 524288
-static int label_hash_slot[LABEL_HASH_BUCKETS];
+typedef struct ZccAssemblerContext {
+  Label *labels;
+  size_t label_count;
+  int label_hash_slot[LABEL_HASH_BUCKETS];
+  Reloc *relocs;
+  size_t reloc_count;
+  int asm_err;
+  int asm_cur_seg;
+  char **direct_asm_lines;
+  size_t direct_asm_line_count;
+  size_t direct_asm_line_cap;
+  int direct_asm_err;
+  int num_label_gen[10];
+} ZccAssemblerContext;
+
+static ZccAssemblerContext g_default_asm_ctx;
+static ZCC_TLS ZccAssemblerContext *g_actx = NULL;
+static ZccAssemblerContext *zcc_ctx(void) {
+  return g_actx ? g_actx : &g_default_asm_ctx;
+}
+
+#define labels (zcc_ctx()->labels)
+#define label_count (zcc_ctx()->label_count)
+#define label_hash_slot (zcc_ctx()->label_hash_slot)
+#define relocs (zcc_ctx()->relocs)
+#define reloc_count (zcc_ctx()->reloc_count)
+#define g_asm_err (zcc_ctx()->asm_err)
+#define g_asm_cur_seg (zcc_ctx()->asm_cur_seg)
+#define g_direct_asm_lines (zcc_ctx()->direct_asm_lines)
+#define g_direct_asm_line_count (zcc_ctx()->direct_asm_line_count)
+#define g_direct_asm_line_cap (zcc_ctx()->direct_asm_line_cap)
+#define g_direct_asm_err (zcc_ctx()->direct_asm_err)
+#define g_num_label_gen (zcc_ctx()->num_label_gen)
+
+static void seg_append(Segment *seg, const unsigned char *bytes, size_t size) {
+  if (g_asm_err)
+    return;
+  if (seg->size + size > seg->cap) {
+    size_t ncap = seg->cap ? seg->cap : 4096;
+    while (seg->size + size > ncap) {
+      if (ncap > SIZE_MAX / 2) {
+        g_asm_err = 1;
+        return;
+      }
+      ncap *= 2;
+    }
+    unsigned char *nd = (unsigned char *)realloc(seg->data, ncap);
+    if (!nd) {
+      g_asm_err = 1;
+      return;
+    }
+    seg->data = nd;
+    seg->cap = ncap;
+  }
+  memcpy(seg->data + seg->size, bytes, size);
+  seg->size += size;
+}
 
 static unsigned int code_fnv1a(const char *s) {
   unsigned int h = 2166136261u;
@@ -145,24 +300,39 @@ static void register_label_hash(size_t idx) {
   label_hash_slot[h] = (int)idx;
 }
 
-/* Relocation tracking */
-typedef struct {
-  size_t offset;
-  char target_name[128];
-  int type;
-  long long addend;
-} Reloc;
+/* Relocation tracking moved into ZccAssemblerContext */
+static int check_disp32(long long disp, const char *ctx_op) {
+  if (disp < -2147483648LL || disp > 2147483647LL) {
+    fprintf(stderr,
+            "assembler error: 32-bit signed displacement overflow (%lld) in %s\n",
+            disp, ctx_op ? ctx_op : "operand");
+    g_asm_err = 1;
+    return -1;
+  }
+  return 0;
+}
 
-static Reloc *relocs = NULL;
-static size_t reloc_count = 0;
-
-static void ensure_codegen_tables(void) {
+static int ensure_codegen_tables(void) {
   if (!labels) {
-    /* Simultaneous single-slab allocation for labels + relocs */
     void *slab = calloc(1, (size_t)ZCC_ASM_MAX_ENTRIES * (sizeof(Label) + sizeof(Reloc)));
+    if (!slab) {
+      g_asm_err = 1;
+      return -1;
+    }
     labels = (Label *)slab;
     relocs = (Reloc *)((char *)slab + (size_t)ZCC_ASM_MAX_ENTRIES * sizeof(Label));
   }
+  return 0;
+}
+
+static void free_codegen_tables(void) {
+  if (labels) {
+    free(labels);
+    labels = NULL;
+    relocs = NULL;
+  }
+  label_count = 0;
+  reloc_count = 0;
 }
 
 static int codegen_cmp_u32(const void *a, const void *b) {
@@ -190,6 +360,10 @@ static const char *win64_remap_msvcrt_sym(const char *sym, int ms_abi) {
 
 static void add_reloc(Reloc r) {
   ensure_codegen_tables();
+  r.segment = (g_asm_cur_seg == 2 || g_asm_cur_seg == 5 ||
+               g_asm_cur_seg == 7 || g_asm_cur_seg == 8)
+                  ? g_asm_cur_seg
+                  : 1;
   size_t tlen = strlen(r.target_name);
   if (tlen > 2) {
     for (size_t k = 1; k < tlen; k++) {
@@ -340,24 +514,31 @@ static int parse_mem_operand(const char *s, int *reg, long long *disp) {
       fprintf(stderr,
               "assembler error: invalid base register in memory operand '%s'\n",
               s);
-      exit(1);
+      g_asm_err = 1;
+      return -1;
     }
     if (*reg == 32) {
       fprintf(stderr,
               "assembler error: %%rip is not supported as a base register in "
               "memory operand '%s' (must be rip-relative only)\n",
               s);
-      exit(1);
+      g_asm_err = 1;
+      return -1;
     }
 
     if (paren == s) {
       *disp = 0;
     } else {
       char disp_str[64];
-      size_t disp_len = paren - s;
-      if (disp_len >= 63)
-        disp_len = 63;
-      strncpy(disp_str, s, disp_len);
+      size_t disp_len = (size_t)(paren - s);
+      if (disp_len >= sizeof(disp_str)) {
+        fprintf(stderr,
+                "assembler error: displacement too long in memory operand '%s'\n",
+                s);
+        g_asm_err = 1;
+        return -1;
+      }
+      memcpy(disp_str, s, disp_len);
       disp_str[disp_len] = '\0';
       char *tpoff = strstr(disp_str, "@tpoff");
       if (tpoff) {
@@ -366,10 +547,15 @@ static int parse_mem_operand(const char *s, int *reg, long long *disp) {
         *disp = 0;
         int lbl_idx = find_label_idx(sym);
         if (lbl_idx >= 0) {
-          *disp = labels[lbl_idx].offset;
+          *disp = (long long)labels[lbl_idx].offset;
         }
       } else {
+        errno = 0;
         *disp = strtoll(disp_str, NULL, 0);
+        if (errno == ERANGE || check_disp32(*disp, s) != 0) {
+          g_asm_err = 1;
+          return -1;
+        }
       }
     }
     return 1;
@@ -391,7 +577,10 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
       dlen = sizeof(disp_str) - 1;
     memcpy(disp_str, mem_str, dlen);
     disp_str[dlen] = '\0';
+    errno = 0;
     disp = strtoll(disp_str, NULL, 0);
+    if (errno == ERANGE || check_disp32(disp, mem_str) != 0)
+      return -1;
   }
   char inner[64];
   size_t ilen = (size_t)(rp - (lp + 1));
@@ -413,7 +602,8 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
   int scale_bits = (scale == 1) ? 0 : (scale == 2) ? 1 : (scale == 4) ? 2 : (scale == 8) ? 3 : -1;
   if (base_reg < 0 || base_reg > 15 || (c1 && (idx_reg < 0 || idx_reg > 15 || idx_reg == 4)) || scale_bits < 0) {
     fprintf(stderr, "assembler error: invalid memory operand '%s' in cmpq\n", mem_str);
-    exit(1);
+    g_asm_err = 1;
+    return -1;
   }
 
   unsigned char rex = 0x48;
@@ -452,9 +642,108 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
   return 1;
 }
 
+static int encode_x87_mem(Segment *seg, unsigned char opcode, int reg_ext,
+                          const char *mem_str) {
+  if (!mem_str) {
+    g_asm_err = 1;
+    return -1;
+  }
+  if (strstr(mem_str, "(%rip)")) {
+    char lbl[128];
+    const char *lp_rip = strchr(mem_str, '(');
+    size_t llen = (size_t)(lp_rip - mem_str);
+    if (llen == 0 || llen >= sizeof(lbl)) {
+      fprintf(stderr, "assembler error: invalid RIP operand '%s' in x87 op\n", mem_str);
+      g_asm_err = 1;
+      return -1;
+    }
+    memcpy(lbl, mem_str, llen);
+    lbl[llen] = '\0';
+    unsigned char modrm = (unsigned char)(((reg_ext & 7) << 3) | 5);
+    seg_append(seg, &opcode, 1);
+    seg_append(seg, &modrm, 1);
+    Reloc r;
+    r.offset = seg->size;
+    strcpy(r.target_name, trim(lbl));
+    r.type = R_X86_64_PC32;
+    r.segment = 1;
+    r.addend = -4;
+    add_reloc(r);
+    unsigned char zero[4] = {0, 0, 0, 0};
+    seg_append(seg, zero, 4);
+    return 1;
+  }
+  const char *lp = strchr(mem_str, '(');
+  const char *rp = lp ? strchr(lp, ')') : NULL;
+  if (!lp || !rp) {
+    fprintf(stderr, "assembler error: x87 instruction requires memory operand, got '%s'\n", mem_str);
+    g_asm_err = 1;
+    return -1;
+  }
+  long long disp = 0;
+  if (lp > mem_str) {
+    char disp_str[64];
+    size_t dlen = (size_t)(lp - mem_str);
+    if (dlen >= sizeof(disp_str)) dlen = sizeof(disp_str) - 1;
+    memcpy(disp_str, mem_str, dlen);
+    disp_str[dlen] = '\0';
+    errno = 0;
+    disp = strtoll(disp_str, NULL, 0);
+    if (errno == ERANGE || check_disp32(disp, mem_str) != 0) return -1;
+  }
+  char inner[64];
+  size_t ilen = (size_t)(rp - (lp + 1));
+  if (ilen >= sizeof(inner)) ilen = sizeof(inner) - 1;
+  memcpy(inner, lp + 1, ilen);
+  inner[ilen] = '\0';
+  char *c1 = strchr(inner, ',');
+  char *c2 = c1 ? strchr(c1 + 1, ',') : NULL;
+  if (c1) *c1 = '\0';
+  if (c2) *c2 = '\0';
+  int base_reg = parse_reg(trim(inner));
+  int idx_reg = c1 ? parse_reg(trim(c1 + 1)) : -1;
+  int scale = c2 ? atoi(trim(c2 + 1)) : 1;
+  int scale_bits = (scale == 1) ? 0 : (scale == 2) ? 1 : (scale == 4) ? 2 : (scale == 8) ? 3 : -1;
+  if (base_reg < 0 || base_reg > 15 || (c1 && (idx_reg < 0 || idx_reg > 15 || idx_reg == 4)) || scale_bits < 0) {
+    fprintf(stderr, "assembler error: invalid memory operand '%s' in x87 op\n", mem_str);
+    g_asm_err = 1;
+    return -1;
+  }
+  unsigned char rex = 0x40;
+  if (idx_reg >= 0 && (idx_reg & 8)) rex |= 0x02;
+  if (base_reg & 8) rex |= 0x01;
+  unsigned char mod = (disp == 0 && (base_reg & 7) != 5)
+                          ? 0x00
+                          : (disp >= -128 && disp <= 127) ? 0x01 : 0x02;
+  int need_sib = (idx_reg >= 0) || ((base_reg & 7) == 4);
+  unsigned char modrm = (unsigned char)((mod << 6) | ((reg_ext & 7) << 3) |
+                                        (need_sib ? 0x04 : (base_reg & 7)));
+  if (rex != 0x40) seg_append(seg, &rex, 1);
+  seg_append(seg, &opcode, 1);
+  seg_append(seg, &modrm, 1);
+  if (need_sib) {
+    unsigned char sib = (unsigned char)((scale_bits << 6) |
+                                        (((idx_reg >= 0) ? (idx_reg & 7) : 0x04) << 3) |
+                                        (base_reg & 7));
+    seg_append(seg, &sib, 1);
+  }
+  if (mod == 0x01) {
+    unsigned char d = (unsigned char)disp;
+    seg_append(seg, &d, 1);
+  } else if (mod == 0x02) {
+    unsigned char d[4] = {(unsigned char)(disp & 0xFF),
+                          (unsigned char)((disp >> 8) & 0xFF),
+                          (unsigned char)((disp >> 16) & 0xFF),
+                          (unsigned char)((disp >> 24) & 0xFF)};
+    seg_append(seg, d, 4);
+  }
+  return 1;
+}
+
 /* Helper encoders */
 static void encode_movq(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
                         int is_mem_dst, long long disp) {
+  if ((is_mem_src || is_mem_dst) && check_disp32(disp, "movq") != 0) return;
   unsigned char rex = 0x48;
   unsigned char opcode;
   unsigned char modrm;
@@ -540,6 +829,7 @@ static void encode_movq(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
 
 static void encode_leaq(Segment *seg, int src_reg, int dst_reg,
                         long long disp) {
+  if (check_disp32(disp, "leaq") != 0) return;
   unsigned char rex = 0x48;
   unsigned char opcode = 0x8d;
   unsigned char modrm;
@@ -690,6 +980,7 @@ static void encode_rip_relative(Segment *seg, const char *label_name, int reg,
   r.offset = seg->size;
   strcpy(r.target_name, label_name);
   r.type = R_X86_64_PC32;
+  r.segment = 1;
   r.addend = -4;
   add_reloc(r);
 
@@ -697,7 +988,7 @@ static void encode_rip_relative(Segment *seg, const char *label_name, int reg,
   seg_append(seg, zero, 4);
 }
 
-static int g_num_label_gen[10];
+/* g_num_label_gen moved into ZccAssemblerContext */
 
 static void encode_jump(Segment *seg, const char *mnemonic,
                         const char *target_label) {
@@ -782,6 +1073,7 @@ static void encode_jump(Segment *seg, const char *mnemonic,
     r.offset = seg->size;
     strcpy(r.target_name, target_label);
     r.type = R_X86_64_PC32;
+    r.segment = 1;
     r.addend = -4;
     add_reloc(r);
 
@@ -798,6 +1090,7 @@ static void encode_call(Segment *seg, const char *target) {
   r.offset = seg->size;
   strcpy(r.target_name, target);
   r.type = R_X86_64_PLT32;
+  r.segment = 1;
   r.addend = -4;
   add_reloc(r);
 
@@ -881,8 +1174,7 @@ static void encode_binop(Segment *seg, const char *op, int src_reg,
   }
 }
 
-#if 0
-static void encode_shift(Segment *seg, const char *op, int dst_reg) {
+ZCC_UNUSED_FN static void encode_shift(Segment *seg, const char *op, int dst_reg) {
   unsigned char rex = 0x48;
   unsigned char opcode = 0xd3;
   unsigned char modrm;
@@ -900,7 +1192,7 @@ static void encode_shift(Segment *seg, const char *op, int dst_reg) {
   seg_append(seg, &modrm, 1);
 }
 
-static void encode_idivq(Segment *seg, int reg) {
+ZCC_UNUSED_FN static void encode_idivq(Segment *seg, int reg) {
   unsigned char rex = 0x48;
   unsigned char opcode = 0xf7;
   unsigned char modrm = 0xf8 | (reg & 7);
@@ -911,7 +1203,7 @@ static void encode_idivq(Segment *seg, int reg) {
   seg_append(seg, &modrm, 1);
 }
 
-static void encode_divq(Segment *seg, int reg) {
+ZCC_UNUSED_FN static void encode_divq(Segment *seg, int reg) {
   unsigned char rex = 0x48;
   unsigned char opcode = 0xf7;
   unsigned char modrm = 0xf0 | (reg & 7);
@@ -922,7 +1214,7 @@ static void encode_divq(Segment *seg, int reg) {
   seg_append(seg, &modrm, 1);
 }
 
-static void encode_negq(Segment *seg, int reg) {
+ZCC_UNUSED_FN static void encode_negq(Segment *seg, int reg) {
   unsigned char rex = 0x48;
   unsigned char opcode = 0xf7;
   unsigned char modrm = 0xd8 | (reg & 7);
@@ -932,7 +1224,6 @@ static void encode_negq(Segment *seg, int reg) {
   seg_append(seg, &opcode, 1);
   seg_append(seg, &modrm, 1);
 }
-#endif
 
 static void encode_movl(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
                         int is_mem_dst, long long disp) {
@@ -1202,6 +1493,7 @@ static void encode_set(Segment *seg, const char *mnemonic, const char *op_str) {
 
 static void encode_movb(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
                         int is_mem_dst, long long disp) {
+  if ((is_mem_src || is_mem_dst) && check_disp32(disp, "movb") != 0) return;
   unsigned char rex = 0x40;
   unsigned char opcode;
   unsigned char modrm;
@@ -1292,6 +1584,7 @@ static void encode_movb(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
 
 static void encode_movw(Segment *seg, int src_reg, int dst_reg, int is_mem_src,
                         int is_mem_dst, long long disp) {
+  if ((is_mem_src || is_mem_dst) && check_disp32(disp, "movw") != 0) return;
   unsigned char prefix = 0x66;
   unsigned char rex = 0x40;
   unsigned char opcode;
@@ -1674,6 +1967,7 @@ static void encode_sse_mem(Segment *seg, const char *prefix_bytes,
                            int num_prefixes, unsigned char opcode, int reg_gp,
                            int reg_xmm, int is_load, long long disp) {
   (void)is_load;
+  if (check_disp32(disp, "sse_mem") != 0) return;
   int i;
   for (i = 0; i < num_prefixes; i++) {
     unsigned char p = prefix_bytes[i];
@@ -1758,6 +2052,7 @@ static void encode_sse_rip(Segment *seg, const char *prefix_bytes,
   r.offset = seg->size;
   strcpy(r.target_name, label_name);
   r.type = R_X86_64_PC32;
+  r.segment = 1;
   r.addend = -4;
   add_reloc(r);
 
@@ -1895,6 +2190,7 @@ static void encode_evex_mem_ex(Segment *seg, unsigned char mm, unsigned char pp,
     strncpy(r.target_name, rip_label, sizeof(r.target_name) - 1);
     r.target_name[sizeof(r.target_name) - 1] = '\0';
     r.type = R_X86_64_PC32;
+    r.segment = 1;
     r.addend = -4;
     add_reloc(r);
     unsigned char zero[4] = {0, 0, 0, 0};
@@ -2769,6 +3065,7 @@ static void encode_cvtsi_to_xmm_mem(Segment *seg, const char *pref, int n_pref,
                                     unsigned char opcode, int reg_gp_base,
                                     int reg_xmm, int use_rex_w,
                                     long long disp) {
+  if (check_disp32(disp, "cvtsi_mem") != 0) return;
   int i;
   for (i = 0; i < n_pref; i++) {
     unsigned char p = pref[i];
@@ -2838,18 +3135,152 @@ static char *trim(char *s) {
   return s;
 }
 
-static char **g_direct_asm_lines = NULL;
-static size_t g_direct_asm_line_count = 0;
-static size_t g_direct_asm_line_cap = 0;
+static int copy_rip_label(char *dst, size_t dst_sz, char *op) {
+  char *rip = op ? strstr(op, "(%rip)") : NULL;
+  if (!rip || !dst || dst_sz == 0)
+    return -1;
+  *rip = '\0';
+  char *sym = trim(op);
+  size_t slen = strlen(sym);
+  if (slen == 0 || slen >= dst_sz ||
+      (!isalpha((unsigned char)sym[0]) && sym[0] != '_' && sym[0] != '.')) {
+    fprintf(stderr,
+            "assembler error: RIP-relative operand '%s' requires valid symbol (max %lu chars)\n",
+            sym, (unsigned long)(dst_sz - 1));
+    return -1;
+  }
+  memcpy(dst, sym, slen + 1);
+  return 0;
+}
+
+static int zcc_fsync_file_stream(FILE *f) {
+  if (!f)
+    return -1;
+  if (fflush(f) != 0 || ferror(f))
+    return -1;
+#ifdef _WIN32
+#if defined(_MSC_VER) || defined(__MINGW32__)
+  int fd = _fileno(f);
+  if (fd < 0 || _commit(fd) != 0)
+    return -1;
+#endif
+#else
+  int fd = fileno(f);
+  if (fd >= 0 && fsync(fd) != 0 && errno != EINVAL && errno != EROFS &&
+      errno != ENOTSUP)
+    return -1;
+#endif
+  return 0;
+}
+
+static int zcc_fsync_path(const char *path) {
+  if (!path || !path[0])
+    return -1;
+#ifdef _WIN32
+#if defined(_MSC_VER) || defined(__MINGW32__)
+  int fd = _open(path, _O_RDWR | _O_BINARY);
+  if (fd < 0)
+    return -1;
+  int rc = _commit(fd);
+  _close(fd);
+  if (rc != 0)
+    return -1;
+#else
+  (void)path;
+  return 0;
+#endif
+#else
+  int fd = open(path, O_RDONLY);
+  if (fd < 0)
+    return -1;
+  int rc = fsync(fd);
+  int saved_err = errno;
+  close(fd);
+  if (rc != 0 && saved_err != EINVAL && saved_err != EROFS &&
+      saved_err != ENOTSUP)
+    return -1;
+#endif
+  return 0;
+}
+
+static int zcc_make_sibling_tmp(const char *out_path, char *tmp_buf,
+                                size_t tmp_sz) {
+  static unsigned int tmp_seq = 0;
+  if (!out_path || !out_path[0] || !tmp_buf || tmp_sz == 0)
+    return -1;
+#ifdef _WIN32
+  unsigned long pid = (unsigned long)_getpid();
+#else
+  unsigned long pid = (unsigned long)getpid();
+#endif
+  int n = snprintf(tmp_buf, tmp_sz, "%s.zcc_tmp.%lu.%u", out_path, pid,
+                   ++tmp_seq);
+  if (n < 0 || (size_t)n >= tmp_sz)
+    return -1;
+  return 0;
+}
+
+static int zcc_atomic_replace(const char *tmp_path, const char *dst_path) {
+#ifdef _WIN32
+#if defined(_MSC_VER) || defined(__MINGW32__)
+  if (MoveFileExA(tmp_path, dst_path,
+                  ZCC_MOVEFILE_REPLACE_EXISTING | ZCC_MOVEFILE_WRITE_THROUGH) != 0)
+    return 0;
+  return -1;
+#else
+  remove(dst_path);
+  return (rename(tmp_path, dst_path) == 0) ? 0 : -1;
+#endif
+#else
+  if (rename(tmp_path, dst_path) != 0)
+    return -1;
+  char dir_buf[1024];
+  const char *slash = strrchr(dst_path, '/');
+  if (slash && slash > dst_path) {
+    size_t dlen = (size_t)(slash - dst_path);
+    if (dlen >= sizeof(dir_buf)) dlen = sizeof(dir_buf) - 1;
+    memcpy(dir_buf, dst_path, dlen);
+    dir_buf[dlen] = '\0';
+  } else if (slash == dst_path) {
+    strcpy(dir_buf, "/");
+  } else {
+    strcpy(dir_buf, ".");
+  }
+  int dfd = open(dir_buf, O_RDONLY);
+  if (dfd >= 0) {
+    int rc = fsync(dfd);
+    int saved_err = errno;
+    close(dfd);
+    if (rc != 0 && saved_err != EINVAL && saved_err != EROFS && saved_err != ENOTSUP)
+      return -1;
+  }
+  return 0;
+#endif
+}
 
 void zcc_direct_assemble_line(const char *line) {
+  if (g_direct_asm_err || !line)
+    return;
   if (g_direct_asm_line_count >= g_direct_asm_line_cap) {
-    g_direct_asm_line_cap =
-        g_direct_asm_line_cap ? g_direct_asm_line_cap * 2 : 1024;
-    g_direct_asm_lines = (char **)realloc(
-        g_direct_asm_lines, g_direct_asm_line_cap * sizeof(char *));
+    size_t ncap = g_direct_asm_line_cap ? g_direct_asm_line_cap * 2 : 1024;
+    if (ncap > SIZE_MAX / sizeof(char *)) {
+      g_direct_asm_err = 1;
+      return;
+    }
+    char **nl = (char **)realloc(g_direct_asm_lines, ncap * sizeof(char *));
+    if (!nl) {
+      g_direct_asm_err = 1;
+      return;
+    }
+    g_direct_asm_lines = nl;
+    g_direct_asm_line_cap = ncap;
   }
-  g_direct_asm_lines[g_direct_asm_line_count++] = strdup(line);
+  char *dup = strdup(line);
+  if (!dup) {
+    g_direct_asm_err = 1;
+    return;
+  }
+  g_direct_asm_lines[g_direct_asm_line_count++] = dup;
 }
 
 /* Two-Pass Assembler Core */
@@ -2857,9 +3288,32 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
                     const char *in_mem_buf, size_t mem_buf_len,
                     int is_win64_pe) {
   FILE *in = NULL;
+  Segment text_seg = {NULL, 0, 0};
+  Segment rodata_seg = {NULL, 0, 0};
+  Segment data_seg = {NULL, 0, 0};
+  Segment tls_seg = {NULL, 0, 0};
+  Segment init_array_seg = {NULL, 0, 0};
+  Segment fini_array_seg = {NULL, 0, 0};
+  zcc_elf_sym_t *elf_syms = NULL;
+  zcc_elf_rela_t *elf_relas = NULL;
+  uint32_t *win_reloc_rvas = NULL;
+  win64_pe_func_extent_t *win_extents = NULL;
+  uint32_t *func_offsets = NULL;
+  uint8_t *cert_data_buf = NULL;
+  win64_pe_export_t *win_exports = NULL;
+  if (g_direct_asm_err) {
+    g_direct_asm_err = 0;
+    goto asm_fail;
+  }
   if (!g_direct_asm_lines) {
     if (in_mem_buf) {
+#ifndef _WIN32
       in = fmemopen((void *)in_mem_buf, mem_buf_len, "r");
+#else
+      (void)mem_buf_len;
+      fprintf(stderr, "assembler error: in-memory buffer unsupported on Win32 without direct lines\n");
+      return -1;
+#endif
     } else if (in_s_filename) {
       in = fopen(in_s_filename, "r");
     }
@@ -2867,15 +3321,26 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       return -1;
     }
   }
-  Segment text_seg = {NULL, 0, 0};
-  Segment data_seg = {NULL, 0, 0};
-  Segment tls_seg = {NULL, 0, 0};
   size_t tls_zero_fill = 0;
-#define CUR_DATA_SEG ((current_segment == 4) ? &tls_seg : &data_seg)
+  size_t bss_size = 0;
+#define CUR_DATA_SEG                                                             \
+  ((current_segment == 1)                                                      \
+       ? &text_seg                                                             \
+       : (current_segment == 4)                                                \
+             ? &tls_seg                                                        \
+             : (current_segment == 5)                                          \
+                   ? &rodata_seg                                               \
+                   : (current_segment == 7)                                    \
+                         ? &init_array_seg                                     \
+                         : (current_segment == 8) ? &fini_array_seg            \
+                                                  : &data_seg)
   char line[65536];
-  int current_segment = 1; /* 1 = .text, 2 = .data, 4 = .tls */
+  int current_segment = 1; /* 1=.text, 2=.data, 4=.tls, 5=.rodata, 6=.bss, 7=.init_array, 8=.fini_array */
+  g_asm_cur_seg = 1;
 
-  ensure_codegen_tables();
+  if (ensure_codegen_tables() != 0)
+    goto asm_fail;
+  g_asm_err = 0;
   label_count = 0;
   reloc_count = 0;
   memset(label_hash_slot, -1, sizeof(label_hash_slot));
@@ -2886,15 +3351,39 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
   g_loc_pending = 0;
   memset(g_num_label_gen, 0, sizeof(g_num_label_gen));
 
+#define CHECK_MEM_OP(op_s, out_r, out_d, out_flag)                             \
+  do {                                                                         \
+    int _pm = parse_mem_operand((op_s), &(out_r), &(out_d));                   \
+    if (_pm < 0)                                                               \
+      goto asm_fail;                                                           \
+    if (_pm > 0)                                                               \
+      (out_flag) = 1;                                                          \
+  } while (0)
+
   /* Pass 1: Parse and encode */
   size_t line_idx = 0;
   while (1) {
     if (g_direct_asm_lines && line_idx < g_direct_asm_line_count) {
-      strncpy(line, g_direct_asm_lines[line_idx++], sizeof(line) - 1);
-      line[sizeof(line) - 1] = '\0';
+      const char *src_line = g_direct_asm_lines[line_idx++];
+      size_t src_len = strlen(src_line);
+      if (src_len >= sizeof(line)) {
+        fprintf(stderr, "assembler error: assembly line exceeds %lu bytes\n",
+                (unsigned long)(sizeof(line) - 1));
+        goto asm_fail;
+      }
+      memcpy(line, src_line, src_len + 1);
     } else if (in) {
       if (!fgets(line, sizeof(line), in))
         break;
+      size_t rlen = strlen(line);
+      if (rlen > 0 && line[rlen - 1] != '\n') {
+        int nx = fgetc(in);
+        if (nx != EOF) {
+          fprintf(stderr, "assembler error: assembly line exceeds %lu bytes\n",
+                  (unsigned long)(sizeof(line) - 1));
+          goto asm_fail;
+        }
+      }
     } else {
       break;
     }
@@ -2948,11 +3437,12 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           fprintf(stderr,
                   "error: assembler label table limit exceeded (max %d)\n",
                   ZCC_ASM_MAX_ENTRIES);
-          exit(1);
+          goto asm_fail;
         }
         idx = label_count++;
         strcpy(labels[idx].name, lbl_name);
         labels[idx].is_global = 0;
+        labels[idx].is_local_forced = 0;
         register_label_hash(idx);
       } else {
         idx = (size_t)found_idx;
@@ -2961,6 +3451,14 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
         labels[idx].offset = text_seg.size;
       else if (current_segment == 4)
         labels[idx].offset = tls_seg.size;
+      else if (current_segment == 5)
+        labels[idx].offset = rodata_seg.size;
+      else if (current_segment == 6)
+        labels[idx].offset = bss_size;
+      else if (current_segment == 7)
+        labels[idx].offset = init_array_seg.size;
+      else if (current_segment == 8)
+        labels[idx].offset = fini_array_seg.size;
       else
         labels[idx].offset = data_seg.size;
       labels[idx].segment = current_segment;
@@ -2976,12 +3474,58 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
       if (strcmp(dir, ".text") == 0) {
         current_segment = 1;
-      } else if (strcmp(dir, ".data") == 0 || strcmp(dir, ".section") == 0 ||
-                 strcmp(dir, ".rodata") == 0 || strcmp(dir, ".bss") == 0) {
+        g_asm_cur_seg = current_segment;
+      } else if (strcmp(dir, ".rodata") == 0) {
+        current_segment = is_win64_pe ? 2 : 5;
+        g_asm_cur_seg = current_segment;
+      } else if (strcmp(dir, ".bss") == 0) {
+        current_segment = is_win64_pe ? 2 : 6;
+        g_asm_cur_seg = current_segment;
+      } else if (strcmp(dir, ".data") == 0) {
+        current_segment = 2;
+        g_asm_cur_seg = current_segment;
+      } else if (strcmp(dir, ".section") == 0) {
         if (strstr(p, ".tdata") || strstr(p, ".tbss")) {
           current_segment = 4;
+        } else if (strstr(p, ".note.")) {
+          /* keep current_segment unchanged for note sections */
+        } else if (strstr(p, ".init_array")) {
+          current_segment = is_win64_pe ? 2 : 7;
+        } else if (strstr(p, ".fini_array")) {
+          current_segment = is_win64_pe ? 2 : 8;
+        } else if (strstr(p, ".rodata")) {
+          current_segment = is_win64_pe ? 2 : 5;
+        } else if (strstr(p, ".bss")) {
+          current_segment = is_win64_pe ? 2 : 6;
+        } else if (strstr(p, ".text")) {
+          current_segment = 1;
         } else {
           current_segment = 2;
+        }
+        g_asm_cur_seg = current_segment;
+      } else if (strcmp(dir, ".local") == 0) {
+        char name[128];
+        if (sscanf(p + strlen(dir), "%127s", name) == 1) {
+          char *lname = trim(name);
+          int found_idx = find_label_idx(lname);
+          if (found_idx >= 0) {
+            labels[found_idx].is_global = 0;
+            labels[found_idx].is_local_forced = 1;
+          } else {
+            if (label_count >= ZCC_ASM_MAX_ENTRIES) {
+              fprintf(
+                  stderr,
+                  "error: assembler label table limit exceeded (max %d)\n",
+                  ZCC_ASM_MAX_ENTRIES);
+              goto asm_fail;
+            }
+            size_t idx = label_count++;
+            strcpy(labels[idx].name, lname);
+            labels[idx].is_global = 0;
+            labels[idx].is_local_forced = 1;
+            labels[idx].segment = 0;
+            register_label_hash(idx);
+          }
         }
       } else if (strcmp(dir, ".globl") == 0 || strcmp(dir, ".global") == 0) {
         char name[128];
@@ -2996,11 +3540,12 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
                 stderr,
                 "error: assembler label table limit exceeded (max %d)\n",
                 ZCC_ASM_MAX_ENTRIES);
-            exit(1);
+            goto asm_fail;
           }
           size_t idx = label_count++;
           strcpy(labels[idx].name, gname);
           labels[idx].is_global = 1;
+          labels[idx].is_local_forced = 0;
           labels[idx].segment = 0;
           register_label_hash(idx);
         }
@@ -3031,22 +3576,79 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
                   stderr,
                   "error: assembler label table limit exceeded (max %d)\n",
                   ZCC_ASM_MAX_ENTRIES);
-              exit(1);
+              goto asm_fail;
             }
             idx = label_count++;
+            labels[idx].is_local_forced = 0;
             strcpy(labels[idx].name, name);
             register_label_hash(idx);
           }
-          labels[idx].is_global = 1;
-          labels[idx].segment = 3; /* Common */
-          labels[idx].offset = align;
-          labels[idx].size = size;
-          if (current_segment == 4) {
-            tls_zero_fill += (size_t)size;
+          if (labels[idx].is_local_forced && !is_win64_pe && current_segment != 4) {
+            size_t a = (align > 0) ? (size_t)align : 1;
+            size_t sz = (size > 0) ? (size_t)size : 0;
+            bss_size = (bss_size + a - 1) & ~(a - 1);
+            labels[idx].is_global = 0;
+            labels[idx].segment = 6; /* .bss */
+            labels[idx].offset = bss_size;
+            labels[idx].size = sz;
+            bss_size += sz;
+          } else {
+            labels[idx].is_global = 1;
+            labels[idx].segment = 3; /* Common */
+            labels[idx].offset = align;
+            labels[idx].size = size;
+            if (current_segment == 4) {
+              tls_zero_fill += (size_t)size;
+            }
           }
         }
-      } else if (strcmp(dir, ".long") == 0) {
-        long long val = strtoll(p + 5, NULL, 0);
+      } else if (strcmp(dir, ".lcomm") == 0) {
+        char name[128];
+        long long size = 0;
+        long long align = 8;
+        char *args = p + strlen(dir);
+        char *comma1 = strchr(args, ',');
+        if (comma1) {
+          *comma1 = '\0';
+          strcpy(name, trim(args));
+          char *comma2 = strchr(comma1 + 1, ',');
+          if (comma2) {
+            *comma2 = '\0';
+            size = atoll(comma1 + 1);
+            align = atoll(comma2 + 1);
+          } else {
+            size = atoll(comma1 + 1);
+          }
+          if (!is_win64_pe) {
+            size_t a = (align > 0) ? (size_t)align : 1;
+            size_t sz = (size > 0) ? (size_t)size : 0;
+            bss_size = (bss_size + a - 1) & ~(a - 1);
+            int existing_idx = find_label_idx(name);
+            size_t idx;
+            if (existing_idx >= 0) {
+              idx = (size_t)existing_idx;
+            } else {
+              if (label_count >= ZCC_ASM_MAX_ENTRIES) {
+                fprintf(
+                    stderr,
+                    "error: assembler label table limit exceeded (max %d)\n",
+                    ZCC_ASM_MAX_ENTRIES);
+                goto asm_fail;
+              }
+              idx = label_count++;
+              strcpy(labels[idx].name, name);
+              register_label_hash(idx);
+            }
+            labels[idx].is_global = 0;
+            labels[idx].is_local_forced = 1;
+            labels[idx].segment = 6;
+            labels[idx].offset = bss_size;
+            labels[idx].size = sz;
+            bss_size += sz;
+          }
+        }
+      } else if (strcmp(dir, ".long") == 0 || strcmp(dir, ".int") == 0) {
+        long long val = strtoll(p + strlen(dir), NULL, 0);
         unsigned char b[4];
         b[0] = val & 0xFF;
         b[1] = (val >> 8) & 0xFF;
@@ -3085,6 +3687,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           r.offset = CUR_DATA_SEG->size;
           strcpy(r.target_name, target);
           r.type = R_X86_64_64;
+          r.segment = current_segment;
           r.addend = q_addend;
           add_reloc(r);
           unsigned char zero[8] = {0, 0, 0, 0, 0, 0, 0, 0};
@@ -3102,32 +3705,47 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
         int val = (int)strtoll(p + 5, NULL, 0);
         unsigned char b = (unsigned char)val;
         seg_append(CUR_DATA_SEG, &b, 1);
-      } else if (strcmp(dir, ".short") == 0) {
-        int val = (int)strtoll(p + 6, NULL, 0);
+      } else if (strcmp(dir, ".short") == 0 || strcmp(dir, ".word") == 0 ||
+                 strcmp(dir, ".value") == 0) {
+        int val = (int)strtoll(p + strlen(dir), NULL, 0);
         unsigned char b[2];
         b[0] = val & 0xFF;
         b[1] = (val >> 8) & 0xFF;
         seg_append(CUR_DATA_SEG, b, 2);
-      } else if (strcmp(dir, ".zero") == 0) {
+      } else if (strcmp(dir, ".zero") == 0 || strcmp(dir, ".space") == 0 ||
+                 strcmp(dir, ".skip") == 0) {
         long long size = 0;
-        sscanf(p + 5, "%lld", &size);
+        sscanf(p + strlen(dir), "%lld", &size);
         if (size > 0) {
-          unsigned char *zeros = (unsigned char *)calloc(1, size);
-          seg_append(CUR_DATA_SEG, zeros, size);
-          free(zeros);
+          if (current_segment == 6) {
+            bss_size += (size_t)size;
+          } else {
+            unsigned char *zeros = (unsigned char *)calloc(1, size);
+            seg_append(CUR_DATA_SEG, zeros, size);
+            free(zeros);
+          }
         }
-      } else if (strcmp(dir, ".align") == 0 || strcmp(dir, ".p2align") == 0) {
+      } else if (strcmp(dir, ".align") == 0 || strcmp(dir, ".p2align") == 0 ||
+                 strcmp(dir, ".balign") == 0) {
         long long align = 0;
         sscanf(p + strlen(dir), "%lld", &align);
         if (strcmp(dir, ".p2align") == 0 && align > 0) {
           align = 1LL << align;
         }
         if (align > 0) {
-          size_t pad_size = (align - (CUR_DATA_SEG->size % align)) % align;
-          if (pad_size > 0) {
-            unsigned char *zeros = (unsigned char *)calloc(1, pad_size);
-            seg_append(CUR_DATA_SEG, zeros, pad_size);
-            free(zeros);
+          if (current_segment == 6) {
+            bss_size = (bss_size + (size_t)align - 1) & ~((size_t)align - 1);
+          } else {
+            Segment *aseg = CUR_DATA_SEG;
+            size_t pad_size =
+                ((size_t)align - (aseg->size % (size_t)align)) % (size_t)align;
+            if (pad_size > 0) {
+              unsigned char *pad = (unsigned char *)calloc(1, pad_size);
+              if (current_segment == 1)
+                memset(pad, 0x90, pad_size);
+              seg_append(aseg, pad, pad_size);
+              free(pad);
+            }
           }
         }
       } else if (strcmp(dir, ".file") == 0) {
@@ -3166,15 +3784,15 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             if (*src == '\\') {
               src++;
               if (*src == 'n') {
-                seg_append(&data_seg, (const unsigned char *)"\n", 1);
+                seg_append(CUR_DATA_SEG, (const unsigned char *)"\n", 1);
               } else if (*src == 't') {
-                seg_append(&data_seg, (const unsigned char *)"\t", 1);
+                seg_append(CUR_DATA_SEG, (const unsigned char *)"\t", 1);
               } else if (*src == 'r') {
-                seg_append(&data_seg, (const unsigned char *)"\r", 1);
+                seg_append(CUR_DATA_SEG, (const unsigned char *)"\r", 1);
               } else if (*src == '\\') {
-                seg_append(&data_seg, (const unsigned char *)"\\", 1);
+                seg_append(CUR_DATA_SEG, (const unsigned char *)"\\", 1);
               } else if (*src == '"') {
-                seg_append(&data_seg, (const unsigned char *)"\"", 1);
+                seg_append(CUR_DATA_SEG, (const unsigned char *)"\"", 1);
               } else if (*src >= '0' && *src <= '7') {
                 unsigned int ov = (unsigned int)(*src - '0');
                 int oc;
@@ -3183,16 +3801,16 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
                   ov = (ov << 3) | (unsigned int)(*src - '0');
                 }
                 unsigned char ob = (unsigned char)(ov & 0xFF);
-                seg_append(&data_seg, &ob, 1);
+                seg_append(CUR_DATA_SEG, &ob, 1);
               }
             } else {
-              seg_append(&data_seg, (const unsigned char *)src, 1);
+              seg_append(CUR_DATA_SEG, (const unsigned char *)src, 1);
             }
             src++;
           }
           if (strcmp(dir, ".asciz") == 0 || strcmp(dir, ".string") == 0) {
             unsigned char zero = 0;
-            seg_append(&data_seg, &zero, 1);
+            seg_append(CUR_DATA_SEG, &zero, 1);
           }
         }
       }
@@ -3212,29 +3830,46 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
     char mnemonic[64];
     char *args_start = NULL;
-    char *space = strchr(p, ' ');
-    if (!space)
-      space = strchr(p, '\t');
+    char *space = strpbrk(p, " \t");
 
     if (space) {
-      size_t mlen = space - p;
-      if (mlen >= 63)
-        mlen = 63;
-      strncpy(mnemonic, p, mlen);
+      size_t mlen = (size_t)(space - p);
+      if (mlen >= sizeof(mnemonic)) {
+        fprintf(stderr, "assembler error: mnemonic exceeds %lu chars\n",
+                (unsigned long)(sizeof(mnemonic) - 1));
+        goto asm_fail;
+      }
+      memcpy(mnemonic, p, mlen);
       mnemonic[mlen] = '\0';
       args_start = space + 1;
     } else {
-      strcpy(mnemonic, p);
+      size_t plen = strlen(p);
+      if (plen >= sizeof(mnemonic)) {
+        fprintf(stderr, "assembler error: mnemonic '%s' too long\n", p);
+        goto asm_fail;
+      }
+      memcpy(mnemonic, p, plen + 1);
     }
+
+#define REQUIRE_ZERO_ARGS()                                                    \
+  do {                                                                         \
+    if (args_start && trim(args_start)[0] != '\0') {                           \
+      fprintf(stderr,                                                          \
+              "assembler error: unexpected operand(s) '%s' for 0-op '%s'\n",  \
+              args_start, mnemonic);                                           \
+      goto asm_fail;                                                           \
+    }                                                                          \
+  } while (0)
 
     /* 0-operand instructions */
     int matched = 0;
-    /* 0-operand instructions */
     if (strcmp(mnemonic, "ret") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b = 0xc3;
       seg_append(&text_seg, &b, 1);
       matched = 1;
     } else if (strcmp(mnemonic, "leave") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b = 0xc9;
       seg_append(&text_seg, &b, 1);
       matched = 1;
@@ -3249,41 +3884,70 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       seg_append(&text_seg, b, 2);
       matched = 1;
     } else if (strcmp(mnemonic, "cqto") == 0 || strcmp(mnemonic, "cqo") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b[2] = {0x48, 0x99};
       seg_append(&text_seg, b, 2);
       matched = 1;
     } else if (strcmp(mnemonic, "cltd") == 0 || strcmp(mnemonic, "cdq") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b = 0x99;
       seg_append(&text_seg, &b, 1);
       matched = 1;
     } else if (strcmp(mnemonic, "hlt") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b = 0xf4;
       seg_append(&text_seg, &b, 1);
       matched = 1;
     } else if (strcmp(mnemonic, "nop") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b = 0x90;
       seg_append(&text_seg, &b, 1);
       matched = 1;
     } else if (strcmp(mnemonic, "cltq") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b[2] = {0x48, 0x98};
       seg_append(&text_seg, b, 2);
       matched = 1;
     } else if (strcmp(mnemonic, "vzeroupper") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b[3] = {0xc5, 0xf8, 0x77};
       seg_append(&text_seg, b, 3);
       matched = 1;
     } else if (strcmp(mnemonic, "syscall") == 0) {
+      REQUIRE_ZERO_ARGS();
       unsigned char b[2] = {0x0f, 0x05};
       seg_append(&text_seg, b, 2);
       matched = 1;
     }
+#undef REQUIRE_ZERO_ARGS
     /* 1-operand instructions */
-    else if (strcmp(mnemonic, "pushq") == 0) {
+    else if (strcmp(mnemonic, "fldl") == 0 || strcmp(mnemonic, "fstpl") == 0 ||
+             strcmp(mnemonic, "fldt") == 0 || strcmp(mnemonic, "fstpt") == 0 ||
+             strcmp(mnemonic, "flds") == 0 || strcmp(mnemonic, "fstps") == 0 ||
+             strcmp(mnemonic, "fildl") == 0 || strcmp(mnemonic, "fistpl") == 0 ||
+             strcmp(mnemonic, "fildq") == 0 || strcmp(mnemonic, "fildll") == 0 ||
+             strcmp(mnemonic, "fistpq") == 0 || strcmp(mnemonic, "fistpll") == 0) {
+      char *op = args_start ? trim(args_start) : "";
+      unsigned char x_op = 0;
+      int x_ext = 0;
+      if (strcmp(mnemonic, "fldl") == 0) { x_op = 0xDD; x_ext = 0; }
+      else if (strcmp(mnemonic, "fstpl") == 0) { x_op = 0xDD; x_ext = 3; }
+      else if (strcmp(mnemonic, "fldt") == 0) { x_op = 0xDB; x_ext = 5; }
+      else if (strcmp(mnemonic, "fstpt") == 0) { x_op = 0xDB; x_ext = 7; }
+      else if (strcmp(mnemonic, "flds") == 0) { x_op = 0xD9; x_ext = 0; }
+      else if (strcmp(mnemonic, "fstps") == 0) { x_op = 0xD9; x_ext = 3; }
+      else if (strcmp(mnemonic, "fildl") == 0) { x_op = 0xDB; x_ext = 0; }
+      else if (strcmp(mnemonic, "fistpl") == 0) { x_op = 0xDB; x_ext = 3; }
+      else if (strcmp(mnemonic, "fildq") == 0 || strcmp(mnemonic, "fildll") == 0) { x_op = 0xDF; x_ext = 5; }
+      else { x_op = 0xDF; x_ext = 7; }
+      if (encode_x87_mem(&text_seg, x_op, x_ext, op) < 0) goto asm_fail;
+      matched = 1;
+    } else if (strcmp(mnemonic, "pushq") == 0) {
       char *op = args_start ? trim(args_start) : "";
       int is_mem = 0;
       int reg = -1;
       long long disp = 0;
-      if (parse_mem_operand(op, &reg, &disp)) {
+      int _pm_tmp = parse_mem_operand(op, &reg, &disp); if (_pm_tmp < 0) goto asm_fail; if (_pm_tmp > 0) {
         is_mem = 1;
       } else {
         reg = parse_reg(op);
@@ -3292,7 +3956,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
         fprintf(stderr,
                 "assembler error: invalid register/operand '%s' in pushq\n",
                 op);
-        exit(1);
+        goto asm_fail;
       }
       if (is_mem) {
         unsigned char rex = 0x40;
@@ -3347,7 +4011,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       int is_mem = 0;
       int reg = -1;
       long long disp = 0;
-      if (parse_mem_operand(op, &reg, &disp)) {
+      int _pm_tmp = parse_mem_operand(op, &reg, &disp); if (_pm_tmp < 0) goto asm_fail; if (_pm_tmp > 0) {
         is_mem = 1;
       } else {
         reg = parse_reg(op);
@@ -3355,7 +4019,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr,
                 "assembler error: invalid register/operand '%s' in popq\n", op);
-        exit(1);
+        goto asm_fail;
       }
       if (is_mem) {
         unsigned char rex = 0x40;
@@ -3416,7 +4080,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           fprintf(stderr,
                   "assembler error: invalid register '%s' in indirect call\n",
                   target);
-          exit(1);
+          goto asm_fail;
         }
         encode_call_indirect_reg(&text_seg, ireg);
       } else {
@@ -3440,7 +4104,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr, "assembler error: invalid register '%s' in %s\n", op,
                 mnemonic);
-        exit(1);
+        goto asm_fail;
       }
       char size_char = mnemonic[4];
       unsigned char prefix = 0;
@@ -3484,7 +4148,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr, "assembler error: invalid register '%s' in %s\n", op,
                 mnemonic);
-        exit(1);
+        goto asm_fail;
       }
       char size_char = mnemonic[3];
       unsigned char prefix = 0;
@@ -3528,7 +4192,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr, "assembler error: invalid register '%s' in %s\n", op,
                 mnemonic);
-        exit(1);
+        goto asm_fail;
       }
       char size_char = mnemonic[3];
       unsigned char prefix = 0;
@@ -3565,6 +4229,73 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       seg_append(&text_seg, &opcode, 1);
       seg_append(&text_seg, &modrm, 1);
       matched = 1;
+    } else if (strcmp(mnemonic, "stmxcsr") == 0 || strcmp(mnemonic, "ldmxcsr") == 0) {
+      int reg_ext = (mnemonic[0] == 's') ? 3 : 2;
+      char *op = args_start ? trim(args_start) : "";
+      if (!op[0] || op[0] == '%' || op[0] == '$' || !strchr(op, '(') || !strchr(op, ')') || strchr(op, ',')) {
+        fprintf(stderr, "assembler error: [ZCC-ASM-INVALID-OPERAND] %s requires simple memory operand, got '%s'\n",
+                mnemonic, op);
+        goto asm_fail;
+      }
+      const char *rip_p = strstr(op, "(%rip)");
+      if (rip_p && rip_p[6] == '\0') {
+        size_t slen = (size_t)(rip_p - op);
+        char sym_buf[256];
+        if (slen == 0 || slen >= sizeof(sym_buf)) {
+          fprintf(stderr, "assembler error: [ZCC-ASM-INVALID-OPERAND] invalid rip symbol in %s '%s'\n", mnemonic, op);
+          goto asm_fail;
+        }
+        memcpy(sym_buf, op, slen);
+        sym_buf[slen] = '\0';
+        encode_sse_rip(&text_seg, NULL, 0, 0xae, reg_ext, trim(sym_buf));
+      } else {
+        int base_reg = -1;
+        long long disp = 0;
+        if (!parse_mem_operand(op, &base_reg, &disp) || base_reg < 0) {
+          fprintf(stderr, "assembler error: [ZCC-ASM-INVALID-OPERAND] invalid memory operand '%s' in %s\n", op, mnemonic);
+          goto asm_fail;
+        }
+        int hw = base_reg & 15;
+        if (hw & 8) {
+          unsigned char rex = 0x41;
+          seg_append(&text_seg, &rex, 1);
+        }
+        unsigned char esc = 0x0f;
+        unsigned char opc = 0xae;
+        seg_append(&text_seg, &esc, 1);
+        seg_append(&text_seg, &opc, 1);
+        if (disp == 0 && (hw & 7) != 5) {
+          unsigned char modrm = (unsigned char)((0x00 << 6) | (reg_ext << 3) | (hw & 7));
+          seg_append(&text_seg, &modrm, 1);
+          if ((hw & 7) == 4) {
+            unsigned char sib = 0x24;
+            seg_append(&text_seg, &sib, 1);
+          }
+        } else if (disp >= -128 && disp <= 127) {
+          unsigned char modrm = (unsigned char)((0x01 << 6) | (reg_ext << 3) | (hw & 7));
+          unsigned char d8 = (unsigned char)(disp & 0xff);
+          seg_append(&text_seg, &modrm, 1);
+          if ((hw & 7) == 4) {
+            unsigned char sib = 0x24;
+            seg_append(&text_seg, &sib, 1);
+          }
+          seg_append(&text_seg, &d8, 1);
+        } else {
+          unsigned char modrm = (unsigned char)((0x02 << 6) | (reg_ext << 3) | (hw & 7));
+          unsigned char d32[4];
+          d32[0] = (unsigned char)(disp & 0xff);
+          d32[1] = (unsigned char)((disp >> 8) & 0xff);
+          d32[2] = (unsigned char)((disp >> 16) & 0xff);
+          d32[3] = (unsigned char)((disp >> 24) & 0xff);
+          seg_append(&text_seg, &modrm, 1);
+          if ((hw & 7) == 4) {
+            unsigned char sib = 0x24;
+            seg_append(&text_seg, &sib, 1);
+          }
+          seg_append(&text_seg, d32, 4);
+        }
+      }
+      matched = 1;
     } else if (strcmp(mnemonic, "notq") == 0 || strcmp(mnemonic, "notl") == 0 ||
                strcmp(mnemonic, "notw") == 0 || strcmp(mnemonic, "notb") == 0) {
       char *op = args_start ? trim(args_start) : "";
@@ -3572,7 +4303,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr, "assembler error: invalid register '%s' in %s\n", op,
                 mnemonic);
-        exit(1);
+        goto asm_fail;
       }
       char size_char = mnemonic[3];
       unsigned char prefix = 0;
@@ -3618,7 +4349,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr, "assembler error: invalid register '%s' in %s\n", op,
                 mnemonic);
-        exit(1);
+        goto asm_fail;
       }
       int is_dec = (mnemonic[0] == 'd');
       char size_char = mnemonic[3];
@@ -3649,7 +4380,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       if (reg < 0) {
         fprintf(stderr, "assembler error: invalid register '%s' in %s\n", op,
                 mnemonic);
-        exit(1);
+        goto asm_fail;
       }
       int is_64 = (strcmp(mnemonic, "bswapq") == 0 ||
                    (reg >= 0 && reg < 16 && op[1] == 'r'));
@@ -3674,23 +4405,31 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
     }
     /* 2-operand instructions */
     else if (args_start) {
-      char op1[128], op2[128];
+      char op1[512], op2[512];
       char *comma = NULL;
       int paren_depth = 0;
-      for (char *p = args_start; *p; p++) {
-        if (*p == '(')
+      for (char *p_scan = args_start; *p_scan; p_scan++) {
+        if (*p_scan == '(')
           paren_depth++;
-        else if (*p == ')')
+        else if (*p_scan == ')')
           paren_depth--;
-        else if (*p == ',' && paren_depth == 0) {
-          comma = p;
+        else if (*p_scan == ',' && paren_depth == 0) {
+          comma = p_scan;
           break;
         }
       }
       if (comma) {
         *comma = '\0';
-        strcpy(op1, trim(args_start));
-        strcpy(op2, trim(comma + 1));
+        const char *t1 = trim(args_start);
+        const char *t2 = trim(comma + 1);
+        size_t l1 = strlen(t1), l2 = strlen(t2);
+        if (l1 >= sizeof(op1) || l2 >= sizeof(op2)) {
+          fprintf(stderr, "assembler error: operand exceeds %lu bytes in '%s'\n",
+                  (unsigned long)(sizeof(op1) - 1), mnemonic);
+          goto asm_fail;
+        }
+        memcpy(op1, t1, l1 + 1);
+        memcpy(op2, t2, l2 + 1);
 
         int reg1 = parse_reg(op1);
         int reg2 = parse_reg(op2);
@@ -3699,14 +4438,14 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           if (strncmp(op1, "%fs:", 4) != 0 && strncmp(op1, "%gs:", 4) != 0) {
             fprintf(stderr, "assembler error: invalid register '%s' in %s\n",
                     op1, mnemonic);
-            exit(1);
+            goto asm_fail;
           }
         }
         if (op2[0] == '%' && reg2 == -1) {
           if (strncmp(op2, "%fs:", 4) != 0 && strncmp(op2, "%gs:", 4) != 0) {
             fprintf(stderr, "assembler error: invalid register '%s' in %s\n",
                     op2, mnemonic);
-            exit(1);
+            goto asm_fail;
           }
         }
 
@@ -3750,18 +4489,27 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             gs_mov[3] = (unsigned char)(0x04 | ((reg2 & 7) << 3));
             seg_append(&text_seg, gs_mov, sizeof(gs_mov));
           } else if ((reg1 >= 16 && reg1 <= 31) || (reg2 >= 16 && reg2 <= 31)) {
-            int is_mem1 = 0, is_mem2 = 0;
-            long long disp1 = 0, disp2 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            if (parse_mem_operand(op2, &reg2, &disp2))
-              is_mem2 = 1;
-
-            if (is_mem1) {
-              encode_sse_mem(&text_seg, "\xF3", 1, 0x7E, reg1, reg2, 1, disp1);
-            } else if (is_mem2) {
-              encode_sse_mem(&text_seg, "\x66", 1, 0xD6, reg2, reg1, 0, disp2);
+            if (strstr(op1, "(%rip)")) {
+              char lbl[128];
+              if (copy_rip_label(lbl, sizeof(lbl), op1) != 0)
+                goto asm_fail;
+              encode_sse_rip(&text_seg, "\xF3", 1, 0x7E, reg2, lbl);
+            } else if (strstr(op2, "(%rip)")) {
+              char lbl[128];
+              if (copy_rip_label(lbl, sizeof(lbl), op2) != 0)
+                goto asm_fail;
+              encode_sse_rip(&text_seg, "\x66", 1, 0xD6, reg1, lbl);
             } else {
+              int is_mem1 = 0, is_mem2 = 0;
+              long long disp1 = 0, disp2 = 0;
+              CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+              CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
+
+              if (is_mem1) {
+                encode_sse_mem(&text_seg, "\xF3", 1, 0x7E, reg1, reg2, 1, disp1);
+              } else if (is_mem2) {
+                encode_sse_mem(&text_seg, "\x66", 1, 0xD6, reg2, reg1, 0, disp2);
+              } else {
               if (reg1 < 16 && reg2 >= 16) {
                 encode_movq_xmm(&text_seg, reg1, reg2);
               } else if (reg1 >= 16 && reg2 < 16) {
@@ -3769,35 +4517,32 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
               } else {
                 encode_sse_binop(&text_seg, "\xF3", 1, 0x7E, reg1, reg2);
               }
+              }
             }
           } else if (op1[0] == '$') {
             long long imm = (op1[1] == '-') ? strtoll(op1 + 1, NULL, 0) : (long long)strtoull(op1 + 1, NULL, 0);
             int reg2_base = 0;
             long long disp2 = 0;
-            if (parse_mem_operand(op2, &reg2_base, &disp2)) {
+            int _pm_tmp = parse_mem_operand(op2, &reg2_base, &disp2); if (_pm_tmp < 0) goto asm_fail; if (_pm_tmp > 0) {
               encode_movq_imm_mem(&text_seg, imm, reg2_base, disp2);
             } else {
               encode_movq_imm(&text_seg, imm, reg2);
             }
           } else if (strstr(op1, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op1, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op1));
+            if (copy_rip_label(lbl, sizeof(lbl), op1) != 0)
+              goto asm_fail;
             encode_rip_relative(&text_seg, lbl, reg2, 1);
           } else if (strstr(op2, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op2, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op2));
+            if (copy_rip_label(lbl, sizeof(lbl), op2) != 0)
+              goto asm_fail;
             encode_rip_relative(&text_seg, lbl, reg1, 0);
           } else {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            if (parse_mem_operand(op2, &reg2, &disp2))
-              is_mem2 = 1;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
             encode_movq(&text_seg, reg1, reg2, is_mem1, is_mem2,
                         is_mem1 ? disp1 : disp2);
           }
@@ -3825,17 +4570,15 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           } else {
             fprintf(stderr, "assembler error: movabsq requires an immediate "
                             "source operand\n");
-            exit(1);
+            goto asm_fail;
           }
           matched = 1;
         } else if (strcmp(mnemonic, "movd") == 0) {
           if ((reg1 >= 16 && reg1 <= 31) || (reg2 >= 16 && reg2 <= 31)) {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            if (parse_mem_operand(op2, &reg2, &disp2))
-              is_mem2 = 1;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
 
             if (is_mem1) {
               encode_sse_mem(&text_seg, "\x66", 1, 0x6E, reg1, reg2, 1, disp1);
@@ -3846,7 +4589,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             }
           } else {
             fprintf(stderr, "assembler error: movd requires an xmm register\n");
-            exit(1);
+            goto asm_fail;
           }
           matched = 1;
         } else if (strcmp(mnemonic, "movss") == 0 ||
@@ -3854,23 +4597,19 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           const char *pref = (strcmp(mnemonic, "movss") == 0) ? "\xF3" : "\xF2";
           if (strstr(op1, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op1, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op1));
+            if (copy_rip_label(lbl, sizeof(lbl), op1) != 0)
+              goto asm_fail;
             encode_sse_rip(&text_seg, pref, 1, 0x10, reg2, lbl);
           } else if (strstr(op2, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op2, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op2));
+            if (copy_rip_label(lbl, sizeof(lbl), op2) != 0)
+              goto asm_fail;
             encode_sse_rip(&text_seg, pref, 1, 0x11, reg1, lbl);
           } else {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            if (parse_mem_operand(op2, &reg2, &disp2))
-              is_mem2 = 1;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
 
             if (is_mem1) {
               encode_sse_mem(&text_seg, pref, 1, 0x10, reg1, reg2, 1, disp1);
@@ -3883,23 +4622,19 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
         } else if (strcmp(mnemonic, "movaps") == 0) {
           if (strstr(op1, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op1, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op1));
+            if (copy_rip_label(lbl, sizeof(lbl), op1) != 0)
+              goto asm_fail;
             encode_sse_rip(&text_seg, "", 0, 0x28, reg2, lbl);
           } else if (strstr(op2, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op2, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op2));
+            if (copy_rip_label(lbl, sizeof(lbl), op2) != 0)
+              goto asm_fail;
             encode_sse_rip(&text_seg, "", 0, 0x29, reg1, lbl);
           } else {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            if (parse_mem_operand(op2, &reg2, &disp2))
-              is_mem2 = 1;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
 
             if (is_mem1) {
               encode_sse_mem(&text_seg, "", 0, 0x28, reg1, reg2, 1, disp1);
@@ -3914,16 +4649,15 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             long long imm = (op1[1] == '-') ? strtoll(op1 + 1, NULL, 0) : (long long)strtoull(op1 + 1, NULL, 0);
             int reg2_base = 0;
             long long disp2 = 0;
-            if (parse_mem_operand(op2, &reg2_base, &disp2)) {
+            int _pm_tmp = parse_mem_operand(op2, &reg2_base, &disp2); if (_pm_tmp < 0) goto asm_fail; if (_pm_tmp > 0) {
               encode_movl_imm_mem(&text_seg, imm, reg2_base, disp2);
             } else {
               encode_movl_imm(&text_seg, imm, reg2);
             }
           } else if (strstr(op1, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op1, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op1));
+            if (copy_rip_label(lbl, sizeof(lbl), op1) != 0)
+              goto asm_fail;
             if (reg2 & 8) {
               unsigned char rex = 0x44;
               seg_append(&text_seg, &rex, 1);
@@ -3936,15 +4670,15 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             r.offset = text_seg.size;
             strcpy(r.target_name, lbl);
             r.type = R_X86_64_PC32;
+            r.segment = 1;
             r.addend = -4;
             add_reloc(r);
             unsigned char z4[4] = {0, 0, 0, 0};
             seg_append(&text_seg, z4, 4);
           } else if (strstr(op2, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op2, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op2));
+            if (copy_rip_label(lbl, sizeof(lbl), op2) != 0)
+              goto asm_fail;
             if (reg1 & 8) {
               unsigned char rex = 0x44;
               seg_append(&text_seg, &rex, 1);
@@ -3957,6 +4691,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             r.offset = text_seg.size;
             strcpy(r.target_name, lbl);
             r.type = R_X86_64_PC32;
+            r.segment = 1;
             r.addend = -4;
             add_reloc(r);
             unsigned char z4[4] = {0, 0, 0, 0};
@@ -3964,19 +4699,16 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           } else {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            if (parse_mem_operand(op2, &reg2, &disp2))
-              is_mem2 = 1;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
             encode_movl(&text_seg, reg1, reg2, is_mem1, is_mem2,
                         is_mem1 ? disp1 : disp2);
           }
         } else if (strcmp(mnemonic, "leaq") == 0) {
           if (strstr(op1, "(%rip)")) {
             char lbl[128];
-            char *rip = strstr(op1, "(%rip)");
-            *rip = '\0';
-            strcpy(lbl, trim(op1));
+            if (copy_rip_label(lbl, sizeof(lbl), op1) != 0)
+              goto asm_fail;
             encode_rip_relative(&text_seg, lbl, reg2, 2);
           } else if (strstr(op1, "@tpoff")) {
             char sym[128];
@@ -4018,77 +4750,70 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             r.offset = text_seg.size - 4;
             strcpy(r.target_name, trim(sym));
             r.type = R_X86_64_TPOFF32;
+            r.segment = 1;
             r.addend = extra;
             add_reloc(r);
           } else if (strchr(op1, ',') != NULL && strchr(op1, '(') != NULL) {
-            encode_cmpq_mem(&text_seg, op1, reg2, 0x8D);
+            if (encode_cmpq_mem(&text_seg, op1, reg2, 0x8D) < 0)
+              goto asm_fail;
           } else {
             int is_mem1 = 0;
             long long disp1 = 0;
-            if (parse_mem_operand(op1, &reg1, &disp1))
-              is_mem1 = 1;
-            (void)is_mem1;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            if (!is_mem1) {
+              fprintf(stderr, "assembler error: leaq requires memory operand, got '%s'\n", op1);
+              goto asm_fail;
+            }
             encode_leaq(&text_seg, reg1, reg2, disp1);
           }
         } else if (strcmp(mnemonic, "movb") == 0) {
           int is_mem1 = 0, is_mem2 = 0;
           long long disp1 = 0, disp2 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
-          if (parse_mem_operand(op2, &reg2, &disp2))
-            is_mem2 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+          CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
           encode_movb(&text_seg, reg1, reg2, is_mem1, is_mem2,
                       is_mem1 ? disp1 : disp2);
         } else if (strcmp(mnemonic, "movw") == 0) {
           int is_mem1 = 0, is_mem2 = 0;
           long long disp1 = 0, disp2 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
-          if (parse_mem_operand(op2, &reg2, &disp2))
-            is_mem2 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+          CHECK_MEM_OP(op2, reg2, disp2, is_mem2);
           encode_movw(&text_seg, reg1, reg2, is_mem1, is_mem2,
                       is_mem1 ? disp1 : disp2);
         } else if (strcmp(mnemonic, "movswq") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movswq(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movzbl") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movzbl(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movzwl") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movzwl(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movzwq") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movzwq(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movsbq") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movsbq(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movzbq") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movzbq(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movslq") == 0) {
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           if (is_mem1) {
             unsigned char rex = 0x48;
             unsigned char opcode = 0x63;
@@ -4185,8 +4910,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
 
           if (is_mem1) {
             encode_sse_mem(&text_seg, pref, 1, opcode, reg1, reg2, 1, disp1);
@@ -4200,8 +4924,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           unsigned char opcode = 0x2E;
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
 
           if (is_mem1) {
             encode_sse_mem(&text_seg, pref, n_pref, opcode, reg1, reg2, 1,
@@ -4215,8 +4938,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           unsigned char opcode = 0xEF;
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
 
           if (is_mem1) {
             encode_sse_mem(&text_seg, pref, n_pref, opcode, reg1, reg2, 1,
@@ -4230,8 +4952,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           unsigned char opcode = 0x76;
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
 
           if (is_mem1) {
             encode_sse_mem(&text_seg, pref, n_pref, opcode, reg1, reg2, 1,
@@ -4265,7 +4986,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           } else {
             fprintf(stderr,
                     "assembler error: psrld only supports immediate shift\n");
-            exit(1);
+            goto asm_fail;
           }
         } else if (strcmp(mnemonic, "psrlq") == 0) {
           if (op1[0] == '$') {
@@ -4293,7 +5014,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           } else {
             fprintf(stderr,
                     "assembler error: psrlq only supports immediate shift\n");
-            exit(1);
+            goto asm_fail;
           }
         } else if (strcmp(mnemonic, "andps") == 0) {
           const char *pref = "";
@@ -4301,8 +5022,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           unsigned char opcode = 0x54;
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           if (is_mem1) {
             encode_sse_mem(&text_seg, pref, n_pref, opcode, reg1, reg2, 1,
                            disp1);
@@ -4315,8 +5035,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           unsigned char opcode = 0x54;
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           if (is_mem1) {
             encode_sse_mem(&text_seg, pref, n_pref, opcode, reg1, reg2, 1,
                            disp1);
@@ -4334,8 +5053,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           int use_rex_w = (strstr(mnemonic, "siq") != NULL) || is_reg_64(op2);
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
 
           if (is_mem1) {
             encode_cvtt_to_si_mem(&text_seg, pref, 1, 0x2C, reg1, reg2,
@@ -4354,8 +5072,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           int use_rex_w = (strstr(mnemonic, "q") != NULL) || is_reg_64(op1);
           int is_mem1 = 0;
           long long disp1 = 0;
-          if (parse_mem_operand(op1, &reg1, &disp1))
-            is_mem1 = 1;
+          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
 
           if (is_mem1) {
             encode_cvtsi_to_xmm_mem(&text_seg, pref, 1, 0x2A, reg1, reg2,
@@ -4463,9 +5180,9 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           } else {
             unsigned char mop = (strcmp(mnemonic, "addq") == 0) ? 0x00 : (strcmp(mnemonic, "orq") == 0) ? 0x08 : (strcmp(mnemonic, "andq") == 0) ? 0x20 : (strcmp(mnemonic, "subq") == 0) ? 0x28 : (strcmp(mnemonic, "xorq") == 0) ? 0x30 : (strcmp(mnemonic, "cmpq") == 0) ? 0x38 : 0xff;
             if (mop != 0xff && strchr(op1, '(')) {
-              encode_cmpq_mem(&text_seg, op1, reg2, mop | 0x03);
+              if (encode_cmpq_mem(&text_seg, op1, reg2, mop | 0x03) < 0) goto asm_fail;
             } else if (mop != 0xff && strchr(op2, '(')) {
-              encode_cmpq_mem(&text_seg, op2, reg1, mop | 0x01);
+              if (encode_cmpq_mem(&text_seg, op2, reg1, mop | 0x01) < 0) goto asm_fail;
             } else {
               encode_binop(&text_seg, mnemonic, reg1, reg2);
             }
@@ -4818,7 +5535,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           fprintf(stderr,
                   "assembler error: unrecognized 2-operand instruction '%s'\n",
                   mnemonic);
-          exit(1);
+          goto asm_fail;
         }
         matched = 1;
       }
@@ -4828,11 +5545,16 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       fprintf(stderr,
               "assembler error: unrecognized instruction '%s' with args '%s'\n",
               mnemonic, args_start ? args_start : "");
-      exit(1);
+      goto asm_fail;
     }
+    if (g_asm_err)
+      goto asm_fail;
   }
+  if (g_asm_err)
+    goto asm_fail;
   if (in) {
     fclose(in);
+    in = NULL;
   }
   if (g_direct_asm_lines) {
     size_t li;
@@ -5285,7 +6007,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       }
       continue;
     }
-    if (relocs[i].type == R_X86_64_64) continue;
+    if (relocs[i].type == R_X86_64_64 || relocs[i].segment != 1) continue;
     int j = find_label_idx(relocs[i].target_name);
     if (j >= 0 && labels[j].segment == 1) {
       /* Relative offset to local label */
@@ -5304,8 +6026,12 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
   /* Convert assembler symbols and relocations into elf_emit API structures */
   size_t final_sym_count = label_count;
-  zcc_elf_sym_t *elf_syms =
-      (zcc_elf_sym_t *)malloc(sizeof(zcc_elf_sym_t) * final_sym_count);
+  if (final_sym_count > 0) {
+    elf_syms =
+        (zcc_elf_sym_t *)malloc(sizeof(zcc_elf_sym_t) * final_sym_count);
+    if (!elf_syms)
+      goto asm_fail;
+  }
   for (i = 0; i < final_sym_count; i++) {
     elf_syms[i].name = labels[i].name;
     elf_syms[i].value = labels[i].offset;
@@ -5317,13 +6043,25 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       elf_syms[i].shndx = 1; /* .text */
     } else if (labels[i].segment == 2) {
       elf_syms[i].type = STT_OBJECT;
-      elf_syms[i].shndx = 1; /* now mapped inside .text */
+      elf_syms[i].shndx = is_win64_pe ? 1 : 2; /* .data */
     } else if (labels[i].segment == 3) {
       elf_syms[i].type = STT_OBJECT;
       elf_syms[i].shndx = SHN_COMMON;
     } else if (labels[i].segment == 4) {
       elf_syms[i].type = STT_TLS;
       elf_syms[i].shndx = 1;
+    } else if (labels[i].segment == 5) {
+      elf_syms[i].type = STT_OBJECT;
+      elf_syms[i].shndx = is_win64_pe ? 1 : 4; /* .rodata */
+    } else if (labels[i].segment == 6) {
+      elf_syms[i].type = STT_OBJECT;
+      elf_syms[i].shndx = is_win64_pe ? 2 : 3; /* .bss */
+    } else if (labels[i].segment == 7) {
+      elf_syms[i].type = STT_OBJECT;
+      elf_syms[i].shndx = is_win64_pe ? 1 : 5; /* .init_array */
+    } else if (labels[i].segment == 8) {
+      elf_syms[i].type = STT_OBJECT;
+      elf_syms[i].shndx = is_win64_pe ? 1 : 6; /* .fini_array */
     } else {
       elf_syms[i].type = STT_NOTYPE;
       elf_syms[i].shndx = SHN_UNDEF;
@@ -5332,33 +6070,14 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
   size_t orig_text_size = text_seg.size;
   if (!use_win64_sep_data) {
-    /* Legacy merge of data_seg into text_seg (ELF) */
-    if (data_seg.size > 0) {
-      size_t pad_size = (16 - (text_seg.size % 16)) % 16;
-      if (pad_size > 0) {
-        unsigned char pad[16] = {0};
-        seg_append(&text_seg, pad, pad_size);
-      }
-      size_t data_start = text_seg.size;
-      seg_append(&text_seg, data_seg.data, data_seg.size);
-
-      for (i = 0; i < final_sym_count; i++) {
-        if (labels[i].segment == 2) {
-          elf_syms[i].value = data_start + labels[i].offset;
-          elf_syms[i].shndx = 1;
-        }
-      }
-      for (i = 0; i < reloc_count; i++) {
-        if (relocs[i].type == R_X86_64_64) {
-          relocs[i].offset += data_start;
-        }
-      }
-    }
+    /* On ELF, preserve separate writable .data section (shndx = 2) instead of
+     * merging into read-only executable .text. */
+    (void)orig_text_size;
   }
 
   if (is_win64_pe) {
     size_t max_win_relocs = reloc_count + 16;
-    uint32_t *win_reloc_rvas =
+    win_reloc_rvas =
         (uint32_t *)malloc(sizeof(uint32_t) * max_win_relocs);
     size_t win_reloc_count = 0;
     uint64_t image_base = g_win64_is_shared ? 0x180000000ULL : 0x140000000ULL;
@@ -5582,9 +6301,9 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
 
     /* Extract function extents for Win64 PE .pdata exception directory */
     size_t max_extents = (label_count > 256) ? (label_count + 1) : 256;
-    win64_pe_func_extent_t *win_extents = (win64_pe_func_extent_t *)malloc(
+    win_extents = (win64_pe_func_extent_t *)malloc(
         sizeof(win64_pe_func_extent_t) * max_extents);
-    uint32_t *func_offsets = (uint32_t *)malloc(sizeof(uint32_t) * max_extents);
+    func_offsets = (uint32_t *)malloc(sizeof(uint32_t) * max_extents);
     size_t win_extent_count = 0;
     size_t func_count = 0;
     if (win_extents && func_offsets) {
@@ -5639,7 +6358,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
               }
             }
             char companion_name[256];
-            snprintf(companion_name, sizeof(companion_name), "%.240s_handler",
+            snprintf(companion_name, sizeof(companion_name), "%s_handler",
                      fn_name);
             uint32_t handler_rva = 0;
             for (li = 0; li < label_count; li++) {
@@ -5692,7 +6411,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
     /* Read certificate data if specified */
     win64_pe_cert_info_t cert_info;
     memset(&cert_info, 0, sizeof(cert_info));
-    uint8_t *cert_data_buf = NULL;
+    cert_data_buf = NULL;
     if (g_win64_cert_file) {
       FILE *cf = fopen(g_win64_cert_file, "rb");
       if (cf) {
@@ -5732,7 +6451,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
     if (g_win64_is_shared) {
       /* Gather exported global text functions from pre-synthesis user code */
       size_t max_exp = label_count + 1;
-      win64_pe_export_t *win_exports =
+      win_exports =
           (win64_pe_export_t *)malloc(sizeof(win64_pe_export_t) * max_exp);
       size_t win_export_count = 0;
       if (win_exports) {
@@ -5804,8 +6523,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
         zcc_emit_win64_def_file(def_path, dname, win_exports, win_export_count);
         zcc_emit_win64_implib(lib_path, dname, win_exports, win_export_count);
       }
-      if (win_exports)
-        free(win_exports);
+      if (win_exports) { free(win_exports); win_exports = NULL; }
     } else {
       uint16_t target_subsystem = g_win64_gui_subsystem ? 2 : 3;
       win64_pe_tls_info_t tls_info;
@@ -5842,42 +6560,183 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
     return ret;
   }
 
-  /* Filter out NONE relocations */
-  size_t final_reloc_count = 0;
+  /* Partition non-NONE relocations into .text, .rodata, .data, .init_array, and .fini_array */
+  size_t text_rela_cnt = 0, rodata_rela_cnt = 0, data_rela_cnt = 0,
+         init_rela_cnt = 0, fini_rela_cnt = 0;
   for (i = 0; i < reloc_count; i++) {
-    if (relocs[i].type != R_X86_64_NONE) {
-      final_reloc_count++;
-    }
+    if (relocs[i].type == R_X86_64_NONE)
+      continue;
+    if (relocs[i].segment == 5 && rodata_seg.size > 0)
+      rodata_rela_cnt++;
+    else if (relocs[i].segment == 2 && data_seg.size > 0)
+      data_rela_cnt++;
+    else if (relocs[i].segment == 7 && init_array_seg.size > 0)
+      init_rela_cnt++;
+    else if (relocs[i].segment == 8 && fini_array_seg.size > 0)
+      fini_rela_cnt++;
+    else
+      text_rela_cnt++;
   }
 
-  zcc_elf_rela_t *elf_relas = NULL;
-  if (final_reloc_count > 0) {
-    elf_relas =
-        (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * final_reloc_count);
-    size_t r_idx = 0;
-    for (i = 0; i < reloc_count; i++) {
-      if (relocs[i].type != R_X86_64_NONE) {
-        elf_relas[r_idx].offset = relocs[i].offset;
-        elf_relas[r_idx].sym_name = relocs[i].target_name;
-        elf_relas[r_idx].type = relocs[i].type;
-        elf_relas[r_idx].addend = relocs[i].addend;
-        r_idx++;
+  zcc_elf_rela_t *rodata_relas = NULL;
+  zcc_elf_rela_t *elf_data_relas = NULL;
+  zcc_elf_rela_t *init_relas = NULL;
+  zcc_elf_rela_t *fini_relas = NULL;
+  elf_relas = NULL;
+  if (text_rela_cnt > 0) {
+    elf_relas = (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * text_rela_cnt);
+    if (!elf_relas)
+      goto asm_fail;
+  }
+  if (rodata_rela_cnt > 0) {
+    rodata_relas =
+        (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * rodata_rela_cnt);
+    if (!rodata_relas)
+      goto asm_fail;
+  }
+  if (data_rela_cnt > 0) {
+    elf_data_relas =
+        (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * data_rela_cnt);
+    if (!elf_data_relas) {
+      free(rodata_relas);
+      goto asm_fail;
+    }
+  }
+  if (init_rela_cnt > 0) {
+    init_relas =
+        (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * init_rela_cnt);
+    if (!init_relas) {
+      free(elf_data_relas);
+      free(rodata_relas);
+      goto asm_fail;
+    }
+  }
+  if (fini_rela_cnt > 0) {
+    fini_relas =
+        (zcc_elf_rela_t *)malloc(sizeof(zcc_elf_rela_t) * fini_rela_cnt);
+    if (!fini_relas) {
+      free(init_relas);
+      free(elf_data_relas);
+      free(rodata_relas);
+      goto asm_fail;
+    }
+  }
+  size_t tr = 0, rr = 0, dr = 0, ir = 0, fr = 0;
+  for (i = 0; i < reloc_count; i++) {
+    if (relocs[i].type == R_X86_64_NONE)
+      continue;
+    zcc_elf_rela_t *dst;
+    if (relocs[i].segment == 5 && rodata_relas)
+      dst = &rodata_relas[rr++];
+    else if (relocs[i].segment == 2 && elf_data_relas)
+      dst = &elf_data_relas[dr++];
+    else if (relocs[i].segment == 7 && init_relas)
+      dst = &init_relas[ir++];
+    else if (relocs[i].segment == 8 && fini_relas)
+      dst = &fini_relas[fr++];
+    else
+      dst = &elf_relas[tr++];
+    dst->offset = relocs[i].offset;
+    dst->sym_name = relocs[i].target_name;
+    dst->type = relocs[i].type;
+    dst->addend = relocs[i].addend;
+  }
+
+  /* Invoke elf_emit_obj_sections_ex to sibling temp, flush, and replace atomically */
+  char tmp_elf_out[1024];
+  int ret = -1;
+  if (zcc_make_sibling_tmp(out_o_filename, tmp_elf_out, sizeof(tmp_elf_out)) == 0) {
+    ret = elf_emit_obj_sections_ex(
+        tmp_elf_out, EM_X86_64, 0,
+        text_seg.data, text_seg.size,
+        rodata_seg.data, rodata_seg.size,
+        data_seg.data, data_seg.size,
+        bss_size,
+        init_array_seg.data, init_array_seg.size,
+        fini_array_seg.data, fini_array_seg.size,
+        elf_syms, final_sym_count,
+        elf_relas, tr,
+        rodata_relas, rr,
+        elf_data_relas, dr,
+        init_relas, ir,
+        fini_relas, fr);
+    if (ret == 0) {
+      if (zcc_fsync_path(tmp_elf_out) != 0 ||
+          zcc_atomic_replace(tmp_elf_out, out_o_filename) != 0) {
+        remove(tmp_elf_out);
+        ret = -1;
       }
+    } else {
+      remove(tmp_elf_out);
     }
   }
-
-  /* Invoke elf_emit_obj to write the ELF relocatable object */
-  int ret = elf_emit_obj(out_o_filename, text_seg.data, text_seg.size, elf_syms,
-                         final_sym_count, elf_relas, final_reloc_count);
 
   /* Free allocated resources */
+  if (fini_relas)
+    free(fini_relas);
+  if (init_relas)
+    free(init_relas);
+  if (elf_data_relas)
+    free(elf_data_relas);
+  if (rodata_relas)
+    free(rodata_relas);
   if (elf_relas)
     free(elf_relas);
   free(elf_syms);
   free(text_seg.data);
+  if (rodata_seg.data)
+    free(rodata_seg.data);
   free(data_seg.data);
-
+  if (init_array_seg.data)
+    free(init_array_seg.data);
+  if (fini_array_seg.data)
+    free(fini_array_seg.data);
+  if (tls_seg.data)
+    free(tls_seg.data);
+#undef CHECK_MEM_OP
+#undef CUR_DATA_SEG
   return ret;
+
+asm_fail:
+  if (in)
+    fclose(in);
+  if (g_direct_asm_lines) {
+    size_t li;
+    for (li = 0; li < g_direct_asm_line_count; li++) {
+      free(g_direct_asm_lines[li]);
+    }
+    free(g_direct_asm_lines);
+    g_direct_asm_lines = NULL;
+    g_direct_asm_line_count = 0;
+    g_direct_asm_line_cap = 0;
+  }
+  if (win_exports) free(win_exports);
+  if (win_reloc_rvas) free(win_reloc_rvas);
+  if (win_extents) free(win_extents);
+  if (func_offsets) free(func_offsets);
+  if (cert_data_buf) free(cert_data_buf);
+  if (elf_relas) free(elf_relas);
+  if (elf_syms) free(elf_syms);
+  free(text_seg.data);
+  if (rodata_seg.data) free(rodata_seg.data);
+  free(data_seg.data);
+  if (init_array_seg.data) free(init_array_seg.data);
+  if (fini_array_seg.data) free(fini_array_seg.data);
+  if (tls_seg.data)
+    free(tls_seg.data);
+  g_asm_err = 0;
+  return -1;
+}
+
+int zcc_assemble_with_ctx(ZccAssemblerContext *ctx, const char *in_s_filename,
+                          const char *out_o_filename, const char *in_mem_buf,
+                          size_t mem_buf_len, int is_win64_pe) {
+  ZccAssemblerContext *prev = g_actx;
+  g_actx = ctx ? ctx : &g_default_asm_ctx;
+  int rc = assemble(in_s_filename, out_o_filename, in_mem_buf, mem_buf_len,
+                    is_win64_pe);
+  g_actx = prev;
+  return rc;
 }
 
 #ifdef main
@@ -8383,7 +9242,12 @@ static int build_freestanding_rt_archive(const char *ar_path) {
   strext_full[se1_len + se2_len] = '\0';
   rt_srcs[20] = strext_full;
 
-  FILE *ar_f = fopen(ar_path, "wb");
+  char tmp_ar_path[320];
+  if (zcc_make_sibling_tmp(ar_path, tmp_ar_path, sizeof(tmp_ar_path)) != 0) {
+    free(math_full); free(pf_full); free(stdlib_full); free(strext_full);
+    return -1;
+  }
+  FILE *ar_f = fopen(tmp_ar_path, "wb");
   if (!ar_f) {
     free(math_full);
     free(pf_full);
@@ -8432,11 +9296,18 @@ static int build_freestanding_rt_archive(const char *ar_path) {
     fclose(of);
     remove(tmp_o);
 
-    char hdr[128];
+    char hdr[80];
     char mem_name[20];
+    char sz_str[24];
     snprintf(mem_name, sizeof(mem_name), "%s/", rt_names[u]);
-    snprintf(hdr, sizeof(hdr), "%-16s%-12s%-6s%-6s%-8s%-10lu%c%c", mem_name,
-             "0", "0", "0", "100644", (unsigned long)sz, 0x60, 0x0a);
+    snprintf(sz_str, sizeof(sz_str), "%lu", (unsigned long)sz);
+    if (strlen(mem_name) > 16 || strlen(sz_str) > 10) {
+      free(buf);
+      fail = 1;
+      break;
+    }
+    snprintf(hdr, sizeof(hdr), "%-16s%-12s%-6s%-6s%-8s%-10s%c%c", mem_name,
+             "0", "0", "0", "100644", sz_str, 0x60, 0x0a);
     fwrite(hdr, 1, 60, ar_f);
     fwrite(buf, 1, sz, ar_f);
     if (sz & 1) {
@@ -8445,13 +9316,20 @@ static int build_freestanding_rt_archive(const char *ar_path) {
     free(buf);
   }
 
-  fclose(ar_f);
+  if (!fail && zcc_fsync_file_stream(ar_f) != 0)
+    fail = 1;
+  if (fclose(ar_f) != 0)
+    fail = 1;
   free(math_full);
   free(pf_full);
   free(stdlib_full);
   free(strext_full);
   if (fail) {
-    remove(ar_path);
+    remove(tmp_ar_path);
+    return -1;
+  }
+  if (zcc_atomic_replace(tmp_ar_path, ar_path) != 0) {
+    remove(tmp_ar_path);
     return -1;
   }
   return 0;
@@ -8490,12 +9368,16 @@ static int run_zld_with_freestanding_rt(const char **objs, int obj_count,
 }
 
 int main(int argc, char **argv) {
+#ifdef ZCC_MEM_DEBUG
+  atexit(zcc_dbg_report);
+#endif
+  atexit(free_codegen_tables);
+  atexit(codegen_driver_cleanup);
   atexit(cleanup_temp_files);
   g_win64_ms_abi = 0;
   int i;
   int use_system_as = 0;
   int native_elf = 0;
-  (void)native_elf;
   int compile_only = 0;
   int has_explicit_emit_obj = 0;
   char *input_c_file = NULL;
@@ -8525,8 +9407,9 @@ int main(int argc, char **argv) {
   const char *input_c_files[64];
   const char *input_s_files[64];
   const char *input_s_file = NULL;
-  (void)input_s_file;
   int s_file_count = 0;
+  (void)native_elf;
+  (void)input_s_file;
 
   /* Parse arguments */
   for (i = 1; i < argc; i++) {
@@ -8620,37 +9503,69 @@ int main(int argc, char **argv) {
       const char *val = strchr(argv[i], '=');
       if (!val)
         val = strchr(argv[i], ':');
-      if (val && val[1] && g_win64_delay_dll_count < 16) {
-        val++;
-        const char *colon = strchr(val, ':');
-        if (colon) {
-          size_t dlen = (size_t)(colon - val);
-          char *dname = (char *)malloc(dlen + 1);
-          strncpy(dname, val, dlen);
-          dname[dlen] = '\0';
-          size_t cur_d = g_win64_delay_dll_count++;
-          g_win64_delay_dlls[cur_d] = dname;
-          const char *fstart = colon + 1;
-          while (*fstart) {
-            const char *comma = strchr(fstart, ',');
-            size_t flen = comma ? (size_t)(comma - fstart) : strlen(fstart);
-            if (flen > 0 && g_win64_delay_func_counts[cur_d] < 32) {
-              char *fname = (char *)malloc(flen + 1);
-              strncpy(fname, fstart, flen);
-              fname[flen] = '\0';
-              g_win64_delay_funcs[cur_d][g_win64_delay_func_counts[cur_d]++] =
-                  fname;
-            }
-            if (!comma)
-              break;
-            fstart = comma + 1;
-          }
-        } else {
-          size_t cur_d = g_win64_delay_dll_count++;
-          g_win64_delay_dlls[cur_d] = val;
-          g_win64_delay_funcs[cur_d][g_win64_delay_func_counts[cur_d]++] =
-              "DllStubFunction";
+      if (!val || !val[1]) {
+        fprintf(stderr, "zcc: empty delay-load specification '%s'\n", argv[i]);
+        codegen_driver_cleanup();
+        return -1;
+      }
+      if (g_win64_delay_dll_count >= 16) {
+        fprintf(stderr, "zcc: delay-load DLL limit (16) exceeded\n");
+        codegen_driver_cleanup();
+        return -1;
+      }
+      val++;
+      const char *colon = strchr(val, ':');
+      if (colon) {
+        size_t dlen = (size_t)(colon - val);
+        if (dlen == 0) {
+          fprintf(stderr, "zcc: missing DLL name in '%s'\n", argv[i]);
+          codegen_driver_cleanup();
+          return -1;
         }
+        char *dname = (char *)malloc(dlen + 1);
+        if (!dname) {
+          fprintf(stderr, "zcc: out of memory parsing --delay-load\n");
+          codegen_driver_cleanup();
+          return -1;
+        }
+        memcpy(dname, val, dlen);
+        dname[dlen] = '\0';
+        size_t cur_d = g_win64_delay_dll_count++;
+        g_delay_dlls_owned[cur_d] = dname;
+        g_win64_delay_dlls[cur_d] = dname;
+        const char *fstart = colon + 1;
+        while (*fstart) {
+          const char *comma = strchr(fstart, ',');
+          size_t flen = comma ? (size_t)(comma - fstart) : strlen(fstart);
+          if (flen > 0) {
+            if (g_win64_delay_func_counts[cur_d] >= 32) {
+              fprintf(stderr, "zcc: delay-load import function limit (32) exceeded for '%s'\n", dname);
+              codegen_driver_cleanup();
+              return -1;
+            }
+            char *fname = (char *)malloc(flen + 1);
+            if (!fname) {
+              fprintf(stderr, "zcc: out of memory parsing --delay-load\n");
+              codegen_driver_cleanup();
+              return -1;
+            }
+            memcpy(fname, fstart, flen);
+            fname[flen] = '\0';
+            size_t fidx = g_win64_delay_func_counts[cur_d]++;
+            g_delay_funcs_owned[cur_d][fidx] = fname;
+            g_win64_delay_funcs[cur_d][fidx] = fname;
+          }
+          if (!comma)
+            break;
+          fstart = comma + 1;
+        }
+      } else {
+        size_t cur_d = g_win64_delay_dll_count++;
+        g_delay_dlls_owned[cur_d] = NULL;
+        g_win64_delay_dlls[cur_d] = val;
+        g_delay_funcs_owned[cur_d][0] = NULL;
+        g_win64_delay_funcs[cur_d][g_win64_delay_func_counts[cur_d]++] =
+            "DllStubFunction";
       }
     } else if (strcmp(argv[i], "--target=arm64") == 0 ||
                strcmp(argv[i], "--target=aarch64") == 0 ||

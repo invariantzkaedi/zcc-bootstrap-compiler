@@ -330,14 +330,18 @@ Symbol *scope_find_local(Compiler *cc, const char *name) {
 static int typedef_types_compatible(Type *a, Type *b) {
     if (a == b) return 1;
     if (!a || !b) return 0;
+    if ((a->kind == TY_STRUCT || a->kind == TY_UNION) && a->kind == b->kind) {
+        if (!a->is_complete && !b->is_complete && !a->fields && !b->fields)
+            return 1;
+        if (a->size != b->size || a->align != b->align) return 0;
+        return strcmp(a->tag, b->tag) == 0;
+    }
     if (a->size != b->size || a->align != b->align) return 0;
     if (is_unsigned_type(a) != is_unsigned_type(b)) return 0;
     if (a->kind == TY_PTR && b->kind == TY_PTR)
         return typedef_types_compatible(a->base, b->base);
     if (a->kind == TY_ARRAY && b->kind == TY_ARRAY)
         return a->array_len == b->array_len && typedef_types_compatible(a->base, b->base);
-    if ((a->kind == TY_STRUCT || a->kind == TY_UNION) && a->kind == b->kind)
-        return strcmp(a->tag, b->tag) == 0;
     if (a->kind >= TY_CHAR && a->kind <= TY_ULONGLONG &&
         b->kind >= TY_CHAR && b->kind <= TY_ULONGLONG)
         return 1;
@@ -1035,6 +1039,10 @@ static int lex_ident(Compiler *cc) {
                     cc->pending_packed = 1;
                 } else if (strcmp(ident_buf, "__zcc_attr_weak__") == 0) {
                     cc->pending_weak = 1;
+                } else if (strcmp(ident_buf, "__zcc_attr_constructor__") == 0) {
+                    cc->pending_constructor = 1;
+                } else if (strcmp(ident_buf, "__zcc_attr_destructor__") == 0) {
+                    cc->pending_destructor = 1;
                 } else if (strncmp(ident_buf, "__zcc_attr_aligned_", 19) == 0) {
                     int len = (int)strlen(ident_buf);
                     if (len > 21 && ident_buf[len - 1] == '_' && ident_buf[len - 2] == '_') {
@@ -1091,6 +1099,10 @@ static int lex_ident(Compiler *cc) {
                             cc->pending_packed = 1;
                         } else if (strcmp(an, "weak") == 0) {
                             cc->pending_weak = 1;
+                        } else if (strcmp(an, "constructor") == 0) {
+                            cc->pending_constructor = 1;
+                        } else if (strcmp(an, "destructor") == 0) {
+                            cc->pending_destructor = 1;
                         } else if (strcmp(an, "aligned") == 0) {
                             /* find (N) argument */
                             while (p < slen && src[p] != '(' && src[p] != ')') p++;

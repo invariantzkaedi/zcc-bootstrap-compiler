@@ -6617,6 +6617,18 @@ void codegen_func(Compiler *cc, Node *func) {
         fprintf(cc->out, "    .cfi_endproc\n");
       }
   }
+  if (!g_win64_abi_mode && func->is_constructor) {
+      fprintf(cc->out, "    .section .init_array,\"aw\",@init_array\n");
+      fprintf(cc->out, "    .p2align 3\n");
+      fprintf(cc->out, "    .quad %s\n", func->func_def_name);
+      fprintf(cc->out, "    .text\n");
+  }
+  if (!g_win64_abi_mode && func->is_destructor) {
+      fprintf(cc->out, "    .section .fini_array,\"aw\",@fini_array\n");
+      fprintf(cc->out, "    .p2align 3\n");
+      fprintf(cc->out, "    .quad %s\n", func->func_def_name);
+      fprintf(cc->out, "    .text\n");
+  }
 
   ir_bridge_func_end();
 
@@ -6657,22 +6669,40 @@ static double det_reduce_pi(double x) {
 }
 
 static double det_sin_d(double x) {
-    double x2, x3, x5, x7;
+    const double half_pi = 1.57079632679489661923;
+    const double pi = 3.14159265358979323846;
+    double sign = 1.0, x2, term, sum;
+    int k;
     x = det_reduce_pi(x);
+    if (x > half_pi) x = pi - x;
+    else if (x < -half_pi) x = -pi - x;
+    if (x < 0.0) { sign = -1.0; x = -x; }
     x2 = x * x;
-    x3 = x2 * x;
-    x5 = x3 * x2;
-    x7 = x5 * x2;
-    return x - (x3 / 6.0) + (x5 / 120.0) - (x7 / 5040.0);
+    term = x;
+    sum = x;
+    for (k = 1; k <= 8; k++) {
+        term *= -x2 / (double)((2 * k) * (2 * k + 1));
+        sum += term;
+    }
+    return sign * sum;
 }
 
 static double det_cos_d(double x) {
-    double x2, x4, x6;
+    const double half_pi = 1.57079632679489661923;
+    const double pi = 3.14159265358979323846;
+    double sign = 1.0, x2, term, sum;
+    int k;
     x = det_reduce_pi(x);
+    if (x < 0.0) x = -x;
+    if (x > half_pi) { x = pi - x; sign = -1.0; }
     x2 = x * x;
-    x4 = x2 * x2;
-    x6 = x4 * x2;
-    return 1.0 - (x2 / 2.0) + (x4 / 24.0) - (x6 / 720.0);
+    term = 1.0;
+    sum = 1.0;
+    for (k = 1; k <= 8; k++) {
+        term *= -x2 / (double)((2 * k - 1) * (2 * k));
+        sum += term;
+    }
+    return sign * sum;
 }
 
 static int det_to_integer_exp(double x, int *out_exp) {
@@ -7665,19 +7695,7 @@ static void fold_constants(Compiler *cc, Node *node) {
       for (i = 0; i < node->num_args; i++)
         fold_constants(cc, node->args[i]);
     }
-    {
-      int ok = 1;
-      long long bits = eval_const_expr_p4(node, &ok);
-      if (ok && node->type && is_float_type(node->type)) {
-        /* Store folded IEEE-754 payload in int_val; codegen paths already
-           treat ND_NUM+float type as raw float/double bit-pattern. */
-        node->kind = ND_NUM;
-        node->int_val = bits;
-        node->lhs = 0;
-        node->rhs = 0;
-        node->num_args = 0;
-      }
-    }
+    /* Do NOT fold floating-point libm ND_CALL in expression trees so runtime libm ABI & rounding execute faithfully. */
   }
   if (node->kind == ND_BLOCK && node->num_stmts > 0) {
     int i;
@@ -7696,7 +7714,9 @@ static void fold_constants(Compiler *cc, Node *node) {
   }
 
   if (node->kind == ND_NEG || node->kind == ND_BNOT || node->kind == ND_LNOT) {
-    if (node->lhs && node->lhs->kind == ND_NUM) {
+    if (node->lhs && node->lhs->kind == ND_NUM &&
+        !(node->type && is_float_type(node->type)) &&
+        !(node->lhs->type && is_float_type(node->lhs->type))) {
       long long v1 = node->lhs->int_val, res = 0;
       if (node->kind == ND_NEG)
         res = -v1;
@@ -7723,7 +7743,10 @@ static void fold_constants(Compiler *cc, Node *node) {
   if (node->kind == ND_ADD || node->kind == ND_SUB || node->kind == ND_MUL ||
       node->kind == ND_DIV || node->kind == ND_MOD) {
     if (node->lhs && node->rhs && node->lhs->kind == ND_NUM &&
-        node->rhs->kind == ND_NUM) {
+        node->rhs->kind == ND_NUM &&
+        !(node->type && is_float_type(node->type)) &&
+        !(node->lhs->type && is_float_type(node->lhs->type)) &&
+        !(node->rhs->type && is_float_type(node->rhs->type))) {
       long long v1 = node->lhs->int_val, v2 = node->rhs->int_val, res = 0;
       int is_unsigned = node->lhs->type && node_type_unsigned(node->lhs);
       unsigned long long u1 = v1, u2 = v2;

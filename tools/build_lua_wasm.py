@@ -17,12 +17,17 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
+import urllib.request
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_WASM = os.path.join(REPO_ROOT, "build_wasm")
 ZCC_BIN = os.path.join(REPO_ROOT, "zcc")
 ZCC_WASM = os.path.join(BUILD_WASM, "zcc.wasm")
+LUA_DIR = os.path.join(REPO_ROOT, "tests", "embedded_lua")
+LUA_TARBALL_URL = "https://www.lua.org/ftp/lua-5.4.6.tar.gz"
+LUA_TARBALL_SHA256 = "7d5ea1b9cb6aa0b59ca3dde1c6adcb57ef83a1ba8e5432c0ecd06bf439b3ad88"
 DEFAULT_BUNDLE = os.path.join(BUILD_WASM, "lua_wasi_bundle.c")
 DEFAULT_OUT = os.path.join(BUILD_WASM, "lua.wasm")
 NATIVE_OUT = os.path.join(BUILD_WASM, "lua_native_zcc.wasm")
@@ -135,11 +140,48 @@ for (const k of Object.keys(wasi)) {
             os.remove(cfg_path)
 
 
+def ensure_lua_sources(lua_dir: str = LUA_DIR) -> None:
+    if all(os.path.isfile(os.path.join(lua_dir, f)) for f in LUA_CORE_FILES):
+        return
+    os.makedirs(lua_dir, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="zcc-lua-wasm-src-") as td:
+        tgz_path = os.path.join(td, "lua-5.4.6.tar.gz")
+        print(f"[FETCH] Downloading Lua 5.4.6 from {LUA_TARBALL_URL}", flush=True)
+        req = urllib.request.Request(LUA_TARBALL_URL, headers={"User-Agent": "ZKAEDI-ZCC-CI/1.0"})
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = resp.read()
+        got_sha = hashlib.sha256(data).hexdigest()
+        if got_sha != LUA_TARBALL_SHA256:
+            raise RuntimeError(
+                f"Lua 5.4.6 tarball SHA-256 mismatch: expected {LUA_TARBALL_SHA256}, got {got_sha}"
+            )
+        with open(tgz_path, "wb") as f:
+            f.write(data)
+        with tarfile.open(tgz_path, "r:gz") as tf:
+            for member in tf.getmembers():
+                if not member.isfile():
+                    continue
+                parts = member.name.replace("\\", "/").split("/")
+                if len(parts) == 3 and parts[0] == "lua-5.4.6" and parts[1] == "src":
+                    base = parts[2]
+                    if base.endswith(".c") or base.endswith(".h"):
+                        src_f = tf.extractfile(member)
+                        if src_f is not None:
+                            with open(os.path.join(lua_dir, base), "wb") as out_f:
+                                out_f.write(src_f.read())
+    for fname in LUA_CORE_FILES:
+        full = os.path.join(lua_dir, fname)
+        if not os.path.isfile(full):
+            raise RuntimeError(f"Missing Lua source file after extraction: {full}")
+
+
 def generate_bundle(bundle_path: str = DEFAULT_BUNDLE) -> str:
+    ensure_lua_sources(LUA_DIR)
     os.makedirs(os.path.dirname(bundle_path), exist_ok=True)
     lines = [
         "/* Auto-generated Standalone Lua 5.4.6 WASI Bundle */\n",
         "#define LUA_USE_JUMPTABLE 0\n",
+        "#define lua_getlocaledecpoint() '.'\n",
         '#include "src/wasm_wasi_rt.c"\n',
     ]
     for fname in LUA_CORE_FILES:

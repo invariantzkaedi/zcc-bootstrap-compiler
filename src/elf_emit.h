@@ -122,6 +122,7 @@ typedef struct {
 
 #define STB_LOCAL       0
 #define STB_GLOBAL      1
+#define STB_WEAK        2
 #define STT_NOTYPE      0
 #define STT_OBJECT      1
 #define STT_FUNC        2
@@ -233,6 +234,52 @@ int elf_emit_obj_full(const char *out_filename,
                       size_t sym_count,
                       const zcc_elf_rela_t *relas,
                       size_t rela_count);
+
+int elf_emit_obj_sections(const char *out_filename,
+                          zcc_u16 e_machine,
+                          zcc_u32 e_flags,
+                          const unsigned char *code_bytes,
+                          size_t code_size,
+                          const unsigned char *rodata_bytes,
+                          size_t rodata_size,
+                          const unsigned char *data_bytes,
+                          size_t data_size,
+                          size_t bss_size,
+                          const zcc_elf_sym_t *syms,
+                          size_t sym_count,
+                          const zcc_elf_rela_t *text_relas,
+                          size_t text_rela_count,
+                          const zcc_elf_rela_t *rodata_relas,
+                          size_t rodata_rela_count,
+                          const zcc_elf_rela_t *data_relas,
+                          size_t data_rela_count);
+
+int elf_emit_obj_sections_ex(const char *out_filename,
+                             zcc_u16 e_machine,
+                             zcc_u32 e_flags,
+                             const unsigned char *code_bytes,
+                             size_t code_size,
+                             const unsigned char *rodata_bytes,
+                             size_t rodata_size,
+                             const unsigned char *data_bytes,
+                             size_t data_size,
+                             size_t bss_size,
+                             const unsigned char *init_array_bytes,
+                             size_t init_array_size,
+                             const unsigned char *fini_array_bytes,
+                             size_t fini_array_size,
+                             const zcc_elf_sym_t *syms,
+                             size_t sym_count,
+                             const zcc_elf_rela_t *text_relas,
+                             size_t text_rela_count,
+                             const zcc_elf_rela_t *rodata_relas,
+                             size_t rodata_rela_count,
+                             const zcc_elf_rela_t *data_relas,
+                             size_t data_rela_count,
+                             const zcc_elf_rela_t *init_array_relas,
+                             size_t init_array_rela_count,
+                             const zcc_elf_rela_t *fini_array_relas,
+                             size_t fini_array_rela_count);
 
 int elf_emit_exec_arch(const char *out_filename,
                        zcc_u16 e_machine,
