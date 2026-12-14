@@ -3118,6 +3118,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         ir_save_result(lhs_ir);
         shift = log2_of(node->rhs->int_val);
         fprintf(cc->out, "    shlq $%d, %%rax\n", shift);
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
         sprintf(shift_str, "%d", shift);
         ir_emit_binary_op(ND_SHL, node->type, lhs_ir, shift_str, node->line);
         return;
@@ -3129,6 +3131,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         ir_save_result(rhs_ir);
         shift = log2_of(node->lhs->int_val);
         fprintf(cc->out, "    shlq $%d, %%rax\n", shift);
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
         sprintf(shift_str, "%d", shift);
         ir_emit_binary_op(ND_SHL, node->type, rhs_ir, shift_str, node->line);
         return;
@@ -3137,6 +3141,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         codegen_expr_checked(cc, node->lhs);
         ir_save_result(lhs_ir);
         fprintf(cc->out, "    leaq (%%rax,%%rax,2), %%rax\n");
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
         ir_emit_binary_op(ND_MUL, node->type, lhs_ir, "3", node->line);
         return;
       }
@@ -3144,6 +3150,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         codegen_expr_checked(cc, node->lhs);
         ir_save_result(lhs_ir);
         fprintf(cc->out, "    leaq (%%rax,%%rax,4), %%rax\n");
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
         ir_emit_binary_op(ND_MUL, node->type, lhs_ir, "5", node->line);
         return;
       }
@@ -3151,6 +3159,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         codegen_expr_checked(cc, node->lhs);
         ir_save_result(lhs_ir);
         fprintf(cc->out, "    leaq (%%rax,%%rax,8), %%rax\n");
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
         ir_emit_binary_op(ND_MUL, node->type, lhs_ir, "9", node->line);
         return;
       }

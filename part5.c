@@ -1018,7 +1018,13 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
       if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
         if (strcmp(dstreg, "%rax") == 0 || strcmp(dstreg, "%eax") == 0) {
           if (have_slot && slot_off == soff && slot_width == sw) {
-            s[0] = 0; elim++; continue;
+            if (sw == 4 && strcmp(dstreg, "%eax") == 0) {
+              strcpy(s, "    movl %eax, %eax\n");
+            } else {
+              s[0] = 0;
+            }
+            elim++;
+            continue;
           }
           have_slot = 1; slot_off = soff; slot_width = sw;
           continue;

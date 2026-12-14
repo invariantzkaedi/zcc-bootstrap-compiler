@@ -1,0 +1,144 @@
+name: ZKAEDI ARETE Omega Qualification
+
+on:
+  push:
+    branches:
+      - 'zkaedi/arete-omega'
+  workflow_dispatch:
+
+jobs:
+  arete-linux-pinned-21:
+    runs-on: ubuntu-24.04
+    container:
+      image: gcc@sha256:82549aa8f90ada3236a8be70c74543132a76662ef33f0c3271ed802b81584a82
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check pinned toolchain tools
+        run: |
+          uname -a
+          gcc --version | head -n 1
+          ld --version | head -n 1
+          python3 --version
+      - name: Build 21-artifact matrix under pinned OCI toolchain
+        run: |
+          export SOURCE_DATE_EPOCH=1700000000
+          export TZ=UTC
+          export LC_ALL=C
+          export LANG=C
+          export PATH=/usr/local/bin:/usr/bin:/bin
+          mkdir -p /tmp/arete_pinned_21
+          NPROC="$(nproc 2>/dev/null || echo 4)"
+          rm -f zcc zcc-opt zcc-verify zcc2 zcc3 zcc2.s zcc3.s zcc2.o zcc3.o \
+                zcc2_o0 zcc3_o0 zcc2_o0.s zcc3_o0.s zcc2_o0.o zcc3_o0.o \
+                zcc2_o2 zcc3_o2 zcc2_o2.s zcc3_o2.s zcc2_o2.o zcc3_o2.o zcc.c
+          make -j"$NPROC" codegen-strict all STRICT_WARNINGS=1 LDFLAGS='-lm -Wl,-s -Wl,--build-id=none'
+
+          # Default (-O1) Stage 2 / Stage 3
+          make zcc2 zcc3
+          ./zcc2 -emit-obj zcc2.s -o zcc2.o
+          ./zcc3 -emit-obj zcc3.s -o zcc3.o
+          cmp zcc2.s zcc3.s
+          cmp zcc2.o zcc3.o
+          cmp zcc2 zcc3
+
+          # -O0 Stage 2 / Stage 3
+          ./zcc -O0 -S zcc.c -o zcc2_o0.s
+          ./zcc -O0 zcc.c -o zcc2_o0
+          strip --strip-all zcc2_o0
+          ./zcc2_o0 -O0 -S zcc.c -o zcc3_o0.s
+          ./zcc2_o0 -O0 zcc.c -o zcc3_o0
+          strip --strip-all zcc3_o0
+          ./zcc2_o0 -emit-obj zcc2_o0.s -o zcc2_o0.o
+          ./zcc3_o0 -emit-obj zcc3_o0.s -o zcc3_o0.o
+          cmp zcc2_o0.s zcc3_o0.s
+          cmp zcc2_o0.o zcc3_o0.o
+          cmp zcc2_o0 zcc3_o0
+
+          # -O2 Stage 2 / Stage 3
+          ./zcc -O2 -S zcc.c -o zcc2_o2.s
+          ./zcc -O2 zcc.c -o zcc2_o2
+          strip --strip-all zcc2_o2
+          ./zcc2_o2 -O2 -S zcc.c -o zcc3_o2.s
+          ./zcc2_o2 -O2 zcc.c -o zcc3_o2
+          strip --strip-all zcc3_o2
+          ./zcc2_o2 -emit-obj zcc2_o2.s -o zcc2_o2.o
+          ./zcc3_o2 -emit-obj zcc3_o2.s -o zcc3_o2.o
+          cmp zcc2_o2.s zcc3_o2.s
+          cmp zcc2_o2.o zcc3_o2.o
+          cmp zcc2_o2 zcc3_o2
+
+          ARTIFACTS=(
+            zcc zcc-opt zcc-verify
+            zcc2 zcc3 zcc2.s zcc3.s zcc2.o zcc3.o
+            zcc2_o0 zcc3_o0 zcc2_o0.s zcc3_o0.s zcc2_o0.o zcc3_o0.o
+            zcc2_o2 zcc3_o2 zcc2_o2.s zcc3_o2.s zcc2_o2.o zcc3_o2.o
+          )
+          for f in "${ARTIFACTS[@]}"; do
+            cp -f "$f" "/tmp/arete_pinned_21/$f"
+          done
+
+          python3 -O -B - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+
+          out = Path("/tmp/arete_pinned_21")
+          names = [
+              "zcc", "zcc-opt", "zcc-verify",
+              "zcc2", "zcc3", "zcc2.s", "zcc3.s", "zcc2.o", "zcc3.o",
+              "zcc2_o0", "zcc3_o0", "zcc2_o0.s", "zcc3_o0.s", "zcc2_o0.o", "zcc3_o0.o",
+              "zcc2_o2", "zcc3_o2", "zcc2_o2.s", "zcc3_o2.s", "zcc2_o2.o", "zcc3_o2.o",
+          ]
+          artifacts = {}
+          for name in names:
+              data = (out / name).read_bytes()
+              artifacts[name] = {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+          head_sha = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+          manifest = {
+              "gate": "G85_HOSTED_PINNED_21",
+              "commit": head_sha,
+              "artifact_count": len(artifacts),
+              "gcc_version": subprocess.run(["gcc", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              "ld_version": subprocess.run(["ld", "--version"], capture_output=True, text=True).stdout.splitlines()[0],
+              "container_image": "gcc@sha256:82549aa8f90ada3236a8be70c74543132a76662ef33f0c3271ed802b81584a82",
+              "run_id": os.environ.get("GITHUB_RUN_ID", ""),
+              "artifacts": artifacts,
+          }
+          (out / "HOSTED_PINNED_21_MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          print("HOSTED_PINNED_21_OK", len(artifacts))
+          PY
+      - name: Upload 21-artifact pinned Linux bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: arete-linux-pinned-21
+          path: /tmp/arete_pinned_21/HOSTED_PINNED_21_MANIFEST.json
+          if-no-files-found: error
+
+  arete-win64-native:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            make
+            diffutils
+            mingw-w64-ucrt-x86_64-python
+      - name: Build zcc strictly on Win64 UCRT64
+        run: |
+          make codegen-strict zcc zcc-verify STRICT_WARNINGS=1
+      - name: Run hosted native Win64 sovereign G80 qualification
+        run: |
+          python -O -B tools/arete_g80_win64_selfhost.py --hosted-native
+      - name: Upload hosted Win64 G80 receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: arete-g80-win64-native
+          path: evidence/arete_omega/G80_HOSTED_WIN64_SELFHOST.json
+          if-no-files-found: error
