@@ -449,7 +449,7 @@ static const char *zcc_stddef_text =
     "#define F_SETFL 4\n"
     "#define O_NONBLOCK 2048\n"
     "/* PP-STUB-SATELLITE: stat */\n"
-    "struct stat { unsigned long st_dev; unsigned long st_ino; unsigned int st_mode; unsigned long st_nlink; unsigned int st_uid; unsigned int st_gid; unsigned long st_rdev; long st_size; long st_blksize; long st_blocks; long st_atime; long st_mtime; long st_ctime; };\n"
+    "struct stat { unsigned long st_dev; unsigned long st_ino; unsigned long st_nlink; unsigned int st_mode; unsigned int st_uid; unsigned int st_gid; int __pad0; unsigned long st_rdev; long st_size; long st_blksize; long st_blocks; long st_atime; long st_atime_nsec; long st_mtime; long st_mtime_nsec; long st_ctime; long st_ctime_nsec; long __glibc_reserved[3]; };\n"
     "int stat(const char *path, struct stat *buf);\n"
     "int fstat(int fd, struct stat *buf);\n"
     "#define S_ISREG(m) (((m) & 0170000) == 0100000)\n"
@@ -546,10 +546,10 @@ static const char *zcc_stddef_text =
     "double sinh(double x);\n"
     "double tanh(double x);\n"
     "void *alloca(size_t size);\n"
-    "#define FE_TONEAREST 0\n"
-    "#define FE_DOWNWARD 1\n"
-    "#define FE_UPWARD 2\n"
-    "#define FE_TOWARDZERO 3\n"
+    "#define FE_TONEAREST 0x0000\n"
+    "#define FE_DOWNWARD 0x0400\n"
+    "#define FE_UPWARD 0x0800\n"
+    "#define FE_TOWARDZERO 0x0c00\n"
     "int fesetround(int round);\n"
     "int fegetround(void);\n"
     "#endif\n";
@@ -1217,6 +1217,68 @@ static int is_empty_fallback_safe(const char *path) {
   return strcmp(base, "libbb.h") == 0 || strcmp(base, "git-compat-util.h") == 0;
 }
 
+static const char *zcc_longdouble_text =
+    "/* extended float.h / fenv.h / math.h long double declarations */\n"
+    "#ifndef LDBL_DIG\n"
+    "#define LDBL_DIG 18\n"
+    "#define LDBL_MIN_EXP (-16381)\n"
+    "#define LDBL_MAX_EXP 16384\n"
+    "#define LDBL_MIN_10_EXP (-4931)\n"
+    "#define LDBL_MAX_10_EXP 4932\n"
+    "#define LDBL_EPSILON 1.08420217248550443401e-19L\n"
+    "#define LDBL_MIN 3.36210314311209350626e-4932L\n"
+    "#define LDBL_MAX 1.18973149535723176502e+4932L\n"
+    "#define LDBL_TRUE_MIN 3.64519953188247460253e-4951L\n"
+    "#define LDBL_DECIMAL_DIG 21\n"
+    "#define DECIMAL_DIG 21\n"
+    "#endif\n"
+    "#ifndef FE_TONEAREST\n"
+    "#define FE_TONEAREST 0x0000\n"
+    "#define FE_DOWNWARD 0x0400\n"
+    "#define FE_UPWARD 0x0800\n"
+    "#define FE_TOWARDZERO 0x0c00\n"
+    "#endif\n"
+    "long double strtold(const char *nptr, char **endptr);\n"
+    "long double fabsl(long double x);\n"
+    "long double sqrtl(long double x);\n"
+    "long double sinl(long double x);\n"
+    "long double cosl(long double x);\n"
+    "long double fmal(long double x, long double y, long double z);\n"
+    "long double nextafterl(long double x, long double y);\n"
+    "long double copysignl(long double x, long double y);\n"
+    "int fesetround(int round);\n"
+    "int fegetround(void);\n";
+
+static const char *zcc_shell_posix_text =
+    "/* SQLite shell & POSIX extensions */\n"
+    "int fileno(FILE *stream);\n"
+    "int chdir(const char *path);\n"
+    "int symlink(const char *target, const char *linkpath);\n"
+    "#ifndef S_ISFIFO\n"
+    "#define S_ISFIFO(m) (((m) & 0170000) == 0010000)\n"
+    "#define S_ISCHR(m) (((m) & 0170000) == 0020000)\n"
+    "#endif\n"
+    "#ifndef RUSAGE_SELF\n"
+    "#define RUSAGE_SELF 0\n"
+    "#define RUSAGE_CHILDREN (-1)\n"
+    "#endif\n"
+    "struct rusage {\n"
+    "  struct timeval ru_utime;\n"
+    "  struct timeval ru_stime;\n"
+    "  long ru_maxrss; long ru_ixrss; long ru_idrss; long ru_isrss;\n"
+    "  long ru_minflt; long ru_majflt; long ru_nswap; long ru_inblock;\n"
+    "  long ru_oublock; long ru_msgsnd; long ru_msgrcv; long ru_nsignals;\n"
+    "  long ru_nvcsw; long ru_nivcsw;\n"
+    "};\n"
+    "int getrusage(int who, struct rusage *usage);\n"
+    "struct passwd {\n"
+    "  char *pw_name; char *pw_passwd;\n"
+    "  unsigned int pw_uid; unsigned int pw_gid;\n"
+    "  char *pw_gecos; char *pw_dir; char *pw_shell;\n"
+    "};\n"
+    "struct passwd *getpwuid(unsigned int uid);\n"
+    "unsigned int getuid(void);\n";
+
 /* PP-INCLUDE-022: Only these exact basenames get the synthesized stub.
  * Everything else must resolve from disk or hard-fail. */
 static int is_stddef_stub(const char *path) {
@@ -1245,6 +1307,9 @@ static int is_stddef_stub(const char *path) {
          strcmp(base, "fake_csmith.h") == 0 || strcmp(base, "csmith.h") == 0 ||
          strcmp(base, "float.h") == 0 ||
          strcmp(base, "fenv.h") == 0 ||
+         strcmp(base, "pwd.h") == 0 ||
+         strcmp(base, "resource.h") == 0 ||
+         strcmp(base, "memory.h") == 0 ||
          strcmp(base, "ioctl.h") == 0 ||
          strcmp(base, "pthread.h") == 0 ||
          strcmp(base, "sched.h") == 0 ||
@@ -1409,12 +1474,16 @@ static void pp_process_include(PPState *state, const char *path,
         size_t n2 = strlen(zcc_posix_ext_text);
         size_t n3 = strlen(zcc_pthread_text);
         size_t n4 = strlen(zcc_lua_posix_text);
-        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + n3 + n4 + 1);
+        size_t n5 = strlen(zcc_longdouble_text);
+        size_t n6 = strlen(zcc_shell_posix_text);
+        zcc_stddef_ext_cache = (char *)malloc(n1 + n2 + n3 + n4 + n5 + n6 + 1);
         if (zcc_stddef_ext_cache) {
           memcpy(zcc_stddef_ext_cache, zcc_stddef_text, n1);
           memcpy(zcc_stddef_ext_cache + n1, zcc_posix_ext_text, n2);
           memcpy(zcc_stddef_ext_cache + n1 + n2, zcc_pthread_text, n3);
-          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3, zcc_lua_posix_text, n4 + 1);
+          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3, zcc_lua_posix_text, n4);
+          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3 + n4, zcc_longdouble_text, n5);
+          memcpy(zcc_stddef_ext_cache + n1 + n2 + n3 + n4 + n5, zcc_shell_posix_text, n6 + 1);
         }
       }
       file_src = zcc_stddef_ext_cache ? zcc_stddef_ext_cache : (char *)zcc_stddef_text;

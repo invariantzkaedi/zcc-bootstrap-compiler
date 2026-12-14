@@ -113,3 +113,20 @@ ghost: zcc_ghost.so
 
 zcc_ghost.so: zcc_mesh_warden_shim.c zcc_voxel_shrinkwrap.c zcc_mesh_warden_shim.h zcc_voxel_shrinkwrap.h
 	gcc -O2 -shared -fPIC -o zcc_ghost.so zcc_mesh_warden_shim.c zcc_voxel_shrinkwrap.c
+
+PREFIX ?= /usr/local
+DESTDIR ?=
+BINDIR ?= $(PREFIX)/bin
+INCLUDEDIR ?= $(PREFIX)/include/zcc
+.PHONY: install uninstall
+
+install: all
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(INCLUDEDIR)
+	install -m 755 zcc $(DESTDIR)$(BINDIR)/zcc
+	install -m 755 zcc-opt $(DESTDIR)$(BINDIR)/zcc-opt
+	install -m 755 zcc-verify $(DESTDIR)$(BINDIR)/zcc-verify
+	install -m 644 include/*.h $(DESTDIR)$(INCLUDEDIR)/
+
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/zcc $(DESTDIR)$(BINDIR)/zcc-opt $(DESTDIR)$(BINDIR)/zcc-verify
+	rm -rf $(DESTDIR)$(INCLUDEDIR)

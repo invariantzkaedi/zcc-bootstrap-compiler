@@ -9,6 +9,7 @@
 /* ================================================================ */
 
 int g_zsan_mode = 0;
+extern int g_win64_abi_mode;
 unsigned long long next_alloc_id = 1;
 
 /* Cap total arena blocks to avoid OOM from unbounded allocation (e.g. corrupt AST / infinite loop). Use literal 64 so compiler without preprocessor still works. */
@@ -128,10 +129,10 @@ Type *type_new(Compiler *cc, int kind) {
     else if (kind == TY_LONGLONG || kind == TY_ULONGLONG) { t->size = 8; t->align = 8; }
     else if (kind == TY_FLOAT) { t->size = 4; t->align = 4; }
     else if (kind == TY_DOUBLE) { t->size = 8; t->align = 8; }
-    else if (kind == TY_LONGDOUBLE) { t->size = 16; t->align = 8; }
+    else if (kind == TY_LONGDOUBLE) { t->size = 16; t->align = 16; }
     else if (kind == TY_FLOAT_COMPLEX) { t->size = 8; t->align = 4; }
     else if (kind == TY_DOUBLE_COMPLEX) { t->size = 16; t->align = 8; }
-    else if (kind == TY_LONGDOUBLE_COMPLEX) { t->size = 16; t->align = 8; }
+    else if (kind == TY_LONGDOUBLE_COMPLEX) { t->size = 32; t->align = 16; }
     else if (kind == TY_PTR) { t->size = ZCC_POINTER_WIDTH; t->align = ZCC_POINTER_WIDTH; }
     else if (kind == TY_ENUM) { t->size = 4; t->align = 4; }
     else { t->size = 0; t->align = 1; }
@@ -168,11 +169,15 @@ Type *type_func(Compiler *cc, Type *ret) {
 #define TYPE_GET_PROP(t, field) ((t) ? (t)->field : 8)
 
 long long type_size(Type *t) {
-    return (t) ? (t)->size : 8LL;
+    if (!t) return 8LL;
+    if (g_win64_abi_mode && t->kind == TY_LONGDOUBLE_COMPLEX) return 16LL;
+    return t->size;
 }
 
 int type_align(Type *t) {
-    return TYPE_GET_PROP(t, align);
+    if (!t) return 8;
+    if (g_win64_abi_mode && (t->kind == TY_LONGDOUBLE || t->kind == TY_LONGDOUBLE_COMPLEX)) return 8;
+    return t->align;
 }
 
 int is_integer(Type *t) {
@@ -219,8 +224,8 @@ Type *type_complex(Compiler *cc, int real_kind) {
         t->base = cc->ty_double;
     } else if (real_kind == TY_LONGDOUBLE) {
         t = type_new(cc, TY_LONGDOUBLE_COMPLEX);
-        t->size = 16;
-        t->align = 8;
+        t->size = g_win64_abi_mode ? 16 : 32;
+        t->align = g_win64_abi_mode ? 8 : 16;
         t->base = cc->ty_longdouble;
     } else {
         t = type_new(cc, TY_DOUBLE_COMPLEX);
@@ -607,9 +612,9 @@ static int lookup_keyword_fallback(char *buf, int len) {
     if (len==7 && buf[0]=='_'&&buf[1]=='A'&&buf[2]=='t'&&buf[3]=='o'&&buf[4]=='m'&&buf[5]=='i'&&buf[6]=='c') return TK_VOLATILE;
     if (len==9 && buf[0]=='_'&&buf[1]=='N'&&buf[2]=='o'&&buf[3]=='r'&&buf[4]=='e'&&buf[5]=='t'&&buf[6]=='u'&&buf[7]=='r'&&buf[8]=='n') return TK_INLINE;
     if (len==13 && buf[0]=='_'&&buf[1]=='T'&&buf[2]=='h'&&buf[3]=='r'&&buf[4]=='e'&&buf[5]=='a'&&buf[6]=='d'&&buf[7]=='_'&&buf[8]=='l'&&buf[9]=='o'&&buf[10]=='c'&&buf[11]=='a'&&buf[12]=='l') return TK_STATIC;
-    if (len==8 && buf[0]=='_'&&buf[1]=='A'&&buf[2]=='l'&&buf[3]=='i'&&buf[4]=='g'&&buf[5]=='n'&&buf[6]=='o'&&buf[7]=='f') return TK_SIZEOF;
-    if (len==11 && buf[0]=='_'&&buf[1]=='_'&&buf[2]=='a'&&buf[3]=='l'&&buf[4]=='i'&&buf[5]=='g'&&buf[6]=='n'&&buf[7]=='o'&&buf[8]=='f'&&buf[9]=='_'&&buf[10]=='_') return TK_SIZEOF;
-    if (len==9 && buf[0]=='_'&&buf[1]=='_'&&buf[2]=='a'&&buf[3]=='l'&&buf[4]=='i'&&buf[5]=='g'&&buf[6]=='n'&&buf[7]=='o'&&buf[8]=='f') return TK_SIZEOF;
+    if (len==8 && buf[0]=='_'&&buf[1]=='A'&&buf[2]=='l'&&buf[3]=='i'&&buf[4]=='g'&&buf[5]=='n'&&buf[6]=='o'&&buf[7]=='f') return TK_ALIGNOF;
+    if (len==11 && buf[0]=='_'&&buf[1]=='_'&&buf[2]=='a'&&buf[3]=='l'&&buf[4]=='i'&&buf[5]=='g'&&buf[6]=='n'&&buf[7]=='o'&&buf[8]=='f'&&buf[9]=='_'&&buf[10]=='_') return TK_ALIGNOF;
+    if (len==9 && buf[0]=='_'&&buf[1]=='_'&&buf[2]=='a'&&buf[3]=='l'&&buf[4]=='i'&&buf[5]=='g'&&buf[6]=='n'&&buf[7]=='o'&&buf[8]=='f') return TK_ALIGNOF;
     if (len==11 && buf[0]=='_'&&buf[1]=='_'&&buf[2]=='a'&&buf[3]=='u'&&buf[4]=='t'&&buf[5]=='o'&&buf[6]=='_'&&buf[7]=='t'&&buf[8]=='y'&&buf[9]=='p'&&buf[10]=='e') return TK_AUTO_TYPE;
     if (len==16 && buf[0]=='_'&&buf[1]=='_'&&buf[2]=='b'&&buf[3]=='u'&&buf[4]=='i'&&buf[5]=='l'&&buf[6]=='t'&&buf[7]=='i'&&buf[8]=='n'&&buf[9]=='_'&&buf[10]=='v'&&buf[11]=='a'&&buf[12]=='_'&&buf[13]=='a'&&buf[14]=='r'&&buf[15]=='g') return TK_BUILTIN_VA_ARG;
     if (len==5 && buf[0]=='c'&&buf[1]=='l'&&buf[2]=='a'&&buf[3]=='s'&&buf[4]=='s') return TK_STRUCT;
@@ -764,14 +769,18 @@ static void lex_number(Compiler *cc, int c) {
         }
         
         if (is_float) {
-            fval = strtod(cc->source + cc->pos, &end);
+            long double ldval = strtold(cc->source + cc->pos, &end);
+            size_t cpsz = sizeof(ldval) >= 10 ? 10 : sizeof(ldval);
+            memset(cc->tk_ld_bytes, 0, 16);
+            memcpy(cc->tk_ld_bytes, &ldval, cpsz);
+            fval = (double)ldval;
             len = end - (cc->source + cc->pos);
             if (len <= 0) len = 1;
             /* we peeked c, so real current index is cc->pos, 
                but we need to advance cc->pos. */
             cc->pos = cc->pos + len;
             cc->col = cc->col + len;
-            /* CG-FLOAT-007: record f/F suffix in tk_text[0] for parse_primary */
+            /* CG-FLOAT-007: record f/F/l/L suffix in tk_text[0] for parse_primary */
             cc->tk_text[0] = 0;
             cc->tk_text[1] = 0;
             if (cc->pos < cc->source_len) {
@@ -788,6 +797,7 @@ static void lex_number(Compiler *cc, int c) {
                     cc->tk_text[1] = 'I';  /* tag as imaginary literal */
                 } else if (sc == 'l' || sc == 'L') {
                     cc->pos++; cc->col++;
+                    cc->tk_text[0] = 'L';  /* tag as long double literal */
                     if (cc->pos < cc->source_len && (cc->source[cc->pos] == 'i' || cc->source[cc->pos] == 'I')) {
                         cc->pos++; cc->col++;
                         cc->tk_text[1] = 'I';  /* tag as imaginary literal */
@@ -1231,20 +1241,37 @@ static int lex_operator(Compiler *cc, int c) {
     if (c == '.') {
         if (is_digit(peek_char(cc))) {
             char *end;
-            double fval = strtod(cc->source + cc->pos - 1, &end);
+            long double ldval = strtold(cc->source + cc->pos - 1, &end);
+            size_t cpsz = sizeof(ldval) >= 10 ? 10 : sizeof(ldval);
+            double fval = (double)ldval;
             int len = end - (cc->source + cc->pos - 1);
             if (len <= 0) len = 1;
+            memset(cc->tk_ld_bytes, 0, 16);
+            memcpy(cc->tk_ld_bytes, &ldval, cpsz);
             cc->pos = cc->pos - 1 + len;
             cc->col = cc->col - 1 + len;
-            /* CG-FLOAT-007: record f/F suffix in tk_text[0] for parse_primary */
+            /* CG-FLOAT-007: record f/F/l/L suffix in tk_text[0] for parse_primary */
             cc->tk_text[0] = 0;
+            cc->tk_text[1] = 0;
             if (cc->pos < cc->source_len) {
                 char sc = cc->source[cc->pos];
                 if (sc == 'f' || sc == 'F') {
                     cc->pos++; cc->col++;
                     cc->tk_text[0] = 'F';  /* tag as float literal */
+                    if (cc->pos < cc->source_len && (cc->source[cc->pos] == 'i' || cc->source[cc->pos] == 'I')) {
+                        cc->pos++; cc->col++;
+                        cc->tk_text[1] = 'I';
+                    }
+                } else if (sc == 'i' || sc == 'I') {
+                    cc->pos++; cc->col++;
+                    cc->tk_text[1] = 'I';
                 } else if (sc == 'l' || sc == 'L') {
                     cc->pos++; cc->col++;
+                    cc->tk_text[0] = 'L';  /* tag as long double literal */
+                    if (cc->pos < cc->source_len && (cc->source[cc->pos] == 'i' || cc->source[cc->pos] == 'I')) {
+                        cc->pos++; cc->col++;
+                        cc->tk_text[1] = 'I';
+                    }
                 }
             }
             cc->tk = TK_FLIT;
@@ -1275,6 +1302,7 @@ void next_token(Compiler *cc) {
         cc->tk = cc->peek_tk;
         cc->tk_val = cc->peek_val;
         cc->tk_fval = cc->peek_fval;
+        memcpy(cc->tk_ld_bytes, cc->peek_ld_bytes, 16);
         strncpy(cc->tk_text, cc->peek_text, MAX_IDENT - 1);
         memcpy(cc->tk_str, cc->peek_str, MAX_STR);
         cc->tk_str_len = cc->peek_str_len;
@@ -1447,6 +1475,7 @@ int peek_token(Compiler *cc) {
     int s_tk;
     long long s_val;
     double s_fval;
+    unsigned char s_ld_bytes[16];
     char s_text[MAX_IDENT];
     char s_str[MAX_STR];
     int s_slen;
@@ -1459,6 +1488,7 @@ int peek_token(Compiler *cc) {
     s_tk = cc->tk;
     s_val = cc->tk_val;
     s_fval = cc->tk_fval;
+    memcpy(s_ld_bytes, cc->tk_ld_bytes, 16);
     strncpy(s_text, cc->tk_text, MAX_IDENT - 1);
     memcpy(s_str, cc->tk_str, MAX_STR);
     s_slen = cc->tk_str_len;
@@ -1472,6 +1502,7 @@ int peek_token(Compiler *cc) {
     cc->peek_tk = cc->tk;
     cc->peek_val = cc->tk_val;
     cc->peek_fval = cc->tk_fval;
+    memcpy(cc->peek_ld_bytes, cc->tk_ld_bytes, 16);
     strncpy(cc->peek_text, cc->tk_text, MAX_IDENT - 1);
     memcpy(cc->peek_str, cc->tk_str, MAX_STR);
     cc->peek_str_len = cc->tk_str_len;
@@ -1483,6 +1514,7 @@ int peek_token(Compiler *cc) {
     cc->tk = s_tk;
     cc->tk_val = s_val;
     cc->tk_fval = s_fval;
+    memcpy(cc->tk_ld_bytes, s_ld_bytes, 16);
     strncpy(cc->tk_text, s_text, MAX_IDENT - 1);
     memcpy(cc->tk_str, s_str, MAX_STR);
     cc->tk_str_len = s_slen;

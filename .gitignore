@@ -874,3 +874,6 @@ h:/
 
 # Isolated Make temp workspace (TR-06)
 .zcc_tmp/
+*.sqlite-shm
+*.sqlite-wal
+evidence/

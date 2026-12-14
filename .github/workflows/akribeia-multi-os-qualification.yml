@@ -2,7 +2,7 @@ name: akribeia-multi-os-qualification
 
 on:
   push:
-    branches: ['oikodome/omega', 'akribeia/omega', 'zkaedi/akribeia-akatamachetos-omega', 'zkaedi/katholikotes-omega', 'zkaedi/teleiotes-omega']
+    branches: ['oikodome/omega', 'akribeia/omega', 'zkaedi/akribeia-akatamachetos-omega', 'zkaedi/katholikotes-omega', 'zkaedi/teleiotes-omega', 'zkaedi/hegemonikon-omega']
   workflow_dispatch:
 
 permissions:

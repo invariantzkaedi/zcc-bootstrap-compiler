@@ -1893,6 +1893,7 @@ Node *parse_primary(Compiler *cc) {
         if (is_complex) {
             n = node_new(cc, ND_COMPLEX_LIT, line);
             n->f_val = cc->tk_fval;
+            memcpy(n->ld_bytes, cc->tk_ld_bytes, 16);
             if (is_float) {
                 n->type = type_complex(cc, TY_FLOAT);
             } else if (is_longdouble) {
@@ -1902,6 +1903,7 @@ Node *parse_primary(Compiler *cc) {
             }
         } else {
             n = node_flit(cc, cc->tk_fval, line);
+            memcpy(n->ld_bytes, cc->tk_ld_bytes, 16);
             if (is_float) {
                 n->type = cc->ty_float;
             } else if (is_longdouble) {
@@ -2682,7 +2684,7 @@ Node *parse_unary(Compiler *cc) {
         next_token(cc);
         if (cc->tk == TK_LPAREN) {
             int pk = peek_token(cc);
-            if ((pk >= TK_INT && pk <= TK_DOUBLE) || (pk >= TK_STATIC && pk <= TK_INLINE) || pk == TK_STRUCT || pk == TK_UNION || pk == TK_ENUM || pk == TK_TYPEDEF || pk == TK_ATOMIC) {
+            if ((pk >= TK_INT && pk <= TK_DOUBLE) || (pk >= TK_STATIC && pk <= TK_INLINE) || pk == TK_STRUCT || pk == TK_UNION || pk == TK_ENUM || pk == TK_TYPEDEF || pk == TK_COMPLEX || pk == TK_ATOMIC) {
                 is_type = 1;
             } else if (pk == TK_IDENT) {
                 Symbol *sym = scope_find(cc, cc->peek_text);
@@ -2717,7 +2719,7 @@ Node *parse_unary(Compiler *cc) {
         next_token(cc);
         if (cc->tk == TK_LPAREN) {
             int pk = peek_token(cc);
-            if ((pk >= TK_INT && pk <= TK_DOUBLE) || (pk >= TK_STATIC && pk <= TK_INLINE) || pk == TK_STRUCT || pk == TK_UNION || pk == TK_ENUM || pk == TK_TYPEDEF || pk == TK_ATOMIC) {
+            if ((pk >= TK_INT && pk <= TK_DOUBLE) || (pk >= TK_STATIC && pk <= TK_INLINE) || pk == TK_STRUCT || pk == TK_UNION || pk == TK_ENUM || pk == TK_TYPEDEF || pk == TK_COMPLEX || pk == TK_ATOMIC) {
                 is_type = 1;
             } else if (pk == TK_IDENT) {
                 Symbol *sym = scope_find(cc, cc->peek_text);
@@ -4853,6 +4855,7 @@ typedef struct {
     int tk;
     long long tk_val;
     double tk_fval;
+    unsigned char tk_ld_bytes[16];
     char tk_text[MAX_IDENT];
     char tk_str[MAX_STR];
     int tk_str_len;
@@ -4862,6 +4865,7 @@ typedef struct {
     int peek_tk;
     long long peek_val;
     double peek_fval;
+    unsigned char peek_ld_bytes[16];
     char peek_text[MAX_IDENT];
     char peek_str[MAX_STR];
     int peek_str_len;
@@ -4876,6 +4880,7 @@ static void save_token_state(Compiler *cc, TokenState *ts) {
     ts->tk = cc->tk;
     ts->tk_val = cc->tk_val;
     ts->tk_fval = cc->tk_fval;
+    memcpy(ts->tk_ld_bytes, cc->tk_ld_bytes, 16);
     memcpy(ts->tk_text, cc->tk_text, MAX_IDENT);
     memcpy(ts->tk_str, cc->tk_str, MAX_STR);
     ts->tk_str_len = cc->tk_str_len;
@@ -4885,6 +4890,7 @@ static void save_token_state(Compiler *cc, TokenState *ts) {
     ts->peek_tk = cc->peek_tk;
     ts->peek_val = cc->peek_val;
     ts->peek_fval = cc->peek_fval;
+    memcpy(ts->peek_ld_bytes, cc->peek_ld_bytes, 16);
     memcpy(ts->peek_text, cc->peek_text, MAX_IDENT);
     memcpy(ts->peek_str, cc->peek_str, MAX_STR);
     ts->peek_str_len = cc->peek_str_len;
@@ -4899,6 +4905,7 @@ static void restore_token_state(Compiler *cc, TokenState *ts) {
     cc->tk = ts->tk;
     cc->tk_val = ts->tk_val;
     cc->tk_fval = ts->tk_fval;
+    memcpy(cc->tk_ld_bytes, ts->tk_ld_bytes, 16);
     memcpy(cc->tk_text, ts->tk_text, MAX_IDENT);
     memcpy(cc->tk_str, ts->tk_str, MAX_STR);
     cc->tk_str_len = ts->tk_str_len;
@@ -4908,6 +4915,7 @@ static void restore_token_state(Compiler *cc, TokenState *ts) {
     cc->peek_tk = ts->peek_tk;
     cc->peek_val = ts->peek_val;
     cc->peek_fval = ts->peek_fval;
+    memcpy(cc->peek_ld_bytes, ts->peek_ld_bytes, 16);
     memcpy(cc->peek_text, ts->peek_text, MAX_IDENT);
     memcpy(cc->peek_str, ts->peek_str, MAX_STR);
     cc->peek_str_len = ts->peek_str_len;
@@ -5290,18 +5298,27 @@ Node *parse_program(Compiler *cc) {
                     /* fall through to typedef / global var handling */
                     goto after_name;
                 } else if (gpk == TK_IDENT) {
-                    /* parenthesized name: type (name)(params)
-                     * Used pervasively in Lua 5.4.6 API headers:
-                     *   extern lua_State *(lua_newstate)(lua_Alloc f, void *ud);
-                     *   extern void       (lua_close)(lua_State *L);
-                     * Consume (name) then parse trailing (params). */
+                    /* parenthesized name: type (name)(params) or type (name[N]) */
+                    int arr_lens[8];
+                    int arr_num = 0;
                     next_token(cc); /* consume ( */
                     if (cc->tk == TK_IDENT) {
                         strncpy(name, cc->tk_text, MAX_IDENT - 1);
                         next_token(cc);
                     }
+                    while (cc->tk == TK_LBRACKET) {
+                        int alen = 0;
+                        next_token(cc);
+                        if (cc->tk != TK_RBRACKET) alen = (int)parse_const_expr(cc);
+                        expect(cc, TK_RBRACKET);
+                        if (arr_num < 8) arr_lens[arr_num++] = alen;
+                    }
                     expect(cc, TK_RPAREN);
                     dtype = ptr_type;
+                    while (arr_num > 0) {
+                        arr_num--;
+                        dtype = type_array(cc, dtype, arr_lens[arr_num]);
+                    }
                     goto after_name;
                 }
             }

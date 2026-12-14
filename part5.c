@@ -968,14 +968,18 @@ static void peephole_optimize(char *filename) {
         int l2_len = (int)strlen(l2);
         if (l2_len > 16 && strncmp(l2, "    movq $", 10) == 0 && strcmp(l2 + l2_len - 7, ", %rax\n") == 0) {
           char imm[64];
-          if (sscanf(l2, "    movq %63[^,]", imm) == 1) {
-            sprintf(line_ptrs[i], "    movq %s, %%r11\n", imm);
-            line_ptrs[i + 1][0] = 0;
-            line_ptrs[i + 2][0] = 0;
-            line_ptrs[i + 3][0] = 0;
-            eliminated += 3;
-            i += 4;
-            continue;
+          char *endp = 0;
+          if (sscanf(l2, "    movq %63[^,]", imm) == 1 && imm[0] == '$' && (imm[1] == '-' || (imm[1] >= '0' && imm[1] <= '9'))) {
+            long long imm_val = strtoll(imm + 1, &endp, 0);
+            if (endp && *endp == '\0' && imm_val >= -2147483648LL && imm_val <= 2147483647LL) {
+              sprintf(line_ptrs[i], "    movq %s, %%r11\n", imm);
+              line_ptrs[i + 1][0] = 0;
+              line_ptrs[i + 2][0] = 0;
+              line_ptrs[i + 3][0] = 0;
+              eliminated += 3;
+              i += 4;
+              continue;
+            }
           }
         } else if (strcmp(l2, "    xorl %eax, %eax\n") == 0) {
           sprintf(line_ptrs[i], "    xorq %%r11, %%r11\n");
@@ -2464,11 +2468,12 @@ int zcc_main(int argc, char **argv) {
         fprintf(stderr, "zcc: no source input file specified for compilation\n");
         return 1;
     }
-    if (extra_link_args[0] && output_file) {
+    if (extra_link_args[0]) {
+        const char *link_out = output_file ? output_file : "a.out";
         char cmd[8192];
         int written = snprintf(cmd, sizeof(cmd),
             "gcc %s -O0 -w -no-pie -fno-asynchronous-unwind-tables -Wa,--noexecstack -fno-unwind-tables -o %s %s -lm -lpthread -ldl 2>&1",
-            prefix_map, output_file, extra_link_args);
+            prefix_map, link_out, extra_link_args);
         if (written < 0 || (size_t)written >= sizeof(cmd)) {
             fprintf(stderr, "zcc: link command too long\n");
             return 1;
@@ -2503,8 +2508,27 @@ int zcc_main(int argc, char **argv) {
   }
 
   int explicit_output_file = (output_file != NULL);
-  if (!output_file)
-    output_file = "a.out";
+  static char default_obj_out[512];
+  if (!output_file) {
+    if (compile_only && input_file) {
+      const char *base = strrchr(input_file, '/');
+      base = base ? (base + 1) : input_file;
+      size_t blen = strlen(base);
+      if (blen >= sizeof(default_obj_out) - 3) blen = sizeof(default_obj_out) - 3;
+      memcpy(default_obj_out, base, blen);
+      default_obj_out[blen] = '\0';
+      if (blen >= 2 && default_obj_out[blen - 2] == '.' && default_obj_out[blen - 1] == 'c') {
+        default_obj_out[blen - 1] = 'o';
+      } else {
+        default_obj_out[blen] = '.';
+        default_obj_out[blen + 1] = 'o';
+        default_obj_out[blen + 2] = '\0';
+      }
+      output_file = default_obj_out;
+    } else {
+      output_file = "a.out";
+    }
+  }
 
   if (oracle_determinism_mode) {
     run_oracle_determinism(NULL, input_file, include_paths, define_flags);

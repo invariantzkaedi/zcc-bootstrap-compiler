@@ -946,6 +946,7 @@ struct Node {
     /* 8-byte aligned fields (pointers, 64-bit ints, floats) */
     long long int_val;      /* ND_NUM */
     double f_val;           /* ND_FLIT */
+    unsigned char ld_bytes[16]; /* ND_FLIT 80-bit extended-precision bytes */
     Symbol *sym;            /* ND_VAR */
     Node *lhs;              /* ND_ASSIGN, binary ops */
     Node *rhs;
@@ -1176,6 +1177,7 @@ struct Compiler {
     int tk;
     long long tk_val;
     double tk_fval;
+    unsigned char tk_ld_bytes[16];
     char tk_text[MAX_IDENT];
     char tk_str[MAX_STR];
     int tk_str_len;
@@ -1187,6 +1189,7 @@ struct Compiler {
     int peek_tk;
     long long peek_val;
     double peek_fval;
+    unsigned char peek_ld_bytes[16];
     char peek_text[MAX_IDENT];
     char peek_str[MAX_STR];
     int peek_str_len;

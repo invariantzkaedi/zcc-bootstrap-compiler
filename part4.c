@@ -118,6 +118,289 @@ static int new_label(Compiler *cc) {
   return l;
 }
 
+static int is_sysv_ld(Type *t) {
+  return !backend_ops && !g_win64_abi_mode && t && t->kind == TY_LONGDOUBLE;
+}
+
+static int is_sysv_x87_ret_struct(Type *t) {
+  Type *cur = t;
+  if (backend_ops || g_win64_abi_mode || !cur) return 0;
+  if ((cur->kind != TY_STRUCT && cur->kind != TY_UNION) || type_size(cur) != 16) return 0;
+  while (cur && (cur->kind == TY_STRUCT || cur->kind == TY_UNION)) {
+    StructField *f = cur->fields;
+    if (!f || f->offset != 0 || f->next != NULL) return 0;
+    if (f->type && f->type->kind == TY_LONGDOUBLE) return 1;
+    cur = f->type;
+  }
+  return 0;
+}
+
+static void emit_convert_to_sysv_ld(Compiler *cc, Type *from) {
+  if (!from) from = cc->ty_long;
+  if (from->kind == TY_LONGDOUBLE) return;
+  if (from->kind == TY_FLOAT) {
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    movl %%eax, (%%rsp)\n");
+    fprintf(cc->out, "    flds (%%rsp)\n");
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+    return;
+  }
+  if (from->kind == TY_DOUBLE) {
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    movq %%rax, (%%rsp)\n");
+    fprintf(cc->out, "    fldl (%%rsp)\n");
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+    return;
+  }
+  if (is_unsigned_type(from) && type_size(from) == 8) {
+    int lbl_pos = new_label(cc);
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    movq %%rax, (%%rsp)\n");
+    fprintf(cc->out, "    fildq (%%rsp)\n");
+    fprintf(cc->out, "    testq %%rax, %%rax\n");
+    fprintf(cc->out, "    jns .L%d\n", lbl_pos);
+    fprintf(cc->out, "    fldt .Lld_2p64(%%rip)\n");
+    fprintf(cc->out, "    faddp %%st, %%st(1)\n");
+    fprintf(cc->out, ".L%d:\n", lbl_pos);
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+    return;
+  }
+  if (type_size(from) == 4) {
+    if (is_unsigned_type(from)) fprintf(cc->out, "    movl %%eax, %%eax\n");
+    else fprintf(cc->out, "    movslq %%eax, %%rax\n");
+  } else if (type_size(from) == 2) {
+    if (is_unsigned_type(from)) fprintf(cc->out, "    movzwq %%ax, %%rax\n");
+    else fprintf(cc->out, "    movswq %%ax, %%rax\n");
+  } else if (type_size(from) == 1) {
+    if (is_unsigned_type(from)) fprintf(cc->out, "    movzbq %%al, %%rax\n");
+    else fprintf(cc->out, "    movsbq %%al, %%rax\n");
+  }
+  fprintf(cc->out, "    subq $16, %%rsp\n");
+  fprintf(cc->out, "    movq %%rax, (%%rsp)\n");
+  fprintf(cc->out, "    fildq (%%rsp)\n");
+  fprintf(cc->out, "    addq $16, %%rsp\n");
+}
+
+static void emit_convert_from_sysv_ld(Compiler *cc, Type *to) {
+  if (!to || to->kind == TY_VOID) {
+    fprintf(cc->out, "    fstp %%st(0)\n");
+    return;
+  }
+  if (to->kind == TY_LONGDOUBLE) return;
+  if (to->kind == TY_FLOAT) {
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    fstps (%%rsp)\n");
+    fprintf(cc->out, "    movl (%%rsp), %%eax\n");
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+    return;
+  }
+  if (to->kind == TY_DOUBLE) {
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    fstpl (%%rsp)\n");
+    fprintf(cc->out, "    movq (%%rsp), %%rax\n");
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+    return;
+  }
+  if (is_unsigned_type(to) && type_size(to) == 8) {
+    int l_big = new_label(cc);
+    int l_done = new_label(cc);
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    fstpt (%%rsp)\n");
+    fprintf(cc->out, "    fldt .Lld_2p63(%%rip)\n");
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    fcomip %%st(1), %%st\n");
+    fprintf(cc->out, "    fstp %%st(0)\n");
+    fprintf(cc->out, "    jae .L%d\n", l_big);
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    fnstcw 10(%%rsp)\n");
+    fprintf(cc->out, "    movzwl 10(%%rsp), %%eax\n");
+    fprintf(cc->out, "    orl $0x0c00, %%eax\n");
+    fprintf(cc->out, "    movw %%ax, 12(%%rsp)\n");
+    fprintf(cc->out, "    fldcw 12(%%rsp)\n");
+    fprintf(cc->out, "    fistpq (%%rsp)\n");
+    fprintf(cc->out, "    fldcw 10(%%rsp)\n");
+    fprintf(cc->out, "    movq (%%rsp), %%rax\n");
+    fprintf(cc->out, "    jmp .L%d\n", l_done);
+    fprintf(cc->out, ".L%d:\n", l_big);
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    fldt .Lld_2p63(%%rip)\n");
+    fprintf(cc->out, "    fsubrp %%st, %%st(1)\n");
+    fprintf(cc->out, "    fnstcw 10(%%rsp)\n");
+    fprintf(cc->out, "    movzwl 10(%%rsp), %%eax\n");
+    fprintf(cc->out, "    orl $0x0c00, %%eax\n");
+    fprintf(cc->out, "    movw %%ax, 12(%%rsp)\n");
+    fprintf(cc->out, "    fldcw 12(%%rsp)\n");
+    fprintf(cc->out, "    fistpq (%%rsp)\n");
+    fprintf(cc->out, "    fldcw 10(%%rsp)\n");
+    fprintf(cc->out, "    movq (%%rsp), %%rax\n");
+    fprintf(cc->out, "    movabsq $-9223372036854775808, %%rdx\n");
+    fprintf(cc->out, "    xorq %%rdx, %%rax\n");
+    fprintf(cc->out, ".L%d:\n", l_done);
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+    return;
+  }
+  fprintf(cc->out, "    subq $8, %%rsp\n");
+  fprintf(cc->out, "    fisttpq (%%rsp)\n");
+  fprintf(cc->out, "    movq (%%rsp), %%rax\n");
+  fprintf(cc->out, "    addq $8, %%rsp\n");
+  if (type_size(to) == 1) {
+    if (is_unsigned_type(to)) fprintf(cc->out, "    movzbl %%al, %%eax\n");
+    else fprintf(cc->out, "    movsbq %%al, %%rax\n");
+  } else if (type_size(to) == 2) {
+    if (is_unsigned_type(to)) fprintf(cc->out, "    movzwl %%ax, %%eax\n");
+    else fprintf(cc->out, "    movswq %%ax, %%rax\n");
+  } else if (type_size(to) == 4) {
+    if (is_unsigned_type(to)) fprintf(cc->out, "    movl %%eax, %%eax\n");
+    else fprintf(cc->out, "    cltq\n");
+  }
+}
+
+static void emit_sysv_ld_nz_flags(Compiler *cc) {
+  fprintf(cc->out, "    fldz\n");
+  fprintf(cc->out, "    fucomip %%st(1), %%st\n");
+  fprintf(cc->out, "    fstp %%st(0)\n");
+  fprintf(cc->out, "    setne %%al\n");
+  fprintf(cc->out, "    setp %%r11b\n");
+  fprintf(cc->out, "    orb %%r11b, %%al\n");
+  fprintf(cc->out, "    movzbl %%al, %%eax\n");
+  fprintf(cc->out, "    testl %%eax, %%eax\n");
+}
+
+static void emit_sysv_ld_bytes(Compiler *cc, const unsigned char ld10[10]) {
+  unsigned int w0 = 0, w1 = 0;
+  unsigned short w2 = 0;
+  memcpy(&w0, ld10, 4);
+  memcpy(&w1, ld10 + 4, 4);
+  memcpy(&w2, ld10 + 8, 2);
+  fprintf(cc->out, "    .long %u\n    .long %u\n    .short %u\n    .zero 6\n", w0, w1, (unsigned int)w2);
+}
+
+static int is_bad_ptr(const void *p);
+static void codegen_expr_checked(Compiler *cc, Node *n);
+
+static void emit_sysv_ld_binop(Compiler *cc, Node *node, const char *insn) {
+  codegen_expr_checked(cc, node->lhs);
+  if (node->lhs->type && !is_sysv_ld(node->lhs->type)) {
+    emit_convert_to_sysv_ld(cc, node->lhs->type);
+  }
+  fprintf(cc->out, "    subq $16, %%rsp\n");
+  fprintf(cc->out, "    fstpt (%%rsp)\n");
+  codegen_expr_checked(cc, node->rhs);
+  if (node->rhs->type && !is_sysv_ld(node->rhs->type)) {
+    emit_convert_to_sysv_ld(cc, node->rhs->type);
+  }
+  fprintf(cc->out, "    fldt (%%rsp)\n");
+  if (insn) fprintf(cc->out, "    fxch %%st(1)\n");
+  fprintf(cc->out, "    addq $16, %%rsp\n");
+  if (insn) fprintf(cc->out, "    %s\n", insn);
+}
+
+static void emit_sysv_ld_incdec(Compiler *cc, int is_inc, int is_post) {
+  fprintf(cc->out, "    fldt (%%rax)\n");
+  if (is_post) {
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    fstpt (%%rsp)\n");
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    fld1\n");
+    fprintf(cc->out, is_inc ? "    faddp %%st, %%st(1)\n" : "    fsubrp %%st, %%st(1)\n");
+    fprintf(cc->out, "    fstpt (%%rax)\n");
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+  } else {
+    fprintf(cc->out, "    fld1\n");
+    fprintf(cc->out, is_inc ? "    faddp %%st, %%st(1)\n" : "    fsubrp %%st, %%st(1)\n");
+    fprintf(cc->out, "    subq $16, %%rsp\n");
+    fprintf(cc->out, "    fstpt (%%rsp)\n");
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    fstpt (%%rax)\n");
+    fprintf(cc->out, "    fldt (%%rsp)\n");
+    fprintf(cc->out, "    addq $16, %%rsp\n");
+  }
+}
+
+static int node_uses_longdouble(Node *n) {
+  int i;
+  if (!n || is_bad_ptr(n)) return 0;
+  if (n->type && (n->type->kind == TY_LONGDOUBLE || n->type->kind == TY_LONGDOUBLE_COMPLEX)) return 1;
+  if (n->cast_type && (n->cast_type->kind == TY_LONGDOUBLE || n->cast_type->kind == TY_LONGDOUBLE_COMPLEX)) return 1;
+  if (node_uses_longdouble(n->lhs) || node_uses_longdouble(n->rhs) ||
+      node_uses_longdouble(n->cond) || node_uses_longdouble(n->then_body) ||
+      node_uses_longdouble(n->else_body) || node_uses_longdouble(n->init) ||
+      node_uses_longdouble(n->inc) || node_uses_longdouble(n->body) ||
+      node_uses_longdouble(n->default_case)) return 1;
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) if (node_uses_longdouble(n->stmts[i])) return 1;
+  }
+  if (n->args && !is_bad_ptr(n->args)) {
+    for (i = 0; i < n->num_args; i++) if (node_uses_longdouble(n->args[i])) return 1;
+  }
+  if (n->cases && !is_bad_ptr(n->cases)) {
+    for (i = 0; i < n->num_cases; i++) if (node_uses_longdouble(n->cases[i])) return 1;
+  }
+  return 0;
+}
+
+static int eval_const_ld_p4(Node *elem, unsigned char out10[10]) {
+  long double val = 0.0L;
+  long double lv = 0.0L, rv = 0.0L;
+  unsigned char l10[10], r10[10];
+  size_t cpsz = sizeof(val) >= 10 ? 10 : sizeof(val);
+  if (!elem) return 0;
+  if (elem->kind == ND_FLIT) {
+    if (elem->type && elem->type->kind == TY_LONGDOUBLE) {
+      memcpy(out10, elem->ld_bytes, 10);
+      return 1;
+    }
+    val = (long double)elem->f_val;
+    memset(out10, 0, 10);
+    memcpy(out10, &val, cpsz);
+    return 1;
+  }
+  if (elem->kind == ND_NUM) {
+    if (elem->type && is_unsigned_type(elem->type))
+      val = (long double)(unsigned long long)elem->int_val;
+    else
+      val = (long double)elem->int_val;
+    memset(out10, 0, 10);
+    memcpy(out10, &val, cpsz);
+    return 1;
+  }
+  if (elem->kind == ND_NEG && elem->lhs) {
+    if (!eval_const_ld_p4(elem->lhs, l10)) return 0;
+    memcpy(&lv, l10, cpsz);
+    val = -lv;
+    memset(out10, 0, 10);
+    memcpy(out10, &val, cpsz);
+    return 1;
+  }
+  if (elem->kind == ND_CAST && elem->lhs) {
+    if (elem->lhs->type && !is_float_type(elem->lhs->type)) {
+      int ok = 1;
+      long long iv = eval_const_expr_p4(elem->lhs, &ok);
+      if (!ok) return 0;
+      if (is_unsigned_type(elem->lhs->type)) val = (long double)(unsigned long long)iv;
+      else val = (long double)iv;
+      memset(out10, 0, 10);
+      memcpy(out10, &val, cpsz);
+      return 1;
+    }
+    return eval_const_ld_p4(elem->lhs, out10);
+  }
+  if ((elem->kind == ND_ADD || elem->kind == ND_SUB || elem->kind == ND_MUL || elem->kind == ND_DIV) && elem->lhs && elem->rhs) {
+    if (!eval_const_ld_p4(elem->lhs, l10) || !eval_const_ld_p4(elem->rhs, r10)) return 0;
+    memcpy(&lv, l10, cpsz);
+    memcpy(&rv, r10, cpsz);
+    if (elem->kind == ND_ADD) val = lv + rv;
+    else if (elem->kind == ND_SUB) val = lv - rv;
+    else if (elem->kind == ND_MUL) val = lv * rv;
+    else val = lv / rv;
+    memset(out10, 0, 10);
+    memcpy(out10, &val, cpsz);
+    return 1;
+  }
+  return 0;
+}
+
 static void emit_cvtsi2fd(Compiler *cc, Type *int_type, int is_f32, const char *target_xmm) {
     if (backend_ops) {
         fprintf(cc->out, "    bl __aeabi_i2f\n");
@@ -177,57 +460,60 @@ static void emit_cvtsi2fd(Compiler *cc, Type *int_type, int is_f32, const char *
 
 static void emit_cvttfd2si(Compiler *cc, Type *int_type, int is_f32) {
     if (backend_ops) {
-        fprintf(cc->out, "    bl __aeabi_f2iz\n");
+        if (is_f32)
+            fprintf(cc->out, "    bl __aeabi_f2iz\n");
+        else
+            fprintf(cc->out, "    bl __aeabi_d2iz\n");
         return;
     }
-    if (int_type && is_unsigned_type(int_type) && type_size(int_type) == 8) {
-        /* unsigned 64-bit float/double to int conversion */
+
+    int size = int_type ? type_size(int_type) : 8;
+    int is_unsigned = int_type && is_unsigned_type(int_type);
+
+    if (is_unsigned && size == 8) {
         int l1 = new_label(cc);
         int l2 = new_label(cc);
-        int lbl_two63 = cc->str_label_count++;
-        
-        /* emit double literal for 2^63 (9223372036854775808.0) */
-        unsigned long long two63_bits = 0x43e0000000000000ULL;
-        fprintf(cc->out, "    .section .rodata\n");
-        fprintf(cc->out, "    .p2align 3\n");
-        fprintf(cc->out, ".LC_two63_%d:\n", lbl_two63);
-        fprintf(cc->out, "    .quad %llu\n", two63_bits);
-        fprintf(cc->out, "    .text\n");
-        
+
         if (is_f32) {
             fprintf(cc->out, "    movd %%eax, %%xmm0\n");
             fprintf(cc->out, "    cvtss2sd %%xmm0, %%xmm0\n");
         } else {
             fprintf(cc->out, "    movq %%rax, %%xmm0\n");
         }
-        fprintf(cc->out, "    movsd .LC_two63_%d(%%rip), %%xmm1\n", lbl_two63);
+
+        fprintf(cc->out, "    movsd .LC_two63_d(%%rip), %%xmm1\n");
         fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
         fprintf(cc->out, "    jae .L%d\n", l1);
+
         fprintf(cc->out, "    cvttsd2siq %%xmm0, %%rax\n");
         fprintf(cc->out, "    jmp .L%d\n", l2);
+
         fprintf(cc->out, ".L%d:\n", l1);
         fprintf(cc->out, "    subsd %%xmm1, %%xmm0\n");
         fprintf(cc->out, "    cvttsd2siq %%xmm0, %%rax\n");
         fprintf(cc->out, "    movabsq $0x8000000000000000, %%rdx\n");
         fprintf(cc->out, "    xorq %%rdx, %%rax\n");
+
         fprintf(cc->out, ".L%d:\n", l2);
         return;
     }
-    
-    /* Default signed or 32-bit truncation */
+
     if (is_f32) {
         fprintf(cc->out, "    movd %%eax, %%xmm0\n");
-        if (int_type && type_size(int_type) <= 4 && !is_unsigned_type(int_type))
+        if (size <= 4 && !is_unsigned)
             fprintf(cc->out, "    cvttss2sil %%xmm0, %%eax\n");
         else
             fprintf(cc->out, "    cvttss2siq %%xmm0, %%rax\n");
     } else {
         fprintf(cc->out, "    movq %%rax, %%xmm0\n");
-        if (int_type && type_size(int_type) <= 4 && !is_unsigned_type(int_type))
+        if (size <= 4 && !is_unsigned)
             fprintf(cc->out, "    cvttsd2sil %%xmm0, %%eax\n");
         else
             fprintf(cc->out, "    cvttsd2siq %%xmm0, %%rax\n");
     }
+
+    if (is_unsigned && size == 4)
+        fprintf(cc->out, "    movl %%eax, %%eax\n");
 }
 
 static void emit_fp_result_to_rax(Compiler *cc, Type *type) {
@@ -510,6 +796,9 @@ static void classify_field(Type *field_type, int field_offset, abi_class_t eb[2]
 
     if (field_type->kind == TY_FLOAT || field_type->kind == TY_DOUBLE) {
         fc = CLASS_SSE;
+    } else if (field_type->kind == TY_LONGDOUBLE && !g_win64_abi_mode) {
+        eb[0] = eb[1] = CLASS_MEMORY;
+        return;
     } else if (field_type->kind == TY_STRUCT || field_type->kind == TY_UNION) {
         StructField *sf;
         for (sf = field_type->fields; sf; sf = sf->next) {
@@ -613,10 +902,12 @@ void codegen_load(Compiler *cc, Type *type) {
   }
   if (type->kind == TY_LONGDOUBLE) {
     fprintf(cc->out, "    fldt (%%rax)\n");
-    fprintf(cc->out, "    subq $8, %%rsp\n");
-    fprintf(cc->out, "    fstpl (%%rsp)\n");
-    fprintf(cc->out, "    movq (%%rsp), %%rax\n");
-    fprintf(cc->out, "    addq $8, %%rsp\n");
+    if (g_win64_abi_mode) {
+      fprintf(cc->out, "    subq $8, %%rsp\n");
+      fprintf(cc->out, "    fstpl (%%rsp)\n");
+      fprintf(cc->out, "    movq (%%rsp), %%rax\n");
+      fprintf(cc->out, "    addq $8, %%rsp\n");
+    }
     return;
   }
   switch (type->size) {
@@ -1158,6 +1449,22 @@ void codegen_expr(Compiler *cc, Node *node) {
         }
         return;
     }
+    if (is_sysv_ld(node->type)) {
+      if (node->int_val == 0) {
+        fprintf(cc->out, "    fldz\n");
+      } else {
+        if (node->int_val >= -2147483648LL && node->int_val <= 2147483647LL)
+          fprintf(cc->out, "    movq $%lld, %%rax\n", node->int_val);
+        else
+          fprintf(cc->out, "    movabsq $%lld, %%rax\n", node->int_val);
+        emit_convert_to_sysv_ld(cc, cc->ty_longlong);
+      }
+      {
+        char *dst = ir_bridge_fresh_tmp();
+        ZCC_EMIT_CONST(ir_map_type(node->type), dst, node->int_val, node->line);
+      }
+      return;
+    }
     if (node->int_val == 0) {
       fprintf(cc->out, "    xorl %%eax, %%eax\n");
       {
@@ -1201,7 +1508,14 @@ void codegen_expr(Compiler *cc, Node *node) {
     int lbl;
     lbl = cc->str_label_count;
     cc->str_label_count = cc->str_label_count + 1;
-    if (node->type && node->type->kind == TY_FLOAT) {
+    if (node->type && node->type->kind == TY_LONGDOUBLE && !g_win64_abi_mode) {
+      fprintf(cc->out, "    .section .rodata\n");
+      fprintf(cc->out, "    .p2align 4\n");
+      fprintf(cc->out, ".LS_flit_%d:\n", lbl);
+      emit_sysv_ld_bytes(cc, node->ld_bytes);
+      fprintf(cc->out, "    .text\n");
+      fprintf(cc->out, "    fldt .LS_flit_%d(%%rip)\n", lbl);
+    } else if (node->type && node->type->kind == TY_FLOAT) {
       /* CG-FLOAT-007: float literal (f/F suffix) — emit 32-bit IEEE bits */
       float fv = (float)node->f_val;
       unsigned int fbits;
@@ -1327,6 +1641,20 @@ void codegen_expr(Compiler *cc, Node *node) {
         fprintf(cc->out, "    addq $%d, %%rsp\n", bytes);
         cc->stack_depth = depth_before;
       }
+      return;
+    }
+    if (node->lhs && is_sysv_ld(node->lhs->type)) {
+      codegen_expr_checked(cc, node->rhs);
+      if (node->rhs->type && !is_sysv_ld(node->rhs->type)) {
+        emit_convert_to_sysv_ld(cc, node->rhs->type);
+      }
+      fprintf(cc->out, "    subq $16, %%rsp\n");
+      fprintf(cc->out, "    fstpt (%%rsp)\n");
+      codegen_addr_checked(cc, node->lhs);
+      fprintf(cc->out, "    fldt (%%rsp)\n");
+      fprintf(cc->out, "    fstpt (%%rax)\n");
+      fprintf(cc->out, "    fldt (%%rsp)\n");
+      fprintf(cc->out, "    addq $16, %%rsp\n");
       return;
     }
     codegen_expr_checked(cc, node->rhs);
@@ -1593,6 +1921,53 @@ void codegen_expr(Compiler *cc, Node *node) {
         ZCC_EMIT_BINARY(op, ir_map_type(node->lhs->type), new_val_tmp, val_tmp, rhs_scaled_ir, node->line);
         ZCC_EMIT_STORE(ir_map_type(node->lhs->type), vname, new_val_tmp, node->line);
         strcpy(ir_last_result, new_val_tmp);
+      }
+      return;
+    }
+    if (is_sysv_ld(lt) || (node->rhs->type && is_sysv_ld(node->rhs->type))) {
+      codegen_addr_checked(cc, node->lhs);
+      if (is_bad_ptr(node->lhs) || !node->lhs->type) {
+        error_at(cc, node->line, "codegen_expr: ND_COMPOUND_ASSIGN bad lhs");
+        fprintf(cc->out, "    fldz\n");
+        return;
+      }
+      fprintf(cc->out, "    subq $16, %%rsp\n");
+      fprintf(cc->out, "    movq %%rax, (%%rsp)\n");
+      codegen_expr_checked(cc, node->rhs);
+      if (node->rhs->type && !is_sysv_ld(node->rhs->type)) {
+        emit_convert_to_sysv_ld(cc, node->rhs->type);
+      }
+      fprintf(cc->out, "    subq $16, %%rsp\n");
+      fprintf(cc->out, "    fstpt (%%rsp)\n");
+      fprintf(cc->out, "    movq 16(%%rsp), %%rax\n");
+      codegen_load(cc, lt);
+      if (!is_sysv_ld(lt)) emit_convert_to_sysv_ld(cc, lt);
+      fprintf(cc->out, "    fldt (%%rsp)\n");
+      fprintf(cc->out, "    addq $16, %%rsp\n");
+      if (node->compound_op == ND_ADD) fprintf(cc->out, "    faddp %%st, %%st(1)\n");
+      else if (node->compound_op == ND_SUB) fprintf(cc->out, "    fsubrp %%st, %%st(1)\n");
+      else if (node->compound_op == ND_MUL) fprintf(cc->out, "    fmulp %%st, %%st(1)\n");
+      else if (node->compound_op == ND_DIV) fprintf(cc->out, "    fdivrp %%st, %%st(1)\n");
+      if (is_sysv_ld(lt)) {
+        fprintf(cc->out, "    subq $16, %%rsp\n");
+        fprintf(cc->out, "    fstpt (%%rsp)\n");
+        fprintf(cc->out, "    movq 16(%%rsp), %%rax\n");
+        fprintf(cc->out, "    fldt (%%rsp)\n");
+        fprintf(cc->out, "    fstpt (%%rax)\n");
+        fprintf(cc->out, "    fldt (%%rsp)\n");
+        fprintf(cc->out, "    addq $32, %%rsp\n");
+      } else {
+        emit_convert_from_sysv_ld(cc, lt);
+        fprintf(cc->out, "    movq %%rax, %%r11\n");
+        fprintf(cc->out, "    movq (%%rsp), %%rax\n");
+        fprintf(cc->out, "    addq $16, %%rsp\n");
+        switch (type_size(lt)) {
+        case 1: fprintf(cc->out, "    movb %%r11b, (%%rax)\n"); break;
+        case 2: fprintf(cc->out, "    movw %%r11w, (%%rax)\n"); break;
+        case 4: fprintf(cc->out, "    movl %%r11d, (%%rax)\n"); break;
+        default: fprintf(cc->out, "    movq %%r11, (%%rax)\n"); break;
+        }
+        fprintf(cc->out, "    movq %%r11, %%rax\n");
       }
       return;
     }
@@ -1951,6 +2326,10 @@ void codegen_expr(Compiler *cc, Node *node) {
       return;
     }
     if (node->type && is_float_type(node->type)) {
+      if (is_sysv_ld(node->type)) {
+        emit_sysv_ld_binop(cc, node, "faddp %st, %st(1)");
+        return;
+      }
       if (backend_ops) {
         codegen_expr_checked(cc, node->lhs);
         push_reg(cc, "rax");
@@ -2074,6 +2453,10 @@ void codegen_expr(Compiler *cc, Node *node) {
       return;
     }
     if (node->type && is_float_type(node->type)) {
+      if (is_sysv_ld(node->type)) {
+        emit_sysv_ld_binop(cc, node, "fsubrp %st, %st(1)");
+        return;
+      }
       if (backend_ops) {
         codegen_expr_checked(cc, node->lhs);
         push_reg(cc, "rax");
@@ -2223,6 +2606,10 @@ void codegen_expr(Compiler *cc, Node *node) {
       return;
     }
     if (node->type && is_float_type(node->type)) {
+      if (is_sysv_ld(node->type)) {
+        emit_sysv_ld_binop(cc, node, "fmulp %st, %st(1)");
+        return;
+      }
       if (backend_ops) {
         codegen_expr_checked(cc, node->lhs);
         push_reg(cc, "rax");
@@ -2432,6 +2819,10 @@ void codegen_expr(Compiler *cc, Node *node) {
       return;
     }
     if (node->type && is_float_type(node->type)) {
+      if (is_sysv_ld(node->type)) {
+        emit_sysv_ld_binop(cc, node, "fdivrp %st, %st(1)");
+        return;
+      }
       if (backend_ops) {
         codegen_expr_checked(cc, node->lhs);
         push_reg(cc, "rax");
@@ -2545,7 +2936,10 @@ void codegen_expr(Compiler *cc, Node *node) {
           if (backend_ops->emit_num) backend_ops->emit_num(cc, result);
           else fprintf(cc->out, "    ldr r0, =%lld\n", result);
         } else {
-          fprintf(cc->out, "    movq $%lld, %%rax\n", result);
+          if (result >= -2147483648LL && result <= 2147483647LL)
+            fprintf(cc->out, "    movq $%lld, %%rax\n", result);
+          else
+            fprintf(cc->out, "    movabsq $%lld, %%rax\n", result);
         }
         emit_ir_const_result(node->type, result, node->line);
         return;
@@ -2653,7 +3047,10 @@ void codegen_expr(Compiler *cc, Node *node) {
           if (backend_ops->emit_num) backend_ops->emit_num(cc, result);
           else fprintf(cc->out, "    ldr r0, =%lld\n", result);
         } else {
-          fprintf(cc->out, "    movq $%lld, %%rax\n", result);
+          if (result >= -2147483648LL && result <= 2147483647LL)
+            fprintf(cc->out, "    movq $%lld, %%rax\n", result);
+          else
+            fprintf(cc->out, "    movabsq $%lld, %%rax\n", result);
         }
         emit_ir_const_result(node->type, result, node->line);
         return;
@@ -2883,10 +3280,9 @@ void codegen_expr(Compiler *cc, Node *node) {
     if (node->type && is_float_type(node->type)) {
       codegen_expr_checked(cc, node->lhs);
       ir_save_result(src_ir);
-      /* CG-FLOAT-008b: flip sign bit at the correct width.
-       * ty_float value lives in low 32 of %rax — flip bit 31 only.
-       * ty_double value lives in full 64 of %rax — flip bit 63. */
-      if (node->type->kind == TY_FLOAT) {
+      if (is_sysv_ld(node->type)) {
+        fprintf(cc->out, "    fchs\n");
+      } else if (node->type->kind == TY_FLOAT) {
         if (backend_ops) fprintf(cc->out, "    eor r0, r0, #-2147483648\n");
         else fprintf(cc->out, "    xorl $0x80000000, %%eax\n");
       } else {
@@ -2943,6 +3339,15 @@ void codegen_expr(Compiler *cc, Node *node) {
      * cmpq $0, %rax treats -0.0f (0x80000000) as non-zero, wrong. */
     lnot_is_float = node->lhs->type && is_float_type(node->lhs->type);
     if (!backend_ops && lnot_is_float) {
+      if (is_sysv_ld(node->lhs->type)) {
+        fprintf(cc->out, "    fldz\n");
+        fprintf(cc->out, "    fucomip %%st(1), %%st\n");
+        fprintf(cc->out, "    fstp %%st(0)\n");
+        fprintf(cc->out, "    sete %%al\n");
+        fprintf(cc->out, "    setnp %%r11b\n");
+        fprintf(cc->out, "    andb %%r11b, %%al\n");
+        fprintf(cc->out, "    movzbl %%al, %%eax\n");
+      } else {
       int lnot_f32 = node->lhs->type->kind == TY_FLOAT;
       if (lnot_f32) {
         fprintf(cc->out, "    movd %%eax, %%xmm0\n");
@@ -2957,6 +3362,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       fprintf(cc->out, "    sete %%al\n");
       fprintf(cc->out, "    setnp %%r11b\n");
       fprintf(cc->out, "    andb %%r11b, %%al\n");
+      }
     } else {
       if (backend_ops) {
         if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
@@ -3011,6 +3417,21 @@ void codegen_expr(Compiler *cc, Node *node) {
 
     if ((node->lhs && node->lhs->type && is_float_type(node->lhs->type)) ||
         (node->rhs && node->rhs->type && is_float_type(node->rhs->type))) {
+      if ((node->lhs && is_sysv_ld(node->lhs->type)) || (node->rhs && is_sysv_ld(node->rhs->type))) {
+        emit_sysv_ld_binop(cc, node, NULL);
+        fprintf(cc->out, "    fucomip %%st(1), %%st\n");
+        fprintf(cc->out, "    fstp %%st(0)\n");
+        switch (node->kind) {
+        case ND_EQ: fprintf(cc->out, "    sete %%al\n    setnp %%r11b\n    andb %%r11b, %%al\n"); break;
+        case ND_NE: fprintf(cc->out, "    setne %%al\n    setp %%r11b\n    orb %%r11b, %%al\n"); break;
+        case ND_LT: fprintf(cc->out, "    setb %%al\n    setnp %%r11b\n    andb %%r11b, %%al\n"); break;
+        case ND_LE: fprintf(cc->out, "    setbe %%al\n    setnp %%r11b\n    andb %%r11b, %%al\n"); break;
+        case ND_GT: fprintf(cc->out, "    seta %%al\n    setnp %%r11b\n    andb %%r11b, %%al\n"); break;
+        case ND_GE: fprintf(cc->out, "    setae %%al\n    setnp %%r11b\n    andb %%r11b, %%al\n"); break;
+        }
+        fprintf(cc->out, "    movzbl %%al, %%eax\n");
+        return;
+      }
       /* CG-FLOAT-010: dispatch ss vs sd based on operand type.
        * Using movq+ucomisd for a float operand zero-extends the 32-bit bits
        * into a 64-bit pattern, turning negative floats into small positive
@@ -3200,6 +3621,10 @@ void codegen_expr(Compiler *cc, Node *node) {
     land_lhs_float = node->lhs && node->lhs->type && is_float_type(node->lhs->type);
     land_lhs_f32   = land_lhs_float && node->lhs->type->kind == TY_FLOAT;
     if (!backend_ops && land_lhs_float) {
+      if (is_sysv_ld(node->lhs->type)) {
+        emit_sysv_ld_nz_flags(cc);
+        fprintf(cc->out, "    je .L%d\n", lbl1);
+      } else {
       if (land_lhs_f32) {
         fprintf(cc->out, "    movd %%eax, %%xmm0\n");
         fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
@@ -3212,6 +3637,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       /* Jump to false-label if LHS is zero (ZF=1) or NaN (PF=1) */
       fprintf(cc->out, "    jp .L%d\n", lbl1);
       fprintf(cc->out, "    je .L%d\n", lbl1);
+      }
     } else {
       if (backend_ops) {
         if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
@@ -3233,6 +3659,10 @@ void codegen_expr(Compiler *cc, Node *node) {
     land_rhs_float = node->rhs && node->rhs->type && is_float_type(node->rhs->type);
     land_rhs_f32   = land_rhs_float && node->rhs->type->kind == TY_FLOAT;
     if (!backend_ops && land_rhs_float) {
+      if (is_sysv_ld(node->rhs->type)) {
+        emit_sysv_ld_nz_flags(cc);
+        fprintf(cc->out, "    movzbl %%al, %%eax\n");
+      } else {
       if (land_rhs_f32) {
         fprintf(cc->out, "    movd %%eax, %%xmm0\n");
         fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
@@ -3244,6 +3674,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       }
       fprintf(cc->out, "    setne %%al\n");
       fprintf(cc->out, "    movzbl %%al, %%eax\n");
+      }
     } else {
       if (backend_ops) {
         if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
@@ -3293,6 +3724,10 @@ void codegen_expr(Compiler *cc, Node *node) {
     lor_lhs_float = node->lhs && node->lhs->type && is_float_type(node->lhs->type);
     lor_lhs_f32   = lor_lhs_float && node->lhs->type->kind == TY_FLOAT;
     if (!backend_ops && lor_lhs_float) {
+      if (is_sysv_ld(node->lhs->type)) {
+        emit_sysv_ld_nz_flags(cc);
+        fprintf(cc->out, "    jne .L%d\n", lbl1);
+      } else {
       if (lor_lhs_f32) {
         fprintf(cc->out, "    movd %%eax, %%xmm0\n");
         fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
@@ -3305,6 +3740,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       /* jne or jp = nonzero or NaN = truthy, jump to result=1 */
       fprintf(cc->out, "    jp .L%d\n", lbl1);
       fprintf(cc->out, "    jne .L%d\n", lbl1);
+      }
     } else {
       if (backend_ops) {
         if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
@@ -3325,6 +3761,10 @@ void codegen_expr(Compiler *cc, Node *node) {
     lor_rhs_float = node->rhs && node->rhs->type && is_float_type(node->rhs->type);
     lor_rhs_f32   = lor_rhs_float && node->rhs->type->kind == TY_FLOAT;
     if (!backend_ops && lor_rhs_float) {
+      if (is_sysv_ld(node->rhs->type)) {
+        emit_sysv_ld_nz_flags(cc);
+        fprintf(cc->out, "    jne .L%d\n", lbl1);
+      } else {
       if (lor_rhs_f32) {
         fprintf(cc->out, "    movd %%eax, %%xmm0\n");
         fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
@@ -3336,6 +3776,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       }
       fprintf(cc->out, "    jp .L%d\n", lbl1);
       fprintf(cc->out, "    jne .L%d\n", lbl1);
+      }
     } else {
       if (backend_ops) {
         if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
@@ -3389,6 +3830,15 @@ void codegen_expr(Compiler *cc, Node *node) {
     lbl_overflow = new_label(cc);
     lbl_end = new_label(cc);
 
+    if (is_sysv_ld(node->type)) {
+      fprintf(cc->out, "    movq 8(%%rcx), %%rsi\n");
+      fprintf(cc->out, "    addq $15, %%rsi\n");
+      fprintf(cc->out, "    andq $-16, %%rsi\n");
+      fprintf(cc->out, "    fldt (%%rsi)\n");
+      fprintf(cc->out, "    addq $16, %%rsi\n");
+      fprintf(cc->out, "    movq %%rsi, 8(%%rcx)\n");
+      return;
+    }
     int fp = is_float_type(node->type), is_agg = (node->type && (node->type->kind == TY_STRUCT || node->type->kind == TY_UNION));
     int needed = is_agg ? (((type_size(node->type) + 7) / 8) * 8) : 8;
     
@@ -3626,11 +4076,31 @@ void codegen_expr(Compiler *cc, Node *node) {
       if (node->lhs->type->kind == TY_FLOAT_COMPLEX) {
         fprintf(cc->out, "    movss 0(%%rax), %%xmm0\n");
         if (node->cast_type->kind == TY_DOUBLE) fprintf(cc->out, "    cvtss2sd %%xmm0, %%xmm0\n    movq %%xmm0, %%rax\n");
+        else if (is_sysv_ld(node->cast_type)) { fprintf(cc->out, "    movd %%xmm0, %%eax\n"); emit_convert_to_sysv_ld(cc, cc->ty_float); }
         else fprintf(cc->out, "    movd %%xmm0, %%eax\n");
       } else {
         fprintf(cc->out, "    movsd 0(%%rax), %%xmm0\n");
         if (node->cast_type->kind == TY_FLOAT) fprintf(cc->out, "    cvtsd2ss %%xmm0, %%xmm0\n    movd %%xmm0, %%eax\n");
+        else if (is_sysv_ld(node->cast_type)) { fprintf(cc->out, "    movq %%xmm0, %%rax\n"); emit_convert_to_sysv_ld(cc, cc->ty_double); }
         else fprintf(cc->out, "    movq %%xmm0, %%rax\n");
+      }
+      return;
+    }
+    if (is_sysv_ld(node->cast_type)) {
+      if (!node->lhs->type || !is_sysv_ld(node->lhs->type)) {
+        emit_convert_to_sysv_ld(cc, node->lhs ? node->lhs->type : cc->ty_long);
+      }
+      {
+        char *dst = ir_bridge_fresh_tmp();
+        ZCC_EMIT_UNARY(IR_CAST, ir_map_type(node->type), dst, src_ir, node->line);
+      }
+      return;
+    }
+    if (node->lhs && node->lhs->type && is_sysv_ld(node->lhs->type)) {
+      emit_convert_from_sysv_ld(cc, node->cast_type);
+      {
+        char *dst = ir_bridge_fresh_tmp();
+        ZCC_EMIT_UNARY(IR_CAST, ir_map_type(node->type), dst, src_ir, node->line);
       }
       return;
     }
@@ -3784,7 +4254,9 @@ void codegen_expr(Compiler *cc, Node *node) {
       /* CG-FLOAT-012: float/double ternary condition needs SSE zero-compare */
       int tern_is_float = node->cond && node->cond->type &&
                           is_float_type(node->cond->type);
-      if (tern_is_float) {
+      if (tern_is_float && is_sysv_ld(node->cond->type)) {
+        emit_sysv_ld_nz_flags(cc);
+      } else if (tern_is_float) {
         int tern_f32 = node->cond->type->kind == TY_FLOAT;
         if (tern_f32) {
           fprintf(cc->out, "    movd %%eax, %%xmm0\n");
@@ -3808,6 +4280,9 @@ void codegen_expr(Compiler *cc, Node *node) {
     sprintf(ternary_lbl1, ".L%d", lbl1);
     ZCC_EMIT_BR_IF(ternary_cond_ir, ternary_lbl1, node->line);
     codegen_expr_checked(cc, node->then_body);
+    if (is_sysv_ld(node->type) && node->then_body->type && !is_sysv_ld(node->then_body->type)) {
+      emit_convert_to_sysv_ld(cc, node->then_body->type);
+    }
     {
         char then_res[32];
         ir_save_result(then_res);
@@ -3820,6 +4295,9 @@ void codegen_expr(Compiler *cc, Node *node) {
     fprintf(cc->out, ".L%d:\n", lbl1);
     ZCC_EMIT_LABEL(ternary_lbl1, node->line);
     codegen_expr_checked(cc, node->else_body);
+    if (is_sysv_ld(node->type) && node->else_body->type && !is_sysv_ld(node->else_body->type)) {
+      emit_convert_to_sysv_ld(cc, node->else_body->type);
+    }
     {
         char else_res[32];
         ir_save_result(else_res);
@@ -3838,6 +4316,7 @@ void codegen_expr(Compiler *cc, Node *node) {
 
   case ND_COMMA_EXPR:
     codegen_expr_checked(cc, node->lhs);
+    if (node->lhs && is_sysv_ld(node->lhs->type)) fprintf(cc->out, "    fstp %%st(0)\n");
     codegen_expr_checked(cc, node->rhs);
     return;
 
@@ -3869,6 +4348,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       fprintf(cc->out, "    movq $0, %%rax\n");
       return;
     }
+    if (is_sysv_ld(node->lhs->type)) { emit_sysv_ld_incdec(cc, 1, 0); return; }
     push_reg(cc, "rax");
     if (!node->lhs->type) {
       error_at(cc, node->line, "codegen_expr: ND_PRE_INC lhs has null type");
@@ -3957,6 +4437,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       fprintf(cc->out, "    movq $0, %%rax\n");
       return;
     }
+    if (is_sysv_ld(node->lhs->type)) { emit_sysv_ld_incdec(cc, 0, 0); return; }
     push_reg(cc, "rax");
     if (!node->lhs->type) {
       error_at(cc, node->line, "codegen_expr: ND_PRE_DEC lhs has null type");
@@ -4043,6 +4524,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       fprintf(cc->out, "    movq $0, %%rax\n");
       return;
     }
+    if (is_sysv_ld(node->lhs->type)) { emit_sysv_ld_incdec(cc, 1, 1); return; }
     push_reg(cc, "rax");
     if (!node->lhs->type) {
       error_at(cc, node->line, "codegen_expr: ND_POST_INC lhs has null type");
@@ -4130,6 +4612,7 @@ void codegen_expr(Compiler *cc, Node *node) {
       fprintf(cc->out, "    movq $0, %%rax\n");
       return;
     }
+    if (is_sysv_ld(node->lhs->type)) { emit_sysv_ld_incdec(cc, 0, 1); return; }
     push_reg(cc, "rax");
     if (!node->lhs->type) {
       error_at(cc, node->line, "codegen_expr: ND_POST_DEC lhs has null type");
@@ -4301,7 +4784,7 @@ void codegen_expr(Compiler *cc, Node *node) {
     int sret_size = 0;
     int sret_frame_offset = 0;
     (void)sret_size;
-    if (node->type && (node->type->kind == TY_STRUCT || node->type->kind == TY_UNION)) {
+    if (node->type && (node->type->kind == TY_STRUCT || node->type->kind == TY_UNION) && !is_sysv_x87_ret_struct(node->type)) {
         abi_class_t eb[2];
         classify_aggregate(node->type, eb);
         if (eb[0] == CLASS_MEMORY) {
@@ -4312,13 +4795,14 @@ void codegen_expr(Compiler *cc, Node *node) {
     }
 
     /* System V AMD64: no shadow space required. Space for 7th+ gp args and 9th+ fp args is left on the stack. */
+    Type *pre_ftype = 0;
     {
       int temp_gp = has_sret ? 1 : 0;
       int temp_fp = 0;
       int stack_slots = 0;
       /* Resolve callee type early for arg classification */
       Symbol *pre_sym = node->func_name[0] ? scope_find(cc, node->func_name) : 0;
-      Type *pre_ftype = (pre_sym && pre_sym->type && pre_sym->type->kind == TY_FUNC) ? pre_sym->type : 0;
+      pre_ftype = (pre_sym && pre_sym->type && pre_sym->type->kind == TY_FUNC) ? pre_sym->type : 0;
       if (!pre_ftype && node->lhs && node->lhs->type) {
         Type *plt = node->lhs->type;
         if (plt->kind == TY_FUNC) pre_ftype = plt;
@@ -4326,16 +4810,18 @@ void codegen_expr(Compiler *cc, Node *node) {
       }
       for (i = 0; i < nargs; i++) {
         Type *at = (node->args[i] && !is_bad_ptr(node->args[i]) && node->args[i]->type) ? node->args[i]->type : 0;
+        Type *pt = (pre_ftype && pre_ftype->params && i < pre_ftype->num_params) ? pre_ftype->params[i] : 0;
+        Type *eff_t = pt ? pt : at;
         int is_stack = 0;
-        if (at && (at->kind == TY_STRUCT || at->kind == TY_UNION)) {
+        if (eff_t && (eff_t->kind == TY_STRUCT || eff_t->kind == TY_UNION)) {
             abi_class_t eb[2];
-            classify_aggregate(at, eb);
+            classify_aggregate(eff_t, eb);
             if (eb[0] == CLASS_MEMORY) {
                 is_stack = 1;
             } else {
                 int needed_gp = 0, needed_fp = 0;
                 if (eb[0] == CLASS_SSE) needed_fp++; else needed_gp++;
-                if (type_size(at) > 8) {
+                if (type_size(eff_t) > 8) {
                     if (eb[1] == CLASS_SSE) needed_fp++; else needed_gp++;
                 }
                 if (temp_gp + needed_gp <= max_gp_args && temp_fp + needed_fp <= 8) {
@@ -4345,11 +4831,10 @@ void codegen_expr(Compiler *cc, Node *node) {
                     is_stack = 1;
                 }
             }
+        } else if (is_sysv_ld(eff_t)) {
+            is_stack = 1;
         } else {
-            int is_fp = (at && is_float_type(at));
-            if (!is_fp && pre_ftype && pre_ftype->params && i < pre_ftype->num_params &&
-                pre_ftype->params[i] && is_float_type(pre_ftype->params[i])) is_fp = 1;
-            
+            int is_fp = (eff_t && is_float_type(eff_t));
             if (is_fp && !g_win64_abi_mode) {
                 if (temp_fp < 8) temp_fp++; else is_stack = 1;
             } else {
@@ -4357,7 +4842,11 @@ void codegen_expr(Compiler *cc, Node *node) {
             }
         }
         arg_is_stack[i] = is_stack;
-        if (is_stack) stack_slots += (at && at->kind != TY_ARRAY ? (type_size(at) + 7) / 8 : 1);
+        if (is_stack) {
+            int a16 = (!backend_ops && !g_win64_abi_mode && eff_t && type_align(eff_t) >= 16);
+            if (a16 && (stack_slots % 2 != 0)) stack_slots++;
+            stack_slots += (eff_t && eff_t->kind != TY_ARRAY ? (type_size(eff_t) + 7) / 8 : 1);
+        }
       }
       args_on_stack = stack_slots;
     }
@@ -4404,9 +4893,13 @@ void codegen_expr(Compiler *cc, Node *node) {
       for (i = 0; i < nargs; i++) {
         if (arg_is_stack[i]) {
           int slot_sz = backend_ops ? backend_ops->ptr_size : 8;
-          arg_stack_offset[i] = current_stack_slot * slot_sz;
           Type *at = (node->args[i] && !is_bad_ptr(node->args[i]) && node->args[i]->type) ? node->args[i]->type : 0;
-          current_stack_slot += (at && at->kind != TY_ARRAY ? (type_size(at) + slot_sz - 1) / slot_sz : 1);
+          Type *pt = (pre_ftype && pre_ftype->params && i < pre_ftype->num_params) ? pre_ftype->params[i] : 0;
+          Type *eff_t = pt ? pt : at;
+          int a16 = (!backend_ops && !g_win64_abi_mode && eff_t && type_align(eff_t) >= 16);
+          if (a16 && (current_stack_slot % 2 != 0)) current_stack_slot++;
+          arg_stack_offset[i] = current_stack_slot * slot_sz;
+          current_stack_slot += (eff_t && eff_t->kind != TY_ARRAY ? (type_size(eff_t) + slot_sz - 1) / slot_sz : 1);
         }
       }
     }
@@ -4447,6 +4940,8 @@ void codegen_expr(Compiler *cc, Node *node) {
           cc->stack_depth = depth_before_arg;
       }
       Type *atype = (node->args[i] && !is_bad_ptr(node->args[i]) && node->args[i]->type) ? node->args[i]->type : 0;
+      Type *ptype_call = (pre_ftype && pre_ftype->params && i < pre_ftype->num_params) ? pre_ftype->params[i] : 0;
+      Type *eff_t = ptype_call ? ptype_call : atype;
       int slot_sz = (backend_ops && backend_ops->ptr_size == 8) ? 16 : (backend_ops ? backend_ops->ptr_size : 8);
       int current_pushed_bytes = (cc->stack_depth - stack_depth_at_reservation) * slot_sz;
       if (arg_is_stack[i]) {
@@ -4454,7 +4949,12 @@ void codegen_expr(Compiler *cc, Node *node) {
               int soff = current_pushed_bytes + shadow_space + arg_stack_offset[i];
               fprintf(cc->out, (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') ? "    sd a0, %d(sp)\n"
                   : ((backend_ops->ptr_size == 8) ? "    str x0, [sp, #%d]\n" : "    str r0, [sp, #%d]\n"), soff);
+          } else if (is_sysv_ld(eff_t)) {
+              int soff = current_pushed_bytes + shadow_space + arg_stack_offset[i];
+              if (!atype || !is_sysv_ld(atype)) emit_convert_to_sysv_ld(cc, atype);
+              fprintf(cc->out, "    fstpt %d(%%rsp)\n", soff);
           } else {
+              if (atype && is_sysv_ld(atype)) emit_convert_from_sysv_ld(cc, eff_t ? eff_t : cc->ty_double);
               if (atype && (atype->kind == TY_STRUCT || atype->kind == TY_UNION)) {
                   /* Copy aggregate to reserved stack slots */
                   int j, n_slots = (type_size(atype) + 7) / 8;
@@ -4469,6 +4969,9 @@ void codegen_expr(Compiler *cc, Node *node) {
           }
           ir_save_result(&args_ir_1d[i * 32]);
           continue;
+      }
+      if (!backend_ops && atype && is_sysv_ld(atype)) {
+          emit_convert_from_sysv_ld(cc, ptype_call ? ptype_call : cc->ty_double);
       }
       /* REG arg: push placeholders for register loading pass */
       if (atype && (atype->kind == TY_STRUCT || atype->kind == TY_UNION || is_complex_type(atype))) {
@@ -4619,7 +5122,7 @@ void codegen_expr(Compiler *cc, Node *node) {
                     if (!in_fixed_float_param) {
                         fprintf(cc->out, "    cvtss2sd %%xmm%d, %%xmm%d\n", fpid, fpid);
                     }
-                } else if (atype && atype->kind == TY_DOUBLE) {
+                } else if (atype && (atype->kind == TY_DOUBLE || is_sysv_ld(atype))) {
                     int need_cvt = 0;
                     if (callee_ftype && callee_ftype->params && i < callee_ftype->num_params) {
                         if (callee_ftype->params[i] && callee_ftype->params[i]->kind == TY_FLOAT) need_cvt = 1;
@@ -4721,8 +5224,12 @@ void codegen_expr(Compiler *cc, Node *node) {
                           f_idx += needed_fp;
                       } else {
                           int slots = (sz + 7) / 8;
+                          if (!g_win64_abi_mode && type_align(ptype) >= 16) stack_arg_off = (stack_arg_off + 15) & ~15;
                           stack_arg_off += slots * 8;
                       }
+                  } else if (is_sysv_ld(ptype)) {
+                      stack_arg_off = (stack_arg_off + 15) & ~15;
+                      stack_arg_off += 16;
                   } else {
                       if (is_float_type(ptype)) {
                           if (f_idx < 8) f_idx++;
@@ -4818,7 +5325,10 @@ void codegen_expr(Compiler *cc, Node *node) {
     }
 
     /* CG-IR-019: System V aggregate return capture */
-    if (!backend_ops && node->type && (node->type->kind == TY_STRUCT || node->type->kind == TY_UNION)) {
+    if (!backend_ops && is_sysv_x87_ret_struct(node->type)) {
+        fprintf(cc->out, "    fstpt %d(%%rbp)\n", cc->abi_scratch_offset);
+        fprintf(cc->out, "    leaq %d(%%rbp), %%rax\n", cc->abi_scratch_offset);
+    } else if (!backend_ops && node->type && (node->type->kind == TY_STRUCT || node->type->kind == TY_UNION)) {
         abi_class_t eb[2];
         classify_aggregate(node->type, eb);
         if (eb[0] != CLASS_MEMORY) {
@@ -4856,7 +5366,7 @@ void codegen_expr(Compiler *cc, Node *node) {
         }
         fprintf(cc->out, "    leaq %d(%%rbp), %%rax\n", cc->abi_scratch_offset);
     } else if (!backend_ops && node->type && is_float_type(node->type)) {
-        fprintf(cc->out, "    movq %%xmm0, %%rax\n");
+        if (!is_sysv_ld(node->type)) fprintf(cc->out, "    movq %%xmm0, %%rax\n");
     } else if (node->type && !node_type_unsigned(node)) {
         if (backend_ops) {
             if (backend_ops->ptr_size == 4) {
@@ -5210,6 +5720,11 @@ void codegen_stmt(Compiler *cc, Node *node) {
       ir_save_result(ret_tmp);
       /* CG-IR-019: System V aggregate return support */
       Type *ty = node->lhs->type;
+      if (is_sysv_x87_ret_struct(ty)) {
+        fprintf(cc->out, "    fldt (%%rax)\n");
+        fprintf(cc->out, "    jmp .Lfunc_end_%d\n", cc->func_end_label);
+        return;
+      }
       if (!backend_ops && ty && (ty->kind == TY_STRUCT || ty->kind == TY_UNION)) {
         abi_class_t eb[2];
         classify_aggregate(ty, eb);
@@ -5270,9 +5785,17 @@ void codegen_stmt(Compiler *cc, Node *node) {
           fprintf(cc->out, "    movsd 0(%%r10), %%xmm0\n");
           fprintf(cc->out, "    movsd 8(%%r10), %%xmm1\n");
         }
-      } else if (!backend_ops && node->lhs->type && is_float_type(node->lhs->type)) {
+      } else if (!backend_ops && ((node->lhs->type && is_float_type(node->lhs->type)) || is_sysv_ld(current_func_node && current_func_node->func_type ? current_func_node->func_type->ret : NULL))) {
         Type *fn_ret = current_func_node && current_func_node->func_type ? current_func_node->func_type->ret : NULL;
-        if (fn_ret && is_float_type(fn_ret) && fn_ret->size == 8 && node->lhs->type->size == 4) {
+        if (is_sysv_ld(fn_ret)) {
+          if (!node->lhs->type || !is_sysv_ld(node->lhs->type)) {
+            emit_convert_to_sysv_ld(cc, node->lhs->type);
+          }
+        } else if (node->lhs->type && is_sysv_ld(node->lhs->type)) {
+          emit_convert_from_sysv_ld(cc, fn_ret ? fn_ret : cc->ty_double);
+          if (fn_ret && fn_ret->kind == TY_FLOAT) fprintf(cc->out, "    movd %%eax, %%xmm0\n");
+          else if (fn_ret && fn_ret->kind == TY_DOUBLE) fprintf(cc->out, "    movq %%rax, %%xmm0\n");
+        } else if (fn_ret && is_float_type(fn_ret) && fn_ret->size == 8 && node->lhs->type->size == 4) {
           fprintf(cc->out, "    movd %%eax, %%xmm0\n");
           fprintf(cc->out, "    cvtss2sd %%xmm0, %%xmm0\n");
         } else if (fn_ret && is_float_type(fn_ret) && fn_ret->size == 4 && node->lhs->type->size == 8) {
@@ -5363,7 +5886,9 @@ void codegen_stmt(Compiler *cc, Node *node) {
       /* CG-FLOAT-012: use SSE zero-compare for float/double conditions */
       int cond_is_float = node->cond && node->cond->type &&
                           is_float_type(node->cond->type);
-      if (cond_is_float) {
+      if (cond_is_float && is_sysv_ld(node->cond->type)) {
+        emit_sysv_ld_nz_flags(cc);
+      } else if (cond_is_float) {
         int cond_f32 = node->cond->type->kind == TY_FLOAT;
         if (cond_f32) {
           fprintf(cc->out, "    movd %%eax, %%xmm0\n");
@@ -5446,6 +5971,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
     ir_save_result(cond_ir);
     if (backend_ops) {
       fprintf(cc->out, "    cmp r0, #0\n");
+    } else if (node->cond && is_sysv_ld(node->cond->type)) {
+      emit_sysv_ld_nz_flags(cc);
     } else {
       if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
         fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -5517,6 +6044,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
       if (backend_ops) {
         if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
           fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
+      } else if (is_sysv_ld(node->cond->type)) {
+        emit_sysv_ld_nz_flags(cc);
       } else {
         if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
           fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -5532,8 +6061,10 @@ void codegen_stmt(Compiler *cc, Node *node) {
     emit_label_fmt(cc, lbl3, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl3);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
-    if (node->inc)
+    if (node->inc) {
       codegen_expr_checked(cc, node->inc);
+      if (is_sysv_ld(node->inc->type)) fprintf(cc->out, "    fstp %%st(0)\n");
+    }
     emit_label_fmt(cc, lbl1, FMT_JMP);
     sprintf(ir_lbl, ".L%d", lbl1);
     ZCC_EMIT_BR(ir_lbl, node->line);
@@ -5580,6 +6111,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
     ir_save_result(cond_ir);
     if (backend_ops) {
       fprintf(cc->out, "    cmp r0, #0\n");
+    } else if (node->cond && is_sysv_ld(node->cond->type)) {
+      emit_sysv_ld_nz_flags(cc);
     } else {
       if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
         fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -5792,6 +6325,7 @@ void codegen_stmt(Compiler *cc, Node *node) {
       return;
     }
     codegen_expr_checked(cc, node);
+    if (is_sysv_ld(node->type)) fprintf(cc->out, "    fstp %%st(0)\n");
     return;
   }
   }
@@ -5881,6 +6415,9 @@ static void compute_liveness(Node *n) {
     }
   }
   if (n->kind == ND_VAR && n->sym && n->sym->is_local) {
+    if (n->sym->type && (n->sym->type->kind == TY_LONGDOUBLE || n->sym->type->kind == TY_LONGDOUBLE_COMPLEX || type_size(n->sym->type) > 8)) {
+      n->sym->live_start = -1;
+    }
     if (n->sym->live_start != -1) {
       if (n->sym->live_start == 0)
         n->sym->live_start = pseudo_pc;
@@ -6147,6 +6684,7 @@ static int is_ir_eligible(Node *func) {
       if (ptype && (type_size(ptype) > 8 || ptype->kind == TY_STRUCT || ptype->kind == TY_UNION)) return 0;
     }
   }
+  if (node_uses_longdouble(func->body)) return 0;
   return ir_whitelisted(func->func_def_name);
 }
 
@@ -6275,7 +6813,7 @@ void codegen_func(Compiler *cc, Node *func) {
   
   int actual_param_space = 0;
   Type *ret_type = func->func_type ? func->func_type->ret : NULL;
-  if (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION)) {
+  if (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION) && !is_sysv_x87_ret_struct(ret_type)) {
       abi_class_t eb[2];
       classify_aggregate(ret_type, eb);
       if (eb[0] == CLASS_MEMORY) {
@@ -6287,7 +6825,7 @@ void codegen_func(Compiler *cc, Node *func) {
   int shift = actual_param_space - parser_param_space;
   int param_offsets[64];
   int current_param_offset = g_zsan_mode ? -16 : 0;
-  if (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION)) {
+  if (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION) && !is_sysv_x87_ret_struct(ret_type)) {
       abi_class_t eb[2];
       classify_aggregate(ret_type, eb);
       if (eb[0] == CLASS_MEMORY) {
@@ -6447,7 +6985,7 @@ void codegen_func(Compiler *cc, Node *func) {
 
   if (!backend_ops) {
   Type *ret_type = func->func_type ? func->func_type->ret : NULL;
-  if (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION)) {
+  if (ret_type && (ret_type->kind == TY_STRUCT || ret_type->kind == TY_UNION) && !is_sysv_x87_ret_struct(ret_type)) {
       abi_class_t eb[2];
       classify_aggregate(ret_type, eb);
       if (eb[0] == CLASS_MEMORY) {
@@ -6487,12 +7025,22 @@ void codegen_func(Compiler *cc, Node *func) {
             }
         } else {
             /* Memory: data is directly on stack at stack_arg_off */
+            if (!g_win64_abi_mode && type_align(ptype) >= 16) {
+                stack_arg_off = (stack_arg_off + 15) & ~15;
+            }
             for (int j = 0; j < slots; j++) {
                 fprintf(cc->out, "    movq %d(%%rbp), %%rax\n", stack_arg_off + j * 8);
                 fprintf(cc->out, "    movq %%rax, %d(%%rbp)\n", param_offset + j * 8);
             }
             stack_arg_off += slots * 8;
         }
+    } else if (is_sysv_ld(ptype)) {
+        stack_arg_off = (stack_arg_off + 15) & ~15;
+        fprintf(cc->out, "    movq %d(%%rbp), %%rax\n", stack_arg_off);
+        fprintf(cc->out, "    movq %%rax, %d(%%rbp)\n", param_offset);
+        fprintf(cc->out, "    movq %d(%%rbp), %%rax\n", stack_arg_off + 8);
+        fprintf(cc->out, "    movq %%rax, %d(%%rbp)\n", param_offset + 8);
+        stack_arg_off += 16;
     } else {
         int is_fp = is_float_type(ptype);
         if (is_fp && (g_win64_abi_mode ? gp_idx < max_gp_args : f_idx < 8)) {
@@ -6826,6 +7374,7 @@ static long long eval_const_expr_p4(Node *elem, int *ok) {
 
 static long long eval_const_expr_p4_raw(Node *elem, int *ok) {
     if (!elem) { *ok = 0; return 0; }
+    if (is_sysv_ld(elem->type)) { *ok = 0; return 0; }
     if (elem->kind == ND_FLIT) {
         *ok = 1;
         if (elem->type && elem->type->kind == TY_FLOAT) {
@@ -7262,6 +7811,15 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
                     dummy.args[0] = elem;
                     dummy.num_args = 1;
                     emit_global_init_list(cc, elem_type, &dummy, base_offset + i * elem_size, emitted);
+                } else if (is_sysv_ld(elem_type)) {
+                    unsigned char ld10[10];
+                    if (*emitted < base_offset + i * elem_size) {
+                        fprintf(cc->out, "    .zero %d\n", (base_offset + i * elem_size) - *emitted);
+                        *emitted = base_offset + i * elem_size;
+                    }
+                    if (eval_const_ld_p4(elem, ld10)) emit_sysv_ld_bytes(cc, ld10);
+                    else fprintf(cc->out, "    .zero %d\n", elem_size);
+                    *emitted += elem_size;
                 } else {
                     while (elem && elem->kind == ND_CAST) elem = elem->lhs;
                     int const_ok = 1;
@@ -7359,6 +7917,11 @@ static void emit_global_init_list(Compiler *cc, Type *type, Node *init_list, int
                 dummy.args[0] = elem;
                 dummy.num_args = 1;
                 emit_global_init_list(cc, f->type, &dummy, field_abs_offset, emitted);
+            } else if (is_sysv_ld(f->type)) {
+                unsigned char ld10[10];
+                if (eval_const_ld_p4(elem, ld10)) emit_sysv_ld_bytes(cc, ld10);
+                else fprintf(cc->out, "    .zero 16\n");
+                *emitted += 16;
             } else {
                 int elem_size = type_size(f->type);
                 if (backend_ops && backend_ops->ptr_size == 4 && is_pointer(f->type)) elem_size = 4;
@@ -7447,7 +8010,12 @@ static void emit_global_var(Compiler *cc, Node *gvar) {
     /* Strip ND_CAST wrappers (e.g. function pointer casts like
        `Curl_cmalloc = (curl_malloc_callback)malloc`) */
     Node *init = gvar->initializer;
-    
+    if (is_sysv_ld(gvar->type) && init && init->kind != ND_INIT_LIST) {
+        unsigned char ld10[10];
+        if (eval_const_ld_p4(init, ld10)) emit_sysv_ld_bytes(cc, ld10);
+        else fprintf(cc->out, "    .zero %lld\n", size);
+        return;
+    }
     if (init && init->kind != ND_INIT_LIST && init->kind != ND_STR && init->kind != ND_ADDR && init->kind != ND_ADDR_LABEL && init->kind != ND_ADD) {
         int const_ok = 1;
         long long const_val = eval_const_expr_p4(init, &const_ok);
@@ -8111,12 +8679,21 @@ void codegen_program(Compiler *cc, Node *prog) {
     fprintf(cc->out, "    .align 8\n");
     fprintf(cc->out, ".Lf64_one:\n");
     fprintf(cc->out, "    .quad 0x3FF0000000000000\n"); /* 1.0 double */
+    fprintf(cc->out, "    .align 8\n");
+    fprintf(cc->out, ".LC_two63_d:\n");
+    fprintf(cc->out, "    .quad 0x43e0000000000000\n"); /* 2^63 as double */
     fprintf(cc->out, "    .align 16\n");
     fprintf(cc->out, ".Lf32_signmask:\n");
     fprintf(cc->out, "    .long 0x80000000\n    .long 0\n    .long 0\n    .long 0\n");
     fprintf(cc->out, "    .align 16\n");
     fprintf(cc->out, ".Lf64_signmask:\n");
     fprintf(cc->out, "    .quad 0x8000000000000000\n    .quad 0\n");
+    fprintf(cc->out, "    .align 16\n");
+    fprintf(cc->out, ".Lld_2p64:\n");
+    fprintf(cc->out, "    .long 0\n    .long 0x80000000\n    .short 0x403f\n    .zero 6\n");
+    fprintf(cc->out, "    .align 16\n");
+    fprintf(cc->out, ".Lld_2p63:\n");
+    fprintf(cc->out, "    .long 0\n    .long 0x80000000\n    .short 0x403e\n    .zero 6\n");
   }
 }
 
@@ -8150,11 +8727,22 @@ void codegen_emit_globals_and_strings(Compiler *cc) {
     fprintf(cc->out, ".Lf32_one:\n");
     fprintf(cc->out, "    .long 0x3F800000\n");   /* 1.0f IEEE-754 */
     fprintf(cc->out, "    .align 8\n");
+    fprintf(cc->out, ".Lf64_one:\n");
+    fprintf(cc->out, "    .quad 0x3FF0000000000000\n"); /* 1.0 double */
+    fprintf(cc->out, "    .align 8\n");
+    fprintf(cc->out, ".LC_two63_d:\n");
+    fprintf(cc->out, "    .quad 0x43e0000000000000\n"); /* 2^63 as double */
     fprintf(cc->out, "    .align 16\n");
     fprintf(cc->out, ".Lf32_signmask:\n");
     fprintf(cc->out, "    .long 0x80000000\n    .long 0\n    .long 0\n    .long 0\n");
     fprintf(cc->out, "    .align 16\n");
     fprintf(cc->out, ".Lf64_signmask:\n");
     fprintf(cc->out, "    .quad 0x8000000000000000\n    .quad 0\n");
+    fprintf(cc->out, "    .align 16\n");
+    fprintf(cc->out, ".Lld_2p64:\n");
+    fprintf(cc->out, "    .long 0\n    .long 0x80000000\n    .short 0x403f\n    .zero 6\n");
+    fprintf(cc->out, "    .align 16\n");
+    fprintf(cc->out, ".Lld_2p63:\n");
+    fprintf(cc->out, "    .long 0\n    .long 0x80000000\n    .short 0x403e\n    .zero 6\n");
   }
 }

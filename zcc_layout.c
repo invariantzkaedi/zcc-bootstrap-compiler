@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdarg.h>
 
+extern int g_win64_abi_mode;
+
 Compiler *g_cc = 0;
 
 void zcc_diag(DiagLevel level, ErrorCode code, int phase, SourceLoc loc, const char *fmt, ...) {
@@ -101,10 +103,23 @@ TypeLayout zcc_get_layout(Type *type, LayoutPhase phase) {
             return layout;
 
         case TY_DOUBLE_COMPLEX:
-        case TY_LONGDOUBLE_COMPLEX:
             layout.size = 16;
             layout.align = 8;
             layout.padded_size = 16;
+            layout.valid = true;
+            return layout;
+
+        case TY_LONGDOUBLE:
+            layout.size = 16;
+            layout.align = g_win64_abi_mode ? 8 : 16;
+            layout.padded_size = 16;
+            layout.valid = true;
+            return layout;
+
+        case TY_LONGDOUBLE_COMPLEX:
+            layout.size = g_win64_abi_mode ? 16 : 32;
+            layout.align = g_win64_abi_mode ? 8 : 16;
+            layout.padded_size = layout.size;
             layout.valid = true;
             return layout;
 

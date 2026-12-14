@@ -1,0 +1,58 @@
+name: hegemonikon-qualification
+
+on:
+  push:
+    branches: ['zkaedi/hegemonikon-omega']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  g50-pinned-linux-amd64:
+    runs-on: ubuntu-latest
+    container:
+      image: gcc@sha256:82549aa8f90ada3236a8be70c74543132a76662ef33f0c3271ed802b81584a82
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage clean source at /work/zcc-src and build pinned binaries
+        run: |
+          rm -rf /work/zcc-src /work/g50_out _ci_g50_out
+          mkdir -p /work/zcc-src /work/g50_out _ci_g50_out
+          tar --exclude='.git' -cf - . | tar -xf - -C /work/zcc-src
+          sed -i 's/\r$//' /work/zcc-src/tools/g50_build_inside.sh
+          chmod +x /work/zcc-src/tools/g50_build_inside.sh
+          bash /work/zcc-src/tools/g50_build_inside.sh
+          cp -a /work/g50_out/. _ci_g50_out/
+      - name: Upload pinned Linux amd64 binaries and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: hegemonikon-g50-pinned-linux-amd64
+          path: _ci_g50_out
+          if-no-files-found: error
+
+  g49-g54-native-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure Clang and Python
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y clang
+          fi
+      - name: Build strict compiler, self-host fixed point, G49 long double ABI, and G54 cleanroom install
+        run: |
+          make -j"$(nproc)" codegen-strict all STRICT_WARNINGS=1
+          make zcc2 zcc3
+          cmp zcc2.s zcc3.s
+          cmp zcc2 zcc3
+          python3 -O -B tests/test_g49_long_double_abi.py
+          python3 -O -B tools/g54_cleanroom_developer_test.py
+      - name: Upload native gate receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hegemonikon-native-gate-receipts
+          path: |
+            evidence/hegemonikon_omega/LONG_DOUBLE_ABI_CONFORMANCE.json
+            evidence/hegemonikon_omega/CLEANROOM_INSTALLATION_REPORT.json
+          if-no-files-found: error

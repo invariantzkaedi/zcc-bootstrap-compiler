@@ -633,6 +633,16 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
   return 1;
 }
 
+static int parse_x87_st(const char *s) {
+  if (!s) return -1;
+  while (*s == ' ' || *s == '\t') s++;
+  if (strcmp(s, "%st") == 0) return 0;
+  if (strncmp(s, "%st(", 4) == 0 && s[4] >= '0' && s[4] <= '7' && s[5] == ')' && trim((char *)s + 6)[0] == '\0') {
+    return s[4] - '0';
+  }
+  return -1;
+}
+
 static int encode_x87_mem(Segment *seg, unsigned char opcode, int reg_ext,
                           const char *mem_str) {
   if (!mem_str) {
@@ -3760,6 +3770,36 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       unsigned char b[2] = {0x0f, 0x05};
       seg_append(&text_seg, b, 2);
       matched = 1;
+    } else if (strcmp(mnemonic, "fldz") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[2] = {0xd9, 0xee};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fld1") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[2] = {0xd9, 0xe8};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fchs") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[2] = {0xd9, 0xe0};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fabs") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[2] = {0xd9, 0xe1};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fxam") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b[2] = {0xd9, 0xe5};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fwait") == 0 || strcmp(mnemonic, "wait") == 0) {
+      REQUIRE_ZERO_ARGS();
+      unsigned char b = 0x9b;
+      seg_append(&text_seg, &b, 1);
+      matched = 1;
     }
 #undef REQUIRE_ZERO_ARGS
     /* 1-operand instructions */
@@ -3768,7 +3808,10 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
              strcmp(mnemonic, "flds") == 0 || strcmp(mnemonic, "fstps") == 0 ||
              strcmp(mnemonic, "fildl") == 0 || strcmp(mnemonic, "fistpl") == 0 ||
              strcmp(mnemonic, "fildq") == 0 || strcmp(mnemonic, "fildll") == 0 ||
-             strcmp(mnemonic, "fistpq") == 0 || strcmp(mnemonic, "fistpll") == 0) {
+             strcmp(mnemonic, "fistpq") == 0 || strcmp(mnemonic, "fistpll") == 0 ||
+             strcmp(mnemonic, "fisttpq") == 0 || strcmp(mnemonic, "fisttpll") == 0 ||
+             strcmp(mnemonic, "fisttpl") == 0 ||
+             strcmp(mnemonic, "fnstcw") == 0 || strcmp(mnemonic, "fldcw") == 0) {
       char *op = args_start ? trim(args_start) : "";
       unsigned char x_op = 0;
       int x_ext = 0;
@@ -3780,9 +3823,75 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
       else if (strcmp(mnemonic, "fstps") == 0) { x_op = 0xD9; x_ext = 3; }
       else if (strcmp(mnemonic, "fildl") == 0) { x_op = 0xDB; x_ext = 0; }
       else if (strcmp(mnemonic, "fistpl") == 0) { x_op = 0xDB; x_ext = 3; }
+      else if (strcmp(mnemonic, "fisttpl") == 0) { x_op = 0xDB; x_ext = 1; }
+      else if (strcmp(mnemonic, "fisttpq") == 0 || strcmp(mnemonic, "fisttpll") == 0) { x_op = 0xDD; x_ext = 1; }
+      else if (strcmp(mnemonic, "fnstcw") == 0) { x_op = 0xD9; x_ext = 7; }
+      else if (strcmp(mnemonic, "fldcw") == 0) { x_op = 0xD9; x_ext = 5; }
       else if (strcmp(mnemonic, "fildq") == 0 || strcmp(mnemonic, "fildll") == 0) { x_op = 0xDF; x_ext = 5; }
       else { x_op = 0xDF; x_ext = 7; }
       if (encode_x87_mem(&text_seg, x_op, x_ext, op) < 0) goto asm_fail;
+      matched = 1;
+    } else if (strcmp(mnemonic, "fxch") == 0) {
+      char *op = args_start ? trim(args_start) : "";
+      int idx = (*op == '\0') ? 1 : parse_x87_st(op);
+      if (idx < 0) { fprintf(stderr, "assembler error: invalid operand '%s' in fxch\n", op); goto asm_fail; }
+      unsigned char b[2] = {0xd9, (unsigned char)(0xc8 + idx)};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fstp") == 0) {
+      char *op = args_start ? trim(args_start) : "";
+      int idx = parse_x87_st(op);
+      if (idx >= 0) {
+        unsigned char b[2] = {0xdd, (unsigned char)(0xd8 + idx)};
+        seg_append(&text_seg, b, 2);
+      } else {
+        if (encode_x87_mem(&text_seg, 0xDD, 3, op) < 0) goto asm_fail;
+      }
+      matched = 1;
+    } else if (strcmp(mnemonic, "faddp") == 0 || strcmp(mnemonic, "fsubp") == 0 ||
+               strcmp(mnemonic, "fsubrp") == 0 || strcmp(mnemonic, "fmulp") == 0 ||
+               strcmp(mnemonic, "fdivp") == 0 || strcmp(mnemonic, "fdivrp") == 0) {
+      char *op = args_start ? trim(args_start) : "";
+      int idx = 1;
+      if (*op != '\0') {
+        char *comma = strchr(op, ',');
+        if (comma) {
+          *comma = '\0';
+          int src = parse_x87_st(trim(op));
+          int dst = parse_x87_st(trim(comma + 1));
+          if (src != 0 || dst < 0) { fprintf(stderr, "assembler error: bad x87 reg pair\n"); goto asm_fail; }
+          idx = dst;
+        } else {
+          idx = parse_x87_st(op);
+          if (idx < 0) { fprintf(stderr, "assembler error: bad x87 reg '%s'\n", op); goto asm_fail; }
+        }
+      }
+      unsigned char base = 0xc0;
+      if (strcmp(mnemonic, "fsubp") == 0) base = 0xe0;
+      else if (strcmp(mnemonic, "fsubrp") == 0) base = 0xe8;
+      else if (strcmp(mnemonic, "fmulp") == 0) base = 0xc8;
+      else if (strcmp(mnemonic, "fdivp") == 0) base = 0xf0;
+      else if (strcmp(mnemonic, "fdivrp") == 0) base = 0xf8;
+      unsigned char b[2] = {0xde, (unsigned char)(base + idx)};
+      seg_append(&text_seg, b, 2);
+      matched = 1;
+    } else if (strcmp(mnemonic, "fucomip") == 0 || strcmp(mnemonic, "fcomip") == 0) {
+      char *op = args_start ? trim(args_start) : "";
+      int idx = 1;
+      char *comma = strchr(op, ',');
+      if (comma) {
+        *comma = '\0';
+        int reg = parse_x87_st(trim(op));
+        int dst = parse_x87_st(trim(comma + 1));
+        if (reg < 0 || dst != 0) { fprintf(stderr, "assembler error: bad x87 compare ops\n"); goto asm_fail; }
+        idx = reg;
+      } else {
+        idx = parse_x87_st(op);
+        if (idx < 0) { fprintf(stderr, "assembler error: bad x87 compare op '%s'\n", op); goto asm_fail; }
+      }
+      unsigned char modrm = (unsigned char)((strcmp(mnemonic, "fucomip") == 0 ? 0xe8 : 0xf0) + idx);
+      unsigned char b[2] = {0xdf, modrm};
+      seg_append(&text_seg, b, 2);
       matched = 1;
     } else if (strcmp(mnemonic, "pushq") == 0) {
       char *op = args_start ? trim(args_start) : "";
