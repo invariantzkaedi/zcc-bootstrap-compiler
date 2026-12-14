@@ -54,6 +54,22 @@ jobs:
       - name: Cross-ISA WASM32 differential suite (12 functions / 96 vectors)
         id: wasm32_diff
         run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc gcc --out linux_wasm_diff.json --save-wasm linux_suite.wasm
+      - name: Cross-OS optimizer & register metadata parity suite (G42)
+        id: opt_parity
+        run: python3 -O -B tests/test_opt_parity.py --zcc-opt ./zcc-opt --zcc-verify ./zcc-verify --out linux_opt_parity.json
+      - name: Cross-OS 64-bit / 256-bit numerical width parity (G43)
+        id: llp64_numerical
+        run: |
+          cc -O2 -Wall -Wextra -Werror -Iinclude -I. tests/test_llp64_numerical.c -o llp64_num
+          ./llp64_num > linux_llp64_raw.json
+          python3 -O -B - <<'EOF'
+          import hashlib, json, pathlib
+          raw = pathlib.Path("linux_llp64_raw.json").read_text(encoding="utf-8").replace("\r\n", "\n")
+          obj = json.loads(raw)
+          obj["outputSha256"] = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+          pathlib.Path("linux_llp64.json").write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+          EOF
+          rm -f llp64_num linux_llp64_raw.json
       - name: Record Linux capability receipt
         if: always()
         env:
@@ -63,6 +79,8 @@ jobs:
           OUTCOME_DIFF: ${{ steps.diff_oracle.outcome }}
           OUTCOME_ARGON4: ${{ steps.argon4.outcome }}
           OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+          OUTCOME_OPT_PARITY: ${{ steps.opt_parity.outcome }}
+          OUTCOME_LLP64: ${{ steps.llp64_numerical.outcome }}
         run: |
           python3 -O -B - <<'EOF'
           import datetime
@@ -83,14 +101,17 @@ jobs:
               except Exception:
                   return "unavailable"
 
+          def load_opt(path):
+              p = pathlib.Path(path)
+              return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
           s2_s, s3_s = sha("zcc2.s"), sha("zcc3.s")
           s2_b, s3_b = sha("zcc2"), sha("zcc3")
           sh_eq = bool(s2_s and s3_s and s2_s == s3_s and s2_b and s3_b and s2_b == s3_b)
 
-          wasm_diff = None
-          wp = pathlib.Path("linux_wasm_diff.json")
-          if wp.exists():
-              wasm_diff = json.loads(wp.read_text(encoding="utf-8"))
+          wasm_diff = load_opt("linux_wasm_diff.json")
+          opt_parity = load_opt("linux_opt_parity.json")
+          llp64_num = load_opt("linux_llp64.json")
 
           step_outcomes = {
               "guard_tests": os.environ.get("OUTCOME_GUARDS"),
@@ -99,6 +120,8 @@ jobs:
               "differential_oracle": os.environ.get("OUTCOME_DIFF"),
               "argon4": os.environ.get("OUTCOME_ARGON4"),
               "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+              "opt_parity": os.environ.get("OUTCOME_OPT_PARITY"),
+              "llp64_numerical": os.environ.get("OUTCOME_LLP64"),
           }
           bins_ok = all(pathlib.Path(b).exists() for b in ("zcc", "zcc-opt", "zcc-verify"))
           all_ok = (
@@ -106,10 +129,12 @@ jobs:
               and bins_ok
               and sh_eq
               and bool(wasm_diff and wasm_diff.get("passed"))
+              and bool(opt_parity and opt_parity.get("passed"))
+              and bool(llp64_num and llp64_num.get("passed"))
           )
 
           data = {
-              "schemaVersion": "2.0",
+              "schemaVersion": "2.1",
               "os": "linux-x86_64",
               "commit": os.environ.get("GITHUB_SHA", ""),
               "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -132,6 +157,8 @@ jobs:
                   "bitIdentical": sh_eq,
               },
               "wasm32_differential": wasm_diff,
+              "optParity": opt_parity,
+              "llp64Numerical": llp64_num,
               "overallVerdict": "PASS" if all_ok else "FAIL",
           }
           pathlib.Path("linux_capability.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -144,6 +171,8 @@ jobs:
             linux_capability.json
             linux_wasm_diff.json
             linux_suite.wasm
+            linux_opt_parity.json
+            linux_llp64.json
       - name: Enforce Linux capability receipt schema (fail-closed AK-03)
         if: always()
         run: python3 -O -B tools/ci_qualification_guards.py validate-receipt --receipt linux_capability.json --os linux-x86_64
@@ -174,6 +203,22 @@ jobs:
       - name: Native macOS WASM32 cross-ISA differential suite (12 functions / 96 vectors)
         id: wasm32_diff
         run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc cc --out macos_wasm_diff.json --save-wasm macos_suite.wasm
+      - name: Cross-OS optimizer & register metadata parity suite (G42)
+        id: opt_parity
+        run: python3 -O -B tests/test_opt_parity.py --zcc-opt ./zcc-opt --zcc-verify ./zcc-verify --out macos_opt_parity.json
+      - name: Cross-OS 64-bit / 256-bit numerical width parity (G43)
+        id: llp64_numerical
+        run: |
+          cc -O2 -Wall -Wextra -Werror -Iinclude -I. tests/test_llp64_numerical.c -o llp64_num
+          ./llp64_num > macos_llp64_raw.json
+          python3 -O -B - <<'EOF'
+          import hashlib, json, pathlib
+          raw = pathlib.Path("macos_llp64_raw.json").read_text(encoding="utf-8").replace("\r\n", "\n")
+          obj = json.loads(raw)
+          obj["outputSha256"] = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+          pathlib.Path("macos_llp64.json").write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+          EOF
+          rm -f llp64_num macos_llp64_raw.json
       - name: Run courtroom schema qualification on macOS
         id: courtroom_schema
         run: PYTHONPATH=courtroom python3 courtroom/test_case_schema.py
@@ -183,6 +228,8 @@ jobs:
           OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
           OUTCOME_BUILD: ${{ steps.build_strict.outcome }}
           OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+          OUTCOME_OPT_PARITY: ${{ steps.opt_parity.outcome }}
+          OUTCOME_LLP64: ${{ steps.llp64_numerical.outcome }}
           OUTCOME_COURTROOM: ${{ steps.courtroom_schema.outcome }}
         run: |
           python3 -O -B - <<'EOF'
@@ -199,11 +246,14 @@ jobs:
               except Exception:
                   return "unavailable"
 
+          def load_opt(path):
+              p = pathlib.Path(path)
+              return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
           b_ok = os.environ.get("OUTCOME_BUILD", "") == "success"
-          wasm_diff = None
-          wp = pathlib.Path("macos_wasm_diff.json")
-          if wp.exists():
-              wasm_diff = json.loads(wp.read_text(encoding="utf-8"))
+          wasm_diff = load_opt("macos_wasm_diff.json")
+          opt_parity = load_opt("macos_opt_parity.json")
+          llp64_num = load_opt("macos_llp64.json")
 
           step_outcomes = {
               "guard_tests": os.environ.get("OUTCOME_GUARDS"),
@@ -211,15 +261,19 @@ jobs:
               "zcc_verify": "success" if (b_ok and pathlib.Path("zcc-verify").exists()) else "failure",
               "zcc": "success" if (b_ok and pathlib.Path("zcc").exists()) else "failure",
               "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+              "opt_parity": os.environ.get("OUTCOME_OPT_PARITY"),
+              "llp64_numerical": os.environ.get("OUTCOME_LLP64"),
               "courtroom_schema": os.environ.get("OUTCOME_COURTROOM"),
           }
           all_ok = (
               all(v == "success" for v in step_outcomes.values())
               and bool(wasm_diff and wasm_diff.get("passed"))
+              and bool(opt_parity and opt_parity.get("passed"))
+              and bool(llp64_num and llp64_num.get("passed"))
           )
 
           data = {
-              "schemaVersion": "2.0",
+              "schemaVersion": "2.1",
               "os": "macos-arm64",
               "commit": os.environ.get("GITHUB_SHA", ""),
               "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -235,6 +289,8 @@ jobs:
               },
               "stepOutcomes": step_outcomes,
               "wasm32_differential": wasm_diff,
+              "optParity": opt_parity,
+              "llp64Numerical": llp64_num,
               "selfhost_x86_64_elf": "UNSUPPORTED_ON_HOST_ARCH_ARM64_DARWIN",
               "overallVerdict": "PASS" if all_ok else "FAIL",
           }
@@ -248,6 +304,8 @@ jobs:
             macos_capability.json
             macos_wasm_diff.json
             macos_suite.wasm
+            macos_opt_parity.json
+            macos_llp64.json
       - name: Enforce macOS capability receipt schema (fail-closed AK-03)
         if: always()
         run: python3 -O -B tools/ci_qualification_guards.py validate-receipt --receipt macos_capability.json --os macos-arm64
@@ -286,6 +344,28 @@ jobs:
           make zcc-opt zcc-verify STRICT_WARNINGS=1
           test -f zcc-opt.exe -o -f zcc-opt
           test -f zcc-verify.exe -o -f zcc-verify
+      - name: Cross-OS optimizer & register metadata parity suite on Win64 (G42)
+        id: opt_parity
+        run: python -O -B tests/test_opt_parity.py --zcc-opt ./zcc-opt.exe --zcc-verify ./zcc-verify.exe --out windows_opt_parity.json
+      - name: Cross-OS 64-bit / 256-bit numerical width parity on Win64 (G43)
+        id: llp64_numerical
+        run: |
+          gcc -O2 -Wall -Wextra -Werror -Iinclude -I. tests/test_llp64_numerical.c -o llp64_num.exe
+          ./llp64_num.exe > windows_llp64_raw.json
+          python -O -B - <<'EOF'
+          import hashlib, json, pathlib
+          raw = pathlib.Path("windows_llp64_raw.json").read_text(encoding="utf-8").replace("\r\n", "\n")
+          obj = json.loads(raw)
+          obj["outputSha256"] = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+          pathlib.Path("windows_llp64.json").write_text(json.dumps(obj, indent=2) + "\n", encoding="utf-8")
+          EOF
+          rm -f llp64_num.exe windows_llp64_raw.json
+      - name: Run Win32 compatibility runtime suite (G39/G40/G41)
+        id: win32_compat
+        run: |
+          gcc -O2 -Wall -Wextra -Werror -Iinclude -I. tests/test_win32_compat.c src/win32_compat.c -Wl,--wrap=fclose -Wl,--wrap=fflush -o test_win32_compat.exe
+          ./test_win32_compat.exe > win32_compat_receipt.json
+          rm -f test_win32_compat.exe
       - name: Run Python courtroom qualification suite on Windows
         id: courtroom_suite
         env:
@@ -317,15 +397,26 @@ jobs:
           ZCC_BIN="./zcc.exe"
           test -f "$ZCC_BIN" || ZCC_BIN="./zcc"
           node tests/test_wasm32_differential.mjs --zcc "$ZCC_BIN" --cc gcc --out windows_wasm_diff.json --save-wasm windows_suite.wasm
+      - name: Native Win64 MS x64 ABI & PE32+ execution verification (G44/G47)
+        id: win64_abi_pe
+        run: |
+          ./zcc.exe -mabi=ms tests/win64_abi_callee.c -o win64_abi_callee.s
+          gcc -O2 -Wall -Wextra -Werror -Iinclude -I. tests/win64_abi_driver.c win64_abi_callee.s src/win64_pe_emit.c -o win64_abi_test.exe
+          ./win64_abi_test.exe > win64_abi_pe.json
+          rm -f win64_abi_callee.s win64_abi_test.exe
       - name: Record Windows capability receipt
         if: always()
         env:
           OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
           OUTCOME_TRIPWIRE: ${{ steps.tripwire_guard.outcome }}
           OUTCOME_OPT_VERIFY: ${{ steps.build_opt_verify.outcome }}
+          OUTCOME_OPT_PARITY: ${{ steps.opt_parity.outcome }}
+          OUTCOME_LLP64: ${{ steps.llp64_numerical.outcome }}
+          OUTCOME_WIN32_COMPAT: ${{ steps.win32_compat.outcome }}
           OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
           OUTCOME_PROBE: ${{ steps.probe_classify.outcome }}
           OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+          OUTCOME_WIN64_ABI: ${{ steps.win64_abi_pe.outcome }}
         run: |
           python -O -B - <<'EOF'
           import datetime
@@ -341,22 +432,27 @@ jobs:
               except Exception:
                   return "unavailable"
 
+          def load_opt(path):
+              p = pathlib.Path(path)
+              return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
           opt_ok = os.environ.get("OUTCOME_OPT_VERIFY", "") == "success"
           crt_ok = os.environ.get("OUTCOME_COURTROOM", "") == "success"
           grd_ok = os.environ.get("OUTCOME_GUARDS", "") == "success"
           trp_ok = os.environ.get("OUTCOME_TRIPWIRE", "") == "success"
           prb_ok = os.environ.get("OUTCOME_PROBE", "") == "success"
           wsm_ok = os.environ.get("OUTCOME_WASM", "") == "success"
+          op_ok = os.environ.get("OUTCOME_OPT_PARITY", "") == "success"
+          ll_ok = os.environ.get("OUTCOME_LLP64", "") == "success"
+          wc_ok = os.environ.get("OUTCOME_WIN32_COMPAT", "") == "success"
+          ab_ok = os.environ.get("OUTCOME_WIN64_ABI", "") == "success"
 
-          probe_cls = {}
-          pc_path = pathlib.Path("win_probe_classified.json")
-          if pc_path.exists():
-              probe_cls = json.loads(pc_path.read_text(encoding="utf-8"))
-
-          wasm_diff = None
-          wp = pathlib.Path("windows_wasm_diff.json")
-          if wp.exists():
-              wasm_diff = json.loads(wp.read_text(encoding="utf-8"))
+          probe_cls = load_opt("win_probe_classified.json") or {}
+          wasm_diff = load_opt("windows_wasm_diff.json")
+          opt_parity = load_opt("windows_opt_parity.json")
+          llp64_num = load_opt("windows_llp64.json")
+          win32_compat = load_opt("win32_compat_receipt.json")
+          win64_abi = load_opt("win64_abi_pe.json")
 
           all_ok = (
               opt_ok
@@ -364,14 +460,22 @@ jobs:
               and grd_ok
               and trp_ok
               and prb_ok
+              and op_ok
+              and ll_ok
+              and wc_ok
+              and ab_ok
               and probe_cls.get("classification") == "PASS_STRICT_WARNINGS_1"
               and bool(probe_cls.get("allowPass"))
-              and wsm_ok
               and bool(wasm_diff and wasm_diff.get("passed"))
+              and bool(opt_parity and opt_parity.get("passed"))
+              and bool(llp64_num and llp64_num.get("passed"))
+              and bool(win32_compat and win32_compat.get("passed"))
+              and bool(win64_abi and win64_abi.get("passed"))
+              and wsm_ok
           )
 
           data = {
-              "schemaVersion": "2.0",
+              "schemaVersion": "2.1",
               "os": "windows-x86_64",
               "commit": os.environ.get("GITHUB_SHA", ""),
               "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -394,9 +498,17 @@ jobs:
                   "zcc": "success" if (prb_ok and (pathlib.Path("zcc.exe").exists() or pathlib.Path("zcc").exists())) else "failure",
                   "python_qualification": os.environ.get("OUTCOME_COURTROOM"),
                   "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+                  "opt_parity": os.environ.get("OUTCOME_OPT_PARITY"),
+                  "llp64_numerical": os.environ.get("OUTCOME_LLP64"),
+                  "win32_compat": os.environ.get("OUTCOME_WIN32_COMPAT"),
+                  "win64_abi_pe": os.environ.get("OUTCOME_WIN64_ABI"),
               },
               "zcc_monolithic_probe": probe_cls,
               "wasm32_differential": wasm_diff,
+              "optParity": opt_parity,
+              "llp64Numerical": llp64_num,
+              "win32Compat": win32_compat,
+              "win64AbiPe": win64_abi,
               "overallVerdict": "PASS" if all_ok else "FAIL",
           }
           pathlib.Path("windows_capability.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -411,6 +523,10 @@ jobs:
             win_zcc_probe.log
             windows_wasm_diff.json
             windows_suite.wasm
+            windows_opt_parity.json
+            windows_llp64.json
+            win32_compat_receipt.json
+            win64_abi_pe.json
       - name: Enforce Windows capability receipt schema (fail-closed AK-03)
         if: always()
         run: python -O -B tools/ci_qualification_guards.py validate-receipt --receipt windows_capability.json --os windows-x86_64

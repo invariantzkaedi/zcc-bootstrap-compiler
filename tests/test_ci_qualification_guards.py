@@ -27,6 +27,31 @@ def _check(cond: bool, msg: str) -> None:
         raise RuntimeError(f"GUARD TEST FAILED: {msg}")
 
 
+def _sample_opt_parity() -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "casesTotal": 31,
+        "casesExecuted": 31,
+        "goldenMatched": 30,
+        "goldenKnownDrift": 1,
+        "casesFailed": 0,
+        "verifierPassed": 24,
+        "verifierExpectedRejects": 7,
+        "optParitySha256": "c" * 64,
+        "passed": True,
+    }
+
+
+def _sample_llp64() -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "sizeofUint256": 32,
+        "sizeofIrImm": 8,
+        "outputSha256": "d" * 64,
+        "passed": True,
+    }
+
+
 def _sample_linux_receipt() -> dict:
     h = "a" * 64
     return {
@@ -46,6 +71,8 @@ def _sample_linux_receipt() -> dict:
             "differential_oracle": "success",
             "argon4": "success",
             "wasm32_differential": "success",
+            "opt_parity": "success",
+            "llp64_numerical": "success",
         },
         "selfHosting": {
             "zcc2_s_sha256": h,
@@ -59,6 +86,8 @@ def _sample_linux_receipt() -> dict:
             "mismatches": 0,
             "passed": True,
         },
+        "optParity": _sample_opt_parity(),
+        "llp64Numerical": _sample_llp64(),
         "overallVerdict": "PASS",
     }
 
@@ -80,6 +109,8 @@ def _sample_macos_receipt() -> dict:
             "zcc_verify": "success",
             "zcc": "success",
             "wasm32_differential": "success",
+            "opt_parity": "success",
+            "llp64_numerical": "success",
         },
         "wasm32_differential": {
             "functionsCovered": 12,
@@ -87,6 +118,8 @@ def _sample_macos_receipt() -> dict:
             "mismatches": 0,
             "passed": True,
         },
+        "optParity": _sample_opt_parity(),
+        "llp64Numerical": _sample_llp64(),
         "overallVerdict": "PASS",
     }
 
@@ -108,6 +141,8 @@ def _sample_windows_receipt() -> dict:
             "zcc_verify": "success",
             "python_qualification": "success",
             "tripwire_guard": "success",
+            "opt_parity": "success",
+            "llp64_numerical": "success",
         },
         "zcc_monolithic_probe": {
             "classification": "BLOCKED_POSIX_DEPENDENCY",
@@ -116,6 +151,8 @@ def _sample_windows_receipt() -> dict:
             "posixErrorCount": 2,
             "additionalWin64ErrorCount": 0,
         },
+        "optParity": _sample_opt_parity(),
+        "llp64Numerical": _sample_llp64(),
         "overallVerdict": "QUALIFIED_PARTIAL_SUPPORT",
     }
 
@@ -139,6 +176,10 @@ def _sample_windows_full_pass_receipt() -> dict:
             "zcc_verify": "success",
             "python_qualification": "success",
             "wasm32_differential": "success",
+            "opt_parity": "success",
+            "llp64_numerical": "success",
+            "win32_compat": "success",
+            "win64_abi_pe": "success",
         },
         "zcc_monolithic_probe": {
             "classification": "PASS_STRICT_WARNINGS_1",
@@ -151,6 +192,19 @@ def _sample_windows_full_pass_receipt() -> dict:
             "functionsCovered": 12,
             "vectorsEvaluated": 96,
             "mismatches": 0,
+            "passed": True,
+        },
+        "optParity": _sample_opt_parity(),
+        "llp64Numerical": _sample_llp64(),
+        "win32Compat": {
+            "testsPassed": 6,
+            "testsFailed": 0,
+            "passed": True,
+        },
+        "win64AbiPe": {
+            "vectorsEvaluated": 24,
+            "mismatches": 0,
+            "directPeHeaderValid": True,
             "passed": True,
         },
         "overallVerdict": "PASS",

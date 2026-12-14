@@ -8031,7 +8031,7 @@ void codegen_program(Compiler *cc, Node *prog) {
 
   /* Linux: avoid "missing .note.GNU-stack" linker warning */
 
-  if (!backend_ops) fprintf(cc->out, "    .section .note.GNU-stack,\"\",@progbits\n");
+  if (!backend_ops && !g_win64_abi_mode) fprintf(cc->out, "    .section .note.GNU-stack,\"\",@progbits\n");
   if (cc->filename) {
     const char *b_fn = strrchr(cc->filename, '/');
     if (!b_fn) b_fn = strrchr(cc->filename, '\\');

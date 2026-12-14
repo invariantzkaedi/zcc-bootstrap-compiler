@@ -47,6 +47,7 @@ PASSES = compiler_passes.c compiler_passes_ir.c ir_pass_manager.c ir_pass_warden
 ifneq (,$(findstring MINGW,$(UNAME_S))$(findstring MSYS,$(UNAME_S))$(filter Windows_NT,$(OS))$(findstring mingw,$(CC)))
 LDFLAGS += -lws2_32
 PASSES += src/win32_compat.c
+ZCC_EXTRA_LDFLAGS += -Wl,--wrap=fclose -Wl,--wrap=fflush
 endif
 
 COMPAT_SMOKE_SRCS = \

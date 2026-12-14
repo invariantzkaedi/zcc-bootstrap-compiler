@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "2.0"
+SCHEMA_VERSION = "2.1"
 
 TRIPWIRE_PATTERNS = (
     re.compile(r"ERROR:\s*zcc\.c does not match", re.IGNORECASE),
@@ -196,6 +196,72 @@ def _validate_wasm32_diff(diff: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.functionsCovered must be an integer >= 10 (got {functions!r})")
 
 
+def _validate_opt_parity(opt: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(opt, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    if opt.get("casesTotal") != 31:
+        errors.append(f"{prefix}.casesTotal must be 31 (got {opt.get('casesTotal')!r})")
+    if opt.get("casesExecuted") != 31:
+        errors.append(f"{prefix}.casesExecuted must be 31 (got {opt.get('casesExecuted')!r})")
+    if opt.get("goldenMatched") != 30:
+        errors.append(f"{prefix}.goldenMatched must be 30 (got {opt.get('goldenMatched')!r})")
+    if opt.get("goldenKnownDrift") != 1:
+        errors.append(f"{prefix}.goldenKnownDrift must be 1 (got {opt.get('goldenKnownDrift')!r})")
+    if opt.get("casesFailed") != 0:
+        errors.append(f"{prefix}.casesFailed must be 0 (got {opt.get('casesFailed')!r})")
+    if opt.get("verifierPassed") != 24:
+        errors.append(f"{prefix}.verifierPassed must be 24 (got {opt.get('verifierPassed')!r})")
+    if opt.get("verifierExpectedRejects") != 7:
+        errors.append(f"{prefix}.verifierExpectedRejects must be 7 (got {opt.get('verifierExpectedRejects')!r})")
+    if not _is_hex64(opt.get("optParitySha256")):
+        errors.append(f"{prefix}.optParitySha256 must be a 64-char sha256 hex digest")
+    if opt.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {opt.get('passed')!r})")
+
+
+def _validate_llp64_numerical(num: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(num, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    if num.get("sizeofUint256") != 32:
+        errors.append(f"{prefix}.sizeofUint256 must be 32 (got {num.get('sizeofUint256')!r})")
+    if num.get("sizeofIrImm") != 8:
+        errors.append(f"{prefix}.sizeofIrImm must be 8 (got {num.get('sizeofIrImm')!r})")
+    if not _is_hex64(num.get("outputSha256")):
+        errors.append(f"{prefix}.outputSha256 must be a 64-char sha256 hex digest")
+    if num.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {num.get('passed')!r})")
+
+
+def _validate_win32_compat(wc: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(wc, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    tp = wc.get("testsPassed")
+    if not isinstance(tp, int) or tp < 6:
+        errors.append(f"{prefix}.testsPassed must be >= 6 (got {tp!r})")
+    if wc.get("testsFailed") != 0:
+        errors.append(f"{prefix}.testsFailed must be 0 (got {wc.get('testsFailed')!r})")
+    if wc.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {wc.get('passed')!r})")
+
+
+def _validate_win64_abi_pe(ab: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(ab, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    ve = ab.get("vectorsEvaluated")
+    if not isinstance(ve, int) or ve < 20:
+        errors.append(f"{prefix}.vectorsEvaluated must be >= 20 (got {ve!r})")
+    if ab.get("mismatches") != 0:
+        errors.append(f"{prefix}.mismatches must be 0 (got {ab.get('mismatches')!r})")
+    if ab.get("directPeHeaderValid") is not True:
+        errors.append(f"{prefix}.directPeHeaderValid must be true (got {ab.get('directPeHeaderValid')!r})")
+    if ab.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {ab.get('passed')!r})")
+
+
 def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, list[str]]:
     """
     Strictly validate an OS capability receipt after CI execution.
@@ -233,6 +299,8 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
             "differential_oracle",
             "argon4",
             "wasm32_differential",
+            "opt_parity",
+            "llp64_numerical",
         )
         for s in required_steps:
             if steps.get(s) != "success":
@@ -251,24 +319,38 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
                 errors.append("selfHosting binary sha256 mismatch between zcc2 and zcc3")
 
         _validate_wasm32_diff(receipt.get("wasm32_differential"), "linux.wasm32_differential", errors)
+        _validate_opt_parity(receipt.get("optParity"), "linux.optParity", errors)
+        _validate_llp64_numerical(receipt.get("llp64Numerical"), "linux.llp64Numerical", errors)
 
         if receipt.get("overallVerdict") != "PASS":
             errors.append(f"linux overallVerdict must be 'PASS' (got {receipt.get('overallVerdict')!r})")
 
     elif expected_os == "macos-arm64":
-        required_steps = ("zcc_opt", "zcc_verify", "zcc", "wasm32_differential")
+        required_steps = ("zcc_opt", "zcc_verify", "zcc", "wasm32_differential", "opt_parity", "llp64_numerical")
         for s in required_steps:
             if steps.get(s) != "success":
                 errors.append(f"macos stepOutcomes.{s} must be 'success' (got {steps.get(s)!r})")
         _validate_wasm32_diff(receipt.get("wasm32_differential"), "macos.wasm32_differential", errors)
+        _validate_opt_parity(receipt.get("optParity"), "macos.optParity", errors)
+        _validate_llp64_numerical(receipt.get("llp64Numerical"), "macos.llp64Numerical", errors)
         if receipt.get("overallVerdict") != "PASS":
             errors.append(f"macos overallVerdict must be 'PASS' (got {receipt.get('overallVerdict')!r})")
 
     elif expected_os == "windows-x86_64":
-        required_steps = ("zcc_opt", "zcc_verify", "python_qualification", "tripwire_guard")
+        required_steps = (
+            "zcc_opt",
+            "zcc_verify",
+            "python_qualification",
+            "tripwire_guard",
+            "opt_parity",
+            "llp64_numerical",
+        )
         for s in required_steps:
             if steps.get(s) != "success":
                 errors.append(f"windows stepOutcomes.{s} must be 'success' (got {steps.get(s)!r})")
+
+        _validate_opt_parity(receipt.get("optParity"), "windows.optParity", errors)
+        _validate_llp64_numerical(receipt.get("llp64Numerical"), "windows.llp64Numerical", errors)
 
         probe = receipt.get("zcc_monolithic_probe")
         cls = None
@@ -286,11 +368,14 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
                 errors.append("windows zcc_monolithic_probe.tripwireViolated must be false")
 
         if cls == "PASS_STRICT_WARNINGS_1":
-            if steps.get("wasm32_differential") != "success":
-                errors.append(
-                    f"windows stepOutcomes.wasm32_differential must be 'success' when monolithic zcc passes (got {steps.get('wasm32_differential')!r})"
-                )
+            for ws in ("wasm32_differential", "win32_compat", "win64_abi_pe"):
+                if steps.get(ws) != "success":
+                    errors.append(
+                        f"windows stepOutcomes.{ws} must be 'success' when monolithic zcc passes (got {steps.get(ws)!r})"
+                    )
             _validate_wasm32_diff(receipt.get("wasm32_differential"), "windows.wasm32_differential", errors)
+            _validate_win32_compat(receipt.get("win32Compat"), "windows.win32Compat", errors)
+            _validate_win64_abi_pe(receipt.get("win64AbiPe"), "windows.win64AbiPe", errors)
             if receipt.get("overallVerdict") != "PASS":
                 errors.append(
                     f"windows overallVerdict must be 'PASS' when zcc_monolithic_probe passed (got {receipt.get('overallVerdict')!r})"
