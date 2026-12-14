@@ -554,12 +554,17 @@ static int parse_mem_operand(const char *s, int *reg, long long *disp) {
   return 0;
 }
 
-static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
-                           unsigned char opcode) {
+static int encode_mem_rm_op(Segment *seg, const char *mem_str, int reg_op,
+                            unsigned char opcode, int is_64) {
   const char *lp = strchr(mem_str, '(');
   const char *rp = lp ? strchr(lp, ')') : NULL;
-  if (!lp || !rp || reg_op < 0 || reg_op > 15)
+  if (!lp || !rp)
     return 0;
+  if (reg_op < 0 || reg_op > 15) {
+    fprintf(stderr, "assembler error: invalid register operand for '%s'\n", mem_str);
+    g_asm_err = 1;
+    return -1;
+  }
   long long disp = 0;
   if (lp > mem_str) {
     char disp_str[64];
@@ -597,7 +602,7 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
     return -1;
   }
 
-  unsigned char rex = 0x48;
+  unsigned char rex = is_64 ? 0x48 : 0x40;
   if (reg_op & 8)
     rex |= 0x04;
   if (idx_reg >= 0 && (idx_reg & 8))
@@ -611,7 +616,8 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
   int need_sib = (idx_reg >= 0) || ((base_reg & 7) == 4);
   unsigned char modrm = (unsigned char)((mod << 6) | ((reg_op & 7) << 3) |
                                         (need_sib ? 0x04 : (base_reg & 7)));
-  seg_append(seg, &rex, 1);
+  if (rex != 0x40)
+    seg_append(seg, &rex, 1);
   seg_append(seg, &opcode, 1);
   seg_append(seg, &modrm, 1);
   if (need_sib) {
@@ -631,6 +637,11 @@ static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
     seg_append(seg, d, 4);
   }
   return 1;
+}
+
+static int encode_cmpq_mem(Segment *seg, const char *mem_str, int reg_op,
+                           unsigned char opcode) {
+  return encode_mem_rm_op(seg, mem_str, reg_op, opcode, 1);
 }
 
 static int parse_x87_st(const char *s) {
@@ -5222,23 +5233,32 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
               seg_append(&text_seg, b, 4);
             }
           } else {
-            unsigned char rex = 0x40;
-            unsigned char opcode = 0x01;
-            if (strcmp(mnemonic, "addl") == 0)
-              opcode = 0x01;
-            else if (strcmp(mnemonic, "subl") == 0)
-              opcode = 0x29;
-            else if (strcmp(mnemonic, "cmpl") == 0)
-              opcode = 0x39;
-            unsigned char modrm = 0xc0 | ((reg1 & 7) << 3) | (reg2 & 7);
-            if (reg1 & 8)
-              rex |= 0x04;
-            if (reg2 & 8)
-              rex |= 0x01;
-            if (rex != 0x40)
-              seg_append(&text_seg, &rex, 1);
-            seg_append(&text_seg, &opcode, 1);
-            seg_append(&text_seg, &modrm, 1);
+            unsigned char mop = (strcmp(mnemonic, "addl") == 0) ? 0x00 :
+                                (strcmp(mnemonic, "subl") == 0) ? 0x28 :
+                                (strcmp(mnemonic, "cmpl") == 0) ? 0x38 : 0xff;
+            if (mop != 0xff && strchr(op1, '(')) {
+              if (encode_mem_rm_op(&text_seg, op1, reg2, mop | 0x03, 0) < 0)
+                goto asm_fail;
+            } else if (mop != 0xff && strchr(op2, '(')) {
+              if (encode_mem_rm_op(&text_seg, op2, reg1, mop | 0x01, 0) < 0)
+                goto asm_fail;
+            } else {
+              if (reg1 < 0 || reg2 < 0) {
+                fprintf(stderr, "assembler error: invalid register in '%s %s, %s'\n", mnemonic, op1, op2);
+                goto asm_fail;
+              }
+              unsigned char rex = 0x40;
+              unsigned char opcode = (mop != 0xff) ? (mop | 0x01) : 0x01;
+              unsigned char modrm = 0xc0 | ((reg1 & 7) << 3) | (reg2 & 7);
+              if (reg1 & 8)
+                rex |= 0x04;
+              if (reg2 & 8)
+                rex |= 0x01;
+              if (rex != 0x40)
+                seg_append(&text_seg, &rex, 1);
+              seg_append(&text_seg, &opcode, 1);
+              seg_append(&text_seg, &modrm, 1);
+            }
           }
         } else if (strcmp(mnemonic, "xorl") == 0 ||
                    strcmp(mnemonic, "andl") == 0 ||
@@ -5279,23 +5299,32 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
               seg_append(&text_seg, b, 4);
             }
           } else {
-            unsigned char rex = 0x40;
-            unsigned char opcode = 0x31;
-            if (strcmp(mnemonic, "orl") == 0)
-              opcode = 0x09;
-            else if (strcmp(mnemonic, "andl") == 0)
-              opcode = 0x21;
-            else if (strcmp(mnemonic, "xorl") == 0)
-              opcode = 0x31;
-            unsigned char modrm = 0xc0 | ((reg1 & 7) << 3) | (reg2 & 7);
-            if (reg1 & 8)
-              rex |= 0x04;
-            if (reg2 & 8)
-              rex |= 0x01;
-            if (rex != 0x40)
-              seg_append(&text_seg, &rex, 1);
-            seg_append(&text_seg, &opcode, 1);
-            seg_append(&text_seg, &modrm, 1);
+            unsigned char mop = (strcmp(mnemonic, "orl") == 0) ? 0x08 :
+                                (strcmp(mnemonic, "andl") == 0) ? 0x20 :
+                                (strcmp(mnemonic, "xorl") == 0) ? 0x30 : 0xff;
+            if (mop != 0xff && strchr(op1, '(')) {
+              if (encode_mem_rm_op(&text_seg, op1, reg2, mop | 0x03, 0) < 0)
+                goto asm_fail;
+            } else if (mop != 0xff && strchr(op2, '(')) {
+              if (encode_mem_rm_op(&text_seg, op2, reg1, mop | 0x01, 0) < 0)
+                goto asm_fail;
+            } else {
+              if (reg1 < 0 || reg2 < 0) {
+                fprintf(stderr, "assembler error: invalid register in '%s %s, %s'\n", mnemonic, op1, op2);
+                goto asm_fail;
+              }
+              unsigned char rex = 0x40;
+              unsigned char opcode = (mop != 0xff) ? (mop | 0x01) : 0x31;
+              unsigned char modrm = 0xc0 | ((reg1 & 7) << 3) | (reg2 & 7);
+              if (reg1 & 8)
+                rex |= 0x04;
+              if (reg2 & 8)
+                rex |= 0x01;
+              if (rex != 0x40)
+                seg_append(&text_seg, &rex, 1);
+              seg_append(&text_seg, &opcode, 1);
+              seg_append(&text_seg, &modrm, 1);
+            }
           }
         } else if (strcmp(mnemonic, "xorb") == 0 ||
                    strcmp(mnemonic, "andb") == 0 ||

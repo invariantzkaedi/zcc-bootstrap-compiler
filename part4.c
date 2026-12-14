@@ -1426,6 +1426,173 @@ static void emit_ir_inc_dec(Compiler *cc, Node *lhs, int is_inc, int is_post, in
     ir_last_result[i] = 0;
 }
 
+static void reg64_to_reg32(const char *r64, char *out) {
+  if (!r64) { strcpy(out, "%eax"); return; }
+  if (r64[0] == '%' && r64[1] == 'r' && r64[2] >= '0' && r64[2] <= '9') {
+    sprintf(out, "%sd", r64);
+    return;
+  }
+  if (strcmp(r64, "%rax") == 0) strcpy(out, "%eax");
+  else if (strcmp(r64, "%rbx") == 0) strcpy(out, "%ebx");
+  else if (strcmp(r64, "%rcx") == 0) strcpy(out, "%ecx");
+  else if (strcmp(r64, "%rdx") == 0) strcpy(out, "%edx");
+  else if (strcmp(r64, "%rsi") == 0) strcpy(out, "%esi");
+  else if (strcmp(r64, "%rdi") == 0) strcpy(out, "%edi");
+  else if (strcmp(r64, "%rbp") == 0) strcpy(out, "%ebp");
+  else if (strcmp(r64, "%rsp") == 0) strcpy(out, "%esp");
+  else sprintf(out, "%s", r64);
+}
+
+static int is_fast_imm32(Node *n, long long *val_out) {
+  if (!n || n->kind != ND_NUM) return 0;
+  if (n->type && (is_float_type(n->type) || is_complex_type(n->type))) return 0;
+  if (n->int_val >= -2147483648LL && n->int_val <= 2147483647LL) {
+    if (val_out) *val_out = n->int_val;
+    return 1;
+  }
+  return 0;
+}
+
+static int is_fast_regvar(Node *n, const char **reg_out) {
+  if (!n || n->kind != ND_VAR || !n->sym || !n->sym->assigned_reg) return 0;
+  if (!n->type || is_float_type(n->type) || is_complex_type(n->type) || n->type->is_volatile) return 0;
+  if (n->type->kind == TY_ARRAY || n->type->kind == TY_STRUCT || n->type->kind == TY_UNION || n->type->kind == TY_FUNC) return 0;
+  if (reg_out) *reg_out = n->sym->assigned_reg;
+  return 1;
+}
+
+static int is_fast_stackvar(Node *n, int *off_out, int want_size) {
+  if (!n || n->kind != ND_VAR || !n->sym || n->sym->assigned_reg) return 0;
+  if (!n->sym->is_local || n->sym->is_global || n->sym->is_tls || n->sym->stack_offset >= 0) return 0;
+  if (!n->type || is_float_type(n->type) || is_complex_type(n->type) || n->type->is_volatile) return 0;
+  if (n->type->kind == TY_ARRAY || n->type->kind == TY_STRUCT || n->type->kind == TY_UNION || n->type->kind == TY_FUNC) return 0;
+  if (!(is_integer(n->type) || n->type->kind == TY_PTR)) return 0;
+  if (type_size(n->type) != want_size) return 0;
+  if (off_out) *off_out = n->sym->stack_offset;
+  return 1;
+}
+
+static void codegen_store_to_mem(Compiler *cc, int sz, long long off, const char *base_reg) {
+  switch (sz) {
+  case 1: fprintf(cc->out, "    movb %%al, %lld(%s)\n", off, base_reg); break;
+  case 2: fprintf(cc->out, "    movw %%ax, %lld(%s)\n", off, base_reg); break;
+  case 4: fprintf(cc->out, "    movl %%eax, %lld(%s)\n", off, base_reg); break;
+  default: fprintf(cc->out, "    movq %%rax, %lld(%s)\n", off, base_reg); break;
+  }
+}
+
+static int match_u32_rot_pair(Node *a, Node *b, Symbol **sym_out, int *rotr_k_out) {
+  if (!a || !b || a->kind != ND_SHR || b->kind != ND_SHL) return 0;
+  if (!a->lhs || !b->lhs || !a->rhs || !b->rhs) return 0;
+  if (a->rhs->kind != ND_NUM || b->rhs->kind != ND_NUM) return 0;
+  if (a->lhs->kind != ND_VAR || b->lhs->kind != ND_VAR) return 0;
+  if (!a->lhs->sym || a->lhs->sym != b->lhs->sym) return 0;
+  if (!a->lhs->type || is_pointer(a->lhs->type) || a->lhs->type->is_volatile) return 0;
+  if (type_size(a->lhs->type) != 4 || !is_unsigned_type(a->lhs->type)) return 0;
+  long long rk = a->rhs->int_val;
+  long long lk = b->rhs->int_val;
+  if (rk >= 1 && rk <= 31 && lk >= 1 && lk <= 31 && rk + lk == 32) {
+    *sym_out = a->lhs->sym;
+    *rotr_k_out = (int)rk;
+    return 1;
+  }
+  return 0;
+}
+
+static void codegen_load_from_mem(Compiler *cc, Type *type, long long off, const char *base_reg) {
+  switch (type->size) {
+  case 1:
+    fprintf(cc->out, is_unsigned_type(type) ? "    movzbq %lld(%s), %%rax\n" : "    movsbq %lld(%s), %%rax\n", off, base_reg);
+    break;
+  case 2:
+    fprintf(cc->out, is_unsigned_type(type) ? "    movzwq %lld(%s), %%rax\n" : "    movswq %lld(%s), %%rax\n", off, base_reg);
+    break;
+  case 4:
+    fprintf(cc->out, is_unsigned_type(type) ? "    movl %lld(%s), %%eax\n" : "    movslq %lld(%s), %%rax\n", off, base_reg);
+    break;
+  default:
+    fprintf(cc->out, "    movq %lld(%s), %%rax\n", off, base_reg);
+    break;
+  }
+}
+
+static int codegen_cond_branch(Compiler *cc, Node *cond, int target_lbl, int branch_on_true) {
+  if (backend_ops || g_opt_level == 0 || g_ir_primary || g_emit_ir || !cond) return 0;
+  if (cond->kind == ND_LNOT && cond->lhs) {
+    Type *lt = cond->lhs->type;
+    if (!lt || (!is_float_type(lt) && !is_complex_type(lt) && !is_sysv_ld(lt))) {
+      return codegen_cond_branch(cc, cond->lhs, target_lbl, !branch_on_true);
+    }
+    return 0;
+  }
+  if (cond->kind == ND_EQ || cond->kind == ND_NE || cond->kind == ND_LT ||
+      cond->kind == ND_LE || cond->kind == ND_GT || cond->kind == ND_GE) {
+    if (!cond->lhs || !cond->rhs) return 0;
+    if ((cond->lhs->type && (is_float_type(cond->lhs->type) || is_complex_type(cond->lhs->type))) ||
+        (cond->rhs->type && (is_float_type(cond->rhs->type) || is_complex_type(cond->rhs->type)))) {
+      return 0;
+    }
+    int uns = (cond->lhs->type && is_unsigned_type(cond->lhs->type)) ||
+              (cond->rhs->type && is_unsigned_type(cond->rhs->type));
+    int use32 = cond->lhs->type && cond->rhs->type &&
+                type_size(cond->lhs->type) == 4 && type_size(cond->rhs->type) == 4;
+    long long imm = 0;
+    const char *r64 = NULL;
+    int soff = 0;
+    if (is_fast_imm32(cond->rhs, &imm)) {
+      codegen_expr_checked(cc, cond->lhs);
+      fprintf(cc->out, use32 ? "    cmpl $%lld, %%eax\n" : "    cmpq $%lld, %%rax\n", imm);
+    } else if (is_fast_regvar(cond->rhs, &r64)) {
+      codegen_expr_checked(cc, cond->lhs);
+      if (use32) {
+        char r32[16];
+        reg64_to_reg32(r64, r32);
+        fprintf(cc->out, "    cmpl %s, %%eax\n", r32);
+      } else {
+        fprintf(cc->out, "    cmpq %s, %%rax\n", r64);
+      }
+    } else if (is_fast_stackvar(cond->rhs, &soff, use32 ? 4 : 8)) {
+      codegen_expr_checked(cc, cond->lhs);
+      fprintf(cc->out, use32 ? "    cmpl %d(%%rbp), %%eax\n" : "    cmpq %d(%%rbp), %%rax\n", soff);
+    } else {
+      codegen_expr_checked(cc, cond->lhs);
+      push_reg(cc, "rax");
+      codegen_expr_checked(cc, cond->rhs);
+      fprintf(cc->out, "    movq %%rax, %%r11\n");
+      pop_reg(cc, "rax");
+      fprintf(cc->out, use32 ? "    cmpl %%r11d, %%eax\n" : "    cmpq %%r11, %%rax\n");
+    }
+    const char *jmp_op = "jne";
+    int k = cond->kind;
+    if (!branch_on_true) {
+      if (k == ND_EQ) jmp_op = "jne";
+      else if (k == ND_NE) jmp_op = "je";
+      else if (k == ND_LT) jmp_op = uns ? "jae" : "jge";
+      else if (k == ND_LE) jmp_op = uns ? "ja"  : "jg";
+      else if (k == ND_GT) jmp_op = uns ? "jbe" : "jle";
+      else if (k == ND_GE) jmp_op = uns ? "jb"  : "jl";
+    } else {
+      if (k == ND_EQ) jmp_op = "je";
+      else if (k == ND_NE) jmp_op = "jne";
+      else if (k == ND_LT) jmp_op = uns ? "jb"  : "jl";
+      else if (k == ND_LE) jmp_op = uns ? "jbe" : "jle";
+      else if (k == ND_GT) jmp_op = uns ? "ja"  : "jg";
+      else if (k == ND_GE) jmp_op = uns ? "jae" : "jge";
+    }
+    fprintf(cc->out, "    %s .L%d\n", jmp_op, target_lbl);
+    return 1;
+  }
+  Type *ct = cond->type;
+  if (!ct || (!is_float_type(ct) && !is_complex_type(ct) && !is_sysv_ld(ct))) {
+    codegen_expr_checked(cc, cond);
+    if (ct && type_size(ct) <= 4) fprintf(cc->out, "    cmpl $0, %%eax\n");
+    else fprintf(cc->out, "    cmpq $0, %%rax\n");
+    fprintf(cc->out, "    %s .L%d\n", branch_on_true ? "jne" : "je", target_lbl);
+    return 1;
+  }
+  return 0;
+}
+
 void codegen_expr(Compiler *cc, Node *node) {
   if (!node) {
     error_at(cc, 0, "codegen_expr: NULL node");
@@ -1595,6 +1762,17 @@ void codegen_expr(Compiler *cc, Node *node) {
       }
       return;
     }
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir &&
+        node->sym && node->sym->is_local && !node->sym->is_global &&
+        !node->sym->is_tls && node->sym->stack_offset < 0 &&
+        node->type && node->type->kind != TY_ARRAY &&
+        node->type->kind != TY_STRUCT && node->type->kind != TY_UNION &&
+        node->type->kind != TY_FUNC && !is_complex_type(node->type) &&
+        node->type->kind != TY_FLOAT && node->type->kind != TY_DOUBLE &&
+        node->type->kind != TY_LONGDOUBLE) {
+      codegen_load_from_mem(cc, node->type, (long long)node->sym->stack_offset, "%rbp");
+      return;
+    }
     codegen_addr_checked(cc, node);
     if (node->type) {
       if (node->type->kind != TY_ARRAY) {
@@ -1676,6 +1854,38 @@ void codegen_expr(Compiler *cc, Node *node) {
         ZCC_EMIT_STORE(ir_map_type(node->lhs->type), vname, rhs_ir, node->line);
       }
       return;
+    }
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir &&
+        node->lhs && !node->lhs->is_bitfield && node->lhs->type &&
+        node->lhs->type->kind != TY_ARRAY && node->lhs->type->kind != TY_STRUCT &&
+        node->lhs->type->kind != TY_UNION && node->lhs->type->kind != TY_FUNC &&
+        !is_complex_type(node->lhs->type) && !is_float_type(node->lhs->type)) {
+      if (node->lhs->kind == ND_VAR && node->lhs->sym &&
+          node->lhs->sym->is_local && !node->lhs->sym->is_global &&
+          !node->lhs->sym->is_tls && node->lhs->sym->stack_offset < 0 &&
+          (is_integer(node->lhs->type) || node->lhs->type->kind == TY_PTR)) {
+        int sz = (int)type_size(node->lhs->type);
+        if (sz == 1 || sz == 2 || sz == 4 || sz == 8) {
+          codegen_store_to_mem(cc, sz, (long long)node->lhs->sym->stack_offset, "%rbp");
+          return;
+        }
+      }
+      if (node->lhs->kind == ND_MEMBER && node->lhs->member_size > 0) {
+        long long tot_off = 0;
+        Node *cur = node->lhs;
+        while (cur && cur->kind == ND_MEMBER && !cur->is_bitfield) {
+          tot_off += cur->member_offset;
+          cur = cur->lhs;
+        }
+        int sz = is_pointer(node->lhs->type) ? 8 : (int)node->lhs->member_size;
+        if ((sz == 1 || sz == 2 || sz == 4 || sz == 8) &&
+            cur && cur->kind == ND_DEREF && cur->lhs && cur->lhs->kind == ND_VAR &&
+            cur->lhs->sym && cur->lhs->sym->assigned_reg &&
+            tot_off >= -2147483648LL && tot_off <= 2147483647LL) {
+          codegen_store_to_mem(cc, sz, tot_off, cur->lhs->sym->assigned_reg);
+          return;
+        }
+      }
     }
     push_reg(cc, "rax");
     codegen_addr_checked(cc, node->lhs);
@@ -2389,6 +2599,43 @@ void codegen_expr(Compiler *cc, Node *node) {
       ir_emit_binary_op(ND_ADD, node->type, lhs_ir, rhs_ir, node->line);
       return;
     }
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      long long imm = 0;
+      const char *r64 = NULL;
+      int lhs_is_ptr = (node->lhs->type && is_pointer(node->lhs->type));
+      int rhs_is_ptr = (node->rhs->type && is_pointer(node->rhs->type));
+      if (!rhs_is_ptr && is_fast_imm32(node->rhs, &imm)) {
+        int esz = lhs_is_ptr ? ptr_elem_size(node->lhs->type) : 1;
+        long long scaled = imm * (long long)esz;
+        if (scaled >= -2147483648LL && scaled <= 2147483647LL) {
+          codegen_expr_checked(cc, node->lhs);
+          if (scaled != 0) fprintf(cc->out, "    addq $%lld, %%rax\n", scaled);
+          if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+            fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+          return;
+        }
+      } else if (!lhs_is_ptr && is_fast_imm32(node->lhs, &imm)) {
+        int esz = rhs_is_ptr ? ptr_elem_size(node->rhs->type) : 1;
+        long long scaled = imm * (long long)esz;
+        if (scaled >= -2147483648LL && scaled <= 2147483647LL) {
+          codegen_expr_checked(cc, node->rhs);
+          if (scaled != 0) fprintf(cc->out, "    addq $%lld, %%rax\n", scaled);
+          if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+            fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+          return;
+        }
+      } else if (!rhs_is_ptr && is_fast_regvar(node->rhs, &r64)) {
+        int esz = lhs_is_ptr ? ptr_elem_size(node->lhs->type) : 1;
+        if (esz == 1 || esz == 2 || esz == 4 || esz == 8) {
+          codegen_expr_checked(cc, node->lhs);
+          if (esz == 1) fprintf(cc->out, "    addq %s, %%rax\n", r64);
+          else fprintf(cc->out, "    leaq (%%rax,%s,%d), %%rax\n", r64, esz);
+          if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+            fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+          return;
+        }
+      }
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -2518,6 +2765,29 @@ void codegen_expr(Compiler *cc, Node *node) {
       else        { fprintf(cc->out, "    subsd %%xmm0, %%xmm1\n"); fprintf(cc->out, "    movsd %%xmm1, %%xmm0\n"); fprintf(cc->out, "    movq %%xmm0, %%rax\n"); }
       ir_emit_binary_op(ND_SUB, node->type, lhs_ir, rhs_ir, node->line);
       return;
+    }
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      long long imm = 0;
+      const char *r64 = NULL;
+      int lhs_is_ptr = (node->lhs->type && is_pointer(node->lhs->type));
+      int rhs_is_ptr = (node->rhs->type && is_pointer(node->rhs->type));
+      if (!rhs_is_ptr && is_fast_imm32(node->rhs, &imm)) {
+        int esz = lhs_is_ptr ? ptr_elem_size(node->lhs->type) : 1;
+        long long scaled = imm * (long long)esz;
+        if (scaled >= -2147483648LL && scaled <= 2147483647LL) {
+          codegen_expr_checked(cc, node->lhs);
+          if (scaled != 0) fprintf(cc->out, "    subq $%lld, %%rax\n", scaled);
+          if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+            fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+          return;
+        }
+      } else if (!lhs_is_ptr && !rhs_is_ptr && is_fast_regvar(node->rhs, &r64)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    subq %s, %%rax\n", r64);
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+        return;
+      }
     }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
@@ -2719,6 +2989,23 @@ void codegen_expr(Compiler *cc, Node *node) {
       }
     }
 
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      long long imm = 0;
+      const char *r64 = NULL;
+      if (is_fast_imm32(node->rhs, &imm)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    imulq $%lld, %%rax\n", imm);
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+        return;
+      } else if (is_fast_regvar(node->rhs, &r64)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    imulq %s, %%rax\n", r64);
+        if (node->type && type_size(node->type) == 4 && !is_pointer(node->type))
+          fprintf(cc->out, node_type_unsigned(node) ? "    movl %%eax, %%eax\n" : "    cltq\n");
+        return;
+      }
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -3159,6 +3446,19 @@ void codegen_expr(Compiler *cc, Node *node) {
   case ND_BAND: {
     char lhs_ir[32];
     char rhs_ir[32];
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      long long imm = 0;
+      const char *r64 = NULL;
+      if (is_fast_imm32(node->rhs, &imm)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    andq $%lld, %%rax\n", imm);
+        return;
+      } else if (is_fast_regvar(node->rhs, &r64)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    andq %s, %%rax\n", r64);
+        return;
+      }
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -3174,6 +3474,31 @@ void codegen_expr(Compiler *cc, Node *node) {
   case ND_BOR: {
     char lhs_ir[32];
     char rhs_ir[32];
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      Symbol *rot_sym = NULL;
+      int rot_k = 0;
+      if (match_u32_rot_pair(node->lhs, node->rhs, &rot_sym, &rot_k) ||
+          match_u32_rot_pair(node->rhs, node->lhs, &rot_sym, &rot_k)) {
+        if (rot_sym->assigned_reg) {
+          fprintf(cc->out, "    movq %s, %%rax\n", rot_sym->assigned_reg);
+        } else {
+          fprintf(cc->out, "    movl %d(%%rbp), %%eax\n", rot_sym->stack_offset);
+        }
+        fprintf(cc->out, "    rorl $%d, %%eax\n", rot_k);
+        return;
+      }
+      long long imm = 0;
+      const char *r64 = NULL;
+      if (is_fast_imm32(node->rhs, &imm)) {
+        codegen_expr_checked(cc, node->lhs);
+        if (imm != 0) fprintf(cc->out, "    orq $%lld, %%rax\n", imm);
+        return;
+      } else if (is_fast_regvar(node->rhs, &r64)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    orq %s, %%rax\n", r64);
+        return;
+      }
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -3189,6 +3514,19 @@ void codegen_expr(Compiler *cc, Node *node) {
   case ND_BXOR: {
     char lhs_ir[32];
     char rhs_ir[32];
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      long long imm = 0;
+      const char *r64 = NULL;
+      if (is_fast_imm32(node->rhs, &imm)) {
+        codegen_expr_checked(cc, node->lhs);
+        if (imm != 0) fprintf(cc->out, "    xorq $%lld, %%rax\n", imm);
+        return;
+      } else if (is_fast_regvar(node->rhs, &r64)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, "    xorq %s, %%rax\n", r64);
+        return;
+      }
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -3237,6 +3575,20 @@ void codegen_expr(Compiler *cc, Node *node) {
   case ND_SHL: {
     char lhs_ir[32];
     char rhs_ir[32];
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir &&
+        node->rhs && node->rhs->kind == ND_NUM &&
+        node->rhs->int_val >= 0 &&
+        node->rhs->int_val < ((node->type && node->type->size <= 4) ? 32 : 64)) {
+      long long sh = node->rhs->int_val;
+      codegen_expr_checked(cc, node->lhs);
+      if (sh > 0) {
+        if (node->type && node->type->size == 4) fprintf(cc->out, "    shll $%lld, %%eax\n", sh);
+        else if (node->type && node->type->size == 1) fprintf(cc->out, "    shlb $%lld, %%al\n", sh);
+        else if (node->type && node->type->size == 2) fprintf(cc->out, "    shlw $%lld, %%ax\n", sh);
+        else fprintf(cc->out, "    shlq $%lld, %%rax\n", sh);
+      }
+      return;
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -3259,6 +3611,27 @@ void codegen_expr(Compiler *cc, Node *node) {
   case ND_SHR: {
     char lhs_ir[32];
     char rhs_ir[32];
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir &&
+        node->rhs && node->rhs->kind == ND_NUM &&
+        node->rhs->int_val >= 0 &&
+        node->rhs->int_val < ((node->type && node->type->size <= 4) ? 32 : 64)) {
+      long long sh = node->rhs->int_val;
+      codegen_expr_checked(cc, node->lhs);
+      if (sh > 0) {
+        if (node->lhs->type && is_unsigned_type(node->lhs->type)) {
+          if (node->type && node->type->size == 4) fprintf(cc->out, "    shrl $%lld, %%eax\n", sh);
+          else if (node->type && node->type->size == 1) fprintf(cc->out, "    shrb $%lld, %%al\n", sh);
+          else if (node->type && node->type->size == 2) fprintf(cc->out, "    shrw $%lld, %%ax\n", sh);
+          else fprintf(cc->out, "    shrq $%lld, %%rax\n", sh);
+        } else {
+          if (node->type && node->type->size == 4) fprintf(cc->out, "    sarl $%lld, %%eax\n", sh);
+          else if (node->type && node->type->size == 1) fprintf(cc->out, "    sarb $%lld, %%al\n", sh);
+          else if (node->type && node->type->size == 2) fprintf(cc->out, "    sarw $%lld, %%ax\n", sh);
+          else fprintf(cc->out, "    sarq $%lld, %%rax\n", sh);
+        }
+      }
+      return;
+    }
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
     push_reg(cc, "rax");
@@ -3550,6 +3923,57 @@ void codegen_expr(Compiler *cc, Node *node) {
     use32 = node->lhs && node->lhs->type && node->rhs &&
             node->rhs->type && type_size(node->lhs->type) == 4 &&
             type_size(node->rhs->type) == 4;
+
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir) {
+      long long imm = 0;
+      const char *r64 = NULL;
+      int soff = 0;
+      int fast_cmp_done = 0;
+      if (is_fast_imm32(node->rhs, &imm)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, use32 ? "    cmpl $%lld, %%eax\n" : "    cmpq $%lld, %%rax\n", imm);
+        fast_cmp_done = 1;
+      } else if (is_fast_regvar(node->rhs, &r64)) {
+        codegen_expr_checked(cc, node->lhs);
+        if (use32) {
+          char r32[16];
+          reg64_to_reg32(r64, r32);
+          fprintf(cc->out, "    cmpl %s, %%eax\n", r32);
+        } else {
+          fprintf(cc->out, "    cmpq %s, %%rax\n", r64);
+        }
+        fast_cmp_done = 1;
+      } else if (is_fast_stackvar(node->rhs, &soff, use32 ? 4 : 8)) {
+        codegen_expr_checked(cc, node->lhs);
+        fprintf(cc->out, use32 ? "    cmpl %d(%%rbp), %%eax\n" : "    cmpq %d(%%rbp), %%rax\n", soff);
+        fast_cmp_done = 1;
+      }
+      if (fast_cmp_done) {
+        if (uns) {
+          switch (node->kind) {
+          case ND_EQ: fprintf(cc->out, "    sete %%al\n"); break;
+          case ND_NE: fprintf(cc->out, "    setne %%al\n"); break;
+          case ND_LT: fprintf(cc->out, "    setb %%al\n"); break;
+          case ND_LE: fprintf(cc->out, "    setbe %%al\n"); break;
+          case ND_GT: fprintf(cc->out, "    seta %%al\n"); break;
+          case ND_GE: fprintf(cc->out, "    setae %%al\n"); break;
+          default: break;
+          }
+        } else {
+          switch (node->kind) {
+          case ND_EQ: fprintf(cc->out, "    sete %%al\n"); break;
+          case ND_NE: fprintf(cc->out, "    setne %%al\n"); break;
+          case ND_LT: fprintf(cc->out, "    setl %%al\n"); break;
+          case ND_LE: fprintf(cc->out, "    setle %%al\n"); break;
+          case ND_GT: fprintf(cc->out, "    setg %%al\n"); break;
+          case ND_GE: fprintf(cc->out, "    setge %%al\n"); break;
+          default: break;
+          }
+        }
+        fprintf(cc->out, "    movzbl %%al, %%eax\n");
+        return;
+      }
+    }
 
     codegen_expr_checked(cc, node->lhs);
     ir_save_result(lhs_ir);
@@ -4040,6 +4464,33 @@ void codegen_expr(Compiler *cc, Node *node) {
     return;
 
   case ND_MEMBER:
+    if (!backend_ops && g_opt_level >= 1 && !g_ir_primary && !g_emit_ir &&
+        !node->is_bitfield && node->type &&
+        node->type->kind != TY_ARRAY && node->type->kind != TY_STRUCT &&
+        node->type->kind != TY_UNION && node->type->kind != TY_FUNC &&
+        !is_complex_type(node->type) && node->type->kind != TY_FLOAT &&
+        node->type->kind != TY_DOUBLE && node->type->kind != TY_LONGDOUBLE) {
+      long long tot_off = 0;
+      Node *cur = node;
+      while (cur && cur->kind == ND_MEMBER && !cur->is_bitfield) {
+        tot_off += cur->member_offset;
+        cur = cur->lhs;
+      }
+      if (cur && cur->kind == ND_DEREF && cur->lhs && cur->lhs->kind == ND_VAR &&
+          cur->lhs->sym && cur->lhs->sym->assigned_reg &&
+          tot_off >= -2147483648LL && tot_off <= 2147483647LL) {
+        codegen_load_from_mem(cc, node->type, tot_off, cur->lhs->sym->assigned_reg);
+        return;
+      }
+      if (cur && cur->kind == ND_VAR && cur->sym && cur->sym->is_local &&
+          !cur->sym->assigned_reg && cur->sym->stack_offset < 0 &&
+          !cur->sym->is_tls &&
+          (cur->sym->stack_offset + tot_off) >= -2147483648LL &&
+          (cur->sym->stack_offset + tot_off) <= 2147483647LL) {
+        codegen_load_from_mem(cc, node->type, (long long)cur->sym->stack_offset + tot_off, "%rbp");
+        return;
+      }
+    }
     codegen_addr_checked(cc, node);
     {
       char member_addr[32];
@@ -5935,38 +6386,40 @@ void codegen_stmt(Compiler *cc, Node *node) {
     char cond_ir[32];
     char ir_lbl[32];
     lbl1 = new_label(cc);
-    codegen_expr_checked(cc, node->cond);
-    ir_save_result(cond_ir);
-    if (backend_ops) fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
-    else {
-      /* CG-FLOAT-012: use SSE zero-compare for float/double conditions */
-      int cond_is_float = node->cond && node->cond->type &&
-                          is_float_type(node->cond->type);
-      if (cond_is_float && is_sysv_ld(node->cond->type)) {
-        emit_sysv_ld_nz_flags(cc);
-      } else if (cond_is_float) {
-        int cond_f32 = node->cond->type->kind == TY_FLOAT;
-        if (cond_f32) {
-          fprintf(cc->out, "    movd %%eax, %%xmm0\n");
-          fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-          fprintf(cc->out, "    ucomiss %%xmm1, %%xmm0\n");
+    if (!codegen_cond_branch(cc, node->cond, lbl1, 0)) {
+      codegen_expr_checked(cc, node->cond);
+      ir_save_result(cond_ir);
+      if (backend_ops) fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
+      else {
+        /* CG-FLOAT-012: use SSE zero-compare for float/double conditions */
+        int cond_is_float = node->cond && node->cond->type &&
+                            is_float_type(node->cond->type);
+        if (cond_is_float && is_sysv_ld(node->cond->type)) {
+          emit_sysv_ld_nz_flags(cc);
+        } else if (cond_is_float) {
+          int cond_f32 = node->cond->type->kind == TY_FLOAT;
+          if (cond_f32) {
+            fprintf(cc->out, "    movd %%eax, %%xmm0\n");
+            fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
+            fprintf(cc->out, "    ucomiss %%xmm1, %%xmm0\n");
+          } else {
+            fprintf(cc->out, "    movq %%rax, %%xmm0\n");
+            fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
+            fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
+          }
+          /* je = zero (false); also jump if ZF via je after ucomiss */
         } else {
-          fprintf(cc->out, "    movq %%rax, %%xmm0\n");
-          fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-          fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
-        }
-        /* je = zero (false); also jump if ZF via je after ucomiss */
-      } else {
-        if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
-          fprintf(cc->out, "    cmpl $0, %%eax\n");
-        } else {
-          fprintf(cc->out, "    cmpq $0, %%rax\n");
+          if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
+            fprintf(cc->out, "    cmpl $0, %%eax\n");
+          } else {
+            fprintf(cc->out, "    cmpq $0, %%rax\n");
+          }
         }
       }
+      emit_label_fmt(cc, lbl1, FMT_JE);
+      sprintf(ir_lbl, ".L%d", lbl1);
+      ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     }
-    emit_label_fmt(cc, lbl1, FMT_JE);
-    sprintf(ir_lbl, ".L%d", lbl1);
-    ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     codegen_stmt(cc, node->then_body);
     if (node->else_body) {
       lbl2 = new_label(cc);
@@ -6023,22 +6476,24 @@ void codegen_stmt(Compiler *cc, Node *node) {
     emit_label_fmt(cc, lbl1, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl1);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
-    codegen_expr_checked(cc, node->cond);
-    ir_save_result(cond_ir);
-    if (backend_ops) {
-      fprintf(cc->out, "    cmp r0, #0\n");
-    } else if (node->cond && is_sysv_ld(node->cond->type)) {
-      emit_sysv_ld_nz_flags(cc);
-    } else {
-      if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
-        fprintf(cc->out, "    cmpl $0, %%eax\n");
+    if (!codegen_cond_branch(cc, node->cond, lbl2, 0)) {
+      codegen_expr_checked(cc, node->cond);
+      ir_save_result(cond_ir);
+      if (backend_ops) {
+        fprintf(cc->out, "    cmp r0, #0\n");
+      } else if (node->cond && is_sysv_ld(node->cond->type)) {
+        emit_sysv_ld_nz_flags(cc);
       } else {
-        fprintf(cc->out, "    cmpq $0, %%rax\n");
+        if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
+          fprintf(cc->out, "    cmpl $0, %%eax\n");
+        } else {
+          fprintf(cc->out, "    cmpq $0, %%rax\n");
+        }
       }
+      emit_label_fmt(cc, lbl2, FMT_JE);
+      sprintf(ir_lbl, ".L%d", lbl2);
+      ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     }
-    emit_label_fmt(cc, lbl2, FMT_JE);
-    sprintf(ir_lbl, ".L%d", lbl2);
-    ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     codegen_stmt(cc, node->body);
     emit_label_fmt(cc, lbl1, FMT_JMP);
     sprintf(ir_lbl, ".L%d", lbl1);
@@ -6095,23 +6550,25 @@ void codegen_stmt(Compiler *cc, Node *node) {
     sprintf(ir_lbl, ".L%d", lbl1);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
     if (node->cond) {
-      codegen_expr_checked(cc, node->cond);
-      ir_save_result(cond_ir);
-      if (backend_ops) {
-        if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
-          fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
-      } else if (is_sysv_ld(node->cond->type)) {
-        emit_sysv_ld_nz_flags(cc);
-      } else {
-        if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
-          fprintf(cc->out, "    cmpl $0, %%eax\n");
+      if (!codegen_cond_branch(cc, node->cond, lbl2, 0)) {
+        codegen_expr_checked(cc, node->cond);
+        ir_save_result(cond_ir);
+        if (backend_ops) {
+          if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
+            fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
+        } else if (is_sysv_ld(node->cond->type)) {
+          emit_sysv_ld_nz_flags(cc);
         } else {
-          fprintf(cc->out, "    cmpq $0, %%rax\n");
+          if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
+            fprintf(cc->out, "    cmpl $0, %%eax\n");
+          } else {
+            fprintf(cc->out, "    cmpq $0, %%rax\n");
+          }
         }
+        emit_label_fmt(cc, lbl2, FMT_JE);
+        sprintf(ir_lbl, ".L%d", lbl2);
+        ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
       }
-      emit_label_fmt(cc, lbl2, FMT_JE);
-      sprintf(ir_lbl, ".L%d", lbl2);
-      ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     }
     codegen_stmt(cc, node->body);
     emit_label_fmt(cc, lbl3, FMT_DEF);
@@ -6163,22 +6620,24 @@ void codegen_stmt(Compiler *cc, Node *node) {
     emit_label_fmt(cc, lbl3, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl3);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
-    codegen_expr_checked(cc, node->cond);
-    ir_save_result(cond_ir);
-    if (backend_ops) {
-      fprintf(cc->out, "    cmp r0, #0\n");
-    } else if (node->cond && is_sysv_ld(node->cond->type)) {
-      emit_sysv_ld_nz_flags(cc);
-    } else {
-      if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
-        fprintf(cc->out, "    cmpl $0, %%eax\n");
+    if (!codegen_cond_branch(cc, node->cond, lbl1, 1)) {
+      codegen_expr_checked(cc, node->cond);
+      ir_save_result(cond_ir);
+      if (backend_ops) {
+        fprintf(cc->out, "    cmp r0, #0\n");
+      } else if (node->cond && is_sysv_ld(node->cond->type)) {
+        emit_sysv_ld_nz_flags(cc);
       } else {
-        fprintf(cc->out, "    cmpq $0, %%rax\n");
+        if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
+          fprintf(cc->out, "    cmpl $0, %%eax\n");
+        } else {
+          fprintf(cc->out, "    cmpq $0, %%rax\n");
+        }
       }
+      emit_label_fmt(cc, lbl1, FMT_JNE);
+      sprintf(ir_lbl, ".L%d", lbl1);
+      ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     }
-    emit_label_fmt(cc, lbl1, FMT_JNE);
-    sprintf(ir_lbl, ".L%d", lbl1);
-    ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
     emit_label_fmt(cc, lbl2, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl2);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
