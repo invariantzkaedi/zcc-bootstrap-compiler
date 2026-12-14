@@ -9800,22 +9800,81 @@ void codegen_program(Compiler *cc, Node *prog) {
   }
 
   /* Emit functions */
-  n = prog;
-  while (n) {
-    if (n->kind == ND_FUNC_DEF) {
-      int skip_fold = 0;
-      char *env_fold = getenv("ZCC_OPT_CONSTFOLD");
-      if (env_fold) {
-        if (strcmp(env_fold, "0") == 0) {
-          skip_fold = 1;
+  {
+    int skip_fold = 0;
+    char *env_fold = getenv("ZCC_OPT_CONSTFOLD");
+    if (env_fold && strcmp(env_fold, "0") == 0) skip_fold = 1;
+
+    if (!backend_ops && g_opt_dce && g_opt_level >= 2 && !g_ir_primary && !g_emit_ir && !g_zsan_mode) {
+      int num_tu = 0;
+      n = prog;
+      while (n) {
+        if (n->kind == ND_FUNC_DEF) num_tu++;
+        n = n->next;
+      }
+      if (num_tu > 0) {
+        Node **tu_funcs = (Node **)calloc((size_t)num_tu, sizeof(Node *));
+        unsigned char *live = (unsigned char *)calloc((size_t)num_tu, 1);
+        unsigned char *emitted = (unsigned char *)calloc((size_t)num_tu, 1);
+        int idx = 0;
+        n = prog;
+        while (n) {
+          if (n->kind == ND_FUNC_DEF) {
+            tu_funcs[idx] = n;
+            if (!n->is_static || n->is_weak ||
+                strcmp(n->func_def_name, "main") == 0 ||
+                strncmp(n->func_def_name, "constructor_", 12) == 0 ||
+                strncmp(n->func_def_name, "destructor_", 11) == 0) {
+              live[idx] = 1;
+            }
+            idx++;
+          }
+          n = n->next;
         }
+        for (i = 0; i < cc->num_globals; i++) {
+          Node *g = cc->globals[i];
+          if (g && g->initializer) {
+            belt_mark_tu_refs_walk(g->initializer, tu_funcs, live, num_tu);
+          }
+        }
+        /* Emit all live non-static / anchored functions first so inlining runs before liveness closure */
+        for (i = 0; i < num_tu; i++) {
+          if (live[i] && !emitted[i]) {
+            emitted[i] = 1;
+            if (!skip_fold) fold_constants(cc, tu_funcs[i]);
+            codegen_func(cc, tu_funcs[i]);
+            belt_mark_tu_refs_walk(tu_funcs[i]->body, tu_funcs, live, num_tu);
+          }
+        }
+        int changed = 1;
+        while (changed) {
+          changed = 0;
+          for (i = 0; i < num_tu; i++) {
+            if (live[i] && !emitted[i]) {
+              emitted[i] = 1;
+              if (!skip_fold) fold_constants(cc, tu_funcs[i]);
+              codegen_func(cc, tu_funcs[i]);
+              belt_mark_tu_refs_walk(tu_funcs[i]->body, tu_funcs, live, num_tu);
+              changed = 1;
+            }
+          }
+        }
+        free(tu_funcs);
+        free(live);
+        free(emitted);
       }
-      if (!skip_fold) {
-        fold_constants(cc, n);
+    } else {
+      n = prog;
+      while (n) {
+        if (n->kind == ND_FUNC_DEF) {
+          if (!skip_fold) {
+            fold_constants(cc, n);
+          }
+          codegen_func(cc, n);
+        }
+        n = n->next;
       }
-      codegen_func(cc, n);
     }
-    n = n->next;
   }
 
   /* Deduplicate tentative definitions: keep only one instance (prioritizing initializers) */

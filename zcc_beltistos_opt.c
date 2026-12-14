@@ -13,7 +13,7 @@
 #ifndef ZCC_BELTISTOS_OPT_C
 #define ZCC_BELTISTOS_OPT_C
 
-#define BELT_MAX_TU_FUNCS 1024
+#define BELT_MAX_TU_FUNCS 4096
 #define BELT_MAX_SYMS     1024
 #define BELT_MAX_CONSTS   64
 #define BELT_MAX_WRITTEN  256
@@ -266,6 +266,13 @@ static int belt_check_inlineable_body(Node *n, int *node_count, int *has_nested_
     }
     return 1;
   case ND_IF:
+    if (at_tail && n->then_body && n->else_body) {
+      if (!belt_check_inlineable_body(n->cond, node_count, has_nested_ret, 0)) return 0;
+      if (!belt_check_inlineable_body(n->then_body, node_count, has_nested_ret, 1)) return 0;
+      if (!belt_check_inlineable_body(n->else_body, node_count, has_nested_ret, 1)) return 0;
+      return 1;
+    }
+    return 0;
   case ND_TERNARY:
     if (!belt_check_inlineable_body(n->cond, node_count, has_nested_ret, 0)) return 0;
     if (!belt_check_inlineable_body(n->then_body, node_count, has_nested_ret, 0)) return 0;
@@ -406,7 +413,8 @@ static Node *belt_lower_block_to_expr(Compiler *cc, Node *blk, BeltSymMap *map, 
     for (i = 0; i < blk->num_stmts; i++) {
       Node *st = blk->stmts[i];
       if (!st || st->kind == ND_NOP) continue;
-      if (i == blk->num_stmts - 1 && (st->kind == ND_RETURN || st->kind == ND_BLOCK)) {
+      if (i == blk->num_stmts - 1 && (st->kind == ND_RETURN || st->kind == ND_BLOCK ||
+          (st->kind == ND_IF && ret_ty && ret_ty->kind != TY_VOID && st->then_body && st->else_body))) {
         Node *tail = belt_lower_block_to_expr(cc, st, map, ret_ty, line, ok_out);
         if (!*ok_out) return NULL;
         acc = belt_chain_comma(cc, acc, tail, tail->type, line);
@@ -422,12 +430,46 @@ static Node *belt_lower_block_to_expr(Compiler *cc, Node *blk, BeltSymMap *map, 
         acc = belt_chain_comma(cc, acc, ce, ce->type, line);
       }
     }
-    if (!ret_ty || ret_ty->kind == TY_VOID) {
+    if (blk->kind == ND_IF) {
+    if (!ret_ty || ret_ty->kind == TY_VOID || !blk->cond || !blk->then_body || !blk->else_body) {
+      *ok_out = 0;
+      return NULL;
+    }
+    Node *ce = belt_clone_node(cc, blk->cond, map, line);
+    Node *te = belt_lower_block_to_expr(cc, blk->then_body, map, ret_ty, line, ok_out);
+    if (!*ok_out || !te) { *ok_out = 0; return NULL; }
+    Node *ee = belt_lower_block_to_expr(cc, blk->else_body, map, ret_ty, line, ok_out);
+    if (!*ok_out || !ee) { *ok_out = 0; return NULL; }
+    Node *tn = node_new(cc, ND_TERNARY, line);
+    tn->cond = ce;
+    tn->then_body = te;
+    tn->else_body = ee;
+    tn->type = ret_ty;
+    return tn;
+  }
+  if (!ret_ty || ret_ty->kind == TY_VOID) {
       Node *z = belt_make_num_node(cc, 0, cc->ty_int, line);
       return acc ? belt_chain_comma(cc, acc, z, z->type, line) : z;
     }
     *ok_out = 0;
     return NULL;
+  }
+  if (blk->kind == ND_IF) {
+    if (!ret_ty || ret_ty->kind == TY_VOID || !blk->cond || !blk->then_body || !blk->else_body) {
+      *ok_out = 0;
+      return NULL;
+    }
+    Node *ce = belt_clone_node(cc, blk->cond, map, line);
+    Node *te = belt_lower_block_to_expr(cc, blk->then_body, map, ret_ty, line, ok_out);
+    if (!*ok_out || !te) { *ok_out = 0; return NULL; }
+    Node *ee = belt_lower_block_to_expr(cc, blk->else_body, map, ret_ty, line, ok_out);
+    if (!*ok_out || !ee) { *ok_out = 0; return NULL; }
+    Node *tn = node_new(cc, ND_TERNARY, line);
+    tn->cond = ce;
+    tn->then_body = te;
+    tn->else_body = ee;
+    tn->type = ret_ty;
+    return tn;
   }
   if (!ret_ty || ret_ty->kind == TY_VOID) {
     return belt_clone_node(cc, blk, map, line);
@@ -436,50 +478,51 @@ static Node *belt_lower_block_to_expr(Compiler *cc, Node *blk, BeltSymMap *map, 
   return NULL;
 }
 
-static void belt_inline_walk(Compiler *cc, Node *caller, Node *n, int max_nodes, int *budget) {
+static int belt_inline_walk(Compiler *cc, Node *caller, Node *n, int max_nodes, int *budget) {
   int i;
-  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL || *budget <= 0) return;
+  int inlined = 0;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL || *budget <= 0) return 0;
 
-  belt_inline_walk(cc, caller, n->lhs, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->rhs, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->cond, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->then_body, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->else_body, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->init, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->inc, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->body, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->case_body, max_nodes, budget);
-  belt_inline_walk(cc, caller, n->default_case, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->lhs, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->rhs, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->cond, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->then_body, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->else_body, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->init, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->inc, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->body, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->case_body, max_nodes, budget);
+  inlined += belt_inline_walk(cc, caller, n->default_case, max_nodes, budget);
   if (n->stmts && !is_bad_ptr(n->stmts)) {
-    for (i = 0; i < n->num_stmts; i++) belt_inline_walk(cc, caller, n->stmts[i], max_nodes, budget);
+    for (i = 0; i < n->num_stmts; i++) inlined += belt_inline_walk(cc, caller, n->stmts[i], max_nodes, budget);
   }
   if (n->args && !is_bad_ptr(n->args)) {
-    for (i = 0; i < n->num_args; i++) belt_inline_walk(cc, caller, n->args[i], max_nodes, budget);
+    for (i = 0; i < n->num_args; i++) inlined += belt_inline_walk(cc, caller, n->args[i], max_nodes, budget);
   }
   if (n->cases && !is_bad_ptr(n->cases)) {
-    for (i = 0; i < n->num_cases; i++) belt_inline_walk(cc, caller, n->cases[i], max_nodes, budget);
+    for (i = 0; i < n->num_cases; i++) inlined += belt_inline_walk(cc, caller, n->cases[i], max_nodes, budget);
   }
 
-  if (n->kind != ND_CALL || !n->func_name[0]) return;
-  if (n->lhs && !(n->lhs->kind == ND_VAR && strcmp(n->lhs->name, n->func_name) == 0)) return;
+  if (n->kind != ND_CALL || !n->func_name[0]) return inlined;
+  if (n->lhs && !(n->lhs->kind == ND_VAR && strcmp(n->lhs->name, n->func_name) == 0)) return inlined;
   Node *callee = belt_find_static_callee(n->func_name);
-  if (!callee || callee == caller) return;
-  if (callee->num_params != n->num_args || callee->num_params > 6) return;
-  if (callee->func_type && callee->func_type->is_variadic) return;
+  if (!callee || callee == caller) return inlined;
+  if (callee->num_params != n->num_args || callee->num_params > 6) return inlined;
+  if (callee->func_type && callee->func_type->is_variadic) return inlined;
 
   Type *ret_ty = callee->func_type ? callee->func_type->ret : n->type;
-  if (ret_ty && ret_ty->kind != TY_VOID && !belt_is_scalar_int_or_ptr(ret_ty)) return;
+  if (ret_ty && ret_ty->kind != TY_VOID && !belt_is_scalar_int_or_ptr(ret_ty)) return inlined;
   for (i = 0; i < callee->num_params; i++) {
     Type *pt = (callee->func_params && callee->func_params->types[i]) ? callee->func_params->types[i] : NULL;
-    if (!belt_is_scalar_int_or_ptr(pt)) return;
-    if (!callee->func_params || !callee->func_params->syms[i]) return;
-    if (!n->args || !n->args[i]) return;
+    if (!belt_is_scalar_int_or_ptr(pt)) return inlined;
+    if (!callee->func_params || !callee->func_params->syms[i]) return inlined;
+    if (!n->args || !n->args[i]) return inlined;
   }
 
   int node_cnt = 0;
   int has_nested_ret = 0;
-  if (!belt_check_inlineable_body(callee->body, &node_cnt, &has_nested_ret, 1)) return;
-  if (has_nested_ret || node_cnt > max_nodes || node_cnt > *budget) return;
+  if (!belt_check_inlineable_body(callee->body, &node_cnt, &has_nested_ret, 1)) return inlined;
+  if (has_nested_ret || node_cnt > max_nodes || node_cnt > *budget) return inlined;
 
   BeltSymMap map;
   memset(&map, 0, sizeof(map));
@@ -508,11 +551,11 @@ static void belt_inline_walk(Compiler *cc, Node *caller, Node *n, int max_nodes,
       arg_binds = belt_chain_comma(cc, arg_binds, asn, ptype, n->line);
     }
   }
-  if (!belt_collect_callee_locals(cc, caller, callee->body, &map)) return;
+  if (!belt_collect_callee_locals(cc, caller, callee->body, &map)) return inlined;
 
   int ok = 1;
   Node *body_expr = belt_lower_block_to_expr(cc, callee->body, &map, ret_ty, n->line, &ok);
-  if (!ok || !body_expr) return;
+  if (!ok || !body_expr) return inlined;
 
   Node *combined = belt_chain_comma(cc, arg_binds, body_expr,
                                     (ret_ty && ret_ty->kind != TY_VOID) ? ret_ty : body_expr->type,
@@ -523,12 +566,16 @@ static void belt_inline_walk(Compiler *cc, Node *caller, Node *n, int max_nodes,
   n->magic = sv_magic;
   n->alloc_id = sv_aid;
   *budget -= node_cnt;
+  return inlined + 1;
 }
 
 static void opt_inline_calls(Compiler *cc, Node *func) {
-  int max_nodes = g_opt_size ? 12 : (g_opt_level >= 3 ? 80 : 35);
-  int budget = g_opt_size ? 180 : 600;
-  belt_inline_walk(cc, func, func->body, max_nodes, &budget);
+  int max_nodes = g_opt_size ? 16 : (g_opt_level >= 3 ? 110 : 60);
+  int budget = g_opt_size ? 240 : 1000;
+  int pass;
+  for (pass = 0; pass < 3 && budget > 0; pass++) {
+    if (belt_inline_walk(cc, func, func->body, max_nodes, &budget) == 0) break;
+  }
 }
 
 /* ================================================================ */
@@ -1371,6 +1418,213 @@ static int belt_func_has_calls_scan(Node *n) {
   return 0;
 }
 
+static int belt_has_tco_disqualifier(Node *n, Symbol **addr_taken, int num_at) {
+  int i;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  if (n->kind == ND_ASM) return 1;
+  if (n->kind == ND_LABEL && strcmp(n->label_name, "__zcc_tco_entry") == 0) return 1;
+  if (n->kind == ND_CALL && n->func_name[0]) {
+    if (strcmp(n->func_name, "setjmp") == 0 || strcmp(n->func_name, "_setjmp") == 0 ||
+        strcmp(n->func_name, "sigsetjmp") == 0 || strcmp(n->func_name, "alloca") == 0 ||
+        strcmp(n->func_name, "__builtin_alloca") == 0 ||
+        strcmp(n->func_name, "__builtin_frame_address") == 0 ||
+        strcmp(n->func_name, "__builtin_return_address") == 0) {
+      return 1;
+    }
+  }
+  if (n->kind == ND_VAR && n->sym && belt_sym_in_list(n->sym, addr_taken, num_at)) {
+    /* parameter address-taken checked in opt_self_tail_call */
+  }
+  if (belt_has_tco_disqualifier(n->lhs, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->rhs, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->cond, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->then_body, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->else_body, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->init, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->inc, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->body, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->case_body, addr_taken, num_at) ||
+      belt_has_tco_disqualifier(n->default_case, addr_taken, num_at)) return 1;
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) {
+      if (belt_has_tco_disqualifier(n->stmts[i], addr_taken, num_at)) return 1;
+    }
+  }
+  if (n->args && !is_bad_ptr(n->args)) {
+    for (i = 0; i < n->num_args; i++) {
+      if (belt_has_tco_disqualifier(n->args[i], addr_taken, num_at)) return 1;
+    }
+  }
+  if (n->cases && !is_bad_ptr(n->cases)) {
+    for (i = 0; i < n->num_cases; i++) {
+      if (belt_has_tco_disqualifier(n->cases[i], addr_taken, num_at)) return 1;
+    }
+  }
+  return 0;
+}
+
+static int belt_is_self_tail_return(Node *n, Node *func) {
+  if (!n || n->kind != ND_RETURN || !n->lhs || n->lhs->kind != ND_CALL) return 0;
+  Node *c = n->lhs;
+  if (!c->func_name[0] || strcmp(c->func_name, func->func_def_name) != 0) return 0;
+  if (c->lhs && !(c->lhs->kind == ND_VAR && strcmp(c->lhs->name, c->func_name) == 0)) return 0;
+  if (c->num_args != func->num_params) return 0;
+  return 1;
+}
+
+static int belt_rewrite_self_tail_walk(Compiler *cc, Node *func, Node *n) {
+  int i, changed = 0;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  if (belt_is_self_tail_return(n, func)) {
+    Node *c = n->lhs;
+    int np = func->num_params;
+    Node *blk = node_new(cc, ND_BLOCK, n->line);
+    int tot = 2 * np + 1;
+    Node **sts = (Node **)cc_alloc(cc, sizeof(Node *) * (size_t)tot);
+    Symbol *tmps[6];
+    for (i = 0; i < np; i++) {
+      Type *pt = func->func_params->types[i];
+      tmps[i] = belt_new_local_sym(cc, func, pt, "tco");
+      Node *asn = node_new(cc, ND_ASSIGN, n->line);
+      asn->lhs = belt_make_var_node(cc, tmps[i], n->line);
+      asn->rhs = belt_make_cast_node(cc, c->args[i], pt, n->line);
+      asn->type = pt;
+      sts[i] = asn;
+    }
+    for (i = 0; i < np; i++) {
+      Type *pt = func->func_params->types[i];
+      Symbol *ps = func->func_params->syms[i];
+      Node *asn = node_new(cc, ND_ASSIGN, n->line);
+      asn->lhs = belt_make_var_node(cc, ps, n->line);
+      asn->rhs = belt_make_var_node(cc, tmps[i], n->line);
+      asn->type = pt;
+      sts[np + i] = asn;
+    }
+    Node *gt = node_new(cc, ND_GOTO, n->line);
+    strcpy(gt->label_name, "__zcc_tco_entry");
+    sts[2 * np] = gt;
+    blk->stmts = sts;
+    blk->num_stmts = tot;
+    belt_replace_in_place(n, blk);
+    return 1;
+  }
+  changed += belt_rewrite_self_tail_walk(cc, func, n->then_body);
+  changed += belt_rewrite_self_tail_walk(cc, func, n->else_body);
+  changed += belt_rewrite_self_tail_walk(cc, func, n->body);
+  changed += belt_rewrite_self_tail_walk(cc, func, n->case_body);
+  changed += belt_rewrite_self_tail_walk(cc, func, n->default_case);
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) {
+      changed += belt_rewrite_self_tail_walk(cc, func, n->stmts[i]);
+    }
+  }
+  return changed;
+}
+
+static int belt_count_self_tail_returns(Node *func, Node *n) {
+  int i, cnt = 0;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  if (belt_is_self_tail_return(n, func)) return 1;
+  cnt += belt_count_self_tail_returns(func, n->then_body);
+  cnt += belt_count_self_tail_returns(func, n->else_body);
+  cnt += belt_count_self_tail_returns(func, n->body);
+  cnt += belt_count_self_tail_returns(func, n->case_body);
+  cnt += belt_count_self_tail_returns(func, n->default_case);
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) cnt += belt_count_self_tail_returns(func, n->stmts[i]);
+  }
+  return cnt;
+}
+
+static void opt_self_tail_call(Compiler *cc, Node *func, Symbol **addr_taken, int num_at) {
+  int i;
+  if (g_func_has_vla_or_alloca || g_func_has_va_arg) return;
+  if (!func || !func->func_def_name[0] || !func->body || func->body->kind != ND_BLOCK ||
+      func->body->num_stmts <= 0) return;
+  if (func->num_params < 1 || func->num_params > 6 || !func->func_params) return;
+  if (func->func_type && func->func_type->is_variadic) return;
+  Type *ret_ty = func->func_type ? func->func_type->ret : NULL;
+  if (ret_ty && ret_ty->kind != TY_VOID && !belt_is_scalar_int_or_ptr(ret_ty)) return;
+  for (i = 0; i < func->num_params; i++) {
+    Type *pt = func->func_params->types[i];
+    Symbol *ps = func->func_params->syms[i];
+    if (!ps || !belt_is_scalar_int_or_ptr(pt) || pt->is_volatile) return;
+    if (belt_sym_in_list(ps, addr_taken, num_at)) return;
+  }
+  if (belt_has_tco_disqualifier(func->body, addr_taken, num_at)) return;
+  if (belt_count_self_tail_returns(func, func->body) == 0) return;
+
+  Node *entry_lbl = node_new(cc, ND_LABEL, func->line);
+  strcpy(entry_lbl->label_name, "__zcc_tco_entry");
+  entry_lbl->lhs = NULL;
+  int old_n = func->body->num_stmts;
+  Node **nst = (Node **)cc_alloc(cc, sizeof(Node *) * (size_t)(old_n + 1));
+  nst[0] = entry_lbl;
+  for (i = 0; i < old_n; i++) nst[i + 1] = func->body->stmts[i];
+  func->body->stmts = nst;
+  func->body->num_stmts = old_n + 1;
+
+  belt_rewrite_self_tail_walk(cc, func, func->body);
+  if (g_func_has_calls) {
+    g_func_has_calls = belt_func_has_calls_scan(func->body);
+  }
+}
+
+static int belt_mark_tu_refs_walk(Node *n, Node **tu_funcs, unsigned char *live, int num_tu) {
+  int i, marked = 0;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  const char *cand = NULL;
+  if (n->kind == ND_CALL && n->func_name[0]) {
+    cand = n->func_name;
+  } else if (n->kind == ND_VAR) {
+    if (n->sym && n->sym->name[0]) cand = n->sym->name;
+    else if (n->name[0]) cand = n->name;
+  }
+  if (cand) {
+    for (i = 0; i < num_tu; i++) {
+      if (!live[i] && tu_funcs[i] && strcmp(tu_funcs[i]->func_def_name, cand) == 0) {
+        live[i] = 1;
+        marked = 1;
+      }
+    }
+  }
+  if (n->kind == ND_ASM && n->asm_string[0]) {
+    for (i = 0; i < num_tu; i++) {
+      if (!live[i] && tu_funcs[i] && strstr(n->asm_string, tu_funcs[i]->func_def_name)) {
+        live[i] = 1;
+        marked = 1;
+      }
+    }
+  }
+  marked |= belt_mark_tu_refs_walk(n->lhs, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->rhs, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->cond, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->then_body, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->else_body, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->init, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->inc, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->body, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->case_body, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->default_case, tu_funcs, live, num_tu);
+  marked |= belt_mark_tu_refs_walk(n->initializer, tu_funcs, live, num_tu);
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) {
+      marked |= belt_mark_tu_refs_walk(n->stmts[i], tu_funcs, live, num_tu);
+    }
+  }
+  if (n->args && !is_bad_ptr(n->args)) {
+    for (i = 0; i < n->num_args; i++) {
+      marked |= belt_mark_tu_refs_walk(n->args[i], tu_funcs, live, num_tu);
+    }
+  }
+  if (n->cases && !is_bad_ptr(n->cases)) {
+    for (i = 0; i < n->num_cases; i++) {
+      marked |= belt_mark_tu_refs_walk(n->cases[i], tu_funcs, live, num_tu);
+    }
+  }
+  return marked;
+}
+
 static void zcc_beltistos_opt_func(Compiler *cc, Node *func) {
   Symbol *addr_taken[BELT_MAX_SYMS];
   int num_at = 0;
@@ -1387,6 +1641,9 @@ static void zcc_beltistos_opt_func(Compiler *cc, Node *func) {
   }
 
   belt_collect_addr_taken(func->body, addr_taken, &num_at);
+  if (g_opt_level >= 2 && !g_opt_size && g_opt_cfg) {
+    opt_self_tail_call(cc, func, addr_taken, num_at);
+  }
   if (g_opt_sccp) opt_sccp_fold(cc, func, addr_taken, num_at);
   if (g_opt_dce) opt_dce(cc, func->body);
 
