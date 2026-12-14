@@ -27,11 +27,11 @@ zcc: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_as
 	  rm -f .zcc_parts_check.tmp; \
 	fi
 	$(CC) $(CFLAGS) -Dmain=zcc_main -o zcc zcc.c $(PASSES) $(LDFLAGS)
-	@if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) zcc; fi
+	@if [ "$(NO_STRIP)" != "1" ]; then if [ -f zcc.exe ]; then strip $(STRIP_FLAGS) zcc.exe; else strip $(STRIP_FLAGS) zcc; fi; fi
 
 zcc_fast: zcc.c $(PASSES) $(ZCC_HEADERS) zcc_ast_bridge_constants.h zcc_ast_bridge_asserts.inc
 	$(CC) $(FAST_CFLAGS) -Dmain=zcc_main -o zcc_fast zcc.c $(PASSES) $(LDFLAGS)
-	@if [ "$(NO_STRIP)" != "1" ]; then strip $(STRIP_FLAGS) zcc_fast; fi
+	@if [ "$(NO_STRIP)" != "1" ]; then if [ -f zcc_fast.exe ]; then strip $(STRIP_FLAGS) zcc_fast.exe; else strip $(STRIP_FLAGS) zcc_fast; fi; fi
 
 asan: zcc.c $(PASSES)
 	$(CC) -fsanitize=address -O0 -g -Dmain=zcc_main -o zcc_asan zcc.c $(PASSES) $(LDFLAGS)
