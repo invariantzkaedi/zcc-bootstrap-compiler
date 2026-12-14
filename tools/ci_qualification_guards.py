@@ -10,11 +10,27 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "2.2"
+SCHEMA_VERSION = "2.3"
+
+WIN_SYSTEM_DLLS = frozenset({
+    "kernel32.dll",
+    "ucrtbase.dll",
+    "msvcrt.dll",
+    "ws2_32.dll",
+    "advapi32.dll",
+    "user32.dll",
+    "gdi32.dll",
+    "ntdll.dll",
+    "bcrypt.dll",
+    "crypt32.dll",
+    "shell32.dll",
+    "ole32.dll",
+})
 
 TRIPWIRE_PATTERNS = (
     re.compile(r"ERROR:\s*zcc\.c does not match", re.IGNORECASE),
@@ -354,6 +370,123 @@ def _validate_win64_abi_pe(ab: Any, prefix: str, errors: list[str]) -> None:
         errors.append(f"{prefix}.passed must be true (got {ab.get('passed')!r})")
 
 
+def _validate_g45_10k(g45: Any, prefix: str, errors: list[str], require_native: bool) -> None:
+    if not isinstance(g45, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    if g45.get("functionsCovered") != 20:
+        errors.append(f"{prefix}.functionsCovered must be 20 (got {g45.get('functionsCovered')!r})")
+    if g45.get("casesEvaluated") != 10000:
+        errors.append(f"{prefix}.casesEvaluated must be 10000 (got {g45.get('casesEvaluated')!r})")
+    if g45.get("mismatches") != 0:
+        errors.append(f"{prefix}.mismatches must be 0 (got {g45.get('mismatches')!r})")
+    if not _is_hex64(g45.get("wasmSha256")):
+        errors.append(f"{prefix}.wasmSha256 must be a 64-char sha256 hex digest")
+    if not _is_hex64(g45.get("resultsSha256")):
+        errors.append(f"{prefix}.resultsSha256 must be a 64-char sha256 hex digest")
+    if require_native:
+        if g45.get("nativeZccCasesEvaluated") != 10000:
+            errors.append(
+                f"{prefix}.nativeZccCasesEvaluated must be 10000 (got {g45.get('nativeZccCasesEvaluated')!r})"
+            )
+        if g45.get("nativeZccMismatches") != 0:
+            errors.append(
+                f"{prefix}.nativeZccMismatches must be 0 (got {g45.get('nativeZccMismatches')!r})"
+            )
+        if g45.get("nativeZccResultsSha256") != g45.get("resultsSha256"):
+            errors.append(f"{prefix}.nativeZccResultsSha256 must match resultsSha256")
+    if g45.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {g45.get('passed')!r})")
+
+
+def _validate_g46_workloads(g46: Any, prefix: str, errors: list[str], require_sqlite: bool) -> None:
+    if not isinstance(g46, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    mz = g46.get("miniz310")
+    if not isinstance(mz, dict) or mz.get("exactMatch") is not True or not _is_hex64(mz.get("outputSha256")):
+        errors.append(f"{prefix}.miniz310 must have exactMatch=true and valid outputSha256")
+    if require_sqlite:
+        sq = g46.get("sqlite345")
+        if (
+            not isinstance(sq, dict)
+            or sq.get("exactMatch") is not True
+            or sq.get("upstreamZipSha256") != "bde30d13ebdf84926ddd5e8b6df145be03a577a48fd075a087a5dd815bcdf740"
+            or not _is_hex64(sq.get("outputSha256"))
+        ):
+            errors.append(f"{prefix}.sqlite345 must pass exact upstream 3.45.0 SHA-256 and GCC parity")
+    if g46.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {g46.get('passed')!r})")
+
+
+def _validate_g49_standalone(g49: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(g49, dict):
+        errors.append(f"{prefix} must be an object")
+        return
+    ns = g49.get("nonSystemDeps")
+    if not isinstance(ns, list) or len(ns) != 0:
+        errors.append(f"{prefix}.nonSystemDeps must be empty (got {ns!r})")
+    if g49.get("standaloneClean") is not True:
+        errors.append(f"{prefix}.standaloneClean must be true (got {g49.get('standaloneClean')!r})")
+    if g49.get("passed") is not True:
+        errors.append(f"{prefix}.passed must be true (got {g49.get('passed')!r})")
+
+
+def audit_standalone_deps(binary: Path, target_os: str) -> dict[str, Any]:
+    if not binary.exists():
+        return {
+            "schemaVersion": SCHEMA_VERSION,
+            "os": target_os,
+            "binary": str(binary),
+            "dependencies": [],
+            "nonSystemDeps": ["missing_binary"],
+            "standaloneClean": False,
+            "passed": False,
+        }
+    deps: list[str] = []
+    non_sys: list[str] = []
+
+    if target_os == "windows-x86_64":
+        out = subprocess.check_output(["objdump", "-p", str(binary)], text=True, stderr=subprocess.STDOUT, timeout=30)
+        for line in out.splitlines():
+            m = re.match(r"^\s*DLL Name:\s*(\S+)", line, re.IGNORECASE)
+            if m:
+                dll = m.group(1)
+                deps.append(dll)
+                low = dll.lower()
+                if low not in WIN_SYSTEM_DLLS and not low.startswith("api-ms-win-"):
+                    non_sys.append(dll)
+    elif target_os == "linux-x86_64":
+        out = subprocess.check_output(["ldd", str(binary)], text=True, stderr=subprocess.STDOUT, timeout=30)
+        for line in out.splitlines():
+            s = line.strip()
+            if s:
+                deps.append(s)
+                if "not found" in s.lower():
+                    non_sys.append(s)
+    elif target_os == "macos-arm64":
+        out = subprocess.check_output(["otool", "-L", str(binary)], text=True, stderr=subprocess.STDOUT, timeout=30)
+        for line in out.splitlines()[1:]:
+            s = line.strip().split(" ", 1)[0]
+            if s:
+                deps.append(s)
+                if not s.startswith("/usr/lib/") and not s.startswith("/System/Library/"):
+                    non_sys.append(s)
+    else:
+        non_sys.append(f"unsupported_os:{target_os}")
+
+    clean = len(deps) > 0 and len(non_sys) == 0
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "os": target_os,
+        "binary": binary.name,
+        "dependencies": sorted(set(deps)),
+        "nonSystemDeps": sorted(set(non_sys)),
+        "standaloneClean": clean,
+        "passed": clean,
+    }
+
+
 def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, list[str]]:
     """
     Strictly validate an OS capability receipt after CI execution.
@@ -391,6 +524,9 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
             "differential_oracle",
             "argon4",
             "wasm32_differential",
+            "g45_differential_10k",
+            "g46_workloads",
+            "g49_standalone",
             "opt_parity",
             "llp64_numerical",
         )
@@ -411,6 +547,9 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
                 errors.append("selfHosting binary sha256 mismatch between zcc2 and zcc3")
 
         _validate_wasm32_diff(receipt.get("wasm32_differential"), "linux.wasm32_differential", errors)
+        _validate_g45_10k(receipt.get("g45Differential10k"), "linux.g45Differential10k", errors, require_native=True)
+        _validate_g46_workloads(receipt.get("g46Workloads"), "linux.g46Workloads", errors, require_sqlite=True)
+        _validate_g49_standalone(receipt.get("g49StandaloneAudit"), "linux.g49StandaloneAudit", errors)
         _validate_opt_parity(receipt.get("optParity"), "linux.optParity", errors)
         _validate_llp64_numerical(receipt.get("llp64Numerical"), "linux.llp64Numerical", errors)
 
@@ -418,11 +557,22 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
             errors.append(f"linux overallVerdict must be 'PASS' (got {receipt.get('overallVerdict')!r})")
 
     elif expected_os == "macos-arm64":
-        required_steps = ("zcc_opt", "zcc_verify", "zcc", "wasm32_differential", "opt_parity", "llp64_numerical")
+        required_steps = (
+            "zcc_opt",
+            "zcc_verify",
+            "zcc",
+            "wasm32_differential",
+            "g45_differential_10k",
+            "g49_standalone",
+            "opt_parity",
+            "llp64_numerical",
+        )
         for s in required_steps:
             if steps.get(s) != "success":
                 errors.append(f"macos stepOutcomes.{s} must be 'success' (got {steps.get(s)!r})")
         _validate_wasm32_diff(receipt.get("wasm32_differential"), "macos.wasm32_differential", errors)
+        _validate_g45_10k(receipt.get("g45Differential10k"), "macos.g45Differential10k", errors, require_native=False)
+        _validate_g49_standalone(receipt.get("g49StandaloneAudit"), "macos.g49StandaloneAudit", errors)
         _validate_opt_parity(receipt.get("optParity"), "macos.optParity", errors)
         _validate_llp64_numerical(receipt.get("llp64Numerical"), "macos.llp64Numerical", errors)
         if receipt.get("overallVerdict") != "PASS":
@@ -460,12 +610,22 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
                 errors.append("windows zcc_monolithic_probe.tripwireViolated must be false")
 
         if cls == "PASS_STRICT_WARNINGS_1":
-            for ws in ("wasm32_differential", "win32_compat", "win64_abi_pe"):
+            for ws in (
+                "wasm32_differential",
+                "g45_differential_10k",
+                "g46_workloads",
+                "g49_standalone",
+                "win32_compat",
+                "win64_abi_pe",
+            ):
                 if steps.get(ws) != "success":
                     errors.append(
                         f"windows stepOutcomes.{ws} must be 'success' when monolithic zcc passes (got {steps.get(ws)!r})"
                     )
             _validate_wasm32_diff(receipt.get("wasm32_differential"), "windows.wasm32_differential", errors)
+            _validate_g45_10k(receipt.get("g45Differential10k"), "windows.g45Differential10k", errors, require_native=True)
+            _validate_g46_workloads(receipt.get("g46Workloads"), "windows.g46Workloads", errors, require_sqlite=False)
+            _validate_g49_standalone(receipt.get("g49StandaloneAudit"), "windows.g49StandaloneAudit", errors)
             _validate_win32_compat(receipt.get("win32Compat"), "windows.win32Compat", errors)
             _validate_win64_abi_pe(receipt.get("win64AbiPe"), "windows.win64AbiPe", errors)
             if receipt.get("overallVerdict") != "PASS":
@@ -485,21 +645,25 @@ def validate_capability_receipt(receipt: Any, expected_os: str) -> tuple[bool, l
 def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> tuple[bool, dict[str, Any]]:
     errors: list[str] = []
     specs = (
-        ("linux-x86_64", linux_dir, "linux_capability.json", "linux_suite.wasm", "linux_opt_ir_bundle.json"),
-        ("macos-arm64", macos_dir, "macos_capability.json", "macos_suite.wasm", "macos_opt_ir_bundle.json"),
-        ("windows-x86_64", windows_dir, "windows_capability.json", "windows_suite.wasm", "windows_opt_ir_bundle.json"),
+        ("linux-x86_64", linux_dir, "linux_capability.json", "linux_suite.wasm", "linux_g45_10k.wasm", "linux_opt_ir_bundle.json"),
+        ("macos-arm64", macos_dir, "macos_capability.json", "macos_suite.wasm", "macos_g45_10k.wasm", "macos_opt_ir_bundle.json"),
+        ("windows-x86_64", windows_dir, "windows_capability.json", "windows_suite.wasm", "windows_g45_10k.wasm", "windows_opt_ir_bundle.json"),
     )
     receipts: dict[str, dict[str, Any]] = {}
     wasm_bytes: dict[str, bytes] = {}
     wasm_shas: dict[str, str] = {}
+    g45_wasm_bytes: dict[str, bytes] = {}
+    g45_wasm_shas: dict[str, str] = {}
+    g45_result_shas: dict[str, str] = {}
     ir_bundles: dict[str, dict[str, str]] = {}
     opt_shas: dict[str, str] = {}
     llp_shas: dict[str, str] = {}
     commits: dict[str, str] = {}
 
-    for os_name, bdir, r_name, w_name, ir_name in specs:
+    for os_name, bdir, r_name, w_name, g45_w_name, ir_name in specs:
         rpath = bdir / r_name
         wpath = bdir / w_name
+        g45_wpath = bdir / g45_w_name
         irpath = bdir / ir_name
         if not rpath.exists():
             errors.append(f"{os_name}: missing receipt {rpath}")
@@ -512,6 +676,7 @@ def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> t
         commits[os_name] = str(rec.get("commit", ""))
         opt_shas[os_name] = str((rec.get("optParity") or {}).get("optParitySha256", ""))
         llp_shas[os_name] = str((rec.get("llp64Numerical") or {}).get("outputSha256", ""))
+        g45_result_shas[os_name] = str((rec.get("g45Differential10k") or {}).get("resultsSha256", ""))
 
         if not wpath.exists():
             errors.append(f"{os_name}: missing wasm binary {wpath}")
@@ -519,6 +684,13 @@ def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> t
             wb = wpath.read_bytes()
             wasm_bytes[os_name] = wb
             wasm_shas[os_name] = hashlib.sha256(wb).hexdigest()
+
+        if not g45_wpath.exists():
+            errors.append(f"{os_name}: missing G45 10k wasm binary {g45_wpath}")
+        else:
+            gb = g45_wpath.read_bytes()
+            g45_wasm_bytes[os_name] = gb
+            g45_wasm_shas[os_name] = hashlib.sha256(gb).hexdigest()
 
         if not irpath.exists():
             errors.append(f"{os_name}: missing opt IR bundle {irpath}")
@@ -541,6 +713,25 @@ def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> t
         wasm_identical = (vals[0] == vals[1] == vals[2])
         if not wasm_identical:
             errors.append(f"raw .wasm bytes differ across OSes: {wasm_shas}")
+
+    g45_wasm_identical = False
+    if len(g45_wasm_bytes) == 3:
+        gvals = list(g45_wasm_bytes.values())
+        g45_wasm_identical = (gvals[0] == gvals[1] == gvals[2])
+        if not g45_wasm_identical:
+            errors.append(f"raw G45 10k .wasm bytes differ across OSes: {g45_wasm_shas}")
+
+    g45_results_identical = False
+    if len(g45_result_shas) == 3:
+        g45_results_identical = len(set(g45_result_shas.values())) == 1
+        if not g45_results_identical:
+            errors.append(f"G45 10k resultsSha256 mismatch across OSes: {g45_result_shas}")
+
+    miniz_lin = (((receipts.get("linux-x86_64") or {}).get("g46Workloads") or {}).get("miniz310") or {}).get("outputSha256")
+    miniz_win = (((receipts.get("windows-x86_64") or {}).get("g46Workloads") or {}).get("miniz310") or {}).get("outputSha256")
+    miniz_identical = bool(miniz_lin and miniz_win and miniz_lin == miniz_win)
+    if not miniz_identical:
+        errors.append(f"G46 miniz310 outputSha256 mismatch between Linux ({miniz_lin}) and Windows ({miniz_win})")
 
     opt_identical = False
     if len(opt_shas) == 3 and len(ir_bundles) == 3:
@@ -572,6 +763,13 @@ def reconcile_cross_os(linux_dir: Path, macos_dir: Path, windows_dir: Path) -> t
         "wasmBytesIdentical": wasm_identical,
         "wasmBytes": len(next(iter(wasm_bytes.values()), b"")),
         "wasmSha256": next(iter(wasm_shas.values()), ""),
+        "g45WasmBytesIdentical": g45_wasm_identical,
+        "g45WasmBytes": len(next(iter(g45_wasm_bytes.values()), b"")),
+        "g45WasmSha256": next(iter(g45_wasm_shas.values()), ""),
+        "g45ResultsIdentical": g45_results_identical,
+        "g45ResultsSha256": next(iter(g45_result_shas.values()), ""),
+        "g46MinizIdentical": miniz_identical,
+        "g46MinizOutputSha256": miniz_lin or "",
         "optParityIdentical": opt_identical,
         "optCasesCompared": 31 if opt_identical else 0,
         "optParitySha256": next(iter(opt_shas.values()), ""),
@@ -603,6 +801,11 @@ def main(argv: list[str] | None = None) -> int:
     p_rec.add_argument("--macos-dir", type=Path, required=True)
     p_rec.add_argument("--windows-dir", type=Path, required=True)
     p_rec.add_argument("--out", type=Path, required=False)
+
+    p_dep = sub.add_parser("audit-standalone-deps", help="Audit shared library/DLL dependencies for standalone binary distribution (G49).")
+    p_dep.add_argument("--binary", type=Path, required=True)
+    p_dep.add_argument("--os", dest="target_os", required=True)
+    p_dep.add_argument("--out", type=Path, required=False)
 
     args = parser.parse_args(argv)
 
@@ -658,6 +861,15 @@ def main(argv: list[str] | None = None) -> int:
             args.out.write_text(payload, encoding="utf-8")
         sys.stdout.write(payload)
         return 0 if ok else 1
+
+    if args.cmd == "audit-standalone-deps":
+        report = audit_standalone_deps(args.binary, args.target_os)
+        payload = json.dumps(report, indent=2) + "\n"
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(payload, encoding="utf-8")
+        sys.stdout.write(payload)
+        return 0 if report["passed"] else 1
 
     return 2
 

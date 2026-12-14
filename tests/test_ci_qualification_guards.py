@@ -69,6 +69,54 @@ def _sample_llp64() -> dict:
     }
 
 
+def _sample_g45(native: bool) -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "functionsCovered": 20,
+        "vectorsPerFunction": 500,
+        "casesEvaluated": 10000,
+        "mismatches": 0,
+        "resultsSha256": "e" * 64,
+        "wasmBytes": 3000,
+        "wasmSha256": "f" * 64,
+        "nativeZccMode": "sysv" if native else "none",
+        "nativeZccCasesEvaluated": 10000 if native else 0,
+        "nativeZccMismatches": 0,
+        "nativeZccResultsSha256": ("e" * 64) if native else None,
+        "passed": True,
+    }
+
+
+def _sample_g46(include_sqlite: bool) -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "mode": "linux" if include_sqlite else "windows",
+        "miniz310": {
+            "exactMatch": True,
+            "outputSha256": "9" * 64,
+        },
+        "sqlite345": {
+            "upstreamVersion": "3.45.0",
+            "upstreamZipSha256": "bde30d13ebdf84926ddd5e8b6df145be03a577a48fd075a087a5dd815bcdf740",
+            "exactMatch": True,
+            "outputSha256": "8" * 64,
+        } if include_sqlite else None,
+        "passed": True,
+    }
+
+
+def _sample_g49(os_name: str) -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "os": os_name,
+        "binary": "zcc.exe" if os_name == "windows-x86_64" else "zcc",
+        "dependencies": ["KERNEL32.dll", "msvcrt.dll"] if os_name == "windows-x86_64" else ["libc.so.6"],
+        "nonSystemDeps": [],
+        "standaloneClean": True,
+        "passed": True,
+    }
+
+
 def _sample_linux_receipt() -> dict:
     h = "a" * 64
     return {
@@ -88,6 +136,9 @@ def _sample_linux_receipt() -> dict:
             "differential_oracle": "success",
             "argon4": "success",
             "wasm32_differential": "success",
+            "g45_differential_10k": "success",
+            "g46_workloads": "success",
+            "g49_standalone": "success",
             "opt_parity": "success",
             "llp64_numerical": "success",
         },
@@ -103,6 +154,9 @@ def _sample_linux_receipt() -> dict:
             "mismatches": 0,
             "passed": True,
         },
+        "g45Differential10k": _sample_g45(True),
+        "g46Workloads": _sample_g46(True),
+        "g49StandaloneAudit": _sample_g49("linux-x86_64"),
         "optParity": _sample_opt_parity(),
         "llp64Numerical": _sample_llp64(),
         "overallVerdict": "PASS",
@@ -126,6 +180,8 @@ def _sample_macos_receipt() -> dict:
             "zcc_verify": "success",
             "zcc": "success",
             "wasm32_differential": "success",
+            "g45_differential_10k": "success",
+            "g49_standalone": "success",
             "opt_parity": "success",
             "llp64_numerical": "success",
         },
@@ -135,6 +191,8 @@ def _sample_macos_receipt() -> dict:
             "mismatches": 0,
             "passed": True,
         },
+        "g45Differential10k": _sample_g45(False),
+        "g49StandaloneAudit": _sample_g49("macos-arm64"),
         "optParity": _sample_opt_parity(),
         "llp64Numerical": _sample_llp64(),
         "overallVerdict": "PASS",
@@ -193,6 +251,9 @@ def _sample_windows_full_pass_receipt() -> dict:
             "zcc_verify": "success",
             "python_qualification": "success",
             "wasm32_differential": "success",
+            "g45_differential_10k": "success",
+            "g46_workloads": "success",
+            "g49_standalone": "success",
             "opt_parity": "success",
             "llp64_numerical": "success",
             "win32_compat": "success",
@@ -211,6 +272,9 @@ def _sample_windows_full_pass_receipt() -> dict:
             "mismatches": 0,
             "passed": True,
         },
+        "g45Differential10k": _sample_g45(True),
+        "g46Workloads": _sample_g46(False),
+        "g49StandaloneAudit": _sample_g49("windows-x86_64"),
         "optParity": _sample_opt_parity(),
         "llp64Numerical": _sample_llp64(),
         "win32Compat": {
@@ -372,6 +436,7 @@ def run_all() -> None:
         fake_ir = {"schemaVersion": SCHEMA_VERSION, "optParitySha256": "c" * 64, "cases": {f"k{i}": f"v{i}" for i in range(31)}}
         for d, prefix in ((ldir, "linux"), (mdir, "macos"), (wdir, "windows")):
             (d / f"{prefix}_suite.wasm").write_bytes(fake_wasm)
+            (d / f"{prefix}_g45_10k.wasm").write_bytes(fake_wasm + b"g45")
             (d / f"{prefix}_opt_ir_bundle.json").write_text(json.dumps(fake_ir), encoding="utf-8")
 
         ok_rec, rec_rep = reconcile_cross_os(ldir, mdir, wdir)
@@ -382,7 +447,18 @@ def run_all() -> None:
         ok_rec_bad, _ = reconcile_cross_os(ldir, mdir, wdir)
         _check(not ok_rec_bad, "NC-08d 1-byte WASM drift must fail cross-OS reconciliation")
 
-    print("PASS: 15/15 CI qualification guard positive and negative controls verified (-O -B safe)")
+        # Negative control: G45 < 10000 cases + G49 non-system DLL
+        bad_g45 = _sample_linux_receipt()
+        bad_g45["g45Differential10k"]["casesEvaluated"] = 9999
+        ok_g45, _ = validate_capability_receipt(bad_g45, "linux-x86_64")
+        _check(not ok_g45, "NC-09a G45 under-coverage must fail")
+
+        bad_g49 = _sample_windows_full_pass_receipt()
+        bad_g49["g49StandaloneAudit"]["nonSystemDeps"] = ["libgcc_s_seh-1.dll"]
+        ok_g49, _ = validate_capability_receipt(bad_g49, "windows-x86_64")
+        _check(not ok_g49, "NC-09b non-system Windows DLL dependency must fail G49")
+
+    print("PASS: 17/17 CI qualification guard positive and negative controls verified (-O -B safe)")
 
 
 if __name__ == "__main__":

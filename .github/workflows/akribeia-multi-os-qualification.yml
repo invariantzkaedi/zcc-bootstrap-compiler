@@ -54,6 +54,15 @@ jobs:
       - name: Cross-ISA WASM32 differential suite (12 functions / 96 vectors)
         id: wasm32_diff
         run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc gcc --out linux_wasm_diff.json --save-wasm linux_suite.wasm
+      - name: G45 10,000-case defined-behavior differential suite (WASM32 + native SysV)
+        id: g45_10k
+        run: node tests/test_g45_differential_10k.mjs --zcc ./zcc --cc gcc --native-zcc-mode sysv --out linux_g45_10k.json --save-wasm linux_g45_10k.wasm
+      - name: G46 Real-world unmodified SQLite 3.45.0 & miniz 3.1.0 differential workloads
+        id: g46_workloads
+        run: python3 -O -B tests/test_g46_real_workloads.py --zcc ./zcc --cc gcc --mode linux --out linux_g46_workloads.json
+      - name: G49 Standalone binary dependency audit (Linux)
+        id: g49_standalone
+        run: python3 -O -B tools/ci_qualification_guards.py audit-standalone-deps --binary ./zcc --os linux-x86_64 --out linux_g49_standalone.json
       - name: Cross-OS optimizer & register metadata parity suite (G42 / G56)
         id: opt_parity
         run: python3 -O -B tests/test_opt_parity.py --zcc-opt ./zcc-opt --zcc-verify ./zcc-verify --out linux_opt_parity.json --save-ir-bundle linux_opt_ir_bundle.json
@@ -79,6 +88,9 @@ jobs:
           OUTCOME_DIFF: ${{ steps.diff_oracle.outcome }}
           OUTCOME_ARGON4: ${{ steps.argon4.outcome }}
           OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+          OUTCOME_G45: ${{ steps.g45_10k.outcome }}
+          OUTCOME_G46: ${{ steps.g46_workloads.outcome }}
+          OUTCOME_G49: ${{ steps.g49_standalone.outcome }}
           OUTCOME_OPT_PARITY: ${{ steps.opt_parity.outcome }}
           OUTCOME_LLP64: ${{ steps.llp64_numerical.outcome }}
         run: |
@@ -110,6 +122,9 @@ jobs:
           sh_eq = bool(s2_s and s3_s and s2_s == s3_s and s2_b and s3_b and s2_b == s3_b)
 
           wasm_diff = load_opt("linux_wasm_diff.json")
+          g45_10k = load_opt("linux_g45_10k.json")
+          g46_wl = load_opt("linux_g46_workloads.json")
+          g49_dep = load_opt("linux_g49_standalone.json")
           opt_parity = load_opt("linux_opt_parity.json")
           llp64_num = load_opt("linux_llp64.json")
 
@@ -120,6 +135,9 @@ jobs:
               "differential_oracle": os.environ.get("OUTCOME_DIFF"),
               "argon4": os.environ.get("OUTCOME_ARGON4"),
               "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+              "g45_differential_10k": os.environ.get("OUTCOME_G45"),
+              "g46_workloads": os.environ.get("OUTCOME_G46"),
+              "g49_standalone": os.environ.get("OUTCOME_G49"),
               "opt_parity": os.environ.get("OUTCOME_OPT_PARITY"),
               "llp64_numerical": os.environ.get("OUTCOME_LLP64"),
           }
@@ -129,12 +147,15 @@ jobs:
               and bins_ok
               and sh_eq
               and bool(wasm_diff and wasm_diff.get("passed"))
+              and bool(g45_10k and g45_10k.get("passed"))
+              and bool(g46_wl and g46_wl.get("passed"))
+              and bool(g49_dep and g49_dep.get("passed"))
               and bool(opt_parity and opt_parity.get("passed"))
               and bool(llp64_num and llp64_num.get("passed"))
           )
 
           data = {
-              "schemaVersion": "2.2",
+              "schemaVersion": "2.3",
               "os": "linux-x86_64",
               "commit": os.environ.get("GITHUB_SHA", ""),
               "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -157,6 +178,9 @@ jobs:
                   "bitIdentical": sh_eq,
               },
               "wasm32_differential": wasm_diff,
+              "g45Differential10k": g45_10k,
+              "g46Workloads": g46_wl,
+              "g49StandaloneAudit": g49_dep,
               "optParity": opt_parity,
               "llp64Numerical": llp64_num,
               "overallVerdict": "PASS" if all_ok else "FAIL",
@@ -171,6 +195,10 @@ jobs:
             linux_capability.json
             linux_wasm_diff.json
             linux_suite.wasm
+            linux_g45_10k.json
+            linux_g45_10k.wasm
+            linux_g46_workloads.json
+            linux_g49_standalone.json
             linux_opt_parity.json
             linux_opt_ir_bundle.json
             linux_llp64.json
@@ -204,6 +232,12 @@ jobs:
       - name: Native macOS WASM32 cross-ISA differential suite (12 functions / 96 vectors)
         id: wasm32_diff
         run: node tests/test_wasm32_differential.mjs --zcc ./zcc --cc cc --out macos_wasm_diff.json --save-wasm macos_suite.wasm
+      - name: G45 10,000-case defined-behavior differential suite (WASM32 on ARM64 macOS)
+        id: g45_10k
+        run: node tests/test_g45_differential_10k.mjs --zcc ./zcc --cc cc --native-zcc-mode none --out macos_g45_10k.json --save-wasm macos_g45_10k.wasm
+      - name: G49 Standalone binary dependency audit (macOS ARM64)
+        id: g49_standalone
+        run: python3 -O -B tools/ci_qualification_guards.py audit-standalone-deps --binary ./zcc --os macos-arm64 --out macos_g49_standalone.json
       - name: Cross-OS optimizer & register metadata parity suite (G42 / G56)
         id: opt_parity
         run: python3 -O -B tests/test_opt_parity.py --zcc-opt ./zcc-opt --zcc-verify ./zcc-verify --out macos_opt_parity.json --save-ir-bundle macos_opt_ir_bundle.json
@@ -229,6 +263,8 @@ jobs:
           OUTCOME_GUARDS: ${{ steps.guard_tests.outcome }}
           OUTCOME_BUILD: ${{ steps.build_strict.outcome }}
           OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+          OUTCOME_G45: ${{ steps.g45_10k.outcome }}
+          OUTCOME_G49: ${{ steps.g49_standalone.outcome }}
           OUTCOME_OPT_PARITY: ${{ steps.opt_parity.outcome }}
           OUTCOME_LLP64: ${{ steps.llp64_numerical.outcome }}
           OUTCOME_COURTROOM: ${{ steps.courtroom_schema.outcome }}
@@ -253,6 +289,8 @@ jobs:
 
           b_ok = os.environ.get("OUTCOME_BUILD", "") == "success"
           wasm_diff = load_opt("macos_wasm_diff.json")
+          g45_10k = load_opt("macos_g45_10k.json")
+          g49_dep = load_opt("macos_g49_standalone.json")
           opt_parity = load_opt("macos_opt_parity.json")
           llp64_num = load_opt("macos_llp64.json")
 
@@ -262,6 +300,8 @@ jobs:
               "zcc_verify": "success" if (b_ok and pathlib.Path("zcc-verify").exists()) else "failure",
               "zcc": "success" if (b_ok and pathlib.Path("zcc").exists()) else "failure",
               "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+              "g45_differential_10k": os.environ.get("OUTCOME_G45"),
+              "g49_standalone": os.environ.get("OUTCOME_G49"),
               "opt_parity": os.environ.get("OUTCOME_OPT_PARITY"),
               "llp64_numerical": os.environ.get("OUTCOME_LLP64"),
               "courtroom_schema": os.environ.get("OUTCOME_COURTROOM"),
@@ -269,12 +309,14 @@ jobs:
           all_ok = (
               all(v == "success" for v in step_outcomes.values())
               and bool(wasm_diff and wasm_diff.get("passed"))
+              and bool(g45_10k and g45_10k.get("passed"))
+              and bool(g49_dep and g49_dep.get("passed"))
               and bool(opt_parity and opt_parity.get("passed"))
               and bool(llp64_num and llp64_num.get("passed"))
           )
 
           data = {
-              "schemaVersion": "2.2",
+              "schemaVersion": "2.3",
               "os": "macos-arm64",
               "commit": os.environ.get("GITHUB_SHA", ""),
               "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -290,6 +332,8 @@ jobs:
               },
               "stepOutcomes": step_outcomes,
               "wasm32_differential": wasm_diff,
+              "g45Differential10k": g45_10k,
+              "g49StandaloneAudit": g49_dep,
               "optParity": opt_parity,
               "llp64Numerical": llp64_num,
               "selfhost_x86_64_elf": "UNSUPPORTED_ON_HOST_ARCH_ARM64_DARWIN",
@@ -305,6 +349,9 @@ jobs:
             macos_capability.json
             macos_wasm_diff.json
             macos_suite.wasm
+            macos_g45_10k.json
+            macos_g45_10k.wasm
+            macos_g49_standalone.json
             macos_opt_parity.json
             macos_opt_ir_bundle.json
             macos_llp64.json
@@ -399,6 +446,15 @@ jobs:
           ZCC_BIN="./zcc.exe"
           test -f "$ZCC_BIN" || ZCC_BIN="./zcc"
           node tests/test_wasm32_differential.mjs --zcc "$ZCC_BIN" --cc gcc --out windows_wasm_diff.json --save-wasm windows_suite.wasm
+      - name: G45 10,000-case defined-behavior differential suite (WASM32 + native Win64 MS ABI)
+        id: g45_10k
+        run: node tests/test_g45_differential_10k.mjs --zcc ./zcc.exe --cc gcc --native-zcc-mode ms --out windows_g45_10k.json --save-wasm windows_g45_10k.wasm
+      - name: G46 Real-world miniz 3.1.0 Win64 workload parity
+        id: g46_workloads
+        run: python -O -B tests/test_g46_real_workloads.py --zcc ./zcc.exe --cc gcc --mode windows --out windows_g46_workloads.json
+      - name: G49 Standalone Win64 DLL dependency audit
+        id: g49_standalone
+        run: python -O -B tools/ci_qualification_guards.py audit-standalone-deps --binary ./zcc.exe --os windows-x86_64 --out windows_g49_standalone.json
       - name: Native Win64 MS x64 ABI & PE32+ execution verification (G44/G47)
         id: win64_abi_pe
         run: |
@@ -418,6 +474,9 @@ jobs:
           OUTCOME_COURTROOM: ${{ steps.courtroom_suite.outcome }}
           OUTCOME_PROBE: ${{ steps.probe_classify.outcome }}
           OUTCOME_WASM: ${{ steps.wasm32_diff.outcome }}
+          OUTCOME_G45: ${{ steps.g45_10k.outcome }}
+          OUTCOME_G46: ${{ steps.g46_workloads.outcome }}
+          OUTCOME_G49: ${{ steps.g49_standalone.outcome }}
           OUTCOME_WIN64_ABI: ${{ steps.win64_abi_pe.outcome }}
         run: |
           python -O -B - <<'EOF'
@@ -444,6 +503,9 @@ jobs:
           trp_ok = os.environ.get("OUTCOME_TRIPWIRE", "") == "success"
           prb_ok = os.environ.get("OUTCOME_PROBE", "") == "success"
           wsm_ok = os.environ.get("OUTCOME_WASM", "") == "success"
+          g45_ok = os.environ.get("OUTCOME_G45", "") == "success"
+          g46_ok = os.environ.get("OUTCOME_G46", "") == "success"
+          g49_ok = os.environ.get("OUTCOME_G49", "") == "success"
           op_ok = os.environ.get("OUTCOME_OPT_PARITY", "") == "success"
           ll_ok = os.environ.get("OUTCOME_LLP64", "") == "success"
           wc_ok = os.environ.get("OUTCOME_WIN32_COMPAT", "") == "success"
@@ -451,6 +513,9 @@ jobs:
 
           probe_cls = load_opt("win_probe_classified.json") or {}
           wasm_diff = load_opt("windows_wasm_diff.json")
+          g45_10k = load_opt("windows_g45_10k.json")
+          g46_wl = load_opt("windows_g46_workloads.json")
+          g49_dep = load_opt("windows_g49_standalone.json")
           opt_parity = load_opt("windows_opt_parity.json")
           llp64_num = load_opt("windows_llp64.json")
           win32_compat = load_opt("win32_compat_receipt.json")
@@ -466,9 +531,15 @@ jobs:
               and ll_ok
               and wc_ok
               and ab_ok
+              and g45_ok
+              and g46_ok
+              and g49_ok
               and probe_cls.get("classification") == "PASS_STRICT_WARNINGS_1"
               and bool(probe_cls.get("allowPass"))
               and bool(wasm_diff and wasm_diff.get("passed"))
+              and bool(g45_10k and g45_10k.get("passed"))
+              and bool(g46_wl and g46_wl.get("passed"))
+              and bool(g49_dep and g49_dep.get("passed"))
               and bool(opt_parity and opt_parity.get("passed"))
               and bool(llp64_num and llp64_num.get("passed"))
               and bool(win32_compat and win32_compat.get("passed"))
@@ -477,7 +548,7 @@ jobs:
           )
 
           data = {
-              "schemaVersion": "2.2",
+              "schemaVersion": "2.3",
               "os": "windows-x86_64",
               "commit": os.environ.get("GITHUB_SHA", ""),
               "timestampUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -500,6 +571,9 @@ jobs:
                   "zcc": "success" if (prb_ok and (pathlib.Path("zcc.exe").exists() or pathlib.Path("zcc").exists())) else "failure",
                   "python_qualification": os.environ.get("OUTCOME_COURTROOM"),
                   "wasm32_differential": os.environ.get("OUTCOME_WASM"),
+                  "g45_differential_10k": os.environ.get("OUTCOME_G45"),
+                  "g46_workloads": os.environ.get("OUTCOME_G46"),
+                  "g49_standalone": os.environ.get("OUTCOME_G49"),
                   "opt_parity": os.environ.get("OUTCOME_OPT_PARITY"),
                   "llp64_numerical": os.environ.get("OUTCOME_LLP64"),
                   "win32_compat": os.environ.get("OUTCOME_WIN32_COMPAT"),
@@ -507,6 +581,9 @@ jobs:
               },
               "zcc_monolithic_probe": probe_cls,
               "wasm32_differential": wasm_diff,
+              "g45Differential10k": g45_10k,
+              "g46Workloads": g46_wl,
+              "g49StandaloneAudit": g49_dep,
               "optParity": opt_parity,
               "llp64Numerical": llp64_num,
               "win32Compat": win32_compat,
@@ -525,6 +602,10 @@ jobs:
             win_zcc_probe.log
             windows_wasm_diff.json
             windows_suite.wasm
+            windows_g45_10k.json
+            windows_g45_10k.wasm
+            windows_g46_workloads.json
+            windows_g49_standalone.json
             windows_opt_parity.json
             windows_opt_ir_bundle.json
             windows_llp64.json
