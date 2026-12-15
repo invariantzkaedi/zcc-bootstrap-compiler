@@ -70,6 +70,7 @@ extern char g_ir_export_path[256];
 extern int  g_peephole_enabled;
 extern int  g_peephole_deterministic;
 extern int  g_peephole_verbose;
+extern int  g_opt_jumptable;
 
 /* Security pass globals */
 static int  g_security_signext = 0;
@@ -888,10 +889,20 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
     int have_slot = 0;
     int slot_off = 0;
     int slot_width = 0;
+    int in_data = 0;
 
     for (i = 0; i < n; i++) {
       char *s = ptrs[i];
       if (!s || !s[0]) continue;
+      if (strcmp(s, "    .data\n") == 0 || strcmp(s, ".data\n") == 0 ||
+          strcmp(s, "    .rodata\n") == 0 || strcmp(s, ".rodata\n") == 0 ||
+          strncmp(s, "    .section .data", 18) == 0 || strncmp(s, "    .section .rodata", 20) == 0) {
+        in_data = 1; have_slot = 0; continue;
+      }
+      if (strcmp(s, "    .text\n") == 0 || strcmp(s, ".text\n") == 0) {
+        in_data = 0; have_slot = 0; continue;
+      }
+      if (in_data) continue;
 
       /* G68 pairs looking at next instruction (skipping empty slots) */
       int nxt = (i + 1 < n) ? belt_next_real_idx(ptrs, n, i + 1) : -1;
@@ -901,6 +912,37 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
         if (strcmp(s, "    xorl %eax, %eax\n") == 0 &&
             (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
           s2[0] = 0; elim++; have_slot = 0; continue;
+        }
+        /* movl %eax, %eax + cltq -> cltq */
+        if (strcmp(s, "    movl %eax, %eax\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
+          s[0] = 0; elim++; have_slot = 0; continue;
+        }
+        /* movq %rX, %rax + movq %rax, %rY (when next instruction overwrites %rax cleanly) -> movq %rX, %rY */
+        if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    movq %rax, %", 16) == 0) {
+          char rsrc[32], rdst[32], ex1[64], ex2[64];
+          if (sscanf(s, "    movq %31[^,], %%rax", rsrc) == 1 &&
+              sscanf(s2, "    movq %%rax, %31s", rdst) == 1 &&
+              belt_is_reg64(rsrc) && strcmp(rsrc, "%rax") != 0 &&
+              belt_is_reg64(rdst) && strcmp(rdst, "%rax") != 0 &&
+              strcmp(rsrc, rdst) != 0) {
+            sprintf(ex1, "    movq %s, %%rax\n", rsrc);
+            sprintf(ex2, "    movq %%rax, %s\n", rdst);
+            int nxt2 = belt_next_real_idx(ptrs, n, nxt + 1);
+            if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0 && nxt2 >= 0) {
+              const char *s3 = ptrs[nxt2];
+              int overwrites_rax = (
+                strcmp(s3, "    xorl %eax, %eax\n") == 0 ||
+                (strncmp(s3, "    movl $", 10) == 0 && strstr(s3, ", %eax\n")) ||
+                (strncmp(s3, "    movq $", 10) == 0 && strstr(s3, ", %rax\n")) ||
+                (strncmp(s3, "    movq ", 9) == 0 && strstr(s3, "(%rbp), %rax\n")) ||
+                (strncmp(s3, "    movl ", 9) == 0 && strstr(s3, "(%rbp), %eax\n"))
+              );
+              if (overwrites_rax) {
+                sprintf(s, "    movq %s, %s\n", rsrc, rdst);
+                s2[0] = 0; elim++; have_slot = 0; continue;
+              }
+            }
+          }
         }
         /* cltq + cltq */
         if (strcmp(s, "    cltq\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
@@ -1114,9 +1156,19 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
     free(tramp_src);
     free(tramp_dst);
 
+    int in_data_cfg = 0;
     for (i = 0; i < n; i++) {
       char *s = ptrs[i];
       if (!s || !s[0]) continue;
+      if (strcmp(s, "    .data\n") == 0 || strcmp(s, ".data\n") == 0 ||
+          strcmp(s, "    .rodata\n") == 0 || strcmp(s, ".rodata\n") == 0 ||
+          strncmp(s, "    .section .data", 18) == 0 || strncmp(s, "    .section .rodata", 20) == 0) {
+        in_data_cfg = 1; continue;
+      }
+      if (strcmp(s, "    .text\n") == 0 || strcmp(s, ".text\n") == 0) {
+        in_data_cfg = 0; continue;
+      }
+      if (in_data_cfg) continue;
       /* Fallthrough jmp .Lx followed by .Lx: */
       int l1 = 0;
       if (strncmp(s, "    jmp .L", 10) == 0 && sscanf(s, "    jmp .L%d", &l1) == 1) {
@@ -1173,8 +1225,9 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
             size_t len = strlen(sk);
             if ((len >= 2 && sk[len - 2] == ':') ||
                 strncmp(sk, "    .cfi_endproc", 16) == 0 ||
-                strncmp(sk, "    .text", 9) == 0 ||
-                strncmp(sk, "    .data", 9) == 0 ||
+                strncmp(sk, "    .text", 9) == 0 || strcmp(sk, ".text\n") == 0 ||
+                strncmp(sk, "    .data", 9) == 0 || strcmp(sk, ".data\n") == 0 ||
+                strncmp(sk, "    .rodata", 11) == 0 || strcmp(sk, ".rodata\n") == 0 ||
                 strncmp(sk, "    .section", 12) == 0 ||
                 strncmp(sk, "    .globl", 10) == 0 ||
                 strncmp(sk, "    .type", 9) == 0 ||
@@ -1262,8 +1315,18 @@ static void peephole_optimize(char *filename) {
     }
     nlines = active;
 
+    int in_data_p = 0;
     for (i = 0; i < nlines;) {
     char *l1 = line_ptrs[i];
+    if (strcmp(l1, "    .data\n") == 0 || strcmp(l1, ".data\n") == 0 ||
+        strcmp(l1, "    .rodata\n") == 0 || strcmp(l1, ".rodata\n") == 0 ||
+        strncmp(l1, "    .section .data", 18) == 0 || strncmp(l1, "    .section .rodata", 20) == 0) {
+      in_data_p = 1; i++; continue;
+    }
+    if (strcmp(l1, "    .text\n") == 0 || strcmp(l1, ".text\n") == 0) {
+      in_data_p = 0; i++; continue;
+    }
+    if (in_data_p) { i++; continue; }
 
     /* 1. Redundant Push/Pop */
     if (strncmp(l1, "    pushq ", 10) == 0 && i + 1 < nlines) {
@@ -2783,6 +2846,8 @@ int zcc_main(int argc, char **argv) {
       g_opt_loadstore = 0;
     } else if (strcmp(argv[i], "-fno-cfg") == 0) {
       g_opt_cfg = 0;
+    } else if (strcmp(argv[i], "-fno-jumptable") == 0) {
+      g_opt_jumptable = 0;
     } else if (strcmp(argv[i], "-fno-regalloc") == 0) {
       g_opt_regalloc = 0;
     } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0) {

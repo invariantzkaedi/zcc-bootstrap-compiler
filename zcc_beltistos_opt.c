@@ -220,6 +220,12 @@ static int belt_check_inlineable_body(Node *n, int *node_count, int *has_nested_
   (*node_count)++;
   if (*node_count > 120) return 0;
 
+  if (n->kind == ND_MEMBER && !n->is_bitfield && n->type &&
+      !is_float_type(n->type) && !is_complex_type(n->type) && !is_sysv_ld(n->type) &&
+      n->type->kind != TY_STRUCT && n->type->kind != TY_UNION &&
+      n->lhs && n->lhs->kind == ND_DEREF && n->lhs->lhs) {
+    return belt_check_inlineable_body(n->lhs->lhs, node_count, has_nested_ret, 0);
+  }
   if (n->type && (is_float_type(n->type) || is_complex_type(n->type) || is_sysv_ld(n->type) ||
                   n->type->kind == TY_STRUCT || n->type->kind == TY_UNION)) {
     return 0;
@@ -571,7 +577,7 @@ static int belt_inline_walk(Compiler *cc, Node *caller, Node *n, int max_nodes, 
 
 static void opt_inline_calls(Compiler *cc, Node *func) {
   int max_nodes = g_opt_size ? 16 : (g_opt_level >= 3 ? 110 : 60);
-  int budget = g_opt_size ? 240 : 1000;
+  int budget = g_opt_size ? 240 : 4000;
   int pass;
   for (pass = 0; pass < 3 && budget > 0; pass++) {
     if (belt_inline_walk(cc, func, func->body, max_nodes, &budget) == 0) break;

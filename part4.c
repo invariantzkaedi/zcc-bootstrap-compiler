@@ -27,7 +27,9 @@ int g_opt_licm = 1;
 int g_opt_peephole = 1;
 int g_opt_loadstore = 1;
 int g_opt_cfg = 1;
+int g_opt_jumptable = 1;
 int g_opt_regalloc = 1;
+static int g_switch_jtab_seq = 0;
 static int g_func_needs_abi_scratch = 0;
 static int g_func_has_vla_or_alloca = 0;
 static int g_func_has_calls = 0;
@@ -2143,6 +2145,42 @@ void codegen_expr(Compiler *cc, Node *node) {
     if (node->lhs->kind == ND_VAR && node->lhs->sym &&
         node->lhs->sym->assigned_reg && ct == lt) {
       char *reg = node->lhs->sym->assigned_reg;
+      long long imm = 0;
+      if (!backend_ops && g_opt_level >= 1 && g_opt_loadstore && !g_ir_primary && !g_emit_ir &&
+          node->lhs->type && !node->lhs->type->is_volatile &&
+          (is_pointer(node->lhs->type) || is_integer(node->lhs->type)) &&
+          (node->compound_op == ND_ADD || node->compound_op == ND_SUB) &&
+          is_fast_imm32(node->rhs, &imm)) {
+        long long delta = imm;
+        int ok_imm = 1;
+        if (is_pointer(node->lhs->type)) {
+          int esz = ptr_elem_size(node->lhs->type);
+          delta = imm * (long long)esz;
+          if (esz > 1 && (imm > 10000000LL || imm < -10000000LL)) ok_imm = 0;
+        }
+        if (ok_imm && (is_pointer(node->lhs->type) || type_size(node->lhs->type) == 8) &&
+            delta >= -2147483647LL && delta <= 2147483647LL) {
+          if (delta != 0) {
+            fprintf(cc->out, "    %s $%lld, %s\n",
+                    (node->compound_op == ND_ADD) ? "addq" : "subq", delta, reg);
+          }
+          fprintf(cc->out, "    movq %s, %%rax\n", reg);
+          return;
+        } else if (ok_imm && !is_pointer(node->lhs->type) && type_size(node->lhs->type) == 4 &&
+                   delta >= -2147483647LL && delta <= 2147483647LL) {
+          char reg32[32];
+          reg64_to_reg32(reg, reg32);
+          if (delta != 0) {
+            fprintf(cc->out, "    %s $%lld, %s\n",
+                    (node->compound_op == ND_ADD) ? "addl" : "subl", delta, reg32);
+          }
+          if (!is_unsigned_type(node->lhs->type)) {
+            fprintf(cc->out, "    movslq %s, %s\n", reg32, reg);
+          }
+          fprintf(cc->out, "    movq %s, %%rax\n", reg);
+          return;
+        }
+      }
       codegen_expr_checked(cc, node->rhs);
       ir_save_result(rhs_ir);
       if (!backend_ops && g_opt_level >= 1 && g_opt_loadstore && !g_ir_primary && !g_emit_ir &&
@@ -6571,6 +6609,47 @@ static void codegen_stmt_dce(Compiler *cc, Node *node, int *terminated) {
 #define ZCC_INLINE_ASM_CODEGEN
 #include "zcc_inline_asm.h"
 
+typedef struct {
+  long long sval;
+  unsigned long long uval;
+  int lbl;
+} ZccSwitchCase;
+
+static void emit_cmp_rax_imm64(Compiler *cc, long long sval, unsigned long long uval, int is_uns) {
+  if (!is_uns && sval >= -2147483647LL && sval <= 2147483647LL) {
+    fprintf(cc->out, "    cmpq $%lld, %%rax\n", sval);
+  } else if (is_uns && uval <= 2147483647ULL) {
+    fprintf(cc->out, "    cmpq $%llu, %%rax\n", uval);
+  } else {
+    fprintf(cc->out, "    movabsq $0x%llx, %%rcx\n", is_uns ? uval : (unsigned long long)sval);
+    fprintf(cc->out, "    cmpq %%rcx, %%rax\n");
+  }
+}
+
+static void emit_switch_btree(Compiler *cc, const ZccSwitchCase *arr, int lo, int hi, int fallback_lbl, int is_uns) {
+  int i;
+  if (hi < lo) {
+    emit_label_fmt(cc, fallback_lbl, FMT_JMP);
+    return;
+  }
+  if (hi - lo <= 3) {
+    for (i = lo; i <= hi; i++) {
+      emit_cmp_rax_imm64(cc, arr[i].sval, arr[i].uval, is_uns);
+      emit_label_fmt(cc, arr[i].lbl, FMT_JE);
+    }
+    emit_label_fmt(cc, fallback_lbl, FMT_JMP);
+    return;
+  }
+  int mid = lo + (hi - lo) / 2;
+  int right_lbl = new_label(cc);
+  emit_cmp_rax_imm64(cc, arr[mid].sval, arr[mid].uval, is_uns);
+  emit_label_fmt(cc, arr[mid].lbl, FMT_JE);
+  fprintf(cc->out, "    %s .L%d\n", is_uns ? "ja" : "jg", right_lbl);
+  emit_switch_btree(cc, arr, lo, mid - 1, fallback_lbl, is_uns);
+  emit_label_fmt(cc, right_lbl, FMT_DEF);
+  emit_switch_btree(cc, arr, mid + 1, hi, fallback_lbl, is_uns);
+}
+
 void codegen_stmt(Compiler *cc, Node *node) {
   if (!node)
     return;
@@ -7095,67 +7174,159 @@ void codegen_stmt(Compiler *cc, Node *node) {
         return;
       }
       case_labels[i] = new_label(cc);
-      if (backend_ops) {
-        long long cv = node->cases[i]->case_val;
-        if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
-          fprintf(cc->out, "    li t0, %lld\n", cv);
-          fprintf(cc->out, "    beq a0, t0, .L%d\n", case_labels[i]);
-        } else if (backend_ops->ptr_size == 8) {
-          int is_32 = (node->cond && node->cond->type && type_size(node->cond->type) <= 4);
-          const char *r0 = is_32 ? "w0" : "x0";
-          const char *r1 = is_32 ? "w1" : "x1";
-          if (cv >= 0 && cv <= 4095) {
-            fprintf(cc->out, "    cmp %s, #%lld\n", r0, cv);
-          } else {
-            fprintf(cc->out, "    ldr %s, =%lld\n", r1, cv);
-            fprintf(cc->out, "    cmp %s, %s\n", r0, r1);
-          }
-          emit_label_fmt(cc, case_labels[i], FMT_JE);
-        } else {
-          if (cv >= 0 && cv <= 255) {
-            fprintf(cc->out, "    cmp r0, #%lld\n", cv);
-          } else {
-            fprintf(cc->out, "    ldr r1, =%lld\n", cv);
-            fprintf(cc->out, "    cmp r0, r1\n");
-          }
-          emit_label_fmt(cc, case_labels[i], FMT_JE);
-        }
-      } else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
-        fprintf(cc->out, "    cmpl $%lld, %%eax\n", node->cases[i]->case_val);
-        emit_label_fmt(cc, case_labels[i], FMT_JE);
-      } else {
-        fprintf(cc->out, "    cmpq $%lld, %%rax\n", node->cases[i]->case_val);
-        emit_label_fmt(cc, case_labels[i], FMT_JE);
-      }
-
-      {
-        char case_const_ir[32];
-        char cmp_ir[32];
-        char *ct;
-
-        ct = ir_bridge_fresh_tmp();
-        sprintf(case_const_ir, "%s", ct);
-        ZCC_EMIT_CONST(IR_TY_I64, case_const_ir, node->cases[i]->case_val,
-                       node->line);
-
-        ct = ir_bridge_fresh_tmp();
-        sprintf(cmp_ir, "%s", ct);
-
-        ZCC_EMIT_BINARY(IR_EQ, IR_TY_I64, cmp_ir, switch_val_ir, case_const_ir,
-                        node->line);
-        sprintf(ir_lbl, ".L%d", case_labels[i]);
-        ZCC_EMIT_BR_IF(cmp_ir, ir_lbl, node->line);
-      }
     }
     default_lbl = new_label(cc);
-    if (node->default_case) {
-      emit_label_fmt(cc, default_lbl, FMT_JMP);
-      sprintf(ir_lbl, ".L%d", default_lbl);
-      ZCC_EMIT_BR(ir_lbl, node->line);
-    } else {
-      emit_label_fmt(cc, end_lbl, FMT_JMP);
-      sprintf(ir_lbl, ".L%d", end_lbl);
-      ZCC_EMIT_BR(ir_lbl, node->line);
+    int fallback_lbl = node->default_case ? default_lbl : end_lbl;
+    int emit_jtab_later = 0;
+    int jtab_id = -1;
+    int jtab_span = 0;
+    int *jtab_slot_lbls = NULL;
+    int fast_switch_done = 0;
+
+    if (!backend_ops && !g_win64_abi_mode && !g_ir_primary && !g_emit_ir &&
+        g_opt_level >= 1 && g_opt_cfg && g_opt_jumptable && ncase >= 5) {
+      int cond_sz = (node->cond && node->cond->type) ? (int)type_size(node->cond->type) : 4;
+      int cond_uns = (node->cond && node->cond->type) ? is_unsigned_type(node->cond->type) : 0;
+      int eff_uns = (cond_sz == 4 || cond_sz == 8) ? cond_uns : 0;
+      ZccSwitchCase *sc = (ZccSwitchCase *)cc_alloc(cc, sizeof(ZccSwitchCase) * ncase);
+      for (i = 0; i < ncase; i++) {
+        long long cv = node->cases[i]->case_val;
+        sc[i].lbl = case_labels[i];
+        if (cond_sz <= 4 && eff_uns) {
+          unsigned int uv32 = (unsigned int)cv;
+          sc[i].uval = (unsigned long long)uv32;
+          sc[i].sval = (long long)sc[i].uval;
+        } else if (cond_sz <= 4) {
+          int sv32 = (int)cv;
+          sc[i].sval = (long long)sv32;
+          sc[i].uval = (unsigned long long)sc[i].sval;
+        } else {
+          sc[i].sval = cv;
+          sc[i].uval = (unsigned long long)cv;
+        }
+      }
+      /* Deterministic Shell sort preserving ascending key order */
+      int gap;
+      for (gap = ncase / 2; gap > 0; gap /= 2) {
+        for (i = gap; i < ncase; i++) {
+          ZccSwitchCase tmp = sc[i];
+          int k = i;
+          while (k >= gap) {
+            int gt = eff_uns ? (sc[k - gap].uval > tmp.uval) : (sc[k - gap].sval > tmp.sval);
+            if (!gt) break;
+            sc[k] = sc[k - gap];
+            k -= gap;
+          }
+          sc[k] = tmp;
+        }
+      }
+      int any_dup = 0;
+      for (i = 1; i < ncase; i++) {
+        int eq = eff_uns ? (sc[i - 1].uval == sc[i].uval) : (sc[i - 1].sval == sc[i].sval);
+        if (eq) { any_dup = 1; break; }
+      }
+      if (!any_dup) {
+        if (cond_sz <= 4) {
+          fprintf(cc->out, eff_uns ? "    movl %%eax, %%eax\n" : "    cltq\n");
+        }
+        unsigned long long span = sc[ncase - 1].uval - sc[0].uval;
+        if (span <= 512ULL && (span + 1ULL) <= (unsigned long long)ncase * 4ULL) {
+          jtab_span = (int)span;
+          jtab_slot_lbls = (int *)cc_alloc(cc, sizeof(int) * (jtab_span + 1));
+          for (i = 0; i <= jtab_span; i++) jtab_slot_lbls[i] = fallback_lbl;
+          for (i = 0; i < ncase; i++) {
+            int off = (int)(sc[i].uval - sc[0].uval);
+            jtab_slot_lbls[off] = sc[i].lbl;
+          }
+          if ((!eff_uns && sc[0].sval != 0) || (eff_uns && sc[0].uval != 0)) {
+            if (!eff_uns && sc[0].sval >= -2147483647LL && sc[0].sval <= 2147483647LL) {
+              fprintf(cc->out, "    subq $%lld, %%rax\n", sc[0].sval);
+            } else if (eff_uns && sc[0].uval <= 2147483647ULL) {
+              fprintf(cc->out, "    subq $%llu, %%rax\n", sc[0].uval);
+            } else {
+              fprintf(cc->out, "    movabsq $0x%llx, %%rcx\n", eff_uns ? sc[0].uval : (unsigned long long)sc[0].sval);
+              fprintf(cc->out, "    subq %%rcx, %%rax\n");
+            }
+          }
+          fprintf(cc->out, "    cmpq $%llu, %%rax\n", span);
+          fprintf(cc->out, "    ja .L%d\n", fallback_lbl);
+          jtab_id = g_switch_jtab_seq++;
+          fprintf(cc->out, "    leaq .Ljtab_%d(%%rip), %%rcx\n", jtab_id);
+          fprintf(cc->out, "    leaq (%%rcx,%%rax,8), %%rax\n");
+          fprintf(cc->out, "    movq (%%rax), %%rax\n");
+          fprintf(cc->out, "    jmp *%%rax\n");
+          emit_jtab_later = 1;
+          fast_switch_done = 1;
+        } else if (ncase >= 8) {
+          emit_switch_btree(cc, sc, 0, ncase - 1, fallback_lbl, eff_uns);
+          fast_switch_done = 1;
+        }
+      }
+    }
+
+    if (!fast_switch_done) {
+      for (i = 0; i < ncase; i++) {
+        if (backend_ops) {
+          long long cv = node->cases[i]->case_val;
+          if (backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j') {
+            fprintf(cc->out, "    li t0, %lld\n", cv);
+            fprintf(cc->out, "    beq a0, t0, .L%d\n", case_labels[i]);
+          } else if (backend_ops->ptr_size == 8) {
+            int is_32 = (node->cond && node->cond->type && type_size(node->cond->type) <= 4);
+            const char *r0 = is_32 ? "w0" : "x0";
+            const char *r1 = is_32 ? "w1" : "x1";
+            if (cv >= 0 && cv <= 4095) {
+              fprintf(cc->out, "    cmp %s, #%lld\n", r0, cv);
+            } else {
+              fprintf(cc->out, "    ldr %s, =%lld\n", r1, cv);
+              fprintf(cc->out, "    cmp %s, %s\n", r0, r1);
+            }
+            emit_label_fmt(cc, case_labels[i], FMT_JE);
+          } else {
+            if (cv >= 0 && cv <= 255) {
+              fprintf(cc->out, "    cmp r0, #%lld\n", cv);
+            } else {
+              fprintf(cc->out, "    ldr r1, =%lld\n", cv);
+              fprintf(cc->out, "    cmp r0, r1\n");
+            }
+            emit_label_fmt(cc, case_labels[i], FMT_JE);
+          }
+        } else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
+          fprintf(cc->out, "    cmpl $%lld, %%eax\n", node->cases[i]->case_val);
+          emit_label_fmt(cc, case_labels[i], FMT_JE);
+        } else {
+          emit_cmp_rax_imm64(cc, node->cases[i]->case_val, (unsigned long long)node->cases[i]->case_val, 0);
+          emit_label_fmt(cc, case_labels[i], FMT_JE);
+        }
+
+        {
+          char case_const_ir[32];
+          char cmp_ir[32];
+          char *ct;
+
+          ct = ir_bridge_fresh_tmp();
+          sprintf(case_const_ir, "%s", ct);
+          ZCC_EMIT_CONST(IR_TY_I64, case_const_ir, node->cases[i]->case_val,
+                         node->line);
+
+          ct = ir_bridge_fresh_tmp();
+          sprintf(cmp_ir, "%s", ct);
+
+          ZCC_EMIT_BINARY(IR_EQ, IR_TY_I64, cmp_ir, switch_val_ir, case_const_ir,
+                          node->line);
+          sprintf(ir_lbl, ".L%d", case_labels[i]);
+          ZCC_EMIT_BR_IF(cmp_ir, ir_lbl, node->line);
+        }
+      }
+      if (node->default_case) {
+        emit_label_fmt(cc, default_lbl, FMT_JMP);
+        sprintf(ir_lbl, ".L%d", default_lbl);
+        ZCC_EMIT_BR(ir_lbl, node->line);
+      } else {
+        emit_label_fmt(cc, end_lbl, FMT_JMP);
+        sprintf(ir_lbl, ".L%d", end_lbl);
+        ZCC_EMIT_BR(ir_lbl, node->line);
+      }
     }
 
     for (i = 0; i < ncase; i++) {
@@ -7191,6 +7362,13 @@ void codegen_stmt(Compiler *cc, Node *node) {
     emit_label_fmt(cc, end_lbl, FMT_DEF);
     sprintf(ir_lbl, ".L%d", end_lbl);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
+    if (emit_jtab_later && jtab_slot_lbls) {
+      fprintf(cc->out, "    .data\n    .p2align 3\n.Ljtab_%d:\n", jtab_id);
+      for (i = 0; i <= jtab_span; i++) {
+        fprintf(cc->out, "    .quad .L%d\n", jtab_slot_lbls[i]);
+      }
+      fprintf(cc->out, "    .text\n");
+    }
     cc->break_label = old_break;
     return;
   }
@@ -7296,6 +7474,42 @@ void codegen_stmt(Compiler *cc, Node *node) {
         fprintf(cc->out, "    movq %%rax, %s\n", reg);
       }
       return;
+    }
+    if (!backend_ops && g_opt_level >= 1 && g_opt_loadstore && !g_ir_primary && !g_emit_ir &&
+        node->kind == ND_COMPOUND_ASSIGN &&
+        node->lhs && node->lhs->kind == ND_VAR && node->lhs->sym &&
+        node->lhs->sym->assigned_reg && node->lhs->type && !node->lhs->type->is_volatile &&
+        (is_pointer(node->lhs->type) || is_integer(node->lhs->type)) &&
+        (node->compound_op == ND_ADD || node->compound_op == ND_SUB)) {
+      Type *lt2 = node->lhs->type;
+      Type *ct2 = (is_pointer(lt2) || !node->rhs || !node->rhs->type) ? lt2 : node->rhs->type;
+      long long imm2 = 0;
+      if (ct2 == lt2 && is_fast_imm32(node->rhs, &imm2)) {
+        long long d2 = imm2;
+        int ok2 = 1;
+        if (is_pointer(lt2)) {
+          int esz2 = ptr_elem_size(lt2);
+          d2 = imm2 * (long long)esz2;
+          if (esz2 > 1 && (imm2 > 10000000LL || imm2 < -10000000LL)) ok2 = 0;
+        }
+        char *reg2 = node->lhs->sym->assigned_reg;
+        if (ok2 && (is_pointer(lt2) || type_size(lt2) == 8) && d2 >= -2147483647LL && d2 <= 2147483647LL) {
+          if (d2 != 0) {
+            fprintf(cc->out, "    %s $%lld, %s\n", (node->compound_op == ND_ADD) ? "addq" : "subq", d2, reg2);
+          }
+          return;
+        } else if (ok2 && !is_pointer(lt2) && type_size(lt2) == 4 && d2 >= -2147483647LL && d2 <= 2147483647LL) {
+          char reg32[32];
+          reg64_to_reg32(reg2, reg32);
+          if (d2 != 0) {
+            fprintf(cc->out, "    %s $%lld, %s\n", (node->compound_op == ND_ADD) ? "addl" : "subl", d2, reg32);
+          }
+          if (!is_unsigned_type(lt2)) {
+            fprintf(cc->out, "    movslq %s, %s\n", reg32, reg2);
+          }
+          return;
+        }
+      }
     }
     codegen_expr_checked(cc, node);
     if (is_sysv_ld(node->type)) fprintf(cc->out, "    fstp %%st(0)\n");
