@@ -114,8 +114,7 @@ static const char *zcc_stddef_text =
     "#define __inline\n"
     "#define __inline__\n"
     "#define inline\n"
-    "#define __volatile\n"
-    "#define __volatile__\n"
+    /* CG-VOLATILE-001: keep volatile/__volatile/__volatile__ intact for part2/part3 */
     "#define __const__ const\n"
     "#define __const const\n"
     "#define __THROW\n"
@@ -203,9 +202,7 @@ static const char *zcc_stddef_text =
     "#define __restrict\n"
     "#define __restrict__\n"
     "#define __extension__\n"
-    "#define volatile\n"
-    "#define __volatile__\n"
-    "#define __volatile\n"
+    /* CG-VOLATILE-001: keep volatile/__volatile__/__volatile intact for part2/part3 */
     /* CG-FRONTEND-ASM-001: __asm__(x) single-arg form also not erased. */
 
     "#define assert(x) ((void)0)\n"

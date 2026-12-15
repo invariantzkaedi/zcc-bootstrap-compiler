@@ -107,6 +107,12 @@ extern int g_opt_peephole;
 extern int g_opt_loadstore;
 extern int g_opt_cfg;
 extern int g_opt_regalloc;
+extern int g_opt_stack_align;
+extern int g_opt_scratch_reuse;
+extern int g_opt_spill_elim;
+extern int g_opt_cf_regalloc;
+extern int g_opt_bb_dse;
+extern int g_opt_sccp_licm;
 int zcc_wasm_export_minimal = 0;
 int zcc_wasm_export_runtime = 0;
 uint32_t zcc_wasm_max_pages = 0;
@@ -877,18 +883,139 @@ static int belt_compact(char **ptrs, int n) {
   return w;
 }
 
+/* H04/H06 helpers */
+static int belt_parse_pop_spill_target(const char *s) {
+  static const char *const targets[7] = {
+    "    popq %rdi\n", "    popq %rsi\n", "    popq %rdx\n",
+    "    popq %rcx\n", "    popq %r8\n",  "    popq %r9\n",
+    "    popq %r11\n"
+  };
+  for (int i = 0; i < 7; i++) {
+    if (strcmp(s, targets[i]) == 0) return i;
+  }
+  return -1;
+}
+
+static const char *belt_spill_target_name(int idx) {
+  static const char *const names[7] = {
+    "%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9", "%r11"
+  };
+  return (idx >= 0 && idx < 7) ? names[idx] : "%rax";
+}
+
+static unsigned int belt_line_clobber_mask(const char *s, int *abort_window) {
+  if (!s || !s[0] || strncmp(s, "    ", 4) != 0 || strncmp(s, "    .", 5) == 0 ||
+      strncmp(s, "    j", 5) == 0 || strncmp(s, "    #", 5) == 0) {
+    *abort_window = 1;
+    return 0x7Fu;
+  }
+  if (strstr(s, "call") || strstr(s, "ret") || strstr(s, "leave") || strstr(s, "loop") ||
+      strstr(s, "syscall") || strstr(s, "int ") || strstr(s, "push") || strstr(s, "pop") ||
+      strstr(s, "%rsp") || strstr(s, "div") || strstr(s, "cqo") || strstr(s, "cdq") ||
+      strstr(s, "cbw") || strstr(s, "cwde") || strstr(s, "cdqe") || strstr(s, "rep") ||
+      strstr(s, "movs") || strstr(s, "stos") || strstr(s, "scas") || strstr(s, "cmps") ||
+      strstr(s, ";") || (strstr(s, "mul") && !strchr(s, ','))) {
+    *abort_window = 1;
+    return 0x7Fu;
+  }
+  unsigned int mask = 0;
+  if (strstr(s, "%rdi") || strstr(s, "%edi") || strstr(s, "%di") || strstr(s, "%dil")) mask |= (1u << 0);
+  if (strstr(s, "%rsi") || strstr(s, "%esi") || strstr(s, "%si") || strstr(s, "%sil")) mask |= (1u << 1);
+  if (strstr(s, "%rdx") || strstr(s, "%edx") || strstr(s, "%dx") || strstr(s, "%dl") || strstr(s, "%dh")) mask |= (1u << 2);
+  if (strstr(s, "%rcx") || strstr(s, "%ecx") || strstr(s, "%cx") || strstr(s, "%cl") || strstr(s, "%ch")) mask |= (1u << 3);
+  if (strstr(s, "%r8")) mask |= (1u << 4);
+  if (strstr(s, "%r9")) mask |= (1u << 5);
+  if (strstr(s, "%r11")) mask |= (1u << 6);
+  return mask;
+}
+
+static int belt_src_reads_rax(const char *s) {
+  const char *comma = strrchr(s, ',');
+  if (!comma) return 1;
+  size_t prefix_len = (size_t)(comma - s);
+  char buf[256];
+  if (prefix_len >= sizeof(buf)) return 1;
+  memcpy(buf, s, prefix_len);
+  buf[prefix_len] = '\0';
+  return strstr(buf, "%rax") || strstr(buf, "%eax") || strstr(buf, "%ax") || strstr(buf, "%al") || strstr(buf, "%ah");
+}
+
+typedef struct {
+  int valid;
+  int off;
+  int width;
+  int store_idx;
+  int can_dse;
+  char reg[16];
+} BeltSlot;
+
+static int belt_slot_overlap(int off1, int w1, int off2, int w2) {
+  return off1 < off2 + w2 && off2 < off1 + w1;
+}
+
+static int belt_reg_aliases(const char *a, const char *b) {
+  if (!a || !b || !a[0] || !b[0]) return 0;
+  if (strcmp(a, b) == 0) return 1;
+  if ((strcmp(a, "%rax") == 0 || strcmp(a, "%eax") == 0) &&
+      (strcmp(b, "%rax") == 0 || strcmp(b, "%eax") == 0)) return 1;
+  return 0;
+}
+
+static void belt_slots_clear(BeltSlot *slots) {
+  for (int k = 0; k < 16; k++) slots[k].valid = 0;
+}
+
+static void belt_slots_kill_reg(BeltSlot *slots, const char *reg) {
+  for (int k = 0; k < 16; k++) {
+    if (slots[k].valid && belt_reg_aliases(slots[k].reg, reg)) {
+      slots[k].valid = 0;
+    }
+  }
+}
+
+static void belt_slots_disarm_dse(BeltSlot *slots) {
+  for (int k = 0; k < 16; k++) {
+    if (slots[k].valid) slots[k].can_dse = 0;
+  }
+}
+
+static void belt_slots_set(BeltSlot *slots, int off, int width, const char *reg, int store_idx, int can_dse) {
+  int free_idx = -1;
+  for (int k = 0; k < 16; k++) {
+    if (slots[k].valid && slots[k].off == off && slots[k].width == width) {
+      free_idx = k;
+      break;
+    }
+    if (!slots[k].valid && free_idx == -1) free_idx = k;
+  }
+  if (free_idx == -1) {
+    for (int k = 1; k < 16; k++) slots[k - 1] = slots[k];
+    free_idx = 15;
+  }
+  slots[free_idx].valid = 1;
+  slots[free_idx].off = off;
+  slots[free_idx].width = width;
+  slots[free_idx].store_idx = store_idx;
+  slots[free_idx].can_dse = can_dse;
+  snprintf(slots[free_idx].reg, sizeof(slots[free_idx].reg), "%s", reg);
+}
+
 static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
   int n = *nlines_ptr;
   int elim = 0;
   int pass, i;
 
-  /* 1. G68 local peepholes & G61 BB stack load/store elimination */
-  if (g_opt_peephole || g_opt_loadstore) {
-  for (pass = 0; pass < 2; pass++) {
+  /* 1. G68 local peepholes, H04 push/pop elimination & H06 multi-slot BB DSE */
+  if (g_opt_peephole || g_opt_loadstore || g_opt_spill_elim || g_opt_bb_dse) {
+  int max_passes = (g_opt_level >= 1 && g_opt_spill_elim) ? 4 : 2;
+  for (pass = 0; pass < max_passes; pass++) {
     n = belt_compact(ptrs, n);
     int have_slot = 0;
     int slot_off = 0;
     int slot_width = 0;
+    BeltSlot bb_slots[16];
+    belt_slots_clear(bb_slots);
+    int volatile_next = 0;
     int in_data = 0;
 
     for (i = 0; i < n; i++) {
@@ -897,12 +1024,54 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
       if (strcmp(s, "    .data\n") == 0 || strcmp(s, ".data\n") == 0 ||
           strcmp(s, "    .rodata\n") == 0 || strcmp(s, ".rodata\n") == 0 ||
           strncmp(s, "    .section .data", 18) == 0 || strncmp(s, "    .section .rodata", 20) == 0) {
-        in_data = 1; have_slot = 0; continue;
+        in_data = 1; have_slot = 0; volatile_next = 0; belt_slots_clear(bb_slots); continue;
       }
       if (strcmp(s, "    .text\n") == 0 || strcmp(s, ".text\n") == 0) {
-        in_data = 0; have_slot = 0; continue;
+        in_data = 0; have_slot = 0; volatile_next = 0; belt_slots_clear(bb_slots); continue;
       }
       if (in_data) continue;
+
+      if (strcmp(s, "    # volatile\n") == 0) {
+        have_slot = 0;
+        belt_slots_clear(bb_slots);
+        volatile_next = 1;
+        continue;
+      }
+      if (volatile_next) {
+        volatile_next = 0;
+        have_slot = 0;
+        belt_slots_clear(bb_slots);
+        continue;
+      }
+
+      /* H04 Peephole: eliminate pushq %rax ... popq %REG when %REG is untouched */
+      if (g_opt_level >= 1 && g_opt_spill_elim && strcmp(s, "    pushq %rax\n") == 0) {
+        unsigned int clobber = 0;
+        int steps = 0;
+        int matched = 0;
+        for (int k = i + 1; k < n && steps < 24; k++) {
+          char *sk = ptrs[k];
+          if (!sk[0] || sk[0] == '\n') continue;
+          if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0) continue;
+          int tid = belt_parse_pop_spill_target(sk);
+          if (tid >= 0) {
+            if ((clobber & (1u << tid)) == 0) {
+              sprintf(s, "    movq %%rax, %s\n", belt_spill_target_name(tid));
+              sk[0] = 0;
+              elim++;
+              have_slot = 0;
+              belt_slots_clear(bb_slots);
+              matched = 1;
+            }
+            break;
+          }
+          int abort_win = 0;
+          clobber |= belt_line_clobber_mask(sk, &abort_win);
+          if (abort_win) break;
+          steps++;
+        }
+        if (matched) continue;
+      }
 
       /* G68 pairs looking at next instruction (skipping empty slots) */
       int nxt = (i + 1 < n) ? belt_next_real_idx(ptrs, n, i + 1) : -1;
@@ -911,11 +1080,11 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
         /* xorl %eax, %eax + cltq / movl %eax, %eax */
         if (strcmp(s, "    xorl %eax, %eax\n") == 0 &&
             (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
-          s2[0] = 0; elim++; have_slot = 0; continue;
+          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
         }
         /* movl %eax, %eax + cltq -> cltq */
         if (strcmp(s, "    movl %eax, %eax\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
-          s[0] = 0; elim++; have_slot = 0; continue;
+          s[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
         }
         /* movq %rX, %rax + movq %rax, %rY (when next instruction overwrites %rax cleanly) -> movq %rX, %rY */
         if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    movq %rax, %", 16) == 0) {
@@ -932,25 +1101,31 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
               const char *s3 = ptrs[nxt2];
               int overwrites_rax = (
                 strcmp(s3, "    xorl %eax, %eax\n") == 0 ||
-                (strncmp(s3, "    movl $", 10) == 0 && strstr(s3, ", %eax\n")) ||
-                (strncmp(s3, "    movq $", 10) == 0 && strstr(s3, ", %rax\n")) ||
-                (strncmp(s3, "    movq ", 9) == 0 && strstr(s3, "(%rbp), %rax\n")) ||
-                (strncmp(s3, "    movl ", 9) == 0 && strstr(s3, "(%rbp), %eax\n"))
+                (strncmp(s3, "    movl $", 10) == 0 && strstr(s3, ", %eax\n") != NULL) ||
+                (strncmp(s3, "    movq $", 10) == 0 && strstr(s3, ", %rax\n") != NULL) ||
+                (g_opt_spill_elim && strstr(s3, ", %rax\n") != NULL &&
+                 (strncmp(s3, "    movq ", 9) == 0 || strncmp(s3, "    leaq ", 9) == 0 ||
+                  strncmp(s3, "    movslq ", 11) == 0 || strncmp(s3, "    movzbq ", 11) == 0 ||
+                  strncmp(s3, "    movzwq ", 11) == 0) && !belt_src_reads_rax(s3)) ||
+                (g_opt_spill_elim && strstr(s3, ", %eax\n") != NULL &&
+                 strncmp(s3, "    movl ", 9) == 0 && !belt_src_reads_rax(s3)) ||
+                (strncmp(s3, "    movq ", 9) == 0 && strstr(s3, "(%rbp), %rax\n") != NULL) ||
+                (strncmp(s3, "    movl ", 9) == 0 && strstr(s3, "(%rbp), %eax\n") != NULL)
               );
               if (overwrites_rax) {
                 sprintf(s, "    movq %s, %s\n", rsrc, rdst);
-                s2[0] = 0; elim++; have_slot = 0; continue;
+                s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
               }
             }
           }
         }
         /* cltq + cltq */
         if (strcmp(s, "    cltq\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
-          s2[0] = 0; elim++; continue;
+          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
         }
         /* movslq ..., %rax + cltq */
         if (strncmp(s, "    movslq ", 11) == 0 && strstr(s, ", %rax\n") && strcmp(s2, "    cltq\n") == 0) {
-          s2[0] = 0; elim++; have_slot = 0; continue;
+          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
         }
         /* movq $imm32, %rax + cltq */
         if (strncmp(s, "    movq $", 10) == 0 && strcmp(s2, "    cltq\n") == 0) {
@@ -959,7 +1134,7 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
           if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1) {
             sprintf(expect, "    movq $%lld, %%rax\n", imm);
             if (strcmp(s, expect) == 0 && imm >= -2147483648LL && imm <= 2147483647LL) {
-              s2[0] = 0; elim++; have_slot = 0; continue;
+              s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
             }
           }
         }
@@ -970,12 +1145,12 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
              strncmp(s, "    shll ", 9) == 0 || strncmp(s, "    sarl ", 9) == 0 ||
              strncmp(s, "    rorl ", 9) == 0) &&
             strstr(s, ", %eax\n")) {
-          s2[0] = 0; elim++; have_slot = 0; continue;
+          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
         }
         /* movq $0, %rax -> xorl %eax, %eax when next doesn't read flags */
         if (strcmp(s, "    movq $0, %rax\n") == 0 && belt_is_safe_nonflag_next(s2)) {
           strcpy(s, "    xorl %eax, %eax\n");
-          elim++; have_slot = 0; continue;
+          elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
         }
         /* movq %rXX, %rax + leaq (%rax,%rYY,S), %rax -> leaq (%rXX,%rYY,S), %rax */
         if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    leaq (%rax,", 15) == 0) {
@@ -992,7 +1167,7 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
             if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
               s[0] = 0;
               sprintf(s2, "    leaq (%s,%s,%d), %%rax\n", rbase, ridx, sc);
-              elim++; have_slot = 0; continue;
+              elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
             }
           }
         }
@@ -1026,7 +1201,7 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
             if (strcmp(s, expect) == 0) {
               sprintf(s, "    andl $%lld, %%eax\n", imm);
               s2[0] = 0;
-              elim++; have_slot = 0; continue;
+              elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
             }
           }
         }
@@ -1040,19 +1215,98 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
           sprintf(expect, "    movq $%lld, %%rax\n", imm);
           if (strcmp(s, expect) == 0) {
             sprintf(s, "    movl $%lld, %%eax\n", imm);
-            elim++; have_slot = 0; continue;
+            elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
           }
         }
       }
 
-      if (!g_opt_loadstore) { have_slot = 0; continue; }
+      if (!g_opt_loadstore) { have_slot = 0; belt_slots_clear(bb_slots); continue; }
 
-      /* G61 Basic-Block %rbp Stack Load/Store Elimination */
+      /* H06 Multi-slot Basic-Block %rbp Load-Forwarding & Safe Dead-Store Elimination */
       int soff = 0, sw = 0;
       char dstreg[32];
       if (strncmp(s, "    .loc ", 9) == 0 || strncmp(s, "    .file ", 10) == 0) {
         continue;
       }
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
+          for (int k = 0; k < 16; k++) {
+            if (!bb_slots[k].valid) continue;
+            if (bb_slots[k].off == soff && bb_slots[k].can_dse && sw >= bb_slots[k].width && bb_slots[k].store_idx >= 0) {
+              ptrs[bb_slots[k].store_idx][0] = 0;
+              elim++;
+              bb_slots[k].valid = 0;
+            } else if (belt_slot_overlap(bb_slots[k].off, bb_slots[k].width, soff, sw)) {
+              bb_slots[k].valid = 0;
+            }
+          }
+          belt_slots_set(bb_slots, soff, sw, (sw == 8) ? "%rax" : "%eax", i, 1);
+          continue;
+        }
+        if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
+          int hit = -1;
+          for (int k = 0; k < 16; k++) {
+            if (!bb_slots[k].valid) continue;
+            if (belt_slot_overlap(bb_slots[k].off, bb_slots[k].width, soff, sw)) {
+              bb_slots[k].can_dse = 0;
+            }
+            if (bb_slots[k].off == soff && bb_slots[k].width == sw) {
+              hit = k;
+            }
+          }
+          if (hit >= 0) {
+            if (strcmp(bb_slots[hit].reg, dstreg) == 0) {
+              if (sw == 4 && strcmp(dstreg, "%eax") == 0) {
+                strcpy(s, "    movl %eax, %eax\n");
+              } else {
+                s[0] = 0;
+              }
+              elim++;
+              continue;
+            } else if (sw == 8 && bb_slots[hit].width == 8) {
+              char cached_reg[16];
+              strcpy(cached_reg, bb_slots[hit].reg);
+              sprintf(s, "    movq %s, %s\n", cached_reg, dstreg);
+              elim++;
+              belt_slots_kill_reg(bb_slots, dstreg);
+              belt_slots_set(bb_slots, soff, 8, dstreg, -1, 0);
+              continue;
+            }
+          }
+          belt_slots_kill_reg(bb_slots, dstreg);
+          belt_slots_set(bb_slots, soff, sw, dstreg, -1, 0);
+          continue;
+        }
+        /* Pure register reads/pushes/immediate compares inside BB */
+        if ((strcmp(s, "    pushq %rax\n") == 0 || strcmp(s, "    testq %rax, %rax\n") == 0 ||
+             strcmp(s, "    testl %eax, %eax\n") == 0 || strncmp(s, "    cmpq $", 10) == 0 ||
+             strncmp(s, "    cmpl $", 10) == 0) &&
+            !strstr(s, "(")) {
+          continue;
+        }
+        if (strncmp(s, "    movq ", 9) == 0 && !strstr(s, "(")) {
+          char sr[32], dr[32];
+          if (sscanf(s, "    movq %31[^,], %31s", sr, dr) == 2 &&
+              belt_is_reg64(dr) && strcmp(dr, "%rbp") != 0 && strcmp(dr, "%rsp") != 0) {
+            char exm[96];
+            snprintf(exm, sizeof(exm), "    movq %s, %s\n", sr, dr);
+            if (strcmp(s, exm) == 0) {
+              belt_slots_kill_reg(bb_slots, dr);
+              continue;
+            }
+          }
+        }
+        if ((strncmp(s, "    cmpq $", 10) == 0 || strncmp(s, "    cmpl $", 10) == 0 ||
+             strncmp(s, "    testq ", 10) == 0 || strncmp(s, "    testl ", 10) == 0) &&
+            strstr(s, "(%rbp)")) {
+          belt_slots_disarm_dse(bb_slots);
+          continue;
+        }
+        belt_slots_clear(bb_slots);
+        continue;
+      }
+
+      /* Legacy G61 1-slot BB %rbp load/store elimination (when -fno-bb-dse) */
       if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
         have_slot = 1; slot_off = soff; slot_width = sw;
         continue;
@@ -2850,6 +3104,18 @@ int zcc_main(int argc, char **argv) {
       g_opt_jumptable = 0;
     } else if (strcmp(argv[i], "-fno-regalloc") == 0) {
       g_opt_regalloc = 0;
+    } else if (strcmp(argv[i], "-fno-stack-align") == 0) {
+      g_opt_stack_align = 0;
+    } else if (strcmp(argv[i], "-fno-scratch-reuse") == 0) {
+      g_opt_scratch_reuse = 0;
+    } else if (strcmp(argv[i], "-fno-spill-elim") == 0) {
+      g_opt_spill_elim = 0;
+    } else if (strcmp(argv[i], "-fno-cf-regalloc") == 0) {
+      g_opt_cf_regalloc = 0;
+    } else if (strcmp(argv[i], "-fno-bb-dse") == 0) {
+      g_opt_bb_dse = 0;
+    } else if (strcmp(argv[i], "-fno-sccp-licm") == 0) {
+      g_opt_sccp_licm = 0;
     } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0) {
       /* ignore linker flags */
     } else if (strcmp(argv[i], "-zld") == 0) {

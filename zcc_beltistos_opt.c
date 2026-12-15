@@ -21,6 +21,8 @@
 static Node *g_belt_tu_funcs[BELT_MAX_TU_FUNCS];
 static int   g_belt_num_tu_funcs = 0;
 static int   g_belt_tmp_sym_seq  = 0;
+extern int   g_opt_sccp_licm;
+static void  belt_fold_expr_node(Compiler *cc, Node *n);
 
 static void zcc_beltistos_register_tu(Node *prog) {
   g_belt_num_tu_funcs = 0;
@@ -879,6 +881,9 @@ static void belt_sccp_expr_prop(Compiler *cc, Node *n, BeltConstEnv *env, Symbol
 
   if (n->kind == ND_ASSIGN) {
     belt_sccp_expr_prop(cc, n->rhs, env, addr_taken, num_at, 0);
+    if (g_opt_sccp_licm && n->rhs) {
+      belt_fold_expr_node(cc, n->rhs);
+    }
     if (n->lhs && n->lhs->kind == ND_VAR && n->lhs->sym) {
       Symbol *s = n->lhs->sym;
       if (s->is_local && !s->is_global && !s->is_tls &&
@@ -980,6 +985,11 @@ static void opt_sccp_fold(Compiler *cc, Node *func, Symbol **addr_taken, int num
   env.cnt = 0;
   belt_sccp_stmt_prop(cc, func->body, &env, addr_taken, num_at);
   belt_fold_expr_node(cc, func->body);
+  if (g_opt_sccp_licm) {
+    env.cnt = 0;
+    belt_sccp_stmt_prop(cc, func->body, &env, addr_taken, num_at);
+    belt_fold_expr_node(cc, func->body);
+  }
 }
 
 /* ================================================================ */
