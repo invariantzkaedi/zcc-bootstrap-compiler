@@ -113,6 +113,7 @@ extern int g_opt_spill_elim;
 extern int g_opt_cf_regalloc;
 extern int g_opt_bb_dse;
 extern int g_opt_sccp_licm;
+extern int g_opt_verify_state;
 int zcc_wasm_export_minimal = 0;
 int zcc_wasm_export_runtime = 0;
 uint32_t zcc_wasm_max_pages = 0;
@@ -1000,356 +1001,770 @@ static void belt_slots_set(BeltSlot *slots, int off, int width, const char *reg,
   snprintf(slots[free_idx].reg, sizeof(slots[free_idx].reg), "%s", reg);
 }
 
-static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
-  int n = *nlines_ptr;
+/* ORTHOTES OMEGA I09/I10/I11/I12: Centralized state transitions + independent shadow model */
+typedef enum {
+  BELT_EV_NONE = 0,
+  BELT_EV_DATA_ENTER,
+  BELT_EV_TEXT_ENTER,
+  BELT_EV_VOLATILE_TAG,
+  BELT_EV_VOLATILE_INSN,
+  BELT_EV_DEBUG_NOOP,
+  BELT_EV_RBP_STORE,
+  BELT_EV_RBP_LOAD_HIT_SAME,
+  BELT_EV_RBP_LOAD_FWD,
+  BELT_EV_RBP_LOAD_MISS,
+  BELT_EV_SAFE_REG_READ,
+  BELT_EV_REG_MOV,
+  BELT_EV_RBP_CMP,
+  BELT_EV_LABEL_MERGE,
+  BELT_EV_FULL_CLEAR
+} BeltStateEventKind;
+
+typedef struct {
+  int in_data;
+  int volatile_next;
+  int have_slot;
+  int slot_off;
+  int slot_width;
+  BeltSlot bb_slots[16];
+} BeltBBState;
+
+typedef struct {
+  int valid;
+  int off;
+  int width;
+  int can_dse;
+  char reg[16];
+} BeltShadowSlot;
+
+typedef struct {
+  int in_data;
+  int volatile_next;
+  int have_slot;
+  int slot_off;
+  int slot_width;
+  BeltShadowSlot slots[16];
+  char bb_label[48];
+} BeltShadowModel;
+
+typedef struct {
+  FILE *fp;
+  int verify_enabled;
+  int fatal;
+  int pass_id;
+  int violations;
+  int events;
+  int bb_id;
+} BeltVerifyCtx;
+
+static void belt_copy_json_safe(const char *src, char *dst, int cap) {
+  int j = 0;
+  if (!src || cap <= 1) {
+    if (cap > 0) dst[0] = 0;
+    return;
+  }
+  for (int i = 0; src[i] != 0 && j < cap - 2; i++) {
+    unsigned char ch = (unsigned char)src[i];
+    if (ch == '\n' || ch == '\r') continue;
+    if (ch == '"' || ch == '\\') {
+      dst[j++] = '_';
+    } else if (ch < 32 || ch >= 127) {
+      dst[j++] = ' ';
+    } else {
+      dst[j++] = (char)ch;
+    }
+  }
+  dst[j] = 0;
+}
+
+static int belt_slots_count_valid(const BeltSlot *slots) {
+  int c = 0;
+  for (int k = 0; k < 16; k++) {
+    if (slots[k].valid) c++;
+  }
+  return c;
+}
+
+static void belt_shadow_clear_slots(BeltShadowModel *sh) {
+  for (int k = 0; k < 16; k++) sh->slots[k].valid = 0;
+  sh->have_slot = 0;
+}
+
+static void belt_shadow_kill_reg(BeltShadowModel *sh, const char *reg) {
+  for (int k = 0; k < 16; k++) {
+    if (sh->slots[k].valid && belt_reg_aliases(sh->slots[k].reg, reg)) {
+      sh->slots[k].valid = 0;
+    }
+  }
+}
+
+static void belt_shadow_disarm_dse(BeltShadowModel *sh) {
+  for (int k = 0; k < 16; k++) {
+    if (sh->slots[k].valid) sh->slots[k].can_dse = 0;
+  }
+}
+
+static void belt_shadow_set(BeltShadowModel *sh, int off, int width, const char *reg, int can_dse) {
+  int free_idx = -1;
+  for (int k = 0; k < 16; k++) {
+    if (sh->slots[k].valid && sh->slots[k].off == off && sh->slots[k].width == width) {
+      free_idx = k;
+      break;
+    }
+    if (!sh->slots[k].valid && free_idx == -1) free_idx = k;
+  }
+  if (free_idx == -1) {
+    for (int k = 1; k < 16; k++) sh->slots[k - 1] = sh->slots[k];
+    free_idx = 15;
+  }
+  sh->slots[free_idx].valid = 1;
+  sh->slots[free_idx].off = off;
+  sh->slots[free_idx].width = width;
+  sh->slots[free_idx].can_dse = can_dse;
+  snprintf(sh->slots[free_idx].reg, sizeof(sh->slots[free_idx].reg), "%s", reg);
+}
+
+static void belt_trace_emit(BeltVerifyCtx *vctx, const char *event_name, int insn_idx,
+                            const char *before_s, const char *after_s,
+                            int opt_active_slots, int shadow_active_slots,
+                            int invariant_ok, const char *reason) {
+  if (!vctx || !vctx->fp) return;
+  char bbuf[96], abuf[96], rbuf[64];
+  belt_copy_json_safe(before_s, bbuf, (int)sizeof(bbuf));
+  belt_copy_json_safe(after_s, abuf, (int)sizeof(abuf));
+  belt_copy_json_safe(reason, rbuf, (int)sizeof(rbuf));
+  fprintf(vctx->fp,
+          "{\"pass\":%d,\"bb\":%d,\"insn\":%d,\"event\":\"%s\",\"before\":\"%s\",\"after\":\"%s\",\"opt_slots\":%d,\"shadow_slots\":%d,\"invariant_ok\":%s,\"reason\":\"%s\"}\n",
+          vctx->pass_id, vctx->bb_id, insn_idx, event_name, bbuf, abuf,
+          opt_active_slots, shadow_active_slots, invariant_ok ? "true" : "false", rbuf);
+  vctx->events++;
+}
+
+static void belt_bb_reset_all(BeltBBState *st) {
+  st->have_slot = 0;
+  belt_slots_clear(st->bb_slots);
+}
+
+static void belt_bb_apply_transition(BeltBBState *st, BeltStateEventKind ev,
+                                     int soff, int sw, const char *reg_arg, int store_idx) {
+  switch (ev) {
+    case BELT_EV_DATA_ENTER:
+      st->in_data = 1;
+      st->volatile_next = 0;
+      belt_bb_reset_all(st);
+      break;
+    case BELT_EV_TEXT_ENTER:
+      st->in_data = 0;
+      st->volatile_next = 0;
+      belt_bb_reset_all(st);
+      break;
+    case BELT_EV_VOLATILE_TAG:
+      st->volatile_next = 1;
+      belt_bb_reset_all(st);
+      break;
+    case BELT_EV_VOLATILE_INSN:
+      st->volatile_next = 0;
+      belt_bb_reset_all(st);
+      break;
+    case BELT_EV_DEBUG_NOOP:
+    case BELT_EV_SAFE_REG_READ:
+      break;
+    case BELT_EV_RBP_STORE:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        for (int k = 0; k < 16; k++) {
+          if (!st->bb_slots[k].valid) continue;
+          if (st->bb_slots[k].off == soff && st->bb_slots[k].can_dse &&
+              sw >= st->bb_slots[k].width && st->bb_slots[k].store_idx >= 0) {
+            st->bb_slots[k].valid = 0;
+          } else if (belt_slot_overlap(st->bb_slots[k].off, st->bb_slots[k].width, soff, sw)) {
+            st->bb_slots[k].valid = 0;
+          }
+        }
+        belt_slots_set(st->bb_slots, soff, sw, reg_arg, store_idx, 1);
+      } else {
+        st->have_slot = 1;
+        st->slot_off = soff;
+        st->slot_width = sw;
+      }
+      break;
+    case BELT_EV_RBP_LOAD_HIT_SAME:
+      break;
+    case BELT_EV_RBP_LOAD_FWD:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_slots_kill_reg(st->bb_slots, reg_arg);
+        belt_slots_set(st->bb_slots, soff, sw, reg_arg, -1, 0);
+      }
+      break;
+    case BELT_EV_RBP_LOAD_MISS:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_slots_kill_reg(st->bb_slots, reg_arg);
+        belt_slots_set(st->bb_slots, soff, sw, reg_arg, -1, 0);
+      } else if (strcmp(reg_arg, "%rax") == 0 || strcmp(reg_arg, "%eax") == 0) {
+        st->have_slot = 1;
+        st->slot_off = soff;
+        st->slot_width = sw;
+      }
+      break;
+    case BELT_EV_REG_MOV:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_slots_kill_reg(st->bb_slots, reg_arg);
+      }
+      break;
+    case BELT_EV_RBP_CMP:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_slots_disarm_dse(st->bb_slots);
+      }
+      break;
+    case BELT_EV_LABEL_MERGE:
+    case BELT_EV_FULL_CLEAR:
+    case BELT_EV_NONE:
+    default:
+      belt_bb_reset_all(st);
+      break;
+  }
+}
+
+static void belt_shadow_step(BeltShadowModel *sh, BeltStateEventKind ev,
+                             int soff, int sw, const char *reg_arg, const char *s) {
+  switch (ev) {
+    case BELT_EV_DATA_ENTER:
+      sh->in_data = 1;
+      sh->volatile_next = 0;
+      belt_shadow_clear_slots(sh);
+      break;
+    case BELT_EV_TEXT_ENTER:
+      sh->in_data = 0;
+      sh->volatile_next = 0;
+      belt_shadow_clear_slots(sh);
+      break;
+    case BELT_EV_VOLATILE_TAG:
+      sh->volatile_next = 1;
+      belt_shadow_clear_slots(sh);
+      break;
+    case BELT_EV_VOLATILE_INSN:
+      sh->volatile_next = 0;
+      belt_shadow_clear_slots(sh);
+      break;
+    case BELT_EV_DEBUG_NOOP:
+    case BELT_EV_SAFE_REG_READ:
+      break;
+    case BELT_EV_RBP_STORE:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        for (int k = 0; k < 16; k++) {
+          if (!sh->slots[k].valid) continue;
+          if ((sh->slots[k].off == soff && sh->slots[k].can_dse && sw >= sh->slots[k].width) ||
+              belt_slot_overlap(sh->slots[k].off, sh->slots[k].width, soff, sw)) {
+            sh->slots[k].valid = 0;
+          }
+        }
+        belt_shadow_set(sh, soff, sw, reg_arg, 1);
+      } else {
+        sh->have_slot = 1;
+        sh->slot_off = soff;
+        sh->slot_width = sw;
+      }
+      break;
+    case BELT_EV_RBP_LOAD_HIT_SAME:
+      break;
+    case BELT_EV_RBP_LOAD_FWD:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_shadow_kill_reg(sh, reg_arg);
+        belt_shadow_set(sh, soff, sw, reg_arg, 0);
+      }
+      break;
+    case BELT_EV_RBP_LOAD_MISS:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_shadow_kill_reg(sh, reg_arg);
+        belt_shadow_set(sh, soff, sw, reg_arg, 0);
+      } else if (strcmp(reg_arg, "%rax") == 0 || strcmp(reg_arg, "%eax") == 0) {
+        sh->have_slot = 1;
+        sh->slot_off = soff;
+        sh->slot_width = sw;
+      }
+      break;
+    case BELT_EV_REG_MOV:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_shadow_kill_reg(sh, reg_arg);
+      }
+      break;
+    case BELT_EV_RBP_CMP:
+      if (g_opt_level >= 1 && g_opt_bb_dse) {
+        belt_shadow_disarm_dse(sh);
+      }
+      break;
+    case BELT_EV_LABEL_MERGE:
+      belt_copy_json_safe(s, sh->bb_label, (int)sizeof(sh->bb_label));
+      belt_shadow_clear_slots(sh);
+      break;
+    case BELT_EV_FULL_CLEAR:
+    case BELT_EV_NONE:
+    default:
+      belt_shadow_clear_slots(sh);
+      break;
+  }
+}
+
+static void belt_verify_compare(const BeltBBState *st, const BeltShadowModel *sh,
+                                BeltStateEventKind ev, int insn_idx, const char *raw_s,
+                                BeltVerifyCtx *vctx) {
+  if (!vctx || (!vctx->verify_enabled && !vctx->fp)) return;
+  int opt_cnt = belt_slots_count_valid(st->bb_slots);
+  int sh_cnt = 0;
+  for (int k = 0; k < 16; k++) {
+    if (sh->slots[k].valid) sh_cnt++;
+  }
+  int mismatch = 0;
+  const char *reason = "ok";
+
+  if ((st->in_data || st->volatile_next) && (opt_cnt != 0 || st->have_slot != 0)) {
+    mismatch = 1;
+    reason = "stale_slot_across_data_or_volatile";
+  } else if (ev == BELT_EV_LABEL_MERGE && (opt_cnt != 0 || st->have_slot != 0)) {
+    mismatch = 1;
+    reason = "stale_slot_across_branch_merge_label";
+  } else if (opt_cnt != sh_cnt || st->have_slot != sh->have_slot ||
+             (st->have_slot && (st->slot_off != sh->slot_off || st->slot_width != sh->slot_width))) {
+    mismatch = 1;
+    reason = "slot_cardinality_or_legacy_mismatch";
+  } else {
+    for (int k = 0; k < 16; k++) {
+      if (!st->bb_slots[k].valid) continue;
+      int found = 0;
+      for (int j = 0; j < 16; j++) {
+        if (sh->slots[j].valid &&
+            st->bb_slots[k].off == sh->slots[j].off &&
+            st->bb_slots[k].width == sh->slots[j].width &&
+            strcmp(st->bb_slots[k].reg, sh->slots[j].reg) == 0) {
+          found = 1;
+          break;
+        }
+      }
+      if (!found) {
+        mismatch = 1;
+        reason = "slot_tuple_divergence";
+        break;
+      }
+    }
+  }
+
+  if (mismatch) {
+    vctx->violations++;
+    if (vctx->fp) {
+      belt_trace_emit(vctx, "verify_violation", insn_idx, raw_s, "", opt_cnt, sh_cnt, 0, reason);
+    }
+    fprintf(stderr, "[ZCC-VERIFY-OPT-STATE] VIOLATION pass=%d bb=%d insn=%d reason=%s opt=%d shadow=%d\n",
+            vctx->pass_id, vctx->bb_id, insn_idx, reason, opt_cnt, sh_cnt);
+    if (vctx->fatal) {
+      if (vctx->fp) { fclose(vctx->fp); vctx->fp = NULL; }
+      exit(2);
+    }
+  } else if (ev == BELT_EV_LABEL_MERGE && vctx->fp) {
+    belt_trace_emit(vctx, "branch_merge_check", insn_idx, raw_s, "", opt_cnt, sh_cnt, 1, "clean_merge_state");
+  }
+}
+
+static int belt_is_label_line(const char *s) {
+  if (!s || !s[0]) return 0;
+  size_t len = strlen(s);
+  if (len >= 2 && s[len - 1] == '\n' && s[len - 2] == ':') return 1;
+  return 0;
+}
+
+static int belt_peephole_pass(char **ptrs, int n, BeltVerifyCtx *vctx) {
   int elim = 0;
-  int pass, i;
+  int volatile_next = 0;
+  int in_data = 0;
+  for (int i = 0; i < n; i++) {
+    char *s = ptrs[i];
+    if (!s || !s[0]) continue;
+    if (strcmp(s, "    .data\n") == 0 || strcmp(s, ".data\n") == 0 ||
+        strcmp(s, "    .rodata\n") == 0 || strcmp(s, ".rodata\n") == 0 ||
+        strncmp(s, "    .section .data", 18) == 0 || strncmp(s, "    .section .rodata", 20) == 0) {
+      in_data = 1; volatile_next = 0; continue;
+    }
+    if (strcmp(s, "    .text\n") == 0 || strcmp(s, ".text\n") == 0) {
+      in_data = 0; volatile_next = 0; continue;
+    }
+    if (in_data) continue;
+    if (strcmp(s, "    # volatile\n") == 0) { volatile_next = 1; continue; }
+    if (volatile_next) { volatile_next = 0; continue; }
 
-  /* 1. G68 local peepholes, H04 push/pop elimination & H06 multi-slot BB DSE */
-  if (g_opt_peephole || g_opt_loadstore || g_opt_spill_elim || g_opt_bb_dse) {
-  int max_passes = (g_opt_level >= 1 && g_opt_spill_elim) ? 4 : 2;
-  for (pass = 0; pass < max_passes; pass++) {
-    n = belt_compact(ptrs, n);
-    int have_slot = 0;
-    int slot_off = 0;
-    int slot_width = 0;
-    BeltSlot bb_slots[16];
-    belt_slots_clear(bb_slots);
-    int volatile_next = 0;
-    int in_data = 0;
+    /* H04 Peephole: eliminate pushq %rax ... popq %REG when %REG is untouched */
+    if (g_opt_level >= 1 && g_opt_spill_elim && strcmp(s, "    pushq %rax\n") == 0) {
+      unsigned int clobber = 0;
+      int steps = 0;
+      int matched = 0;
+      for (int k = i + 1; k < n && steps < 24; k++) {
+        char *sk = ptrs[k];
+        if (!sk[0] || sk[0] == '\n') continue;
+        if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0) continue;
+        int tid = belt_parse_pop_spill_target(sk);
+        if (tid >= 0) {
+          if ((clobber & (1u << tid)) == 0) {
+            char before_b[96];
+            belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+            sprintf(s, "    movq %%rax, %s\n", belt_spill_target_name(tid));
+            sk[0] = 0;
+            elim++;
+            matched = 1;
+            belt_trace_emit(vctx, "peephole_h04", i, before_b, s, 0, 0, 1, "push_pop_to_mov");
+          }
+          break;
+        }
+        int abort_win = 0;
+        clobber |= belt_line_clobber_mask(sk, &abort_win);
+        if (abort_win) break;
+        steps++;
+      }
+      if (matched) continue;
+    }
 
-    for (i = 0; i < n; i++) {
-      char *s = ptrs[i];
-      if (!s || !s[0]) continue;
-      if (strcmp(s, "    .data\n") == 0 || strcmp(s, ".data\n") == 0 ||
-          strcmp(s, "    .rodata\n") == 0 || strcmp(s, ".rodata\n") == 0 ||
-          strncmp(s, "    .section .data", 18) == 0 || strncmp(s, "    .section .rodata", 20) == 0) {
-        in_data = 1; have_slot = 0; volatile_next = 0; belt_slots_clear(bb_slots); continue;
+    int nxt = (i + 1 < n) ? belt_next_real_idx(ptrs, n, i + 1) : -1;
+    if (g_opt_peephole && nxt >= 0) {
+      char *s2 = ptrs[nxt];
+      if (strcmp(s, "    xorl %eax, %eax\n") == 0 &&
+          (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
+        belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "xor_cltq_elim");
+        s2[0] = 0; elim++; continue;
       }
-      if (strcmp(s, "    .text\n") == 0 || strcmp(s, ".text\n") == 0) {
-        in_data = 0; have_slot = 0; volatile_next = 0; belt_slots_clear(bb_slots); continue;
+      if (strcmp(s, "    movl %eax, %eax\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
+        belt_trace_emit(vctx, "peephole_g68", i, s, "", 0, 0, 1, "movl_cltq_elim");
+        s[0] = 0; elim++; continue;
       }
-      if (in_data) continue;
-
-      if (strcmp(s, "    # volatile\n") == 0) {
-        have_slot = 0;
-        belt_slots_clear(bb_slots);
-        volatile_next = 1;
-        continue;
-      }
-      if (volatile_next) {
-        volatile_next = 0;
-        have_slot = 0;
-        belt_slots_clear(bb_slots);
-        continue;
-      }
-
-      /* H04 Peephole: eliminate pushq %rax ... popq %REG when %REG is untouched */
-      if (g_opt_level >= 1 && g_opt_spill_elim && strcmp(s, "    pushq %rax\n") == 0) {
-        unsigned int clobber = 0;
-        int steps = 0;
-        int matched = 0;
-        for (int k = i + 1; k < n && steps < 24; k++) {
-          char *sk = ptrs[k];
-          if (!sk[0] || sk[0] == '\n') continue;
-          if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0) continue;
-          int tid = belt_parse_pop_spill_target(sk);
-          if (tid >= 0) {
-            if ((clobber & (1u << tid)) == 0) {
-              sprintf(s, "    movq %%rax, %s\n", belt_spill_target_name(tid));
-              sk[0] = 0;
-              elim++;
-              have_slot = 0;
-              belt_slots_clear(bb_slots);
-              matched = 1;
-            }
-            break;
-          }
-          int abort_win = 0;
-          clobber |= belt_line_clobber_mask(sk, &abort_win);
-          if (abort_win) break;
-          steps++;
-        }
-        if (matched) continue;
-      }
-
-      /* G68 pairs looking at next instruction (skipping empty slots) */
-      int nxt = (i + 1 < n) ? belt_next_real_idx(ptrs, n, i + 1) : -1;
-      if (g_opt_peephole && nxt >= 0) {
-        char *s2 = ptrs[nxt];
-        /* xorl %eax, %eax + cltq / movl %eax, %eax */
-        if (strcmp(s, "    xorl %eax, %eax\n") == 0 &&
-            (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
-          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-        }
-        /* movl %eax, %eax + cltq -> cltq */
-        if (strcmp(s, "    movl %eax, %eax\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
-          s[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-        }
-        /* movq %rX, %rax + movq %rax, %rY (when next instruction overwrites %rax cleanly) -> movq %rX, %rY */
-        if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    movq %rax, %", 16) == 0) {
-          char rsrc[32], rdst[32], ex1[64], ex2[64];
-          if (sscanf(s, "    movq %31[^,], %%rax", rsrc) == 1 &&
-              sscanf(s2, "    movq %%rax, %31s", rdst) == 1 &&
-              belt_is_reg64(rsrc) && strcmp(rsrc, "%rax") != 0 &&
-              belt_is_reg64(rdst) && strcmp(rdst, "%rax") != 0 &&
-              strcmp(rsrc, rdst) != 0) {
-            sprintf(ex1, "    movq %s, %%rax\n", rsrc);
-            sprintf(ex2, "    movq %%rax, %s\n", rdst);
-            int nxt2 = belt_next_real_idx(ptrs, n, nxt + 1);
-            if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0 && nxt2 >= 0) {
-              const char *s3 = ptrs[nxt2];
-              int overwrites_rax = (
-                strcmp(s3, "    xorl %eax, %eax\n") == 0 ||
-                (strncmp(s3, "    movl $", 10) == 0 && strstr(s3, ", %eax\n") != NULL) ||
-                (strncmp(s3, "    movq $", 10) == 0 && strstr(s3, ", %rax\n") != NULL) ||
-                (g_opt_spill_elim && strstr(s3, ", %rax\n") != NULL &&
-                 (strncmp(s3, "    movq ", 9) == 0 || strncmp(s3, "    leaq ", 9) == 0 ||
-                  strncmp(s3, "    movslq ", 11) == 0 || strncmp(s3, "    movzbq ", 11) == 0 ||
-                  strncmp(s3, "    movzwq ", 11) == 0) && !belt_src_reads_rax(s3)) ||
-                (g_opt_spill_elim && strstr(s3, ", %eax\n") != NULL &&
-                 strncmp(s3, "    movl ", 9) == 0 && !belt_src_reads_rax(s3)) ||
-                (strncmp(s3, "    movq ", 9) == 0 && strstr(s3, "(%rbp), %rax\n") != NULL) ||
-                (strncmp(s3, "    movl ", 9) == 0 && strstr(s3, "(%rbp), %eax\n") != NULL)
-              );
-              if (overwrites_rax) {
-                sprintf(s, "    movq %s, %s\n", rsrc, rdst);
-                s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-              }
-            }
-          }
-        }
-        /* cltq + cltq */
-        if (strcmp(s, "    cltq\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
-          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-        }
-        /* movslq ..., %rax + cltq */
-        if (strncmp(s, "    movslq ", 11) == 0 && strstr(s, ", %rax\n") && strcmp(s2, "    cltq\n") == 0) {
-          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-        }
-        /* movq $imm32, %rax + cltq */
-        if (strncmp(s, "    movq $", 10) == 0 && strcmp(s2, "    cltq\n") == 0) {
-          long long imm = 0;
-          char expect[64];
-          if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1) {
-            sprintf(expect, "    movq $%lld, %%rax\n", imm);
-            if (strcmp(s, expect) == 0 && imm >= -2147483648LL && imm <= 2147483647LL) {
-              s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-            }
-          }
-        }
-        /* 32-bit zero-extending def -> %eax + movl %eax, %eax */
-        if (strcmp(s2, "    movl %eax, %eax\n") == 0 &&
-            (strncmp(s, "    movl ", 9) == 0 || strncmp(s, "    movzbl ", 11) == 0 ||
-             strncmp(s, "    movzwl ", 11) == 0 || strncmp(s, "    shrl ", 9) == 0 ||
-             strncmp(s, "    shll ", 9) == 0 || strncmp(s, "    sarl ", 9) == 0 ||
-             strncmp(s, "    rorl ", 9) == 0) &&
-            strstr(s, ", %eax\n")) {
-          s2[0] = 0; elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-        }
-        /* movq $0, %rax -> xorl %eax, %eax when next doesn't read flags */
-        if (strcmp(s, "    movq $0, %rax\n") == 0 && belt_is_safe_nonflag_next(s2)) {
-          strcpy(s, "    xorl %eax, %eax\n");
-          elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-        }
-        /* movq %rXX, %rax + leaq (%rax,%rYY,S), %rax -> leaq (%rXX,%rYY,S), %rax */
-        if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    leaq (%rax,", 15) == 0) {
-          char rbase[32], ridx[32];
-          int sc = 0;
-          char ex1[64], ex2[80];
-          if (sscanf(s, "    movq %31[^,], %%rax", rbase) == 1 &&
-              belt_is_reg64(rbase) && strcmp(rbase, "%rax") != 0 &&
-              sscanf(s2, "    leaq (%%rax,%31[^,],%d), %%rax", ridx, &sc) == 2 &&
-              belt_is_reg64(ridx) && strcmp(ridx, "%rax") != 0 &&
-              (sc == 1 || sc == 2 || sc == 4 || sc == 8)) {
-            sprintf(ex1, "    movq %s, %%rax\n", rbase);
-            sprintf(ex2, "    leaq (%%rax,%s,%d), %%rax\n", ridx, sc);
-            if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
-              s[0] = 0;
-              sprintf(s2, "    leaq (%s,%s,%d), %%rax\n", rbase, ridx, sc);
-              elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
-            }
-          }
-        }
-        /* movq %rax, %rXX + movq %rXX, %rax */
-        if (strncmp(s, "    movq %rax, %", 16) == 0) {
-          char rd[32], ex1[64], ex2[64];
-          if (sscanf(s, "    movq %%rax, %31s", rd) == 1 &&
-              belt_is_reg64(rd) && strcmp(rd, "%rax") != 0) {
-            sprintf(ex1, "    movq %%rax, %s\n", rd);
-            sprintf(ex2, "    movq %s, %%rax\n", rd);
-            if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
-              s2[0] = 0; elim++; continue;
-            }
-          }
-        }
-        /* cmpq $0, %rax / cmpl $0, %eax -> testq / testl before equality/signed conds */
-        if (strcmp(s, "    cmpq $0, %rax\n") == 0 && belt_is_safe_after_cmp_to_test(s2)) {
-          strcpy(s, "    testq %rax, %rax\n");
-          elim++; continue;
-        }
-        if (strcmp(s, "    cmpl $0, %eax\n") == 0 && belt_is_safe_after_cmp_to_test(s2)) {
-          strcpy(s, "    testl %eax, %eax\n");
-          elim++; continue;
-        }
-        /* andq $pos_imm32, %rax + testl %eax, %eax -> andl $pos_imm32, %eax */
-        if (strncmp(s, "    andq $", 10) == 0 && strcmp(s2, "    testl %eax, %eax\n") == 0) {
-          long long imm = 0;
-          char expect[64];
-          if (sscanf(s, "    andq $%lld, %%rax", &imm) == 1 && imm >= 0 && imm <= 2147483647LL) {
-            sprintf(expect, "    andq $%lld, %%rax\n", imm);
-            if (strcmp(s, expect) == 0) {
-              sprintf(s, "    andl $%lld, %%eax\n", imm);
-              s2[0] = 0;
-              elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
+      if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    movq %rax, %", 16) == 0) {
+        char rsrc[32], rdst[32], ex1[64], ex2[64];
+        if (sscanf(s, "    movq %31[^,], %%rax", rsrc) == 1 &&
+            sscanf(s2, "    movq %%rax, %31s", rdst) == 1 &&
+            belt_is_reg64(rsrc) && strcmp(rsrc, "%rax") != 0 &&
+            belt_is_reg64(rdst) && strcmp(rdst, "%rax") != 0 &&
+            strcmp(rsrc, rdst) != 0) {
+          sprintf(ex1, "    movq %s, %%rax\n", rsrc);
+          sprintf(ex2, "    movq %%rax, %s\n", rdst);
+          int nxt2 = belt_next_real_idx(ptrs, n, nxt + 1);
+          if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0 && nxt2 >= 0) {
+            const char *s3 = ptrs[nxt2];
+            int overwrites_rax = (
+              strcmp(s3, "    xorl %eax, %eax\n") == 0 ||
+              (strncmp(s3, "    movl $", 10) == 0 && strstr(s3, ", %eax\n") != NULL) ||
+              (strncmp(s3, "    movq $", 10) == 0 && strstr(s3, ", %rax\n") != NULL) ||
+              (g_opt_spill_elim && strstr(s3, ", %rax\n") != NULL &&
+               (strncmp(s3, "    movq ", 9) == 0 || strncmp(s3, "    leaq ", 9) == 0 ||
+                strncmp(s3, "    movslq ", 11) == 0 || strncmp(s3, "    movzbq ", 11) == 0 ||
+                strncmp(s3, "    movzwq ", 11) == 0) && !belt_src_reads_rax(s3)) ||
+              (g_opt_spill_elim && strstr(s3, ", %eax\n") != NULL &&
+               strncmp(s3, "    movl ", 9) == 0 && !belt_src_reads_rax(s3)) ||
+              (strncmp(s3, "    movq ", 9) == 0 && strstr(s3, "(%rbp), %rax\n") != NULL) ||
+              (strncmp(s3, "    movl ", 9) == 0 && strstr(s3, "(%rbp), %eax\n") != NULL)
+            );
+            if (overwrites_rax) {
+              char before_b[96];
+              belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+              sprintf(s, "    movq %s, %s\n", rsrc, rdst);
+              s2[0] = 0; elim++;
+              belt_trace_emit(vctx, "peephole_g68", i, before_b, s, 0, 0, 1, "movq_chain_collapse");
+              continue;
             }
           }
         }
       }
-
-      /* movq $pos_imm32, %rax -> movl $pos_imm32, %eax (zero-extends cleanly) */
-      if (g_opt_peephole && strncmp(s, "    movq $", 10) == 0) {
+      if (strcmp(s, "    cltq\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
+        belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "dup_cltq");
+        s2[0] = 0; elim++; continue;
+      }
+      if (strncmp(s, "    movslq ", 11) == 0 && strstr(s, ", %rax\n") && strcmp(s2, "    cltq\n") == 0) {
+        belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "movslq_cltq");
+        s2[0] = 0; elim++; continue;
+      }
+      if (strncmp(s, "    movq $", 10) == 0 && strcmp(s2, "    cltq\n") == 0) {
         long long imm = 0;
         char expect[64];
-        if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1 && imm > 0 && imm <= 2147483647LL) {
+        if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1) {
           sprintf(expect, "    movq $%lld, %%rax\n", imm);
-          if (strcmp(s, expect) == 0) {
-            sprintf(s, "    movl $%lld, %%eax\n", imm);
-            elim++; have_slot = 0; belt_slots_clear(bb_slots); continue;
+          if (strcmp(s, expect) == 0 && imm >= -2147483648LL && imm <= 2147483647LL) {
+            belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "imm32_cltq");
+            s2[0] = 0; elim++; continue;
           }
         }
       }
-
-      if (!g_opt_loadstore) { have_slot = 0; belt_slots_clear(bb_slots); continue; }
-
-      /* H06 Multi-slot Basic-Block %rbp Load-Forwarding & Safe Dead-Store Elimination */
-      int soff = 0, sw = 0;
-      char dstreg[32];
-      if (strncmp(s, "    .loc ", 9) == 0 || strncmp(s, "    .file ", 10) == 0) {
-        continue;
+      if (strcmp(s2, "    movl %eax, %eax\n") == 0 &&
+          (strncmp(s, "    movl ", 9) == 0 || strncmp(s, "    movzbl ", 11) == 0 ||
+           strncmp(s, "    movzwl ", 11) == 0 || strncmp(s, "    shrl ", 9) == 0 ||
+           strncmp(s, "    shll ", 9) == 0 || strncmp(s, "    sarl ", 9) == 0 ||
+           strncmp(s, "    rorl ", 9) == 0) &&
+          strstr(s, ", %eax\n")) {
+        belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "zext32_redundant");
+        s2[0] = 0; elim++; continue;
       }
-      if (g_opt_level >= 1 && g_opt_bb_dse) {
-        if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
-          for (int k = 0; k < 16; k++) {
-            if (!bb_slots[k].valid) continue;
-            if (bb_slots[k].off == soff && bb_slots[k].can_dse && sw >= bb_slots[k].width && bb_slots[k].store_idx >= 0) {
-              ptrs[bb_slots[k].store_idx][0] = 0;
-              elim++;
-              bb_slots[k].valid = 0;
-            } else if (belt_slot_overlap(bb_slots[k].off, bb_slots[k].width, soff, sw)) {
-              bb_slots[k].valid = 0;
-            }
-          }
-          belt_slots_set(bb_slots, soff, sw, (sw == 8) ? "%rax" : "%eax", i, 1);
-          continue;
-        }
-        if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
-          int hit = -1;
-          for (int k = 0; k < 16; k++) {
-            if (!bb_slots[k].valid) continue;
-            if (belt_slot_overlap(bb_slots[k].off, bb_slots[k].width, soff, sw)) {
-              bb_slots[k].can_dse = 0;
-            }
-            if (bb_slots[k].off == soff && bb_slots[k].width == sw) {
-              hit = k;
-            }
-          }
-          if (hit >= 0) {
-            if (strcmp(bb_slots[hit].reg, dstreg) == 0) {
-              if (sw == 4 && strcmp(dstreg, "%eax") == 0) {
-                strcpy(s, "    movl %eax, %eax\n");
-              } else {
-                s[0] = 0;
-              }
-              elim++;
-              continue;
-            } else if (sw == 8 && bb_slots[hit].width == 8) {
-              char cached_reg[16];
-              strcpy(cached_reg, bb_slots[hit].reg);
-              sprintf(s, "    movq %s, %s\n", cached_reg, dstreg);
-              elim++;
-              belt_slots_kill_reg(bb_slots, dstreg);
-              belt_slots_set(bb_slots, soff, 8, dstreg, -1, 0);
-              continue;
-            }
-          }
-          belt_slots_kill_reg(bb_slots, dstreg);
-          belt_slots_set(bb_slots, soff, sw, dstreg, -1, 0);
-          continue;
-        }
-        /* Pure register reads/pushes/immediate compares inside BB */
-        if ((strcmp(s, "    pushq %rax\n") == 0 || strcmp(s, "    testq %rax, %rax\n") == 0 ||
-             strcmp(s, "    testl %eax, %eax\n") == 0 || strncmp(s, "    cmpq $", 10) == 0 ||
-             strncmp(s, "    cmpl $", 10) == 0) &&
-            !strstr(s, "(")) {
-          continue;
-        }
-        if (strncmp(s, "    movq ", 9) == 0 && !strstr(s, "(")) {
-          char sr[32], dr[32];
-          if (sscanf(s, "    movq %31[^,], %31s", sr, dr) == 2 &&
-              belt_is_reg64(dr) && strcmp(dr, "%rbp") != 0 && strcmp(dr, "%rsp") != 0) {
-            char exm[96];
-            snprintf(exm, sizeof(exm), "    movq %s, %s\n", sr, dr);
-            if (strcmp(s, exm) == 0) {
-              belt_slots_kill_reg(bb_slots, dr);
-              continue;
-            }
-          }
-        }
-        if ((strncmp(s, "    cmpq $", 10) == 0 || strncmp(s, "    cmpl $", 10) == 0 ||
-             strncmp(s, "    testq ", 10) == 0 || strncmp(s, "    testl ", 10) == 0) &&
-            strstr(s, "(%rbp)")) {
-          belt_slots_disarm_dse(bb_slots);
-          continue;
-        }
-        belt_slots_clear(bb_slots);
-        continue;
+      if (strcmp(s, "    movq $0, %rax\n") == 0 && belt_is_safe_nonflag_next(s2)) {
+        strcpy(s, "    xorl %eax, %eax\n");
+        belt_trace_emit(vctx, "peephole_g68", i, "movq $0, %rax", s, 0, 0, 1, "zero_xorl");
+        elim++; continue;
       }
-
-      /* Legacy G61 1-slot BB %rbp load/store elimination (when -fno-bb-dse) */
-      if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
-        have_slot = 1; slot_off = soff; slot_width = sw;
-        continue;
-      }
-      if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
-        if (strcmp(dstreg, "%rax") == 0 || strcmp(dstreg, "%eax") == 0) {
-          if (have_slot && slot_off == soff && slot_width == sw) {
-            if (sw == 4 && strcmp(dstreg, "%eax") == 0) {
-              strcpy(s, "    movl %eax, %eax\n");
-            } else {
-              s[0] = 0;
-            }
-            elim++;
-            continue;
+      if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    leaq (%rax,", 15) == 0) {
+        char rbase[32], ridx[32];
+        int sc = 0;
+        char ex1[64], ex2[80];
+        if (sscanf(s, "    movq %31[^,], %%rax", rbase) == 1 &&
+            belt_is_reg64(rbase) && strcmp(rbase, "%rax") != 0 &&
+            sscanf(s2, "    leaq (%%rax,%31[^,],%d), %%rax", ridx, &sc) == 2 &&
+            belt_is_reg64(ridx) && strcmp(ridx, "%rax") != 0 &&
+            (sc == 1 || sc == 2 || sc == 4 || sc == 8)) {
+          sprintf(ex1, "    movq %s, %%rax\n", rbase);
+          sprintf(ex2, "    leaq (%%rax,%s,%d), %%rax\n", ridx, sc);
+          if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
+            s[0] = 0;
+            sprintf(s2, "    leaq (%s,%s,%d), %%rax\n", rbase, ridx, sc);
+            belt_trace_emit(vctx, "peephole_g68", i, ex2, s2, 0, 0, 1, "lea_base_fold");
+            elim++; continue;
           }
-          have_slot = 1; slot_off = soff; slot_width = sw;
-          continue;
-        } else if (have_slot && slot_off == soff && slot_width == 8 && sw == 8) {
-          sprintf(s, "    movq %%rax, %s\n", dstreg);
-          elim++;
-          continue;
-        } else {
-          continue;
         }
-      }
-      /* Non-modifying %rax readers preserve BB cache */
-      if (strcmp(s, "    pushq %rax\n") == 0 || strcmp(s, "    testq %rax, %rax\n") == 0 ||
-          strcmp(s, "    testl %eax, %eax\n") == 0 || strncmp(s, "    cmpq $", 10) == 0 ||
-          strncmp(s, "    cmpl $", 10) == 0) {
-        continue;
       }
       if (strncmp(s, "    movq %rax, %", 16) == 0) {
+        char rd[32], ex1[64], ex2[64];
+        if (sscanf(s, "    movq %%rax, %31s", rd) == 1 &&
+            belt_is_reg64(rd) && strcmp(rd, "%rax") != 0) {
+          sprintf(ex1, "    movq %%rax, %s\n", rd);
+          sprintf(ex2, "    movq %s, %%rax\n", rd);
+          if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
+            belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "roundtrip_rax");
+            s2[0] = 0; elim++; continue;
+          }
+        }
+      }
+      if (strcmp(s, "    cmpq $0, %rax\n") == 0 && belt_is_safe_after_cmp_to_test(s2)) {
+        strcpy(s, "    testq %rax, %rax\n");
+        belt_trace_emit(vctx, "peephole_g68", i, "cmpq $0, %rax", s, 0, 0, 1, "cmp0_testq");
+        elim++; continue;
+      }
+      if (strcmp(s, "    cmpl $0, %eax\n") == 0 && belt_is_safe_after_cmp_to_test(s2)) {
+        strcpy(s, "    testl %eax, %eax\n");
+        belt_trace_emit(vctx, "peephole_g68", i, "cmpl $0, %eax", s, 0, 0, 1, "cmp0_testl");
+        elim++; continue;
+      }
+      if (strncmp(s, "    andq $", 10) == 0 && strcmp(s2, "    testl %eax, %eax\n") == 0) {
+        long long imm = 0;
+        char expect[64];
+        if (sscanf(s, "    andq $%lld, %%rax", &imm) == 1 && imm >= 0 && imm <= 2147483647LL) {
+          sprintf(expect, "    andq $%lld, %%rax\n", imm);
+          if (strcmp(s, expect) == 0) {
+            sprintf(s, "    andl $%lld, %%eax\n", imm);
+            belt_trace_emit(vctx, "peephole_g68", i, expect, s, 0, 0, 1, "andq_testl_fold");
+            s2[0] = 0; elim++; continue;
+          }
+        }
+      }
+    }
+
+    if (g_opt_peephole && strncmp(s, "    movq $", 10) == 0) {
+      long long imm = 0;
+      char expect[64];
+      if (sscanf(s, "    movq $%lld, %%rax", &imm) == 1 && imm > 0 && imm <= 2147483647LL) {
+        sprintf(expect, "    movq $%lld, %%rax\n", imm);
+        if (strcmp(s, expect) == 0) {
+          sprintf(s, "    movl $%lld, %%eax\n", imm);
+          belt_trace_emit(vctx, "peephole_g68", i, expect, s, 0, 0, 1, "movq_imm32_to_movl");
+          elim++; continue;
+        }
+      }
+    }
+  }
+  return elim;
+}
+
+static int belt_bb_loadstore_pass(char **ptrs, int n, BeltVerifyCtx *vctx) {
+  if (!g_opt_loadstore) return 0;
+  int elim = 0;
+  BeltBBState st;
+  BeltShadowModel sh;
+  memset(&st, 0, sizeof(st));
+  memset(&sh, 0, sizeof(sh));
+  belt_bb_reset_all(&st);
+  belt_shadow_clear_slots(&sh);
+
+  for (int i = 0; i < n; i++) {
+    char *s = ptrs[i];
+    if (!s || !s[0]) continue;
+
+    BeltStateEventKind ev = BELT_EV_FULL_CLEAR;
+    int soff = 0, sw = 0;
+    char reg_arg[32];
+    reg_arg[0] = 0;
+    char raw_before[96];
+    belt_copy_json_safe(s, raw_before, (int)sizeof(raw_before));
+
+    if (strcmp(s, "    .data\n") == 0 || strcmp(s, ".data\n") == 0 ||
+        strcmp(s, "    .rodata\n") == 0 || strcmp(s, ".rodata\n") == 0 ||
+        strncmp(s, "    .section .data", 18) == 0 || strncmp(s, "    .section .rodata", 20) == 0) {
+      ev = BELT_EV_DATA_ENTER;
+    } else if (strcmp(s, "    .text\n") == 0 || strcmp(s, ".text\n") == 0) {
+      ev = BELT_EV_TEXT_ENTER;
+    } else if (st.in_data) {
+      ev = BELT_EV_DEBUG_NOOP;
+    } else if (strcmp(s, "    # volatile\n") == 0) {
+      ev = BELT_EV_VOLATILE_TAG;
+    } else if (st.volatile_next) {
+      ev = BELT_EV_VOLATILE_INSN;
+    } else if (strncmp(s, "    .loc ", 9) == 0 || strncmp(s, "    .file ", 10) == 0) {
+      ev = BELT_EV_DEBUG_NOOP;
+    } else if (belt_is_label_line(s)) {
+      ev = BELT_EV_LABEL_MERGE;
+      vctx->bb_id++;
+    } else if (g_opt_level >= 1 && g_opt_bb_dse) {
+      char dstreg[32];
+      if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
+        for (int k = 0; k < 16; k++) {
+          if (!st.bb_slots[k].valid) continue;
+          if (st.bb_slots[k].off == soff && st.bb_slots[k].can_dse &&
+              sw >= st.bb_slots[k].width && st.bb_slots[k].store_idx >= 0) {
+            belt_trace_emit(vctx, "bb_dse_elim", i, ptrs[st.bb_slots[k].store_idx], "",
+                            belt_slots_count_valid(st.bb_slots), 0, 1, "dead_store_overwritten");
+            ptrs[st.bb_slots[k].store_idx][0] = 0;
+            elim++;
+          }
+        }
+        snprintf(reg_arg, sizeof(reg_arg), "%s", (sw == 8) ? "%rax" : "%eax");
+        ev = BELT_EV_RBP_STORE;
+      } else if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
+        int hit = -1;
+        for (int k = 0; k < 16; k++) {
+          if (!st.bb_slots[k].valid) continue;
+          if (belt_slot_overlap(st.bb_slots[k].off, st.bb_slots[k].width, soff, sw)) {
+            st.bb_slots[k].can_dse = 0;
+            if (sh.slots[k].valid) sh.slots[k].can_dse = 0;
+          }
+          if (st.bb_slots[k].off == soff && st.bb_slots[k].width == sw) {
+            hit = k;
+          }
+        }
+        if (hit >= 0 && strcmp(st.bb_slots[hit].reg, dstreg) == 0) {
+          if (sw == 4 && strcmp(dstreg, "%eax") == 0) {
+            strcpy(s, "    movl %eax, %eax\n");
+          } else {
+            s[0] = 0;
+          }
+          elim++;
+          belt_trace_emit(vctx, "bb_load_elim", i, raw_before, s,
+                          belt_slots_count_valid(st.bb_slots), 0, 1, "redundant_rbp_load");
+          ev = BELT_EV_RBP_LOAD_HIT_SAME;
+        } else if (hit >= 0 && sw == 8 && st.bb_slots[hit].width == 8) {
+          char cached_reg[16];
+          strcpy(cached_reg, st.bb_slots[hit].reg);
+          sprintf(s, "    movq %s, %s\n", cached_reg, dstreg);
+          elim++;
+          belt_trace_emit(vctx, "bb_load_fwd", i, raw_before, s,
+                          belt_slots_count_valid(st.bb_slots), 0, 1, "reg_to_reg_fwd");
+          snprintf(reg_arg, sizeof(reg_arg), "%s", dstreg);
+          ev = BELT_EV_RBP_LOAD_FWD;
+        } else {
+          snprintf(reg_arg, sizeof(reg_arg), "%s", dstreg);
+          ev = BELT_EV_RBP_LOAD_MISS;
+        }
+      } else if ((strcmp(s, "    pushq %rax\n") == 0 || strcmp(s, "    testq %rax, %rax\n") == 0 ||
+                  strcmp(s, "    testl %eax, %eax\n") == 0 || strncmp(s, "    cmpq $", 10) == 0 ||
+                  strncmp(s, "    cmpl $", 10) == 0) && !strstr(s, "(")) {
+        ev = BELT_EV_SAFE_REG_READ;
+      } else if (strncmp(s, "    movq ", 9) == 0 && !strstr(s, "(")) {
+        char sr[32], dr[32];
+        if (sscanf(s, "    movq %31[^,], %31s", sr, dr) == 2 &&
+            belt_is_reg64(dr) && strcmp(dr, "%rbp") != 0 && strcmp(dr, "%rsp") != 0) {
+          char exm[96];
+          snprintf(exm, sizeof(exm), "    movq %s, %s\n", sr, dr);
+          if (strcmp(s, exm) == 0) {
+            snprintf(reg_arg, sizeof(reg_arg), "%s", dr);
+            ev = BELT_EV_REG_MOV;
+          }
+        }
+      } else if ((strncmp(s, "    cmpq $", 10) == 0 || strncmp(s, "    cmpl $", 10) == 0 ||
+                  strncmp(s, "    testq ", 10) == 0 || strncmp(s, "    testl ", 10) == 0) &&
+                 strstr(s, "(%rbp)")) {
+        ev = BELT_EV_RBP_CMP;
+      } else {
+        ev = BELT_EV_FULL_CLEAR;
+      }
+    } else {
+      char dstreg[32];
+      if (belt_parse_rbp_mov_store(s, &soff, &sw)) {
+        snprintf(reg_arg, sizeof(reg_arg), "%s", (sw == 8) ? "%rax" : "%eax");
+        ev = BELT_EV_RBP_STORE;
+      } else if (belt_parse_rbp_mov_load(s, &soff, &sw, dstreg)) {
+        if ((strcmp(dstreg, "%rax") == 0 || strcmp(dstreg, "%eax") == 0) &&
+            st.have_slot && st.slot_off == soff && st.slot_width == sw) {
+          if (sw == 4 && strcmp(dstreg, "%eax") == 0) {
+            strcpy(s, "    movl %eax, %eax\n");
+          } else {
+            s[0] = 0;
+          }
+          elim++;
+          belt_trace_emit(vctx, "legacy_load_elim", i, raw_before, s, 0, 0, 1, "g61_hit");
+          ev = BELT_EV_RBP_LOAD_HIT_SAME;
+        } else if (strcmp(dstreg, "%rax") != 0 && strcmp(dstreg, "%eax") != 0 &&
+                   st.have_slot && st.slot_off == soff && st.slot_width == 8 && sw == 8) {
+          sprintf(s, "    movq %%rax, %s\n", dstreg);
+          elim++;
+          belt_trace_emit(vctx, "legacy_load_fwd", i, raw_before, s, 0, 0, 1, "g61_fwd");
+          ev = BELT_EV_SAFE_REG_READ;
+        } else {
+          snprintf(reg_arg, sizeof(reg_arg), "%s", dstreg);
+          ev = BELT_EV_RBP_LOAD_MISS;
+        }
+      } else if (strcmp(s, "    pushq %rax\n") == 0 || strcmp(s, "    testq %rax, %rax\n") == 0 ||
+                 strcmp(s, "    testl %eax, %eax\n") == 0 || strncmp(s, "    cmpq $", 10) == 0 ||
+                 strncmp(s, "    cmpl $", 10) == 0) {
+        ev = BELT_EV_SAFE_REG_READ;
+      } else if (strncmp(s, "    movq %rax, %", 16) == 0) {
         char rd[32], ex[64];
         if (sscanf(s, "    movq %%rax, %31s", rd) == 1 && belt_is_reg64(rd) &&
             strcmp(rd, "%rbp") != 0 && strcmp(rd, "%rsp") != 0) {
           sprintf(ex, "    movq %%rax, %s\n", rd);
-          if (strcmp(s, ex) == 0) continue;
+          if (strcmp(s, ex) == 0) {
+            ev = BELT_EV_SAFE_REG_READ;
+          }
         }
+      } else {
+        ev = BELT_EV_FULL_CLEAR;
       }
-      /* Everything else conservatively clears BB %rbp cache */
-      have_slot = 0;
+    }
+
+    /* Single centralized state transition + shadow verification exit */
+    belt_bb_apply_transition(&st, ev, soff, sw, reg_arg, i);
+    if (vctx->verify_enabled || vctx->fp) {
+      belt_shadow_step(&sh, ev, soff, sw, reg_arg, s);
+      belt_verify_compare(&st, &sh, ev, i, raw_before, vctx);
     }
   }
+  return elim;
+}
+
+static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
+  int n = *nlines_ptr;
+  int elim = 0;
+  int pass, i;
+  BeltVerifyCtx vctx;
+  memset(&vctx, 0, sizeof(vctx));
+  const char *env_v = getenv("ZCC_VERIFY_OPT_STATE");
+  const char *env_f = getenv("ZCC_VERIFY_OPT_STATE_FATAL");
+  const char *env_trace = getenv("ZCC_OPT_TRACE");
+  vctx.verify_enabled = (g_opt_verify_state || (env_v && env_v[0] == '1')) ? 1 : 0;
+  vctx.fatal = (env_f && env_f[0] == '1') ? 1 : 0;
+  if (env_trace && env_trace[0]) {
+    vctx.fp = fopen(env_trace, "a");
+  }
+
+  /* 1. Decoupled G68/H04 peephole pass followed by centralized H06/G61 BB load/store pass */
+  if (g_opt_peephole || g_opt_loadstore || g_opt_spill_elim || g_opt_bb_dse) {
+    int max_passes = (g_opt_level >= 1 && g_opt_spill_elim) ? 4 : 2;
+    for (pass = 0; pass < max_passes; pass++) {
+      vctx.pass_id = pass;
+      vctx.bb_id = 0;
+      if (g_opt_peephole || g_opt_spill_elim) {
+        n = belt_compact(ptrs, n);
+        elim += belt_peephole_pass(ptrs, n, &vctx);
+      }
+      if (g_opt_loadstore) {
+        n = belt_compact(ptrs, n);
+        elim += belt_bb_loadstore_pass(ptrs, n, &vctx);
+      }
+    }
   }
 
   /* 2. G65 CFG Simplification: Jump Threading, Fallthrough, Branch Inversion & Dead Tail */
@@ -1508,6 +1923,13 @@ static int beltistos_peephole_and_cfg(char **ptrs, int *nlines_ptr) {
     }
   }
   *nlines_ptr = belt_compact(ptrs, n);
+  if (vctx.fp) {
+    belt_trace_emit(&vctx, "pass_complete", *nlines_ptr, "", "", 0, 0,
+                    vctx.violations == 0 ? 1 : 0,
+                    vctx.violations == 0 ? "all_invariants_satisfied" : "violations_detected");
+    fclose(vctx.fp);
+    vctx.fp = NULL;
+  }
   return elim;
 }
 
@@ -3116,6 +3538,8 @@ int zcc_main(int argc, char **argv) {
       g_opt_bb_dse = 0;
     } else if (strcmp(argv[i], "-fno-sccp-licm") == 0) {
       g_opt_sccp_licm = 0;
+    } else if (strcmp(argv[i], "-fverify-opt-state") == 0) {
+      g_opt_verify_state = 1;
     } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0) {
       /* ignore linker flags */
     } else if (strcmp(argv[i], "-zld") == 0) {

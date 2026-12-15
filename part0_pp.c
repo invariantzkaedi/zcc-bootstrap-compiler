@@ -1129,9 +1129,10 @@ static PPMacro *pp_add_macro(PPState *state, const char *name) {
 
 #include "zcc_glibc_compat.h"
 
-static void pp_read_line(PPState *state, char *buf, int max) {
+static void pp_read_line_ex(PPState *state, char *buf, int max, char init_str, int track_quotes) {
   int i = 0;
   int in_comment = 0;
+  char in_str = track_quotes ? init_str : 0;
   pp_drain_frames(state); /* PP-001: drain before stream-continuation loop */
   while (pp_peek(state) != 0 && i < max - 1) {
     char c = pp_peek(state);
@@ -1144,12 +1145,27 @@ static void pp_read_line(PPState *state, char *buf, int max) {
         pp_next(state);
       continue;
     }
-    if (!in_comment && c == '/' && state->src[state->pos + 1] == '/') {
+    if (!in_comment && track_quotes && in_str) {
+      pp_next(state);
+      if (c != '\n' && c != '\r')
+        buf[i++] = c;
+      if (c == '\\') {
+        char esc = pp_peek(state);
+        if (esc != 0 && esc != '\n' && esc != '\r' && i < max - 1) {
+          pp_next(state);
+          buf[i++] = esc;
+        }
+      } else if (c == in_str) {
+        in_str = 0;
+      }
+      continue;
+    }
+    if (!in_comment && (!track_quotes || !in_str) && c == '/' && state->src[state->pos + 1] == '/') {
       while (pp_peek(state) != '\n' && pp_peek(state) != 0)
         pp_next(state);
       break;
     }
-    if (!in_comment && c == '/' && state->src[state->pos + 1] == '*') {
+    if (!in_comment && (!track_quotes || !in_str) && c == '/' && state->src[state->pos + 1] == '*') {
       in_comment = 1;
       pp_next(state);
       pp_next(state);
@@ -1161,6 +1177,9 @@ static void pp_read_line(PPState *state, char *buf, int max) {
       pp_next(state);
       continue;
     }
+    if (!in_comment && track_quotes && (c == '"' || c == '\'')) {
+      in_str = c;
+    }
     pp_next(state);
     if (!in_comment && c != '\n' && c != '\r')
       buf[i++] = c;
@@ -1168,9 +1187,14 @@ static void pp_read_line(PPState *state, char *buf, int max) {
   buf[i] = 0;
 }
 
+static void pp_read_line(PPState *state, char *buf, int max) {
+  pp_read_line_ex(state, buf, max, 0, 0);
+}
+
 static void pp_read_macro_body(PPState *state, PPMacro *m, int max_limit) {
   int i = 0;
   int in_comment = 0;
+  char in_str = 0;
   if (!m->body) {
     m->body_cap = 256;
     m->body = (char *)calloc(1, m->body_cap);
@@ -1178,7 +1202,7 @@ static void pp_read_macro_body(PPState *state, PPMacro *m, int max_limit) {
 
   pp_drain_frames(state); /* PP-001: drain before stream-continuation loop */
   while (pp_peek(state) != 0) {
-    if (i >= m->body_cap - 2) {
+    if (i >= m->body_cap - 4) {
       m->body_cap *= 2;
       m->body = (char *)realloc(m->body, m->body_cap);
     }
@@ -1196,12 +1220,27 @@ static void pp_read_macro_body(PPState *state, PPMacro *m, int max_limit) {
         pp_next(state);
       continue;
     }
-    if (!in_comment && c == '/' && state->src[state->pos + 1] == '/') {
+    if (!in_comment && in_str) {
+      pp_next(state);
+      if (c != '\n' && c != '\r')
+        m->body[i++] = c;
+      if (c == '\\') {
+        char esc = pp_peek(state);
+        if (esc != 0 && esc != '\n' && esc != '\r' && i < max_limit - 1) {
+          pp_next(state);
+          m->body[i++] = esc;
+        }
+      } else if (c == in_str) {
+        in_str = 0;
+      }
+      continue;
+    }
+    if (!in_comment && !in_str && c == '/' && state->src[state->pos + 1] == '/') {
       while (pp_peek(state) != '\n' && pp_peek(state) != 0)
         pp_next(state);
       break;
     }
-    if (!in_comment && c == '/' && state->src[state->pos + 1] == '*') {
+    if (!in_comment && !in_str && c == '/' && state->src[state->pos + 1] == '*') {
       in_comment = 1;
       pp_next(state);
       pp_next(state);
@@ -1212,6 +1251,9 @@ static void pp_read_macro_body(PPState *state, PPMacro *m, int max_limit) {
       pp_next(state);
       pp_next(state);
       continue;
+    }
+    if (!in_comment && (c == '"' || c == '\'')) {
+      in_str = c;
     }
     pp_next(state);
     if (!in_comment && c != '\n' && c != '\r')
@@ -2179,7 +2221,7 @@ static void pp_parse_directive(PPState *state) {
   } else if (strcmp(dir, "if") == 0) {
     char expr[16384];
     pp_skip_whitespace(state);
-    pp_read_line(state, expr, 16384);
+    pp_read_line_ex(state, expr, 16384, 0, 1);
     state->cond_depth++;
     state->cond_else_seen[state->cond_depth] = 0;
     if (!active) {
@@ -2192,7 +2234,7 @@ static void pp_parse_directive(PPState *state) {
   } else if (strcmp(dir, "elif") == 0) {
     if (state->cond_depth > 0 && !state->cond_else_seen[state->cond_depth]) {
       char expr[16384];
-      pp_read_line(state, expr, 16384);
+      pp_read_line_ex(state, expr, 16384, 0, 1);
       if (state->cond_satisfied[state->cond_depth]) {
         state->cond_stack[state->cond_depth] = 0;
       } else {
@@ -2275,7 +2317,7 @@ static void pp_parse_directive(PPState *state) {
         had_delims = 1;
         pp_next(state);
       }
-      pp_read_line(state, inc_path, 4096);
+      pp_read_line_ex(state, inc_path, 4096, (had_delims && !is_system) ? '"' : 0, (had_delims && !is_system) ? 1 : 0);
       /* Strip trailing \r from Windows line endings */
       {
         int plen = strlen(inc_path);
@@ -2324,7 +2366,7 @@ static void pp_parse_directive(PPState *state) {
       fprintf(stderr, "zcc preprocessor error: #error %s\n", msg);
     } else if (strcmp(dir, "pragma") == 0) {
       char prag_line[4096];
-      pp_read_line(state, prag_line, 4096);
+      pp_read_line_ex(state, prag_line, 4096, 0, 1);
       /* Parse '#pragma pack...' */
       char *p = prag_line;
       while (*p == ' ' || *p == '\t') p++;

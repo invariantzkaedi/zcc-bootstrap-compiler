@@ -35,6 +35,7 @@ int g_opt_spill_elim = 1;
 int g_opt_cf_regalloc = 1;
 int g_opt_bb_dse = 1;
 int g_opt_sccp_licm = 1;
+int g_opt_verify_state = 0;
 static int g_switch_jtab_seq = 0;
 static int g_func_needs_abi_scratch = 0;
 static int g_func_has_vla_or_alloca = 0;
