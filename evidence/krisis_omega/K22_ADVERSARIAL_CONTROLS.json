@@ -1,0 +1,101 @@
+{
+  "schema": "zkaedi.krisis.k22_adversarial_controls.v1",
+  "generated_utc": "2026-12-16T07:23:27Z",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "total_controls": 12,
+  "rejected_count": 12,
+  "controls": [
+    {
+      "id": "NC01_swap_compiler_identities",
+      "rc": 2,
+      "expected_code": "COMPILER_IDENTITY_MISMATCH",
+      "output": "[K23/K25] REJECTED code=COMPILER_IDENTITY_MISMATCH detail=K01 compiler SHA mismatch",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC02_remove_trial_records",
+      "rc": 2,
+      "expected_code": "INCOMPLETE_TRIAL_COUNT",
+      "output": "[K23/K25] REJECTED code=INCOMPLETE_TRIAL_COUNT detail=Session 3 cjson_1_7_18/BLIND_01 has 49 trials (expected 50)",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC03_duplicate_timing_samples",
+      "rc": 2,
+      "expected_code": "DUPLICATE_SAMPLE_ANOMALY",
+      "output": "[K23/K25] REJECTED code=DUPLICATE_SAMPLE_ANOMALY detail=Identical 50-trial sample vector in s2/cjson_1_7_18/BLIND_02 matches s2/cjson_1_7_18/BLIND_01",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC04_modify_recorded_checksums",
+      "rc": 2,
+      "expected_code": "CHECKSUM_MISMATCH",
+      "output": "[K23/K25] REJECTED code=CHECKSUM_MISMATCH detail=TYFLOS sealed analysis SHA mismatch",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC05_substitute_executable",
+      "rc": 2,
+      "expected_code": "EXECUTABLE_SUBSTITUTION_DETECTED",
+      "output": "[K23/K25] REJECTED code=EXECUTABLE_SUBSTITUTION_DETECTED detail=Clone clone_m00 vs m00 not BINARY_IDENTICAL",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC06_clang_only_disagreement",
+      "expected_code": "ORACLE_DISAGREEMENT",
+      "observed_code": "ORACLE_DISAGREEMENT",
+      "gcc_out": "123",
+      "clang_out": "456",
+      "zcc_out": "123",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC07_sanitizer_init_failure",
+      "expected_code": "SANITIZER_RUNTIME_FAILURE",
+      "observed_code": "SANITIZER_RUNTIME_FAILURE",
+      "ub_free": false,
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC08_remove_smt_precondition",
+      "expected_code": "SAT",
+      "observed_code": "SAT",
+      "counterexample": {
+        "rax0": "0x1000000",
+        "sp0": "0x0",
+        "w_val": "0x0",
+        "w_addr": "0xfffffffffffffff8"
+      },
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC09_corrupt_formal_counterexample",
+      "rc": 2,
+      "expected_code": "EMPTY_OR_INVALID_COUNTEREXAMPLE",
+      "output": "[K23/K25] REJECTED code=EMPTY_OR_INVALID_COUNTEREXAMPLE detail=Negative control M3_setcc_wrong_branch_polarity missing witness or non-SAT",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC10_mark_incomplete_campaign_complete",
+      "rc": 2,
+      "expected_code": "INCOMPLETE_CAMPAIGN_REJECTED",
+      "output": "[K23/K25] REJECTED code=INCOMPLETE_CAMPAIGN_REJECTED detail=Session 5 marked incomplete",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC11_change_pass_order_without_provenance",
+      "rc": 2,
+      "expected_code": "PASS_ORDER_PROVENANCE_MISMATCH",
+      "output": "[K23/K25] REJECTED code=PASS_ORDER_PROVENANCE_MISMATCH detail=Fingerprint observation changed output on bench_matmul/m01_sib",
+      "rejected_as_expected": true
+    },
+    {
+      "id": "NC12_supply_stale_bootstrap_receipt",
+      "rc": 2,
+      "expected_code": "STALE_BOOTSTRAP_PROVENANCE",
+      "output": "[K23/K25] REJECTED code=STALE_BOOTSTRAP_PROVENANCE detail=K12/K20 bootstrap compiler SHA 1111111111111111111111111111111111111111111111111111111111111111 != current frozen f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "rejected_as_expected": true
+    }
+  ],
+  "pass": true
+}

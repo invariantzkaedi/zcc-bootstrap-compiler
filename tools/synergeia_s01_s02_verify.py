@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path("/mnt/d/zcc-synergeia-wt")
+ROOT = Path("/mnt/d/zcc-krisis-wt")
 sys.path.insert(0, str(ROOT / "tools"))
 import orthotes_engine as oe
 import orthotes_diff_campaign as odc

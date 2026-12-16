@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-synergeia-wt"
+ROOT = "/mnt/d/zcc-krisis-wt"
 HYPER_ZCC = "/mnt/d/zcc-hypertachys-wt/zcc"
 ORTH_ZCC = "/mnt/d/zcc-orthotes-wt/zcc"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")

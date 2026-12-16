@@ -23,7 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path("/mnt/d/zcc-synergeia-wt")
+ROOT = Path("/mnt/d/zcc-krisis-wt")
 ZCC = ROOT / "zcc"
 ZCC_ORTH = Path("/mnt/d/zcc-orthotes-wt/zcc")
 EV_DIR = ROOT / "evidence" / "synergeia_omega"

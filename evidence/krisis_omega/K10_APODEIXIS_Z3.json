@@ -1,0 +1,780 @@
+{
+  "schema": "zkaedi.krisis.apodeixis_z3.v2",
+  "generated_utc": "2026-12-16T05:50:07Z",
+  "z3_version": "5.4.1",
+  "formal_proof_scope": {
+    "classification": "EXPLICIT_BOUNDED_SMT_WITH_PRECONDITIONS",
+    "modeled_semantics": [
+      "64-bit GPR bitvectors with x86_64 32-bit zero-extending writes and 8-bit low-byte preservation",
+      "Byte-addressable symbolic little-endian memory Array(BV64 -> BV8)",
+      "Exact AT&T x86_64 arithmetic/compare EFLAGS (CF, ZF, SF, OF, PF)",
+      "Stack pointer pushq/popq effects under non-overlapping window assumption",
+      "Signed 32-bit displacement bounds and explicit dead-out preconditions (rax, r10, flags)"
+    ],
+    "unrestricted_claim_disclaimed": true,
+    "note": "Proof establishes equivalence modulo modeled register/memory/flag state and explicit static preconditions checked in part5.c; whole-program CFG soundness additionally relies on conservative liveness depth/window bounds tested via differential fuzzing."
+  },
+  "obligations_summary": {
+    "total": 62,
+    "UNSAT": 62,
+    "SAT": 0,
+    "UNKNOWN": 0,
+    "TIMEOUT": 0
+  },
+  "negative_controls_summary": {
+    "total": 8,
+    "nonempty_witnesses": 8,
+    "UNSAT": 0,
+    "SAT": 8,
+    "UNKNOWN": 0,
+    "TIMEOUT": 0
+  },
+  "fail_closed_unsupported_semantics": {
+    "rule": "unmodeled_op_rejection",
+    "rejected": true,
+    "behavior": "Fail-closed: optimizer transformations outside OPT-01..05 or exceeding precondition bounds return False / leave original assembly untouched"
+  },
+  "obligations": [
+    {
+      "name": "OPT01_sib_load_movq_scale1",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movq_scale2",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movq_scale4",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movq_scale8",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movl_scale1",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movl_scale2",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movl_scale4",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movl_scale8",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzbq_scale1",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzbq_scale2",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzbq_scale4",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzbq_scale8",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzwq_scale1",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzwq_scale2",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzwq_scale4",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movzwq_scale8",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movsbq_scale1",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movsbq_scale2",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movsbq_scale4",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movsbq_scale8",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movslq_scale1",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movslq_scale2",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movslq_scale4",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_load_movslq_scale8",
+      "assumptions": [
+        "64-bit modular effective address wrap",
+        "|d1|,|d2|<=2^30",
+        "INT32_MIN<=d1+d2<=INT32_MAX",
+        "no unmodeled traps"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_store_movq_rax_dead",
+      "assumptions": [
+        "rax_dead_out precondition verified",
+        "rS != rax",
+        "signed int32 disp1"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT01_sib_store_movl_rax_dead",
+      "assumptions": [
+        "rax_dead_out precondition verified",
+        "rS != rax",
+        "signed int32 disp1"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT02_r10_pushpop_stack_safe",
+      "assumptions": [
+        "r10 untouched in window",
+        "r10_dead_out",
+        "rsp0 >= 4096 and <= MASK64-4096",
+        "w_addr <= MASK64-8",
+        "no %rsp/push/pop/call in window",
+        "probe outside dead stack scratch slot"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_je_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_je_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jne_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jne_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jl_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jl_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jle_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jle_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jg_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jg_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jge_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jge_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jb_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jb_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jbe_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jbe_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_ja_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_ja_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jae_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jae_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_js_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_js_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jns_jne",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT03_setcc_fuse_jns_je",
+      "assumptions": [
+        "rax_dead_out along both exits",
+        "flags_dead_out along both exits",
+        "previous flags valid from arithmetic/cmp"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT04_zext8_cltq_movl_elim",
+      "assumptions": [
+        "source zero-extended from 8-bit unsigned value (bit 31 == 0)"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT04_zext16_cltq_movl_elim",
+      "assumptions": [
+        "source zero-extended from 16-bit unsigned value (bit 31 == 0)"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT04_sext8_cltq_elim",
+      "assumptions": [
+        "source already sign-extended from 8-bit signed value to 64-bit"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT04_sext16_cltq_elim",
+      "assumptions": [
+        "source already sign-extended from 16-bit signed value to 64-bit"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT04_andl_nonneg_ext_elim",
+      "assumptions": [
+        "0 <= imm <= INT32_MAX so bit 31 cleared"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT04_mov_roundtrip_to_reg",
+      "assumptions": [
+        "no flags modified"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT05_loop_inc64_addq",
+      "assumptions": [
+        "rax_dead_out",
+        "imm fits 32-bit signed immediate",
+        "64-bit wrap flags identical"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT05_loop_inc64_subq",
+      "assumptions": [
+        "rax_dead_out",
+        "imm fits 32-bit signed immediate",
+        "64-bit wrap flags identical"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT05_loop_inc32_addl_movslq",
+      "assumptions": [
+        "rax_dead_out",
+        "flags_dead_out (note 64-bit vs 32-bit CF/ZF differ on 0xffffffff+1)",
+        "imm fits signed 32-bit"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT05_loop_inc32_subl_movslq",
+      "assumptions": [
+        "rax_dead_out",
+        "flags_dead_out (note 64-bit vs 32-bit CF/ZF differ on 0xffffffff+1)",
+        "imm fits signed 32-bit"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    },
+    {
+      "name": "OPT05_reg_zero_init",
+      "assumptions": [
+        "rax_dead_out",
+        "flags_dead_out (or identical xor zero flags)"
+      ],
+      "status": "UNSAT",
+      "verified_within_scope": true
+    }
+  ],
+  "negative_mutation_controls": [
+    {
+      "name": "M1_loop_inc32_missing_movslq",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "imm32": "0x80000000",
+        "reg": "0x0"
+      }
+    },
+    {
+      "name": "M2_movl_followed_by_cltq_deleted",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "x32": "0x80000000"
+      }
+    },
+    {
+      "name": "M3_setcc_wrong_branch_polarity",
+      "assumptions": [
+        "Expected SAT counterexample (model_completion enabled for unconditional contradiction)"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": true,
+      "counterexample": {
+        "lhs": "0x0",
+        "rhs": "0x0"
+      },
+      "witness_note": "setne + jne requires branch taken when lhs != rhs; erroneous inversion to je jumps iff lhs == rhs (concrete completed witness lhs=0x0, rhs=0x0 -> taken_orig=False, taken_bad=True)."
+    },
+    {
+      "name": "M4_setcc_fuse_flags_still_live",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "lhs": "0x0",
+        "rhs": "0x1"
+      }
+    },
+    {
+      "name": "M5_r10_pushpop_with_live_r10",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "r10_in": "0xffffffffffffffff",
+        "rax0": "0x0"
+      }
+    },
+    {
+      "name": "M6_sib_disp_overflow_unbounded",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "d2": "0x64",
+        "d1": "0x7fffffc4"
+      }
+    },
+    {
+      "name": "M7_andl_negative_imm_cltq",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "r": "0x80000000"
+      }
+    },
+    {
+      "name": "M8_sib_store_when_rax_live_out",
+      "assumptions": [
+        "Expected SAT counterexample"
+      ],
+      "status": "SAT",
+      "verified_within_scope": false,
+      "unconditional_contradiction": false,
+      "counterexample": {
+        "rax_other": "0xffffffffffffffff",
+        "rB": "0x0",
+        "rI": "0x0"
+      }
+    }
+  ],
+  "verdict": "PASS"
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "zkaedi.krisis.tyflos_unblind_key.v1",
+  "sealed_utc": "2026-12-16T06:14:08Z",
+  "blind_manifest_sha256": "d07a0e40f913b8a6143b2a8df3178d3a5c24f37530c705f2dfc09879d04ee2a0",
+  "blind_to_true": {
+    "BLIND_01": "m29",
+    "BLIND_02": "clone_m29",
+    "BLIND_03": "m09",
+    "BLIND_04": "m25",
+    "BLIND_05": "m31",
+    "BLIND_06": "clone_m00",
+    "BLIND_07": "m00",
+    "BLIND_08": "m15",
+    "BLIND_09": "clone_m25"
+  },
+  "finalists": [
+    "m00",
+    "m09",
+    "m15",
+    "m25",
+    "m29",
+    "m31"
+  ],
+  "clones": {
+    "clone_m00": "m00",
+    "clone_m25": "m25",
+    "clone_m29": "m29"
+  }
+}

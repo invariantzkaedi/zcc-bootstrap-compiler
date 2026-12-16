@@ -20,8 +20,8 @@ import json
 from pathlib import Path
 import z3
 
-ROOT = Path("/mnt/d/zcc-synergeia-wt")
-OUT_PATH = ROOT / "evidence" / "synergeia_omega" / "PHASE4_APODEIXIS_Z3.json"
+ROOT = Path("/mnt/d/zcc-krisis-wt")
+OUT_PATH = ROOT / "evidence" / "krisis_omega" / "K10_APODEIXIS_Z3.json"
 
 MASK64 = (1 << 64) - 1
 INT32_MIN = -(1 << 31)
@@ -103,7 +103,7 @@ INVERT = {
 }
 
 
-def run_check(name, solver, mismatch_cond, assumptions, timeout_ms=5000):
+def run_check(name, solver, mismatch_cond, assumptions, timeout_ms=5000, witness_vars=None):
     solver.set("timeout", timeout_ms)
     solver.add(mismatch_cond)
     res = solver.check()
@@ -120,8 +120,20 @@ def run_check(name, solver, mismatch_cond, assumptions, timeout_ms=5000):
                 ce[d.name()] = hex(v.as_long())
             elif isinstance(v, (z3.BoolRef,)):
                 ce[d.name()] = str(v)
+        uncond = (len(ce) == 0)
+        if witness_vars:
+            for wv in witness_vars:
+                val = m.eval(wv, model_completion=True)
+                wname = str(wv)
+                if z3.is_bv_value(val):
+                    ce[wname] = hex(val.as_long())
+                elif z3.is_bool(val):
+                    ce[wname] = str(z3.is_true(val))
+                else:
+                    ce[wname] = str(val)
         rec["status"] = "SAT"
         rec["verified_within_scope"] = False
+        rec["unconditional_contradiction"] = uncond
         rec["counterexample"] = ce
     elif res == z3.unknown:
         reason = solver.reason_unknown()
@@ -353,14 +365,14 @@ def prove_all():
     imm32 = z3.BitVec("imm32", 32)
     orig_m1 = sext32_to_64(z3.Extract(31, 0, rv + sext32_to_64(imm32)))
     bad_m1 = zext32_to_64(z3.Extract(31, 0, rv) + imm32)
-    mutants.append(run_check("M1_loop_inc32_missing_movslq", s, orig_m1 != bad_m1, ["Expected SAT counterexample"]))
+    mutants.append(run_check("M1_loop_inc32_missing_movslq", s, orig_m1 != bad_m1, ["Expected SAT counterexample"], witness_vars=[rv, imm32]))
 
     # M2: Deleting cltq after movl (signed upper bits destroyed!)
     s = z3.Solver()
     x32 = z3.BitVec("x32", 32)
     orig_m2 = sext32_to_64(x32)
     bad_m2 = zext32_to_64(x32)
-    mutants.append(run_check("M2_movl_followed_by_cltq_deleted", s, orig_m2 != bad_m2, ["Expected SAT counterexample"]))
+    mutants.append(run_check("M2_movl_followed_by_cltq_deleted", s, orig_m2 != bad_m2, ["Expected SAT counterexample"], witness_vars=[x32]))
 
     # M3: OPT-03 inverted wrong branch for je vs jne
     s = z3.Solver()
@@ -368,7 +380,9 @@ def prove_all():
     fl = sub_flags(lhs, rhs)
     taken_o = z3.Not(fl["ZF"])
     taken_bad = jcc_cond("je", fl)
-    mutants.append(run_check("M3_setcc_wrong_branch_polarity", s, taken_o != taken_bad, ["Expected SAT counterexample"]))
+    m3_rec = run_check("M3_setcc_wrong_branch_polarity", s, taken_o != taken_bad, ["Expected SAT counterexample (model_completion enabled for unconditional contradiction)"], witness_vars=[lhs, rhs])
+    m3_rec["witness_note"] = "setne + jne requires branch taken when lhs != rhs; erroneous inversion to je jumps iff lhs == rhs (concrete completed witness lhs=0x0, rhs=0x0 -> taken_orig=False, taken_bad=True)."
+    mutants.append(m3_rec)
 
     # M4: OPT-03 without flags_dead_out (e.g. caller later tests CF after testl cleared CF=0)
     s = z3.Solver()
@@ -376,12 +390,12 @@ def prove_all():
     fl = sub_flags(lhs, rhs)
     cf_orig = z3.BoolVal(False)  # testl clears CF
     cf_new = fl["CF"]  # cmp CF left intact
-    mutants.append(run_check("M4_setcc_fuse_flags_still_live", s, cf_orig != cf_new, ["Expected SAT counterexample"]))
+    mutants.append(run_check("M4_setcc_fuse_flags_still_live", s, cf_orig != cf_new, ["Expected SAT counterexample"], witness_vars=[lhs, rhs]))
 
     # M5: OPT-02 when %r10 is live out (overwriting %r10 destroys caller %r10!)
     s = z3.Solver()
     rax0, r10_in = z3.BitVecs("rax0 r10_in", 64)
-    mutants.append(run_check("M5_r10_pushpop_with_live_r10", s, r10_in != rax0, ["Expected SAT counterexample"]))
+    mutants.append(run_check("M5_r10_pushpop_with_live_r10", s, r10_in != rax0, ["Expected SAT counterexample"], witness_vars=[rax0, r10_in]))
 
     # M6: OPT-01 displacement overflow when |d1+d2| > INT32_MAX truncated to 32-bit disp
     s = z3.Solver()
@@ -390,20 +404,20 @@ def prove_all():
     s.add(d2 >= bv64(100), d2 <= bv64(100))
     ea_o = d1 + d2
     ea_bad = sext32_to_64(z3.Extract(31, 0, d1 + d2))
-    mutants.append(run_check("M6_sib_disp_overflow_unbounded", s, ea_o != ea_bad, ["Expected SAT counterexample"]))
+    mutants.append(run_check("M6_sib_disp_overflow_unbounded", s, ea_o != ea_bad, ["Expected SAT counterexample"], witness_vars=[d1, d2]))
 
     # M7: OPT-04 andl with negative signed imm32 preserves bit 31 = 1 -> cltq != nop
     s = z3.Solver()
     r = z3.BitVec("r", 64)
     imm = bv32(0x80000001)
     v = zext32_to_64(z3.Extract(31, 0, r) & imm)
-    mutants.append(run_check("M7_andl_negative_imm_cltq", s, v != sext32_to_64(z3.Extract(31, 0, v)), ["Expected SAT counterexample"]))
+    mutants.append(run_check("M7_andl_negative_imm_cltq", s, v != sext32_to_64(z3.Extract(31, 0, v)), ["Expected SAT counterexample"], witness_vars=[r]))
 
     # M8: OPT-01 store folding when %rax is STILL live (s2 doesn't restore pointer address in %rax)
     s = z3.Solver()
     rB, rI, rax_next_expected = z3.BitVecs("rB rI rax_other", 64)
     ea = rB + rI * bv64(4)
-    mutants.append(run_check("M8_sib_store_when_rax_live_out", s, ea != rax_next_expected, ["Expected SAT counterexample"]))
+    mutants.append(run_check("M8_sib_store_when_rax_live_out", s, ea != rax_next_expected, ["Expected SAT counterexample"], witness_vars=[rB, rI, rax_next_expected]))
 
     # Summarize counts cleanly
     counts_ob = {"UNSAT": 0, "SAT": 0, "UNKNOWN": 0, "TIMEOUT": 0}
@@ -419,16 +433,18 @@ def prove_all():
         "behavior": "Fail-closed: optimizer transformations outside OPT-01..05 or exceeding precondition bounds return False / leave original assembly untouched",
     }
 
+    nonempty_witnesses = sum(1 for m in mutants if len(m.get("counterexample", {})) > 0)
     all_ok = (
         counts_ob["UNSAT"] == len(obligations)
         and counts_ob["SAT"] == 0
         and counts_ob["UNKNOWN"] == 0
         and counts_ob["TIMEOUT"] == 0
         and counts_mut["SAT"] == len(mutants)
+        and nonempty_witnesses == len(mutants)
     )
 
     report = {
-        "schema": "zkaedi.synergeia.apodeixis_z3.v1",
+        "schema": "zkaedi.krisis.apodeixis_z3.v2",
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "z3_version": z3.get_version_string(),
         "formal_proof_scope": {
@@ -444,7 +460,7 @@ def prove_all():
             "note": "Proof establishes equivalence modulo modeled register/memory/flag state and explicit static preconditions checked in part5.c; whole-program CFG soundness additionally relies on conservative liveness depth/window bounds tested via differential fuzzing.",
         },
         "obligations_summary": {"total": len(obligations), **counts_ob},
-        "negative_controls_summary": {"total": len(mutants), **counts_mut},
+        "negative_controls_summary": {"total": len(mutants), "nonempty_witnesses": nonempty_witnesses, **counts_mut},
         "fail_closed_unsupported_semantics": fail_closed_unsupported,
         "obligations": obligations,
         "negative_mutation_controls": mutants,

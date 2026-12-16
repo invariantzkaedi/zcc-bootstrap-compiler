@@ -18,7 +18,7 @@ import subprocess
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-synergeia-wt"
+ROOT = "/mnt/d/zcc-krisis-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 
 X86_AARCH64_PROGRAM = r'''#include <stdint.h>

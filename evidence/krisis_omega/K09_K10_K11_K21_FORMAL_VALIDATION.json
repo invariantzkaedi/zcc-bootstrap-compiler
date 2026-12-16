@@ -1,0 +1,1361 @@
+{
+  "schema": "zkaedi.krisis.k09_k10_k11_k21_formal_validation.v1",
+  "generated_utc": "2026-12-16T07:10:41Z",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "k10_z3_verdict": "PASS",
+  "k10_obligations": {
+    "total": 62,
+    "UNSAT": 62,
+    "SAT": 0,
+    "UNKNOWN": 0,
+    "TIMEOUT": 0
+  },
+  "k10_negative_controls": {
+    "total": 8,
+    "nonempty_witnesses": 8,
+    "UNSAT": 0,
+    "SAT": 8,
+    "UNKNOWN": 0,
+    "TIMEOUT": 0
+  },
+  "k09_precondition_validation": {
+    "guards": [
+      {
+        "pass": "OPT-01 (sib_load_fold)",
+        "z3_preconditions": [
+          "disp1, disp2 in [-2^30, 2^30]",
+          "comb = disp1+disp2 in [INT32_MIN, INT32_MAX]",
+          "rI != %rsp",
+          "scale in {1,2,4,8}"
+        ],
+        "part5_anchor": "belt_peephole_pass_ordered OPT-01",
+        "source_present": true,
+        "classification": "ENFORCED_IN_COMPILER"
+      },
+      {
+        "pass": "OPT-01 (sib_store_fold)",
+        "z3_preconditions": [
+          "rax_dead_out from nxt+1",
+          "disp1 in [-2^30, 2^30]",
+          "rI != %rsp"
+        ],
+        "part5_anchor": "belt_peephole_pass_ordered OPT-01 store",
+        "source_present": true,
+        "classification": "ENFORCED_IN_COMPILER"
+      },
+      {
+        "pass": "OPT-02 (r10_pushpop_elim)",
+        "z3_preconditions": [
+          "r10_dead_out from k+1",
+          "no %r10 clobber/read in window",
+          "no call/ret/branch abort in window",
+          "SysV non-wraparound stack invariant (rsp0 in [4096, MASK64-4096])"
+        ],
+        "part5_anchor": "belt_peephole_pass_ordered OPT-02 + belt_r10_is_dead_from",
+        "source_present": true,
+        "classification": "ENFORCED_IN_COMPILER_PLUS_ABI_STACK_INVARIANT"
+      },
+      {
+        "pass": "OPT-03 (setcc_test_jcc_fuse)",
+        "z3_preconditions": [
+          "label in scope (tidx >= 0)",
+          "rax_dead_out along fallthrough AND branch target",
+          "flags_dead_out along fallthrough AND branch target"
+        ],
+        "part5_anchor": "belt_peephole_pass_ordered OPT-03 + belt_rax_is_dead_from + belt_flags_dead_from",
+        "source_present": true,
+        "classification": "ENFORCED_IN_COMPILER"
+      },
+      {
+        "pass": "OPT-04 (andl_ext_elim)",
+        "z3_preconditions": [
+          "0 <= imm <= 2147483647 (bit 31 == 0)"
+        ],
+        "part5_anchor": "belt_peephole_pass_ordered OPT-04",
+        "source_present": true,
+        "classification": "ENFORCED_IN_COMPILER"
+      },
+      {
+        "pass": "OPT-05 (loop_inc32 / loop_inc64 / reg_zero_init)",
+        "z3_preconditions": [
+          "imm in [INT32_MIN, INT32_MAX]",
+          "rax_dead_out",
+          "flags_dead_out on 32-bit addl/movslq and xor zero-init"
+        ],
+        "part5_anchor": "belt_peephole_pass_ordered OPT-05",
+        "source_present": true,
+        "classification": "ENFORCED_IN_COMPILER"
+      }
+    ],
+    "live_probes": [
+      {
+        "name": "negative_andl_and_live_setcc_probe",
+        "gcc_out": "P=-2147483647:1:11:99",
+        "zcc_out": "P=-2147483647:1:11:99",
+        "parity": true,
+        "opt_report_functions": [
+          {
+            "schema": "zcc.opt_report.v1",
+            "function": "neg_and_mask",
+            "optimization_level": "O2",
+            "opt_order": "12345",
+            "instructions_before": 17,
+            "instructions_after": 15,
+            "estimated_register_pressure": 4,
+            "stack_bytes_before": 16,
+            "stack_bytes_after": 16,
+            "passes_applied": [],
+            "passes_rejected": [],
+            "rejection_reasons": {
+              "r10_live_out": 0,
+              "r10_clobber_or_abort": 0,
+              "rax_live_out": 0,
+              "flags_live_out": 0,
+              "disp_oob": 0,
+              "label_oob": 0
+            },
+            "applied_map": {}
+          },
+          {
+            "schema": "zcc.opt_report.v1",
+            "function": "branch_uses_al",
+            "optimization_level": "O2",
+            "opt_order": "12345",
+            "instructions_before": 24,
+            "instructions_after": 22,
+            "estimated_register_pressure": 4,
+            "stack_bytes_before": 32,
+            "stack_bytes_after": 32,
+            "passes_applied": [
+              "ext_elim:1"
+            ],
+            "passes_rejected": [],
+            "rejection_reasons": {
+              "r10_live_out": 0,
+              "r10_clobber_or_abort": 0,
+              "rax_live_out": 0,
+              "flags_live_out": 0,
+              "disp_oob": 0,
+              "label_oob": 0
+            },
+            "applied_map": {
+              "ext_elim": 1
+            }
+          },
+          {
+            "schema": "zcc.opt_report.v1",
+            "function": "main",
+            "optimization_level": "O2",
+            "opt_order": "12345",
+            "instructions_before": 43,
+            "instructions_after": 41,
+            "estimated_register_pressure": 6,
+            "stack_bytes_before": 8,
+            "stack_bytes_after": 8,
+            "passes_applied": [],
+            "passes_rejected": [
+              "r10_pushpop:12"
+            ],
+            "rejection_reasons": {
+              "r10_live_out": 0,
+              "r10_clobber_or_abort": 12,
+              "rax_live_out": 0,
+              "flags_live_out": 0,
+              "disp_oob": 0,
+              "label_oob": 0
+            },
+            "applied_map": {}
+          }
+        ]
+      }
+    ],
+    "pass": true
+  },
+  "k11_fingerprint_vs_asm": {
+    "records": [
+      {
+        "target": "bench_matmul",
+        "config": "m01_sib",
+        "pass_key": "sib_fold",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "main",
+            "reported_accepted": 2,
+            "m00_insns": 217,
+            "cfg_insns": 215,
+            "insn_delta": 2
+          }
+        ]
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m02_r10",
+        "pass_key": "r10_pushpop",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": []
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m04_setcc",
+        "pass_key": "setcc_fuse",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": []
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m08_ext",
+        "pass_key": "ext_elim",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": []
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m16_loop",
+        "pass_key": "loop_inc",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "main",
+            "reported_accepted": 5,
+            "m00_insns": 217,
+            "cfg_insns": 204,
+            "insn_delta": 13
+          }
+        ]
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "pass_key": "all_m25",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "main",
+            "reported_accepted": 7,
+            "m00_insns": 217,
+            "cfg_insns": 202,
+            "insn_delta": 15
+          }
+        ]
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m29",
+        "pass_key": "all_m29",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "main",
+            "reported_accepted": 7,
+            "m00_insns": 217,
+            "cfg_insns": 202,
+            "insn_delta": 15
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m01_sib",
+        "pass_key": "sib_fold",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_equalobj",
+            "reported_accepted": 1,
+            "m00_insns": 416,
+            "cfg_insns": 415,
+            "insn_delta": 1
+          },
+          {
+            "function": "luaV_finishOp",
+            "reported_accepted": 1,
+            "m00_insns": 275,
+            "cfg_insns": 274,
+            "insn_delta": 1
+          },
+          {
+            "function": "luaV_execute",
+            "reported_accepted": 1,
+            "m00_insns": 8319,
+            "cfg_insns": 8318,
+            "insn_delta": 1
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m02_r10",
+        "pass_key": "r10_pushpop",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_finishOp",
+            "reported_accepted": 4,
+            "m00_insns": 275,
+            "cfg_insns": 274,
+            "insn_delta": 1
+          },
+          {
+            "function": "luaV_execute",
+            "reported_accepted": 9,
+            "m00_insns": 8319,
+            "cfg_insns": 8317,
+            "insn_delta": 2
+          },
+          {
+            "function": "LTnum",
+            "reported_accepted": 1,
+            "m00_insns": 85,
+            "cfg_insns": 84,
+            "insn_delta": 1
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m04_setcc",
+        "pass_key": "setcc_fuse",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_finishget",
+            "reported_accepted": 4,
+            "m00_insns": 185,
+            "cfg_insns": 173,
+            "insn_delta": 12
+          },
+          {
+            "function": "luaV_finishset",
+            "reported_accepted": 4,
+            "m00_insns": 260,
+            "cfg_insns": 248,
+            "insn_delta": 12
+          },
+          {
+            "function": "luaV_equalobj",
+            "reported_accepted": 5,
+            "m00_insns": 416,
+            "cfg_insns": 401,
+            "insn_delta": 15
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m08_ext",
+        "pass_key": "ext_elim",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_tonumber_",
+            "reported_accepted": 2,
+            "m00_insns": 57,
+            "cfg_insns": 55,
+            "insn_delta": 2
+          },
+          {
+            "function": "luaV_tointegerns",
+            "reported_accepted": 2,
+            "m00_insns": 44,
+            "cfg_insns": 42,
+            "insn_delta": 2
+          },
+          {
+            "function": "luaV_finishget",
+            "reported_accepted": 5,
+            "m00_insns": 185,
+            "cfg_insns": 180,
+            "insn_delta": 5
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m16_loop",
+        "pass_key": "loop_inc",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_concat",
+            "reported_accepted": 1,
+            "m00_insns": 395,
+            "cfg_insns": 393,
+            "insn_delta": 2
+          },
+          {
+            "function": "forprep",
+            "reported_accepted": 1,
+            "m00_insns": 355,
+            "cfg_insns": 353,
+            "insn_delta": 2
+          },
+          {
+            "function": "floatforloop",
+            "reported_accepted": 1,
+            "m00_insns": 125,
+            "cfg_insns": 123,
+            "insn_delta": 2
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "pass_key": "all_m25",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_tonumber_",
+            "reported_accepted": 2,
+            "m00_insns": 57,
+            "cfg_insns": 55,
+            "insn_delta": 2
+          },
+          {
+            "function": "luaV_tointegerns",
+            "reported_accepted": 2,
+            "m00_insns": 44,
+            "cfg_insns": 42,
+            "insn_delta": 2
+          },
+          {
+            "function": "luaV_finishget",
+            "reported_accepted": 5,
+            "m00_insns": 185,
+            "cfg_insns": 173,
+            "insn_delta": 12
+          }
+        ]
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m29",
+        "pass_key": "all_m29",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 32,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "luaV_tonumber_",
+            "reported_accepted": 2,
+            "m00_insns": 57,
+            "cfg_insns": 55,
+            "insn_delta": 2
+          },
+          {
+            "function": "luaV_tointegerns",
+            "reported_accepted": 2,
+            "m00_insns": 44,
+            "cfg_insns": 42,
+            "insn_delta": 2
+          },
+          {
+            "function": "luaV_finishget",
+            "reported_accepted": 9,
+            "m00_insns": 185,
+            "cfg_insns": 161,
+            "insn_delta": 24
+          }
+        ]
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m01_sib",
+        "pass_key": "sib_fold",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "longest_match",
+            "reported_accepted": 3,
+            "m00_insns": 376,
+            "cfg_insns": 373,
+            "insn_delta": 3
+          }
+        ]
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m02_r10",
+        "pass_key": "r10_pushpop",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "deflateInit2_",
+            "reported_accepted": 1,
+            "m00_insns": 325,
+            "cfg_insns": 325,
+            "insn_delta": 0
+          },
+          {
+            "function": "deflateSetDictionary",
+            "reported_accepted": 7,
+            "m00_insns": 246,
+            "cfg_insns": 246,
+            "insn_delta": 0
+          },
+          {
+            "function": "deflateGetDictionary",
+            "reported_accepted": 2,
+            "m00_insns": 88,
+            "cfg_insns": 86,
+            "insn_delta": 2
+          }
+        ]
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m04_setcc",
+        "pass_key": "setcc_fuse",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "deflateResetKeep",
+            "reported_accepted": 2,
+            "m00_insns": 78,
+            "cfg_insns": 72,
+            "insn_delta": 6
+          },
+          {
+            "function": "deflateBound",
+            "reported_accepted": 1,
+            "m00_insns": 186,
+            "cfg_insns": 183,
+            "insn_delta": 3
+          },
+          {
+            "function": "deflate",
+            "reported_accepted": 12,
+            "m00_insns": 2069,
+            "cfg_insns": 2033,
+            "insn_delta": 36
+          }
+        ]
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m08_ext",
+        "pass_key": "ext_elim",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "deflateSetDictionary",
+            "reported_accepted": 1,
+            "m00_insns": 246,
+            "cfg_insns": 245,
+            "insn_delta": 1
+          },
+          {
+            "function": "deflatePrime",
+            "reported_accepted": 1,
+            "m00_insns": 130,
+            "cfg_insns": 129,
+            "insn_delta": 1
+          },
+          {
+            "function": "deflateParams",
+            "reported_accepted": 4,
+            "m00_insns": 193,
+            "cfg_insns": 189,
+            "insn_delta": 4
+          }
+        ]
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m16_loop",
+        "pass_key": "loop_inc",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": []
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m25",
+        "pass_key": "all_m25",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "deflateSetDictionary",
+            "reported_accepted": 1,
+            "m00_insns": 246,
+            "cfg_insns": 244,
+            "insn_delta": 2
+          },
+          {
+            "function": "deflatePrime",
+            "reported_accepted": 1,
+            "m00_insns": 130,
+            "cfg_insns": 129,
+            "insn_delta": 1
+          },
+          {
+            "function": "deflateParams",
+            "reported_accepted": 4,
+            "m00_insns": 193,
+            "cfg_insns": 188,
+            "insn_delta": 5
+          }
+        ]
+      },
+      {
+        "target": "zlib_deflate",
+        "config": "m29",
+        "pass_key": "all_m29",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 27,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "deflateSetDictionary",
+            "reported_accepted": 1,
+            "m00_insns": 246,
+            "cfg_insns": 244,
+            "insn_delta": 2
+          },
+          {
+            "function": "deflateResetKeep",
+            "reported_accepted": 2,
+            "m00_insns": 78,
+            "cfg_insns": 68,
+            "insn_delta": 10
+          },
+          {
+            "function": "deflatePrime",
+            "reported_accepted": 1,
+            "m00_insns": 130,
+            "cfg_insns": 129,
+            "insn_delta": 1
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m01_sib",
+        "pass_key": "sib_fold",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "JS_FreeRuntime",
+            "reported_accepted": 1,
+            "m00_insns": 199,
+            "cfg_insns": 198,
+            "insn_delta": 1
+          },
+          {
+            "function": "JS_DupAtom",
+            "reported_accepted": 1,
+            "m00_insns": 36,
+            "cfg_insns": 35,
+            "insn_delta": 1
+          },
+          {
+            "function": "JS_ToCStringLen2",
+            "reported_accepted": 3,
+            "m00_insns": 377,
+            "cfg_insns": 374,
+            "insn_delta": 3
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m02_r10",
+        "pass_key": "r10_pushpop",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "js_def_malloc",
+            "reported_accepted": 1,
+            "m00_insns": 60,
+            "cfg_insns": 60,
+            "insn_delta": 0
+          },
+          {
+            "function": "js_def_free",
+            "reported_accepted": 1,
+            "m00_insns": 46,
+            "cfg_insns": 46,
+            "insn_delta": 0
+          },
+          {
+            "function": "js_def_realloc",
+            "reported_accepted": 2,
+            "m00_insns": 104,
+            "cfg_insns": 104,
+            "insn_delta": 0
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m04_setcc",
+        "pass_key": "setcc_fuse",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "js_realloc2",
+            "reported_accepted": 1,
+            "m00_insns": 63,
+            "cfg_insns": 60,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_DumpMemoryUsage",
+            "reported_accepted": 1,
+            "m00_insns": 732,
+            "cfg_insns": 729,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_ToUint8ClampFree",
+            "reported_accepted": 2,
+            "m00_insns": 242,
+            "cfg_insns": 236,
+            "insn_delta": 6
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m08_ext",
+        "pass_key": "ext_elim",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "JS_IsJobPending",
+            "reported_accepted": 1,
+            "m00_insns": 22,
+            "cfg_insns": 21,
+            "insn_delta": 1
+          },
+          {
+            "function": "JS_ExecutePendingJob",
+            "reported_accepted": 1,
+            "m00_insns": 145,
+            "cfg_insns": 144,
+            "insn_delta": 1
+          },
+          {
+            "function": "JS_DupAtom",
+            "reported_accepted": 1,
+            "m00_insns": 36,
+            "cfg_insns": 35,
+            "insn_delta": 1
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m16_loop",
+        "pass_key": "loop_inc",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "JS_EnqueueJob",
+            "reported_accepted": 1,
+            "m00_insns": 94,
+            "cfg_insns": 91,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_IsJobPending",
+            "reported_accepted": 1,
+            "m00_insns": 22,
+            "cfg_insns": 20,
+            "insn_delta": 2
+          },
+          {
+            "function": "JS_ExecutePendingJob",
+            "reported_accepted": 1,
+            "m00_insns": 145,
+            "cfg_insns": 141,
+            "insn_delta": 4
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m25",
+        "pass_key": "all_m25",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "JS_EnqueueJob",
+            "reported_accepted": 1,
+            "m00_insns": 94,
+            "cfg_insns": 91,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_IsJobPending",
+            "reported_accepted": 2,
+            "m00_insns": 22,
+            "cfg_insns": 19,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_ExecutePendingJob",
+            "reported_accepted": 2,
+            "m00_insns": 145,
+            "cfg_insns": 140,
+            "insn_delta": 5
+          }
+        ]
+      },
+      {
+        "target": "quickjs",
+        "config": "m29",
+        "pass_key": "all_m29",
+        "byte_identical_s_report_on_off": true,
+        "byte_identical_o_report_on_off": true,
+        "functions_verified": 1389,
+        "functions_reported_applied_but_zero_asm_diff": 0,
+        "sample_fn_diffs": [
+          {
+            "function": "js_realloc2",
+            "reported_accepted": 1,
+            "m00_insns": 63,
+            "cfg_insns": 60,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_EnqueueJob",
+            "reported_accepted": 1,
+            "m00_insns": 94,
+            "cfg_insns": 91,
+            "insn_delta": 3
+          },
+          {
+            "function": "JS_IsJobPending",
+            "reported_accepted": 2,
+            "m00_insns": 22,
+            "cfg_insns": 19,
+            "insn_delta": 3
+          }
+        ]
+      }
+    ],
+    "pass": true
+  },
+  "k21_translation_validation": {
+    "seen_rules": [
+      "andq_testl_fold",
+      "imm32_cltq",
+      "lea_base_fold",
+      "loop_inc32",
+      "loop_inc64",
+      "mov_roundtrip_to_reg",
+      "movl_cltq_elim",
+      "movq_chain_collapse",
+      "movq_imm32_to_movl",
+      "push_pop_to_mov",
+      "r10_pushpop_elim",
+      "reg_zero_init",
+      "roundtrip_rax",
+      "setcc_test_jcc_fuse",
+      "sib_load_fold",
+      "sib_store_fold",
+      "xor_cltq_elim",
+      "zext32_redundant",
+      "zext_cltq_movl_elim"
+    ],
+    "unmapped_rules": [],
+    "rule_mappings": {
+      "andq_testl_fold": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "imm32_cltq": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "lea_base_fold": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "loop_inc32": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT05_loop_inc32_addl_movslq",
+          "OPT05_loop_inc32_subl_movslq"
+        ]
+      },
+      "loop_inc64": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT05_loop_inc64_addq",
+          "OPT05_loop_inc64_subq"
+        ]
+      },
+      "mov_roundtrip_to_reg": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT04_mov_roundtrip_to_reg"
+        ]
+      },
+      "movl_cltq_elim": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "movq_chain_collapse": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "movq_imm32_to_movl": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "push_pop_to_mov": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "r10_pushpop_elim": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT02_r10_pushpop_stack_safe"
+        ]
+      },
+      "reg_zero_init": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT05_reg_zero_init"
+        ]
+      },
+      "roundtrip_rax": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "setcc_test_jcc_fuse": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT03_setcc_fuse_je_jne",
+          "OPT03_setcc_fuse_je_je",
+          "OPT03_setcc_fuse_jne_jne",
+          "OPT03_setcc_fuse_jne_je",
+          "OPT03_setcc_fuse_jl_jne",
+          "OPT03_setcc_fuse_jl_je",
+          "OPT03_setcc_fuse_jle_jne",
+          "OPT03_setcc_fuse_jle_je",
+          "OPT03_setcc_fuse_jg_jne",
+          "OPT03_setcc_fuse_jg_je",
+          "OPT03_setcc_fuse_jge_jne",
+          "OPT03_setcc_fuse_jge_je",
+          "OPT03_setcc_fuse_jb_jne",
+          "OPT03_setcc_fuse_jb_je",
+          "OPT03_setcc_fuse_jbe_jne",
+          "OPT03_setcc_fuse_jbe_je",
+          "OPT03_setcc_fuse_ja_jne",
+          "OPT03_setcc_fuse_ja_je",
+          "OPT03_setcc_fuse_jae_jne",
+          "OPT03_setcc_fuse_jae_je",
+          "OPT03_setcc_fuse_js_jne",
+          "OPT03_setcc_fuse_js_je",
+          "OPT03_setcc_fuse_jns_jne",
+          "OPT03_setcc_fuse_jns_je"
+        ]
+      },
+      "sib_load_fold": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT01_sib_load_movq_scale1",
+          "OPT01_sib_load_movq_scale2",
+          "OPT01_sib_load_movq_scale4",
+          "OPT01_sib_load_movq_scale8",
+          "OPT01_sib_load_movl_scale1",
+          "OPT01_sib_load_movl_scale2",
+          "OPT01_sib_load_movl_scale4",
+          "OPT01_sib_load_movl_scale8",
+          "OPT01_sib_load_movzbq_scale1",
+          "OPT01_sib_load_movzbq_scale2",
+          "OPT01_sib_load_movzbq_scale4",
+          "OPT01_sib_load_movzbq_scale8",
+          "OPT01_sib_load_movzwq_scale1",
+          "OPT01_sib_load_movzwq_scale2",
+          "OPT01_sib_load_movzwq_scale4",
+          "OPT01_sib_load_movzwq_scale8",
+          "OPT01_sib_load_movsbq_scale1",
+          "OPT01_sib_load_movsbq_scale2",
+          "OPT01_sib_load_movsbq_scale4",
+          "OPT01_sib_load_movsbq_scale8",
+          "OPT01_sib_load_movslq_scale1",
+          "OPT01_sib_load_movslq_scale2",
+          "OPT01_sib_load_movslq_scale4",
+          "OPT01_sib_load_movslq_scale8"
+        ]
+      },
+      "sib_store_fold": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT01_sib_store_movq_rax_dead",
+          "OPT01_sib_store_movl_rax_dead"
+        ]
+      },
+      "xor_cltq_elim": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "zext32_redundant": {
+        "mapped": true,
+        "scope": "baseline_g68_or_h04_peephole"
+      },
+      "zext_cltq_movl_elim": {
+        "mapped": true,
+        "k10_z3_obligations": [
+          "OPT04_zext8_cltq_movl_elim",
+          "OPT04_zext16_cltq_movl_elim"
+        ]
+      }
+    },
+    "concrete_trace_validations": [
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt01",
+        "rule": "sib_store_fold",
+        "before": "    leaq (%rax,%r15,8), %rax",
+        "after": "    movq %r11, (%rax,%r15,8)",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "loop_inc32",
+        "before": "    movq %r15, %rax",
+        "after": "    addl $1, %r15d",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "loop_inc32",
+        "before": "    movq %rbx, %rax",
+        "after": "    addl $1, %ebx",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "loop_inc32",
+        "before": "    movq %r12, %rax",
+        "after": "    addl $1, %r12d",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt01",
+        "rule": "sib_load_fold",
+        "before": "    leaq (%r14,%r15,8), %rax",
+        "after": "    movq (%r14,%r15,8), %rax",
+        "bound_z3_obligations_count": 24,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "reg_zero_init",
+        "before": "    movq %rax, %r15",
+        "after": "    xorl %r15d, %r15d",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "reg_zero_init",
+        "before": "    movq %rax, %r15",
+        "after": "    xorl %r15d, %r15d",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "reg_zero_init",
+        "before": "    movq %rax, %r15",
+        "after": "    xorl %r15d, %r15d",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m29",
+        "event": "peephole_opt01",
+        "rule": "sib_store_fold",
+        "before": "    leaq (%rax,%r15,8), %rax",
+        "after": "    movq %r11, (%rax,%r15,8)",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "bench_matmul",
+        "config": "m29",
+        "event": "peephole_opt01",
+        "rule": "sib_load_fold",
+        "before": "    leaq (%r14,%r15,8), %rax",
+        "after": "    movq (%r14,%r15,8), %rax",
+        "bound_z3_obligations_count": 24,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m02_r10",
+        "event": "peephole_opt02",
+        "rule": "r10_pushpop_elim",
+        "before": "pushq %rax",
+        "after": "    movq %rax, %r10",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m02_r10",
+        "event": "peephole_opt02",
+        "rule": "r10_pushpop_elim",
+        "before": "pushq %rax",
+        "after": "    movq %rax, %r10",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m02_r10",
+        "event": "peephole_opt02",
+        "rule": "r10_pushpop_elim",
+        "before": "pushq %rax",
+        "after": "    movq %rax, %r10",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt04",
+        "rule": "zext_cltq_movl_elim",
+        "before": "    cltq",
+        "after": "",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt04",
+        "rule": "zext_cltq_movl_elim",
+        "before": "    cltq",
+        "after": "",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt04",
+        "rule": "zext_cltq_movl_elim",
+        "before": "    cltq",
+        "after": "",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt01",
+        "rule": "sib_load_fold",
+        "before": "    leaq (%rcx,%rax,8), %rax",
+        "after": "    movq (%rcx,%rax,8), %rax",
+        "bound_z3_obligations_count": 24,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "loop_inc64",
+        "before": "    movq %r12, %rax",
+        "after": "    addq $48, %r12",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt05",
+        "rule": "loop_inc64",
+        "before": "    movq %r8, %rax",
+        "after": "    addq $48, %r8",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m25",
+        "event": "peephole_opt01",
+        "rule": "sib_store_fold",
+        "before": "    leaq (%rax,%r13,8), %rax",
+        "after": "    movq %r11, (%rax,%r13,8)",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m29",
+        "event": "peephole_opt03",
+        "rule": "setcc_test_jcc_fuse",
+        "before": "    sete %al",
+        "after": "    jne .L142",
+        "bound_z3_obligations_count": 24,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m29",
+        "event": "peephole_opt03",
+        "rule": "setcc_test_jcc_fuse",
+        "before": "    sete %al",
+        "after": "    jne .L144",
+        "bound_z3_obligations_count": 24,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m29",
+        "event": "peephole_opt03",
+        "rule": "setcc_test_jcc_fuse",
+        "before": "    sete %al",
+        "after": "    jne .L151",
+        "bound_z3_obligations_count": 24,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "lua_lvm",
+        "config": "m29",
+        "event": "peephole_opt05",
+        "rule": "loop_inc64",
+        "before": "    movq %r12, %rax",
+        "after": "    addq $48, %r12",
+        "bound_z3_obligations_count": 2,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "quickjs",
+        "config": "m25",
+        "event": "peephole_opt04",
+        "rule": "mov_roundtrip_to_reg",
+        "before": "    movq %rax, %r11",
+        "after": "",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "quickjs",
+        "config": "m25",
+        "event": "peephole_opt04",
+        "rule": "mov_roundtrip_to_reg",
+        "before": "    movq %rax, %r12",
+        "after": "",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      },
+      {
+        "target": "quickjs",
+        "config": "m25",
+        "event": "peephole_opt04",
+        "rule": "mov_roundtrip_to_reg",
+        "before": "    movq %rax, %r11",
+        "after": "",
+        "bound_z3_obligations_count": 1,
+        "z3_unsat_verified": true
+      }
+    ],
+    "pass": true
+  },
+  "pass": true
+}

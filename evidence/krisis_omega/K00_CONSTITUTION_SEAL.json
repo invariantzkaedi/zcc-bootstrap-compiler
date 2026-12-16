@@ -1,0 +1,8 @@
+{
+  "schema": "zkaedi.krisis.constitution_seal.v1",
+  "sealed_utc": "2026-12-16T05:45:47Z",
+  "constitution_file": "/mnt/d/zcc-krisis-wt/evidence/krisis_omega/K00_POLICY_CONSTITUTION.json",
+  "constitution_sha256": "cd9216aedfc631c00016b533e04167f26c8195b199b1b48d407ca3ecd24f07c1",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "pre_measurement_guarantee": "Sealed prior to K01-K25 execution and TYFLOS blind runs."
+}

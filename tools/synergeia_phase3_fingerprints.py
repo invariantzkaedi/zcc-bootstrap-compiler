@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-ROOT = Path("/mnt/d/zcc-synergeia-wt")
+ROOT = Path("/mnt/d/zcc-krisis-wt")
 ZCC = ROOT / "zcc"
 EV_DIR = ROOT / "evidence" / "synergeia_omega"
 

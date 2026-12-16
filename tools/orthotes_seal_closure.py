@@ -22,7 +22,7 @@ import subprocess
 import tarfile
 import tempfile
 
-ROOT = "/mnt/d/zcc-synergeia-wt"
+ROOT = "/mnt/d/zcc-krisis-wt"
 EV_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 CLOSURE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega_closure")
 DOMAIN_SEP = "ZKAEDI-ORTHOTES-OUTER-CLOSURE-V1"

@@ -1,0 +1,101 @@
+{
+  "schema": "zkaedi.krisis.k24_policy_rollback.v1",
+  "generated_utc": "2026-12-16T07:17:13Z",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "scenarios": [
+    {
+      "scenario": "rollback_to_m00_baseline",
+      "description": "Patch part5.c -O2 default to m00 (all 5 belt toggles OFF)",
+      "strict_build_ok": true,
+      "rollback_zcc_sha256": "9a0ef50cbf52d07ea9dd59b06ffb25b73e2fef9ea1c2b0a62ef0b8a122d2421f",
+      "predecessor_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "probes": [
+        {
+          "source": "bench_matmul.c",
+          "asm_sha_rollback": "e20135b53f7db502995435772c4c40df1a89149d2b3c0b64178bdc237ca2d07a",
+          "asm_sha_predecessor": "e20135b53f7db502995435772c4c40df1a89149d2b3c0b64178bdc237ca2d07a",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        },
+        {
+          "source": "bench_sieve.c",
+          "asm_sha_rollback": "b5c565e4518995376bd7a6086612620b4ab9ac7c2b51175cc8d761417f5c4a94",
+          "asm_sha_predecessor": "b5c565e4518995376bd7a6086612620b4ab9ac7c2b51175cc8d761417f5c4a94",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        },
+        {
+          "source": "bench_struct_walk.c",
+          "asm_sha_rollback": "492595d805c0a4dc14d8265ff8f15742e146963b9819ad59ba5378fd6bca3fca",
+          "asm_sha_predecessor": "492595d805c0a4dc14d8265ff8f15742e146963b9819ad59ba5378fd6bca3fca",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "scenario": "rollback_to_hyperopt_m31",
+      "description": "Patch part5.c -O2 default to m31 (all 5 belt toggles ON, matches HYPEROPT zcc -O2)",
+      "strict_build_ok": true,
+      "rollback_zcc_sha256": "0230a1c9b25b7dda7105816c9ce45d6e8c73b633556af0eb41d341a8dbdda879",
+      "predecessor_zcc_sha256": "07c0c8cbb0b94dc80cea82ec46ece7c90c751974b87131a6a4bc7f916fd66c72",
+      "probes": [
+        {
+          "source": "bench_matmul.c",
+          "asm_sha_rollback": "f132cde7190e0c80f66cf271df58cdc3291a9ca0c6e476fac6b5eb94f2b4e513",
+          "asm_sha_predecessor": "f132cde7190e0c80f66cf271df58cdc3291a9ca0c6e476fac6b5eb94f2b4e513",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        },
+        {
+          "source": "bench_sieve.c",
+          "asm_sha_rollback": "d4d13a331cb9bdbb25340be29462bf83cb9b3d87c53734b842a12041de989c38",
+          "asm_sha_predecessor": "d4d13a331cb9bdbb25340be29462bf83cb9b3d87c53734b842a12041de989c38",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        },
+        {
+          "source": "bench_struct_walk.c",
+          "asm_sha_rollback": "0541da9026fa17e5c50c4cb03eab4eeadabb13473db140ac0adde4e1dad19567",
+          "asm_sha_predecessor": "0541da9026fa17e5c50c4cb03eab4eeadabb13473db140ac0adde4e1dad19567",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "scenario": "rollback_to_synergeia_m25_m29",
+      "description": "Restore SYNERGEIA defaults (-O2 -> m25, -Os -> m29)",
+      "strict_build_ok": true,
+      "rollback_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "predecessor_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "probes": [
+        {
+          "source": "bench_matmul.c",
+          "asm_sha_rollback": "f132cde7190e0c80f66cf271df58cdc3291a9ca0c6e476fac6b5eb94f2b4e513",
+          "asm_sha_predecessor": "f132cde7190e0c80f66cf271df58cdc3291a9ca0c6e476fac6b5eb94f2b4e513",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        },
+        {
+          "source": "bench_sieve.c",
+          "asm_sha_rollback": "e52da0373d42b7808954c63ef440341afa0e0d7d607daa3e1082de52ee419515",
+          "asm_sha_predecessor": "e52da0373d42b7808954c63ef440341afa0e0d7d607daa3e1082de52ee419515",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        },
+        {
+          "source": "bench_struct_walk.c",
+          "asm_sha_rollback": "0541da9026fa17e5c50c4cb03eab4eeadabb13473db140ac0adde4e1dad19567",
+          "asm_sha_predecessor": "0541da9026fa17e5c50c4cb03eab4eeadabb13473db140ac0adde4e1dad19567",
+          "asm_byte_identical_to_predecessor": true,
+          "exec_ok": true
+        }
+      ],
+      "pass": true
+    }
+  ],
+  "pass": true
+}

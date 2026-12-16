@@ -1,0 +1,1289 @@
+{
+  "schema": "zkaedi.krisis.tyflos_blind_manifest.v1",
+  "generated_utc": "2026-12-16T06:14:08Z",
+  "constitution_sha256": "cd9216aedfc631c00016b533e04167f26c8195b199b1b48d407ca3ecd24f07c1",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "blind_ids": [
+    "BLIND_01",
+    "BLIND_02",
+    "BLIND_03",
+    "BLIND_04",
+    "BLIND_05",
+    "BLIND_06",
+    "BLIND_07",
+    "BLIND_08",
+    "BLIND_09"
+  ],
+  "workloads": {
+    "cpu_matmul": {
+      "expected_stdout": "BENCH_MATMUL=fc6c6a7b862d7325",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_01/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_01/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.0396,
+          "obj_text_bytes": 742,
+          "binary_sha256": "c075b322d85149e03e7da9edc909c17f2228e1ea9088834c7ccfbacde3e0d3d0",
+          "exe_sha256": "07f6fd6fbb447bf2a9af571dffd16ab9c3c52dfab5b7ee3951c878e009149625"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_02/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_02/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.0396,
+          "obj_text_bytes": 742,
+          "binary_sha256": "c075b322d85149e03e7da9edc909c17f2228e1ea9088834c7ccfbacde3e0d3d0",
+          "exe_sha256": "07f6fd6fbb447bf2a9af571dffd16ab9c3c52dfab5b7ee3951c878e009149625"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_03/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_03/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.0476,
+          "obj_text_bytes": 774,
+          "binary_sha256": "98151548f199732d4dd6767e9ae7c60e8b1d9deebad801f3c10553f763ee9f91",
+          "exe_sha256": "6a4835eac7264b198e6498e282d5896e087049638cc3f6eacf22edb5a71f3b8a"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_04/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_04/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.0463,
+          "obj_text_bytes": 742,
+          "binary_sha256": "c075b322d85149e03e7da9edc909c17f2228e1ea9088834c7ccfbacde3e0d3d0",
+          "exe_sha256": "07f6fd6fbb447bf2a9af571dffd16ab9c3c52dfab5b7ee3951c878e009149625"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_05/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_05/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.0458,
+          "obj_text_bytes": 742,
+          "binary_sha256": "c075b322d85149e03e7da9edc909c17f2228e1ea9088834c7ccfbacde3e0d3d0",
+          "exe_sha256": "07f6fd6fbb447bf2a9af571dffd16ab9c3c52dfab5b7ee3951c878e009149625"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_06/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_06/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.0478,
+          "obj_text_bytes": 782,
+          "binary_sha256": "2af5eb85c04784a30e6898b52d73d667411372e9cefae8fe28b290ae0dde9c3c",
+          "exe_sha256": "227053837f1b0f4df0f4a3e545c6565659685c388209759d993fc43dadb5aa6a"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_07/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_07/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.0478,
+          "obj_text_bytes": 782,
+          "binary_sha256": "2af5eb85c04784a30e6898b52d73d667411372e9cefae8fe28b290ae0dde9c3c",
+          "exe_sha256": "227053837f1b0f4df0f4a3e545c6565659685c388209759d993fc43dadb5aa6a"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_08/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_08/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.0499,
+          "obj_text_bytes": 774,
+          "binary_sha256": "98151548f199732d4dd6767e9ae7c60e8b1d9deebad801f3c10553f763ee9f91",
+          "exe_sha256": "6a4835eac7264b198e6498e282d5896e087049638cc3f6eacf22edb5a71f3b8a"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_09/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_09/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_matmul/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.0463,
+          "obj_text_bytes": 742,
+          "binary_sha256": "c075b322d85149e03e7da9edc909c17f2228e1ea9088834c7ccfbacde3e0d3d0",
+          "exe_sha256": "07f6fd6fbb447bf2a9af571dffd16ab9c3c52dfab5b7ee3951c878e009149625"
+        }
+      }
+    },
+    "cpu_sieve": {
+      "expected_stdout": "BENCH_SIEVE=600bfc760780268b",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_01/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_01/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.0402,
+          "obj_text_bytes": 456,
+          "binary_sha256": "417d2950f57d409a88c58808fe98fe1fe291ce590a45b344c62abeafabbe6df7",
+          "exe_sha256": "52edbfdaecf47b7cfa00c5fc98023bf2168c4315c9ae2b66479956978b1a8282"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_02/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_02/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.0402,
+          "obj_text_bytes": 456,
+          "binary_sha256": "417d2950f57d409a88c58808fe98fe1fe291ce590a45b344c62abeafabbe6df7",
+          "exe_sha256": "52edbfdaecf47b7cfa00c5fc98023bf2168c4315c9ae2b66479956978b1a8282"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_03/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_03/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.0459,
+          "obj_text_bytes": 479,
+          "binary_sha256": "824e41803d007997cb2a6c753cfcdccb2ea92fefbe4c67edf3f1c8a4df300af3",
+          "exe_sha256": "1fc489d9a26a5e1a76dae04b7788b26515a9df65c12431270779ae4f4516f322"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_04/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_04/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.039,
+          "obj_text_bytes": 456,
+          "binary_sha256": "417d2950f57d409a88c58808fe98fe1fe291ce590a45b344c62abeafabbe6df7",
+          "exe_sha256": "52edbfdaecf47b7cfa00c5fc98023bf2168c4315c9ae2b66479956978b1a8282"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_05/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_05/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.0385,
+          "obj_text_bytes": 464,
+          "binary_sha256": "cbf6a8d3a4453a52fe044d41ec1c4a7331537ff4292481919a9012fc80479f7e",
+          "exe_sha256": "94de5cee3dbbed14f43a4a6636f6e3b2c46bdd065e11f82570a7c4545cc09670"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_06/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_06/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.0398,
+          "obj_text_bytes": 487,
+          "binary_sha256": "b63bf175401a6e651097f7a439a3bee661183971ba1a4621858061a18ed98506",
+          "exe_sha256": "9eb6690277dde84cb9741aa31ddddb0c0397997832b644998a07ac2cae27646b"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_07/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_07/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.0398,
+          "obj_text_bytes": 487,
+          "binary_sha256": "b63bf175401a6e651097f7a439a3bee661183971ba1a4621858061a18ed98506",
+          "exe_sha256": "9eb6690277dde84cb9741aa31ddddb0c0397997832b644998a07ac2cae27646b"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_08/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_08/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.0401,
+          "obj_text_bytes": 487,
+          "binary_sha256": "24bc51cbee742af1225e6316e9eb0abf8b35e508e759af44686e3016ae92c5f2",
+          "exe_sha256": "e096e15787008e6815e5528146a899d68e936468cb32515ccb48bb138207a10e"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_09/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_09/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sieve/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.039,
+          "obj_text_bytes": 456,
+          "binary_sha256": "417d2950f57d409a88c58808fe98fe1fe291ce590a45b344c62abeafabbe6df7",
+          "exe_sha256": "52edbfdaecf47b7cfa00c5fc98023bf2168c4315c9ae2b66479956978b1a8282"
+        }
+      }
+    },
+    "cpu_crypto_hash": {
+      "expected_stdout": "BENCH_CRYPTO=1e4f2001f054db99c54f0c9925725b31",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_01/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_01/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.0435,
+          "obj_text_bytes": 1717,
+          "binary_sha256": "ef046dc3f83a19b9eb43e091f075fad175d8e65bf03698c10b2bed99521bae3c",
+          "exe_sha256": "c6fddcbe843d65eb404db797c86833d5524ae5dee87456b2b4fd783074e8e606"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_02/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_02/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.0435,
+          "obj_text_bytes": 1717,
+          "binary_sha256": "ef046dc3f83a19b9eb43e091f075fad175d8e65bf03698c10b2bed99521bae3c",
+          "exe_sha256": "c6fddcbe843d65eb404db797c86833d5524ae5dee87456b2b4fd783074e8e606"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_03/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_03/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.0423,
+          "obj_text_bytes": 1755,
+          "binary_sha256": "3168a07012d616e57aa23ecc0e0a7d37a5670264a8c2256f81677a5f776823a0",
+          "exe_sha256": "54502c563ff3109226a0264d6101aaaa60edae1111aa7c1b081d9923994306b6"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_04/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_04/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.0423,
+          "obj_text_bytes": 1717,
+          "binary_sha256": "ef046dc3f83a19b9eb43e091f075fad175d8e65bf03698c10b2bed99521bae3c",
+          "exe_sha256": "c6fddcbe843d65eb404db797c86833d5524ae5dee87456b2b4fd783074e8e606"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_05/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_05/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.0416,
+          "obj_text_bytes": 1729,
+          "binary_sha256": "8c88eeaae07520455ee55d6f710ea71aadf9450686695a0e91fe5d32bbee4f82",
+          "exe_sha256": "7e3db33e57081e5e8ca76d4157bc75f24d922e61212a8b4e8902ad4bebf2dce8"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_06/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_06/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.0403,
+          "obj_text_bytes": 1799,
+          "binary_sha256": "7bcd8df532e649b4b94c37404f28cb89f0f8cdef8b9098b0cd66fc7d7c9601da",
+          "exe_sha256": "4221dee82afb0200dece5f831b03569495bad4b1fad1487af4dbeeaaab3546df"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_07/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_07/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.0403,
+          "obj_text_bytes": 1799,
+          "binary_sha256": "7bcd8df532e649b4b94c37404f28cb89f0f8cdef8b9098b0cd66fc7d7c9601da",
+          "exe_sha256": "4221dee82afb0200dece5f831b03569495bad4b1fad1487af4dbeeaaab3546df"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_08/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_08/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.0479,
+          "obj_text_bytes": 1767,
+          "binary_sha256": "5aa321ec6cc7a644efcfcc739a8ed61587498c000f8f7cf4b321b1864d6a8e35",
+          "exe_sha256": "347f753803701f68f82fca0337b66afd1f803dd9f081514c82f5d28757a3b6f5"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_09/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_09/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_crypto_hash/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.0423,
+          "obj_text_bytes": 1717,
+          "binary_sha256": "ef046dc3f83a19b9eb43e091f075fad175d8e65bf03698c10b2bed99521bae3c",
+          "exe_sha256": "c6fddcbe843d65eb404db797c86833d5524ae5dee87456b2b4fd783074e8e606"
+        }
+      }
+    },
+    "cpu_sort": {
+      "expected_stdout": "BENCH_SORT=0f5be227fccaa3a5",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_01/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_01/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.0492,
+          "obj_text_bytes": 931,
+          "binary_sha256": "b7400245225a4b04d7b57de911cec463b060ed440a0829385e983e19e9d6a2df",
+          "exe_sha256": "52c4c16a816cf6cf83d54c2bcebfc90fb5fc2fcbf5bf89ccb8d173a671e49469"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_02/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_02/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.0492,
+          "obj_text_bytes": 931,
+          "binary_sha256": "b7400245225a4b04d7b57de911cec463b060ed440a0829385e983e19e9d6a2df",
+          "exe_sha256": "52c4c16a816cf6cf83d54c2bcebfc90fb5fc2fcbf5bf89ccb8d173a671e49469"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_03/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_03/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.0383,
+          "obj_text_bytes": 964,
+          "binary_sha256": "ea355d811152c8234cb8328224520a81552c5b8114ca761bd932565d6b24caac",
+          "exe_sha256": "6fa1a59353a265db28cac1860c02474f7be21a8cce115d0fdba3ad99a34475bb"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_04/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_04/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.0395,
+          "obj_text_bytes": 931,
+          "binary_sha256": "b7400245225a4b04d7b57de911cec463b060ed440a0829385e983e19e9d6a2df",
+          "exe_sha256": "52c4c16a816cf6cf83d54c2bcebfc90fb5fc2fcbf5bf89ccb8d173a671e49469"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_05/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_05/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.0405,
+          "obj_text_bytes": 931,
+          "binary_sha256": "b7400245225a4b04d7b57de911cec463b060ed440a0829385e983e19e9d6a2df",
+          "exe_sha256": "52c4c16a816cf6cf83d54c2bcebfc90fb5fc2fcbf5bf89ccb8d173a671e49469"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_06/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_06/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.0443,
+          "obj_text_bytes": 988,
+          "binary_sha256": "47b346b8a526abdbd73ec2d2750daf567cc2ba72cc6603a0a28c6521c7cc5efa",
+          "exe_sha256": "bf1b5439125c1b4145143923bd82da3cb7bfa95c76f4f1308828a7382c24c78b"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_07/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_07/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.0443,
+          "obj_text_bytes": 988,
+          "binary_sha256": "47b346b8a526abdbd73ec2d2750daf567cc2ba72cc6603a0a28c6521c7cc5efa",
+          "exe_sha256": "bf1b5439125c1b4145143923bd82da3cb7bfa95c76f4f1308828a7382c24c78b"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_08/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_08/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.0401,
+          "obj_text_bytes": 964,
+          "binary_sha256": "ea355d811152c8234cb8328224520a81552c5b8114ca761bd932565d6b24caac",
+          "exe_sha256": "6fa1a59353a265db28cac1860c02474f7be21a8cce115d0fdba3ad99a34475bb"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_09/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_09/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_sort/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.0395,
+          "obj_text_bytes": 931,
+          "binary_sha256": "b7400245225a4b04d7b57de911cec463b060ed440a0829385e983e19e9d6a2df",
+          "exe_sha256": "52c4c16a816cf6cf83d54c2bcebfc90fb5fc2fcbf5bf89ccb8d173a671e49469"
+        }
+      }
+    },
+    "cpu_struct_walk": {
+      "expected_stdout": "BENCH_STRUCT_WALK=8368583665680",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_01/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_01/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.0373,
+          "obj_text_bytes": 592,
+          "binary_sha256": "a1d85e48b1b8a5c0436d46cc9765573b37d7570ad245934870a8064cca18b296",
+          "exe_sha256": "c8adf0bd9644d17d62828691b5fe7775ab947480d6980c906322913ea551779b"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_02/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_02/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.0373,
+          "obj_text_bytes": 592,
+          "binary_sha256": "a1d85e48b1b8a5c0436d46cc9765573b37d7570ad245934870a8064cca18b296",
+          "exe_sha256": "c8adf0bd9644d17d62828691b5fe7775ab947480d6980c906322913ea551779b"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_03/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_03/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.0393,
+          "obj_text_bytes": 608,
+          "binary_sha256": "0c409d0501f94ff5c0c5fd388992878dfde22ea7208b5ab9852a37bb01036d1d",
+          "exe_sha256": "7af667e8242c81a757ba54884e044ece8cfa299ccfe12aa4ca2b5a4d51419e40"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_04/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_04/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.0404,
+          "obj_text_bytes": 592,
+          "binary_sha256": "a1d85e48b1b8a5c0436d46cc9765573b37d7570ad245934870a8064cca18b296",
+          "exe_sha256": "c8adf0bd9644d17d62828691b5fe7775ab947480d6980c906322913ea551779b"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_05/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_05/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.0382,
+          "obj_text_bytes": 592,
+          "binary_sha256": "a1d85e48b1b8a5c0436d46cc9765573b37d7570ad245934870a8064cca18b296",
+          "exe_sha256": "c8adf0bd9644d17d62828691b5fe7775ab947480d6980c906322913ea551779b"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_06/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_06/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.0381,
+          "obj_text_bytes": 608,
+          "binary_sha256": "0c409d0501f94ff5c0c5fd388992878dfde22ea7208b5ab9852a37bb01036d1d",
+          "exe_sha256": "7af667e8242c81a757ba54884e044ece8cfa299ccfe12aa4ca2b5a4d51419e40"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_07/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_07/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.0381,
+          "obj_text_bytes": 608,
+          "binary_sha256": "0c409d0501f94ff5c0c5fd388992878dfde22ea7208b5ab9852a37bb01036d1d",
+          "exe_sha256": "7af667e8242c81a757ba54884e044ece8cfa299ccfe12aa4ca2b5a4d51419e40"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_08/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_08/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.0395,
+          "obj_text_bytes": 608,
+          "binary_sha256": "0c409d0501f94ff5c0c5fd388992878dfde22ea7208b5ab9852a37bb01036d1d",
+          "exe_sha256": "7af667e8242c81a757ba54884e044ece8cfa299ccfe12aa4ca2b5a4d51419e40"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_09/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_09/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_struct_walk/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.0404,
+          "obj_text_bytes": 592,
+          "binary_sha256": "a1d85e48b1b8a5c0436d46cc9765573b37d7570ad245934870a8064cca18b296",
+          "exe_sha256": "c8adf0bd9644d17d62828691b5fe7775ab947480d6980c906322913ea551779b"
+        }
+      }
+    },
+    "cpu_calls_fib": {
+      "expected_stdout": "BENCH_CALLS_FIB=004b90595cad6eb1",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_01/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_01/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.0371,
+          "obj_text_bytes": 411,
+          "binary_sha256": "07201c484f6f8232e1ab1c3369afe7afe598faf7ea1193e89301757392170693",
+          "exe_sha256": "c891eb66176453d7d6bca1e9e2968b5059ceb3c4778530c57d99047c76337e3d"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_02/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_02/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.0371,
+          "obj_text_bytes": 411,
+          "binary_sha256": "07201c484f6f8232e1ab1c3369afe7afe598faf7ea1193e89301757392170693",
+          "exe_sha256": "c891eb66176453d7d6bca1e9e2968b5059ceb3c4778530c57d99047c76337e3d"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_03/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_03/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.041,
+          "obj_text_bytes": 420,
+          "binary_sha256": "6c33a998dd1c33b33593a1b249567156dacf3a677cb6beae565d30af914477c0",
+          "exe_sha256": "6886f7974e75504293265bf90dcc8c6c2a1d2e67d2463ba081638b265b249842"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_04/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_04/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.0366,
+          "obj_text_bytes": 411,
+          "binary_sha256": "07201c484f6f8232e1ab1c3369afe7afe598faf7ea1193e89301757392170693",
+          "exe_sha256": "c891eb66176453d7d6bca1e9e2968b5059ceb3c4778530c57d99047c76337e3d"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_05/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_05/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.0379,
+          "obj_text_bytes": 411,
+          "binary_sha256": "07201c484f6f8232e1ab1c3369afe7afe598faf7ea1193e89301757392170693",
+          "exe_sha256": "c891eb66176453d7d6bca1e9e2968b5059ceb3c4778530c57d99047c76337e3d"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_06/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_06/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.0371,
+          "obj_text_bytes": 420,
+          "binary_sha256": "6c33a998dd1c33b33593a1b249567156dacf3a677cb6beae565d30af914477c0",
+          "exe_sha256": "6886f7974e75504293265bf90dcc8c6c2a1d2e67d2463ba081638b265b249842"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_07/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_07/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.0371,
+          "obj_text_bytes": 420,
+          "binary_sha256": "6c33a998dd1c33b33593a1b249567156dacf3a677cb6beae565d30af914477c0",
+          "exe_sha256": "6886f7974e75504293265bf90dcc8c6c2a1d2e67d2463ba081638b265b249842"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_08/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_08/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.0369,
+          "obj_text_bytes": 420,
+          "binary_sha256": "6c33a998dd1c33b33593a1b249567156dacf3a677cb6beae565d30af914477c0",
+          "exe_sha256": "6886f7974e75504293265bf90dcc8c6c2a1d2e67d2463ba081638b265b249842"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_09/b.out",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_09/b.out"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cpu_calls_fib/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.0366,
+          "obj_text_bytes": 411,
+          "binary_sha256": "07201c484f6f8232e1ab1c3369afe7afe598faf7ea1193e89301757392170693",
+          "exe_sha256": "c891eb66176453d7d6bca1e9e2968b5059ceb3c4778530c57d99047c76337e3d"
+        }
+      }
+    },
+    "sqlite_3_45_0": {
+      "expected_stdout": "13868|454308623|32759.4911306605",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_01/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_01/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_01",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.9376,
+          "obj_text_bytes": 1413669,
+          "binary_sha256": "232f7b48a331bcb1a5b0e0b50d93a125df8deff1f419e02a46a75d143db416d5",
+          "exe_sha256": "e7b8d399e492b6964200916cbc69e5a9aed57ca20bcc5fe249c3938e0fb34bc5"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_02/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_02/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_02",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.9376,
+          "obj_text_bytes": 1413669,
+          "binary_sha256": "232f7b48a331bcb1a5b0e0b50d93a125df8deff1f419e02a46a75d143db416d5",
+          "exe_sha256": "e7b8d399e492b6964200916cbc69e5a9aed57ca20bcc5fe249c3938e0fb34bc5"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_03/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_03/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_03",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.6049,
+          "obj_text_bytes": 1429479,
+          "binary_sha256": "3933e521b3fe8b0f18ca1d4375781a7e300dde592c2d5b71fb5239a354aba7e9",
+          "exe_sha256": "57406c02890f57aa8210b46dab3c980bae57064c03173041bcb8fa1dae792e9e"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_04/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_04/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_04",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.6583,
+          "obj_text_bytes": 1416573,
+          "binary_sha256": "015f5fd0557b80545b9631edd1a259b8f4f6ba52c8ef446ff390aebf83b23ebb",
+          "exe_sha256": "a99bb69704b89adea910bcbedfbbc91d080dcaabd71d344c494f55c4320ebe9b"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_05/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_05/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_05",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.8918,
+          "obj_text_bytes": 1417031,
+          "binary_sha256": "22f3655f669fd3d51451d26818c8c841a4e3cd349128f076fac46123c6557a44",
+          "exe_sha256": "b950ca2d6fe8a7ade4a7553fb4105e6175ff9747408c31cffb04bacf6f50543c"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_06/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_06/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_06",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.6262,
+          "obj_text_bytes": 1442244,
+          "binary_sha256": "4b9f4cb7dda3dfc6a79b4e9b408faa355bdec5e2f6f1c8e03bcad82334b9c396",
+          "exe_sha256": "efdfc6c66458b3dc6eb687616aa6c6ba642f24f12e9a70383d7a49d817d1222d"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_07/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_07/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_07",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.6262,
+          "obj_text_bytes": 1442244,
+          "binary_sha256": "4b9f4cb7dda3dfc6a79b4e9b408faa355bdec5e2f6f1c8e03bcad82334b9c396",
+          "exe_sha256": "efdfc6c66458b3dc6eb687616aa6c6ba642f24f12e9a70383d7a49d817d1222d"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_08/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_08/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_08",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 7.2895,
+          "obj_text_bytes": 1429962,
+          "binary_sha256": "2c64c565240eb4727e07871822419ccc70273740fb6efee58be3af89fd0e0051",
+          "exe_sha256": "5943e9dd8402b05b19cc4174af1b43b8f3c42a577229a577d332b4eba093afe2"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_09/sqlite3",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_09/sqlite3",
+            ":memory:"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/sqlite_3_45_0/BLIND_09",
+          "stdin": "CREATE TABLE t(id INTEGER PRIMARY KEY, k INT, v INT);\nWITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM r WHERE n<100000) INSERT INTO t SELECT n, (n * 1103515245) & 1023, (n * 2654435761) & 65535 FROM r;\nCREATE INDEX idx_k ON t(k);\nSELECT COUNT(*), SUM(v), AVG(v) FROM t WHERE (v & 7) = 3 OR k BETWEEN 10 AND 25;\n",
+          "compile_s": 6.6583,
+          "obj_text_bytes": 1416573,
+          "binary_sha256": "015f5fd0557b80545b9631edd1a259b8f4f6ba52c8ef446ff390aebf83b23ebb",
+          "exe_sha256": "a99bb69704b89adea910bcbedfbbc91d080dcaabd71d344c494f55c4320ebe9b"
+        }
+      }
+    },
+    "lua_5_4_6": {
+      "expected_stdout": "LUA_BENCH=00fb0e80",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_01/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_01/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_01",
+          "stdin": null,
+          "compile_s": 9.0058,
+          "obj_text_bytes": 319723,
+          "binary_sha256": "eb2dd8def8c1f89099bd14728748b2a338d72da6f49308fa8d85dd3a9b3e1a87",
+          "exe_sha256": "3748374e153f62d4df7dc638f13a347412b220aa6126d1e7cf532db3b85a2744"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_02/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_02/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_02",
+          "stdin": null,
+          "compile_s": 9.0058,
+          "obj_text_bytes": 319723,
+          "binary_sha256": "eb2dd8def8c1f89099bd14728748b2a338d72da6f49308fa8d85dd3a9b3e1a87",
+          "exe_sha256": "3748374e153f62d4df7dc638f13a347412b220aa6126d1e7cf532db3b85a2744"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_03/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_03/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_03",
+          "stdin": null,
+          "compile_s": 9.0433,
+          "obj_text_bytes": 326323,
+          "binary_sha256": "5b6b6b810bcaac8ac6eb84abb487739fca8d9a82d5c39fa982a733f93e1e4a61",
+          "exe_sha256": "dee62b1c354f1ea68c1fd45d35e2adcfe7fdaadd47381dd718bd2c013ef6433d"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_04/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_04/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_04",
+          "stdin": null,
+          "compile_s": 8.9393,
+          "obj_text_bytes": 323699,
+          "binary_sha256": "6a510c4373b8baf5cdb29da1c399c617b92579a2d90507010bf381aef65e3f90",
+          "exe_sha256": "26b6a2b8bcd25eeaaa45f2e505d954fbb09020818b8f71e17068c31fd0edc909"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_05/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_05/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_05",
+          "stdin": null,
+          "compile_s": 8.9899,
+          "obj_text_bytes": 320652,
+          "binary_sha256": "fb245a996ae93b0f17276622b56f55ef2d52133ae5e50e22ed9d27b301d75943",
+          "exe_sha256": "34dc3de76fb41156ae59abbdaa35e9fcfa6377344625d220c7c76b251946014f"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_06/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_06/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_06",
+          "stdin": null,
+          "compile_s": 8.5743,
+          "obj_text_bytes": 328747,
+          "binary_sha256": "8553c552590beeb06d9d861b28f3c59a88fee9fda2529562b03150d80a7ac1b3",
+          "exe_sha256": "846bbc685a552f79792d891971b2fa49f6c28d076af6c71451b11b4f1f195853"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_07/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_07/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_07",
+          "stdin": null,
+          "compile_s": 8.5743,
+          "obj_text_bytes": 328747,
+          "binary_sha256": "8553c552590beeb06d9d861b28f3c59a88fee9fda2529562b03150d80a7ac1b3",
+          "exe_sha256": "846bbc685a552f79792d891971b2fa49f6c28d076af6c71451b11b4f1f195853"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_08/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_08/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_08",
+          "stdin": null,
+          "compile_s": 9.0261,
+          "obj_text_bytes": 323276,
+          "binary_sha256": "b4dfa9b3b496fd8ee8f3d5343ca362b301a4cf367a460784e82d220cb1a202a2",
+          "exe_sha256": "7bbdbbf5953ac4fe0565e0b62224efc1fa9966f2e64d1f3bd6ad698d2640e670"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_09/lua",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_09/lua",
+            "/tmp/krisis_tyflos_bins/scripts/lua_bench.lua"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/lua_5_4_6/BLIND_09",
+          "stdin": null,
+          "compile_s": 8.9393,
+          "obj_text_bytes": 323699,
+          "binary_sha256": "6a510c4373b8baf5cdb29da1c399c617b92579a2d90507010bf381aef65e3f90",
+          "exe_sha256": "26b6a2b8bcd25eeaaa45f2e505d954fbb09020818b8f71e17068c31fd0edc909"
+        }
+      }
+    },
+    "quickjs_2024_01_13": {
+      "expected_stdout": "QJS_BENCH=0",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_01/obj/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_01/obj/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_01/obj",
+          "stdin": null,
+          "compile_s": 4.6102,
+          "obj_text_bytes": 1274737,
+          "binary_sha256": "3f911e874cc86011f2d2c3f57788556d4fea5e08ea863ca35a31c053a8d184ec",
+          "exe_sha256": "1775d9e6be9077cb2f974e8f3b5803a925cb9faf01890a6bd85223b9974e5543"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_02/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_02/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_02",
+          "stdin": null,
+          "compile_s": 4.6102,
+          "obj_text_bytes": 1274737,
+          "binary_sha256": "3f911e874cc86011f2d2c3f57788556d4fea5e08ea863ca35a31c053a8d184ec",
+          "exe_sha256": "1775d9e6be9077cb2f974e8f3b5803a925cb9faf01890a6bd85223b9974e5543"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_03/obj/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_03/obj/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_03/obj",
+          "stdin": null,
+          "compile_s": 4.8102,
+          "obj_text_bytes": 1281665,
+          "binary_sha256": "07a8a4744626d4d8df026f1744a37814c16f4fd707e69d59cb8fc26d9c44bcfd",
+          "exe_sha256": "1aed81c82d2c639834b3d341c62934ba20904e105cb7014b951c0992bd9744d0"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_04/obj/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_04/obj/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_04/obj",
+          "stdin": null,
+          "compile_s": 4.5239,
+          "obj_text_bytes": 1276513,
+          "binary_sha256": "98f8d5b0aa78fdb6184d0b4fc059e0927df1e0a21d5b9e162bbf2553de1037b2",
+          "exe_sha256": "d5efbef3b2e7bbddff20ac2583c8b55273945e425dd95d8a00d80f45e8a20375"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_05/obj/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_05/obj/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_05/obj",
+          "stdin": null,
+          "compile_s": 4.6483,
+          "obj_text_bytes": 1276392,
+          "binary_sha256": "970dfca58aa4a24ebc3be7822c2cf298b681521646fc847e05b4cca79be94b16",
+          "exe_sha256": "6ea18e32ac3163246c40bc42d8a1186e6c62de88aee331c62e8a7b1c68cad899"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_06/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_06/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_06",
+          "stdin": null,
+          "compile_s": 4.6897,
+          "obj_text_bytes": 1286106,
+          "binary_sha256": "fa7055f132f3c32b6255b6e1c1419203f150dc2aa39d88df4a4d87e1f592e3df",
+          "exe_sha256": "fbf184e107c4e6342ea1c11c517d281ee6717d87bed8f7da1475a1e60efe8416"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_07/obj/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_07/obj/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_07/obj",
+          "stdin": null,
+          "compile_s": 4.6897,
+          "obj_text_bytes": 1286106,
+          "binary_sha256": "fa7055f132f3c32b6255b6e1c1419203f150dc2aa39d88df4a4d87e1f592e3df",
+          "exe_sha256": "fbf184e107c4e6342ea1c11c517d281ee6717d87bed8f7da1475a1e60efe8416"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_08/obj/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_08/obj/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_08/obj",
+          "stdin": null,
+          "compile_s": 4.9771,
+          "obj_text_bytes": 1281555,
+          "binary_sha256": "e2af720fb221919b67a4d6f07a607b0d9ac0b75a04bad6548032b3cb17bc49d5",
+          "exe_sha256": "2f617bb6091e57afadb6108262e0793f6121ae92e55bb64ee1efae6dc60da0b0"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_09/qjs",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_09/qjs",
+            "/tmp/krisis_tyflos_bins/scripts/qjs_bench.js"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/quickjs_2024_01_13/BLIND_09",
+          "stdin": null,
+          "compile_s": 4.5239,
+          "obj_text_bytes": 1276513,
+          "binary_sha256": "98f8d5b0aa78fdb6184d0b4fc059e0927df1e0a21d5b9e162bbf2553de1037b2",
+          "exe_sha256": "d5efbef3b2e7bbddff20ac2583c8b55273945e425dd95d8a00d80f45e8a20375"
+        }
+      }
+    },
+    "zlib_1_3_1": {
+      "expected_stdout": "ZLIB_OK=7c103851:647f3031:31547",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_01/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_01/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_01",
+          "stdin": null,
+          "compile_s": 1.8564,
+          "obj_text_bytes": 109640,
+          "binary_sha256": "6799850051346f4da6cbde256270f692dc726c8c88719959f603c9a89314c0df",
+          "exe_sha256": "37c80e949cdbecfc2aa96c79d4bc8bbca9aeca811d403f23cc015600caf4a1d4"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_02/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_02/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_02",
+          "stdin": null,
+          "compile_s": 1.8564,
+          "obj_text_bytes": 109640,
+          "binary_sha256": "6799850051346f4da6cbde256270f692dc726c8c88719959f603c9a89314c0df",
+          "exe_sha256": "37c80e949cdbecfc2aa96c79d4bc8bbca9aeca811d403f23cc015600caf4a1d4"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_03/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_03/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_03",
+          "stdin": null,
+          "compile_s": 1.6185,
+          "obj_text_bytes": 110752,
+          "binary_sha256": "6e82ce10c9caf12433305983cf7aa483deca6e0c46a661a82f49bb2132ce8fc0",
+          "exe_sha256": "4a48490318e7a4e8c81bd52ccef62295911813487527c90bda6573211ad6ddc7"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_04/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_04/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_04",
+          "stdin": null,
+          "compile_s": 1.6011,
+          "obj_text_bytes": 110216,
+          "binary_sha256": "8f65d60caba94e66ba97ee701e63a085e44735ea6bd1c14a5622163b399d477d",
+          "exe_sha256": "428a0428ee2403ccc39f79bda35a18f6a0f62db5ea0428abe7532bf584dd0c6a"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_05/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_05/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_05",
+          "stdin": null,
+          "compile_s": 1.7006,
+          "obj_text_bytes": 110524,
+          "binary_sha256": "22b0c483d9f9e725d6926c5c5befbeb472c809b9887d90b68ca4adb4a3791494",
+          "exe_sha256": "a85a2e988f496ea72b62289a9edc3fddeb6f9a79eb0c4027a0ddc0707756cb9d"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_06/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_06/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_06",
+          "stdin": null,
+          "compile_s": 1.651,
+          "obj_text_bytes": 111885,
+          "binary_sha256": "6c5c374cc55ac08ea0c0e74214a743c34edbf512ad430f6c497092c048b499cf",
+          "exe_sha256": "0377f506db54f000135be24a54473680b588f23ecf530690c1b9d45c45b2d81f"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_07/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_07/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_07",
+          "stdin": null,
+          "compile_s": 1.651,
+          "obj_text_bytes": 111885,
+          "binary_sha256": "6c5c374cc55ac08ea0c0e74214a743c34edbf512ad430f6c497092c048b499cf",
+          "exe_sha256": "0377f506db54f000135be24a54473680b588f23ecf530690c1b9d45c45b2d81f"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_08/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_08/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_08",
+          "stdin": null,
+          "compile_s": 1.6454,
+          "obj_text_bytes": 111063,
+          "binary_sha256": "b6e7f278728bc87168b75cf62e5aa7a44b736d194beb93c35a05a13d7dbffa41",
+          "exe_sha256": "9e13ec35e09058e7ea945ddc509585b4c726edebbf77ecf1c4a9d951ecdd655b"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_09/zbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_09/zbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/zlib_1_3_1/BLIND_09",
+          "stdin": null,
+          "compile_s": 1.6011,
+          "obj_text_bytes": 110216,
+          "binary_sha256": "8f65d60caba94e66ba97ee701e63a085e44735ea6bd1c14a5622163b399d477d",
+          "exe_sha256": "428a0428ee2403ccc39f79bda35a18f6a0f62db5ea0428abe7532bf584dd0c6a"
+        }
+      }
+    },
+    "cjson_1_7_18": {
+      "expected_stdout": "CJSON_BENCH=aa08cde3b9bb6500",
+      "entries": {
+        "BLIND_01": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_01/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_01/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_01",
+          "stdin": null,
+          "compile_s": 0.1763,
+          "obj_text_bytes": 30194,
+          "binary_sha256": "a7672b601333a7d8f7489727b9669c4c4d90794529605989a522725c108d82f2",
+          "exe_sha256": "4b37d6eb0e82aa1ce7f71ce520b6263561fb1cbb4a3bfa8b3942202c143773ea"
+        },
+        "BLIND_02": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_02/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_02/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_02",
+          "stdin": null,
+          "compile_s": 0.1763,
+          "obj_text_bytes": 30194,
+          "binary_sha256": "a7672b601333a7d8f7489727b9669c4c4d90794529605989a522725c108d82f2",
+          "exe_sha256": "4b37d6eb0e82aa1ce7f71ce520b6263561fb1cbb4a3bfa8b3942202c143773ea"
+        },
+        "BLIND_03": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_03/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_03/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_03",
+          "stdin": null,
+          "compile_s": 0.1763,
+          "obj_text_bytes": 30886,
+          "binary_sha256": "a230332703ae1dbdde220e598efc1cecbc9bd43a81560f51ff3d811ed4373784",
+          "exe_sha256": "42e9493e15519370c67d36a699b42d408db5c78de77598717e8df8510d2e7319"
+        },
+        "BLIND_04": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_04/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_04/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_04",
+          "stdin": null,
+          "compile_s": 0.1788,
+          "obj_text_bytes": 30218,
+          "binary_sha256": "1c63f8c66edcd7680184fffc2dd14b06a657bca6fccd4c2a27a56219e1a3274b",
+          "exe_sha256": "11b823efabc7269fb851fdeb8bab0e582b7eb30f268124181844a9bfbba15aeb"
+        },
+        "BLIND_05": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_05/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_05/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_05",
+          "stdin": null,
+          "compile_s": 0.1775,
+          "obj_text_bytes": 30425,
+          "binary_sha256": "2470bdb94dba1300be5b619cfc4f0d0406ce101d828833414f90e00298b5b4d4",
+          "exe_sha256": "8b6d503366fdea2fb6152ff8ef7c246ab00a34f263f8844971f2ed11dfa5f42f"
+        },
+        "BLIND_06": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_06/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_06/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_06",
+          "stdin": null,
+          "compile_s": 0.1752,
+          "obj_text_bytes": 31038,
+          "binary_sha256": "c1c403fc6ea514ec6323a83b096cc4f78d46fb4bc45d3c92c5afa0a4c9a5b277",
+          "exe_sha256": "60be5f21b989eb4de95f312bc5551448fa59e5a7c3ce9f5139a76c2894b85ac3"
+        },
+        "BLIND_07": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_07/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_07/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_07",
+          "stdin": null,
+          "compile_s": 0.1752,
+          "obj_text_bytes": 31038,
+          "binary_sha256": "c1c403fc6ea514ec6323a83b096cc4f78d46fb4bc45d3c92c5afa0a4c9a5b277",
+          "exe_sha256": "60be5f21b989eb4de95f312bc5551448fa59e5a7c3ce9f5139a76c2894b85ac3"
+        },
+        "BLIND_08": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_08/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_08/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_08",
+          "stdin": null,
+          "compile_s": 0.1779,
+          "obj_text_bytes": 31077,
+          "binary_sha256": "d5afdd01637c7ae387b9bf06c1e6295373f6146238ab7c03084327304a86a152",
+          "exe_sha256": "2192b544d8cd6ecf8a031e67a0eefef37a949ab16f356c51ffcda5b0f3d57648"
+        },
+        "BLIND_09": {
+          "exe": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_09/cjbench",
+          "cmd": [
+            "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_09/cjbench"
+          ],
+          "cwd": "/tmp/krisis_tyflos_bins/cjson_1_7_18/BLIND_09",
+          "stdin": null,
+          "compile_s": 0.1788,
+          "obj_text_bytes": 30218,
+          "binary_sha256": "1c63f8c66edcd7680184fffc2dd14b06a657bca6fccd4c2a27a56219e1a3274b",
+          "exe_sha256": "11b823efabc7269fb851fdeb8bab0e582b7eb30f268124181844a9bfbba15aeb"
+        }
+      }
+    }
+  }
+}

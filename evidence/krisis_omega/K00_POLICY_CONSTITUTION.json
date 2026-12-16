@@ -1,0 +1,124 @@
+{
+  "schema": "zkaedi.krisis.policy_constitution.v1",
+  "created_utc": "2026-12-16T05:45:47Z",
+  "worktree": "/mnt/d/zcc-krisis-wt",
+  "branch": "zkaedi/krisis-omega",
+  "base_commit": "30d029e8c4b8773fbb840770e6ff28f8f8ae0e8f",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "experimental_gating_policy": "Function-level profitability gating MUST remain experimental and MUST NOT be enabled in default -O2 or -Os policies in KRISIS.",
+  "incumbent_policies": {
+    "O2": {
+      "config": "m25",
+      "mask": 25,
+      "toggles": {
+        "sib_fold": true,
+        "r10_pushpop": false,
+        "setcc_fuse": false,
+        "ext_elim": true,
+        "loop_inc": true
+      }
+    },
+    "Os": {
+      "config": "m29",
+      "mask": 29,
+      "toggles": {
+        "sib_fold": true,
+        "r10_pushpop": false,
+        "setcc_fuse": true,
+        "ext_elim": true,
+        "loop_inc": true
+      }
+    }
+  },
+  "priority_hierarchy_O2": [
+    {
+      "rank": 1,
+      "requirement": "Semantic correctness"
+    },
+    {
+      "rank": 2,
+      "requirement": "Reproducibility"
+    },
+    {
+      "rank": 3,
+      "requirement": "Measurement validity"
+    },
+    {
+      "rank": 4,
+      "requirement": "Performance improvement"
+    },
+    {
+      "rank": 5,
+      "requirement": "Code-size reduction"
+    },
+    {
+      "rank": 6,
+      "requirement": "Compilation cost"
+    },
+    {
+      "rank": 7,
+      "requirement": "Implementation simplicity"
+    }
+  ],
+  "priority_hierarchy_Os": [
+    {
+      "rank": 1,
+      "requirement": "Semantic correctness"
+    },
+    {
+      "rank": 2,
+      "requirement": "Reproducibility"
+    },
+    {
+      "rank": 3,
+      "requirement": "Measurement validity"
+    },
+    {
+      "rank": 4,
+      "requirement": "Code-size reduction"
+    },
+    {
+      "rank": 5,
+      "requirement": "Performance (no confirmed regression)"
+    },
+    {
+      "rank": 6,
+      "requirement": "Compilation cost"
+    },
+    {
+      "rank": 7,
+      "requirement": "Implementation simplicity"
+    }
+  ],
+  "verdict_enum": [
+    "FASTER_CONFIRMED",
+    "SLOWER_CONFIRMED",
+    "STATISTICALLY_INCONCLUSIVE",
+    "BELOW_PRACTICAL_THRESHOLD",
+    "BINARY_IDENTICAL",
+    "ENVIRONMENTALLY_UNSTABLE",
+    "SESSION_DEPENDENT",
+    "INVALID_MEASUREMENT"
+  ],
+  "classification_rules": {
+    "identical_binary": "cand_binary_sha256 == ref_binary_sha256 -> BINARY_IDENTICAL (never credited as compiler performance change)",
+    "invalid_measurement": "missing trials or non-zero exit or stdout mismatch -> INVALID_MEASUREMENT",
+    "bootstrap_resamples": 10000,
+    "estimators_separated": [
+      "paired_median_diff",
+      "diff_of_medians"
+    ],
+    "multiple_testing_correction": "Holm-Bonferroni step-down alpha=0.05 per comparison family",
+    "noise_floor_formula": "max(0.50, P95_abs_sym_pct_of_fresh_blind_AA_pairs_per_workload)",
+    "session_dependent": "at least 1 session FASTER (p_holm<0.05 & |pct|>noise_floor) AND at least 1 session SLOWER (p_holm<0.05 & |pct|>noise_floor)",
+    "environmentally_unstable": "session_median_IQR_pct > 2 * noise_floor_pct and AA_spread_pct > 3.0",
+    "confirmed": "p_holm_paired < 0.05 and both estimators same sign and paired_95ci excludes 0 and |pct_diff| > noise_floor_pct and >= 4/5 sessions match sign",
+    "below_practical_threshold": "p_holm_paired < 0.05 and paired_95ci excludes 0 and |pct_diff| <= noise_floor_pct",
+    "otherwise": "STATISTICALLY_INCONCLUSIVE"
+  },
+  "incumbent_preservation_rule": {
+    "O2": "Retain m25 unless a challenger satisfies priorities 1-3 AND achieves FASTER_CONFIRMED on aggregate runtime & geomean vs m25 without SLOWER_CONFIRMED on major workloads; if evidence vs m25 or m00 is SESSION_DEPENDENT / STATISTICALLY_INCONCLUSIVE across finalists, preserve incumbent per non-mutation discipline.",
+    "Os": "Retain m29 unless a challenger satisfies priorities 1-3 AND achieves strictly smaller total .text across all 11 workloads without SLOWER_CONFIRMED regressions."
+  },
+  "external_publication": "HOLD"
+}

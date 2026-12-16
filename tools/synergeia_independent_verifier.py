@@ -16,7 +16,7 @@ import statistics
 import subprocess
 from pathlib import Path
 
-ROOT = Path("/mnt/d/zcc-synergeia-wt")
+ROOT = Path("/mnt/d/zcc-krisis-wt")
 SYN_EV = ROOT / "evidence" / "synergeia_omega"
 ORTH_EV = ROOT / "evidence" / "orthotes_omega"
 OUT_PATH = SYN_EV / "S13_INDEPENDENT_VERIFICATION.json"
