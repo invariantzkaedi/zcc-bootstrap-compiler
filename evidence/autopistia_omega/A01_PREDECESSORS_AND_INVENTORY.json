@@ -1,0 +1,264 @@
+{
+  "schema": "zkaedi.autopistia.a01_predecessors.v1",
+  "generated_utc": "2026-12-16T10:31:54Z",
+  "base_commit": "d51450310c258822a456e018382b1eb575963145",
+  "head_at_init": "d51450310c258822a456e018382b1eb575963145",
+  "branch": "zkaedi/autopistia-omega",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "optimization_defaults": {
+    "O2": "m25",
+    "Os": "m29",
+    "experimental_profitability_gating": "OFF"
+  },
+  "predecessors_count": 10,
+  "predecessors": {
+    "beltistos_omega": {
+      "branch": "zkaedi/beltistos-omega",
+      "observed_branch": "zkaedi/beltistos-omega",
+      "worktree_path": "/mnt/d/zcc-beltistos-wt",
+      "expected_commit": "499b7a385579449ed6d4a01a7ec7c70ac1d1abc4",
+      "actual_commit": "499b7a385579449ed6d4a01a7ec7c70ac1d1abc4",
+      "tree_sha1": "b3d3ed5b950ab957055b7e9c4fe7ae4d8ab4e7dc",
+      "clean": true,
+      "pass": true
+    },
+    "arete_omega": {
+      "branch": "zkaedi/arete-omega",
+      "observed_branch": "zkaedi/arete-omega",
+      "worktree_path": "/mnt/d/zcc-arete-wt",
+      "expected_commit": "aac7575b6dbdf5f020b4009ca355435885422c2c",
+      "actual_commit": "aac7575b6dbdf5f020b4009ca355435885422c2c",
+      "tree_sha1": "0677e08140b5bbcd006e0183d24153e063177704",
+      "clean": true,
+      "pass": true
+    },
+    "tachys_omega": {
+      "branch": "zkaedi/tachys-omega",
+      "observed_branch": "zkaedi/tachys-omega",
+      "worktree_path": "/mnt/d/zcc-tachys-wt",
+      "expected_commit": "f50ca11d3d4f4e3ec3ba1ceeac6a9602c81a19cb",
+      "actual_commit": "f50ca11d3d4f4e3ec3ba1ceeac6a9602c81a19cb",
+      "tree_sha1": "81a2ab4246d0201d06657f4a9c5047301c74ab47",
+      "clean": true,
+      "pass": true
+    },
+    "hypertachys_omega": {
+      "branch": "zkaedi/hypertachys-omega",
+      "observed_branch": "zkaedi/hypertachys-omega",
+      "worktree_path": "/mnt/d/zcc-hypertachys-wt",
+      "expected_commit": "b9cccce27ee20a1121a42f9d8ecae23b2fb151a7",
+      "actual_commit": "b9cccce27ee20a1121a42f9d8ecae23b2fb151a7",
+      "tree_sha1": "f398875b0040d02fbf1c64e2ace2978d4ca8ddc1",
+      "clean": true,
+      "pass": true
+    },
+    "orthotes_invariant_omega": {
+      "branch": "zkaedi/orthotes-invariant-omega",
+      "observed_branch": "zkaedi/orthotes-invariant-omega",
+      "worktree_path": "/mnt/d/zcc-orthotes-wt",
+      "expected_commit": "e427eb77ac0415c057d0c2d92d4b57965c0589f3",
+      "actual_commit": "e427eb77ac0415c057d0c2d92d4b57965c0589f3",
+      "tree_sha1": "bdc3db76475e6354f7724f40ac3cd1ecea7e9d42",
+      "clean": true,
+      "pass": true
+    },
+    "hyperopt_o2_omega": {
+      "branch": "zkaedi/hyperopt-o2-omega",
+      "observed_branch": "zkaedi/hyperopt-o2-omega",
+      "worktree_path": "/mnt/d/zcc-hyperopt-wt",
+      "expected_commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+      "actual_commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+      "tree_sha1": "cc903aac9584ba759cdc593b6f913b5dc81bc2b8",
+      "clean": true,
+      "pass": true
+    },
+    "synergeia_omega": {
+      "branch": "zkaedi/synergeia-omega",
+      "observed_branch": "zkaedi/synergeia-omega",
+      "worktree_path": "/mnt/d/zcc-synergeia-wt",
+      "expected_commit": "30d029e8c4b8773fbb840770e6ff28f8f8ae0e8f",
+      "actual_commit": "30d029e8c4b8773fbb840770e6ff28f8f8ae0e8f",
+      "tree_sha1": "d1ffa7b9157e1f1dca6ab5e3b337e303fa314ef0",
+      "clean": true,
+      "pass": true
+    },
+    "krisis_omega": {
+      "branch": "zkaedi/krisis-omega",
+      "observed_branch": "zkaedi/krisis-omega",
+      "worktree_path": "/mnt/d/zcc-krisis-wt",
+      "expected_commit": "41e2820dd3c15d08a6cd68aa4317eba8ceed2eca",
+      "actual_commit": "41e2820dd3c15d08a6cd68aa4317eba8ceed2eca",
+      "tree_sha1": "d039ea45c78602952a1279d9eef7765c456f6316",
+      "clean": true,
+      "pass": true
+    },
+    "elenchos_omega": {
+      "branch": "zkaedi/elenchos-omega",
+      "observed_branch": "zkaedi/elenchos-omega",
+      "worktree_path": "/mnt/d/zcc-elenchos-wt",
+      "expected_commit": "7e6eebcab17b5ab7bed85c235336f7a26d370cfc",
+      "actual_commit": "7e6eebcab17b5ab7bed85c235336f7a26d370cfc",
+      "tree_sha1": "bc28a5356ec88d25ad57ae57cb8a67366f04e512",
+      "clean": true,
+      "pass": true
+    },
+    "synoche_omega": {
+      "branch": "zkaedi/synoche-omega",
+      "observed_branch": "zkaedi/synoche-omega",
+      "worktree_path": "/mnt/d/zcc-synoche-wt",
+      "expected_commit": "d51450310c258822a456e018382b1eb575963145",
+      "actual_commit": "d51450310c258822a456e018382b1eb575963145",
+      "tree_sha1": "a881dc08b1a0bf5037486232640d356ae70a6e7a",
+      "clean": true,
+      "pass": true
+    }
+  },
+  "preserved_counts": {
+    "krisis_omega": 17,
+    "elenchos_omega": 11,
+    "synoche_omega": 5,
+    "total": 33
+  },
+  "preserved_krisis_artifacts": {
+    "K00_CONSTITUTION_SEAL.json": {
+      "sha256": "fa33200ddfe518bd6e6cc7e967bc9c7870c73b818f4fb6c8d5b31f6f83eecb86",
+      "bytes": 466
+    },
+    "K00_POLICY_CONSTITUTION.json": {
+      "sha256": "cd9216aedfc631c00016b533e04167f26c8195b199b1b48d407ca3ecd24f07c1",
+      "bytes": 4055
+    },
+    "K01_LINEAGE_AUTH.json": {
+      "sha256": "046ae5f1b24726d30d152498e8eeae61ce8d8fe6338a1e32fe46ccea2f3383b6",
+      "bytes": 11812
+    },
+    "K02_K14_IDENTICAL_BINARY_CALIBRATION.json": {
+      "sha256": "f44849b3f0b24d8fbe684fa83f1f7402d00509a69b4bf5dbfed6e665acab2498",
+      "bytes": 5084
+    },
+    "K03_K16_STATISTICAL_RECONCILIATION.json": {
+      "sha256": "9335ab5414dc9ff6f919221261e1438105f5bf9fb396ae4d321b07f310683b1d",
+      "bytes": 76079
+    },
+    "K04_K05_K18_LAYOUT_AND_SENSITIVITY.json": {
+      "sha256": "1fdf2bdced56c25fbe1265f11175cd6b9452eb59e01afc5e2de6fc461e6aad25",
+      "bytes": 130898
+    },
+    "K08_OS_FULL11_QUALIFICATION.json": {
+      "sha256": "0b03245cfe5c2db0469ba7b553f6a8c6fa2e3d2f4615fe26961ae9cd266769da",
+      "bytes": 263164
+    },
+    "K09_K10_K11_K21_FORMAL_VALIDATION.json": {
+      "sha256": "aef5e796954b291cb84cb442d64e58acb6839d9ffd32da2681dee2067924f7b8",
+      "bytes": 39702
+    },
+    "K12_K20_DETERMINISM_CLEANROOM.json": {
+      "sha256": "27af127f75e949f7a0b178d0509344910feed8b217085f3cf37dab63b4cd423a",
+      "bytes": 5715
+    },
+    "K24_POLICY_ROLLBACK.json": {
+      "sha256": "f94c8ae5251dac8e6994e0946c3484f44c1fc9344038f9eeb827785e9b106322",
+      "bytes": 4537
+    },
+    "TYFLOS_BLIND_MANIFEST.json": {
+      "sha256": "d07a0e40f913b8a6143b2a8df3178d3a5c24f37530c705f2dfc09879d04ee2a0",
+      "bytes": 60021
+    },
+    "TYFLOS_RAW_SESSION_1.json": {
+      "sha256": "c1a7f2fbec8dd00cf18ea65bcc21df474cc4051c6001182701454fe9a49d1615",
+      "bytes": 170145
+    },
+    "TYFLOS_RAW_SESSION_2.json": {
+      "sha256": "19a82f1261927a64076bed80994b704e09e4e0c1263073659610e9be877e911d",
+      "bytes": 169976
+    },
+    "TYFLOS_RAW_SESSION_3.json": {
+      "sha256": "63f86af22a9442636cfccc911abf6d2ad2861be24c37a05dca5fe9bc72c81694",
+      "bytes": 170065
+    },
+    "TYFLOS_RAW_SESSION_4.json": {
+      "sha256": "b1740e3a00dcaba17f594986da485ad0d26a7840e720960deb2229c6eb9e3e68",
+      "bytes": 170274
+    },
+    "TYFLOS_RAW_SESSION_5.json": {
+      "sha256": "205afb5556a7db382260d3f34c12c8457f423d05663cd81d70f1ce0b8b259523",
+      "bytes": 169950
+    },
+    "TYFLOS_UNBLIND_KEY.sealed.json": {
+      "sha256": "9c8109897d87044e166807b682e816b720c7bb61aaf548177328545e5608bffe",
+      "bytes": 616
+    }
+  },
+  "preserved_elenchos_artifacts": {
+    "E01_BASE_AND_PRESERVED_INPUTS.json": {
+      "sha256": "21d24f81ca811e06ec5477025becf4dcd4c57f4202b12f4be1121fc5e6c7fbb1",
+      "bytes": 4365
+    },
+    "E02_FALSE_PASS_REPRODUCTIONS.json": {
+      "sha256": "5e45cd38cea452a7d7a0b9348db4a3d288f77327b7243d456836fc324d9b59e6",
+      "bytes": 2656
+    },
+    "E04_CLASSIFIER_15552_MATRIX.json": {
+      "sha256": "db6472d4edeca7c3597e6d327a305f02e4e1ef9e1d366b83483424e0a966bc5a",
+      "bytes": 622
+    },
+    "E08_APODEIXIS_Z3.json": {
+      "sha256": "4984ff9035ac2f62607f7426c5262b1423e3a212293a25ade8d8d5551561eb96",
+      "bytes": 21688
+    },
+    "E08_FORMAL_CARDINALITY_CLOSURE.json": {
+      "sha256": "defa123b0cf3103ae10af603a0f8055db3bb65f0a9ba54493a764897fb004408",
+      "bytes": 573
+    },
+    "E10_ADVERSARIAL_272_RESULTS.json": {
+      "sha256": "7c9c63cca5e6fca405ff7363b49558054efd5391d035d0edd529362a86be75aa",
+      "bytes": 34794
+    },
+    "ELENCHOS_E07_OS_RECONSTRUCTED.json": {
+      "sha256": "c7fb3d7596cf70b80cfd4e1930f7a1b8a2ba84da2e2e5249d78699c2db3d2d70",
+      "bytes": 139670
+    },
+    "ELENCHOS_FINAL_VERIFICATION.json": {
+      "sha256": "e0145076d2bfc218144126cfa681eb4dae5b7ae5cfca031bf2e0ff86e1cd8c46",
+      "bytes": 5450
+    },
+    "ELENCHOS_TYFLOS_BLIND_SEAL.sha256": {
+      "sha256": "2bada3f4195c58a7a69dc200ad1cfeecd40805425e2aa6ba40951cd506bab3b4",
+      "bytes": 366
+    },
+    "ELENCHOS_TYFLOS_BLIND_SEALED.json": {
+      "sha256": "9b7377688623e95cd65bd09ee7ec369a93720220b98835978a1e2502be16a753",
+      "bytes": 977828
+    },
+    "ELENCHOS_TYFLOS_UNBLIND_REPORT.json": {
+      "sha256": "1963311bffd569b705ebcb58468a710122218606d0376c7301a92f5d49c9b645",
+      "bytes": 172592
+    }
+  },
+  "preserved_synoche_artifacts": {
+    "C01_BASE_AND_INVENTORY.json": {
+      "sha256": "4bba9cf54d114f744aec93ad0e7b9da3fa18e75714042b77c7fbbcc23f5ffe0b",
+      "bytes": 7113
+    },
+    "C03_FP11_FP16_REPRODUCTIONS.json": {
+      "sha256": "753ea46a8bc110dd7c48ba0a2d2919d2664712b34cee54ab16c617ad236d1761",
+      "bytes": 2624
+    },
+    "C11_METAMORPHIC_EVIDENCE_TESTS.json": {
+      "sha256": "43e042fb8400d286daf30df98d259d791e4237807727c64fe4525dc1ee33e557",
+      "bytes": 18088
+    },
+    "C15_CLEANROOM_REPRODUCTION.json": {
+      "sha256": "f6862c07d9a7945b16e5ec15f2cbec0e46a68d825508f7423537d8713fd1842d",
+      "bytes": 1114
+    },
+    "SYNOCHE_FINAL_VERIFICATION.json": {
+      "sha256": "beb4f11bafe347d51cea412d3cddc85e1f0141b4ec21acaf23b5ca79d2510872",
+      "bytes": 8965
+    }
+  },
+  "assurance_classes": [
+    "LIVE_EXECUTED"
+  ],
+  "pass": true
+}

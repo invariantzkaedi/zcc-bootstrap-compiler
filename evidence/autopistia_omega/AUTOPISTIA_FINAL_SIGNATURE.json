@@ -1,0 +1,14 @@
+{
+  "schema": "zkaedi.autopistia.final_signature.v1",
+  "algorithm": "Ed25519",
+  "non_production_key": true,
+  "trust_scope": "LOCAL_SELF_SIGNED_NOT_EXTERNALLY_ANCHORED",
+  "external_trust_anchor": "NOT_ESTABLISHED",
+  "domain_separator": "ZKAEDI-AUTOPISTIA-FINAL-REPORT-V1",
+  "raw_report_sha256": "49ba8fc14bbbf83f48582aa3dc1b12ed207bd54715ea95bab28a48fa432b7786",
+  "canonical_report_sha256": "5eee20d7aaa544cae4d628b479cd0382e38e4e40c9a56f87c6e1afafcd369a36",
+  "public_key_pem_sha256": "c9096ab5c38cc0904856f47aed0b1185f7e386ecabaca62bf66cb4f8f6f98880",
+  "openssl_and_cryptography_verified": true,
+  "tamper_rejected": true,
+  "signature_b64": "PKchn8yZh/CQlLYFkqeQOt6Zwj3ntNGSEJSzZc4f/fXl3Wv398gT5C8jqsVV5HuyzVvawNdUw/uq9jsSuPTJAg=="
+}

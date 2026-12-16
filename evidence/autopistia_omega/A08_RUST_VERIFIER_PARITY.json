@@ -1,0 +1,240 @@
+{
+  "schema": "zkaedi.autopistia.a08_rust_parity.v1",
+  "generated_utc": "2026-12-16T11:50:46Z",
+  "rust_source": "tools/autopistia_rust_verifier/src/main.rs",
+  "rust_compiled_zero_warnings": true,
+  "rust_binary_sha256": "3856000f8ae2bc4d57fd5dc033173c19c7779c6064fea44db037ce18081cc217",
+  "total_parity_tests": 28,
+  "passed_count": 28,
+  "failed_tests": [],
+  "controls": [
+    {
+      "id": "P01_positive_capsule_parity",
+      "expected": "PARTIAL_UNQUALIFIED_AGREE",
+      "rust": "PARTIAL_UNQUALIFIED",
+      "python": "PARTIAL_UNQUALIFIED",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "P02_partial_skip_a03",
+      "expected": "EXIT3_REFUSE_WRITE",
+      "rust": "rc=3",
+      "python": "rc=3",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "P03_partial_skip_a06",
+      "expected": "EXIT3_REFUSE_WRITE",
+      "rust": "rc=3",
+      "python": "rc=3",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "P04_partial_skip_a07",
+      "expected": "EXIT3_REFUSE_WRITE",
+      "rust": "rc=3",
+      "python": "rc=3",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M01_tamper_zcc_bin",
+      "expected": "COMPILER_IDENTITY_MISMATCH",
+      "rust": "COMPILER_IDENTITY_MISMATCH",
+      "python": "COMPILER_IDENTITY_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M02_delete_zcc_bin",
+      "expected": "COMPILER_IDENTITY_MISSING",
+      "rust": "COMPILER_IDENTITY_MISSING",
+      "python": "COMPILER_IDENTITY_MISSING",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M03_tamper_k08_vs_a01",
+      "expected": "PRESERVED_INPUT_SHA_MISMATCH",
+      "rust": "PRESERVED_INPUT_SHA_MISMATCH",
+      "python": "PRESERVED_INPUT_SHA_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M04_drop_a01_krisis_key",
+      "expected": "INVENTORY_MISMATCH",
+      "rust": "INVENTORY_MISMATCH",
+      "python": "INVENTORY_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M05_swap_a04_obligation",
+      "expected": "INVENTORY_MISMATCH",
+      "rust": "INVENTORY_MISMATCH",
+      "python": "INVENTORY_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M06_a05_false_ext",
+      "expected": "ASSURANCE_TAXONOMY_VIOLATION",
+      "rust": "ASSURANCE_TAXONOMY_VIOLATION",
+      "python": "ASSURANCE_TAXONOMY_VIOLATION",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M07_e10_leaf_ok_false",
+      "expected": "ADVERSARIAL_ROW_CONTRADICTION",
+      "rust": "ADVERSARIAL_ROW_CONTRADICTION",
+      "python": "ADVERSARIAL_ROW_CONTRADICTION",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M08_e10_failed_nonempty",
+      "expected": "ADVERSARIAL_ROW_CONTRADICTION",
+      "rust": "ADVERSARIAL_ROW_CONTRADICTION",
+      "python": "ADVERSARIAL_ROW_CONTRADICTION",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M09_c11_duplicate_id",
+      "expected": "ADVERSARIAL_ROW_CONTRADICTION",
+      "rust": "ADVERSARIAL_ROW_CONTRADICTION",
+      "python": "ADVERSARIAL_ROW_CONTRADICTION",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M10_c11_bool_coerce",
+      "expected": "ADVERSARIAL_ROW_CONTRADICTION",
+      "rust": "ADVERSARIAL_ROW_CONTRADICTION",
+      "python": "ADVERSARIAL_ROW_CONTRADICTION",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M11_a02_bad_bundle_sha",
+      "expected": "GIT_PROVENANCE_FAILED",
+      "rust": "GIT_PROVENANCE_FAILED",
+      "python": "GIT_PROVENANCE_FAILED",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M12_a03_bad_sums_hash",
+      "expected": "CHECKSUM_MISMATCH",
+      "rust": "CHECKSUM_MISMATCH",
+      "python": "CHECKSUM_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M13_a03_bad_ed25519_sig",
+      "expected": "SIGNATURE_INVALID",
+      "rust": "SIGNATURE_INVALID",
+      "python": "SIGNATURE_INVALID",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M14_a07_swap_ob_name",
+      "expected": "FORMAL_IDENTITY_MISMATCH",
+      "rust": "FORMAL_IDENTITY_MISMATCH",
+      "python": "FORMAL_IDENTITY_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M15_a07_m3_missing_witness",
+      "expected": "FORMAL_NEGATIVE_CONTROL_INVALID",
+      "rust": "FORMAL_NEGATIVE_CONTROL_INVALID",
+      "python": "FORMAL_NEGATIVE_CONTROL_INVALID",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M16_a07_smt2_file_tamper",
+      "expected": "CHECKSUM_MISMATCH",
+      "rust": "CHECKSUM_MISMATCH",
+      "python": "CHECKSUM_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M17_tyflos_blind_leakage",
+      "expected": "BLIND_LEAKAGE_DETECTED",
+      "rust": "BLIND_LEAKAGE_DETECTED",
+      "python": "BLIND_LEAKAGE_DETECTED",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M18_tyflos_neg_sample",
+      "expected": "NON_POSITIVE_OR_NAN_SAMPLE",
+      "rust": "NON_POSITIVE_OR_NAN_SAMPLE",
+      "python": "NON_POSITIVE_OR_NAN_SAMPLE",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M19_tyflos_dup_vector",
+      "expected": "DUPLICATE_SAMPLE_ANOMALY",
+      "rust": "DUPLICATE_SAMPLE_ANOMALY",
+      "python": "DUPLICATE_SAMPLE_ANOMALY",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M20_sealed_wk_median_tamper",
+      "expected": "STAT_RECONSTRUCTION_MISMATCH",
+      "rust": "STAT_RECONSTRUCTION_MISMATCH",
+      "python": "STAT_RECONSTRUCTION_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M21_sealed_pareto_empty",
+      "expected": "STAT_RECONSTRUCTION_MISMATCH",
+      "rust": "STAT_RECONSTRUCTION_MISMATCH",
+      "python": "STAT_RECONSTRUCTION_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M22_unblind_o2_policy",
+      "expected": "POLICY_ADJUDICATION_MISMATCH",
+      "rust": "POLICY_ADJUDICATION_MISMATCH",
+      "python": "POLICY_ADJUDICATION_MISMATCH",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M23_k08_negative_sample",
+      "expected": "NON_POSITIVE_OR_NAN_SAMPLE",
+      "rust": "NON_POSITIVE_OR_NAN_SAMPLE",
+      "python": "NON_POSITIVE_OR_NAN_SAMPLE",
+      "agree": true,
+      "ok": true
+    },
+    {
+      "id": "M24_e07_os_median_tamper",
+      "expected": "OS_RECONSTRUCTION_MISMATCH",
+      "rust": "OS_RECONSTRUCTION_MISMATCH",
+      "python": "OS_RECONSTRUCTION_MISMATCH",
+      "agree": true,
+      "ok": true
+    }
+  ],
+  "assurance_classes": [
+    "LIVE_EXECUTED"
+  ],
+  "pass": true
+}

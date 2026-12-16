@@ -1,0 +1,9 @@
+[package]
+name = "autopistia_rust_verifier"
+version = "1.0.0"
+edition = "2021"
+description = "Independent zero-dependency Rust verifier for ZKAEDI ELENCHOS IV - AUTOPISTIA OMEGA"
+
+[[bin]]
+name = "autopistia_verifier"
+path = "src/main.rs"

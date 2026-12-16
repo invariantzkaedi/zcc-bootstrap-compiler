@@ -1,0 +1,111 @@
+{
+  "schema": "zkaedi.autopistia.a02_git_provenance.v1",
+  "generated_utc": "2026-12-16T10:34:01Z",
+  "bundle_relpath": "git_bundle/zkaedi_lineage_10preds.bundle",
+  "bundled_refs": [
+    "refs/heads/zkaedi/beltistos-omega",
+    "refs/heads/zkaedi/arete-omega",
+    "refs/heads/zkaedi/tachys-omega",
+    "refs/heads/zkaedi/hypertachys-omega",
+    "refs/heads/zkaedi/orthotes-invariant-omega",
+    "refs/heads/zkaedi/hyperopt-o2-omega",
+    "refs/heads/zkaedi/synergeia-omega",
+    "refs/heads/zkaedi/krisis-omega",
+    "refs/heads/zkaedi/elenchos-omega",
+    "refs/heads/zkaedi/synoche-omega"
+  ],
+  "assurance_classes": [
+    "LIVE_EXECUTED"
+  ],
+  "bundle_verify_ok": true,
+  "bundle_sha256": "eb4483b8b4ce4f494789ba09820ac3843cf7cf9c9b0640803db33f40e69fe71a",
+  "bundle_bytes": 31196311,
+  "cloned_predecessors_verified": 10,
+  "predecessor_tree_parity": {
+    "beltistos_omega": {
+      "commit": "499b7a385579449ed6d4a01a7ec7c70ac1d1abc4",
+      "expected_tree": "b3d3ed5b950ab957055b7e9c4fe7ae4d8ab4e7dc",
+      "cloned_tree": "b3d3ed5b950ab957055b7e9c4fe7ae4d8ab4e7dc",
+      "object_type": "commit",
+      "match": true
+    },
+    "arete_omega": {
+      "commit": "aac7575b6dbdf5f020b4009ca355435885422c2c",
+      "expected_tree": "0677e08140b5bbcd006e0183d24153e063177704",
+      "cloned_tree": "0677e08140b5bbcd006e0183d24153e063177704",
+      "object_type": "commit",
+      "match": true
+    },
+    "tachys_omega": {
+      "commit": "f50ca11d3d4f4e3ec3ba1ceeac6a9602c81a19cb",
+      "expected_tree": "81a2ab4246d0201d06657f4a9c5047301c74ab47",
+      "cloned_tree": "81a2ab4246d0201d06657f4a9c5047301c74ab47",
+      "object_type": "commit",
+      "match": true
+    },
+    "hypertachys_omega": {
+      "commit": "b9cccce27ee20a1121a42f9d8ecae23b2fb151a7",
+      "expected_tree": "f398875b0040d02fbf1c64e2ace2978d4ca8ddc1",
+      "cloned_tree": "f398875b0040d02fbf1c64e2ace2978d4ca8ddc1",
+      "object_type": "commit",
+      "match": true
+    },
+    "orthotes_invariant_omega": {
+      "commit": "e427eb77ac0415c057d0c2d92d4b57965c0589f3",
+      "expected_tree": "bdc3db76475e6354f7724f40ac3cd1ecea7e9d42",
+      "cloned_tree": "bdc3db76475e6354f7724f40ac3cd1ecea7e9d42",
+      "object_type": "commit",
+      "match": true
+    },
+    "hyperopt_o2_omega": {
+      "commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+      "expected_tree": "cc903aac9584ba759cdc593b6f913b5dc81bc2b8",
+      "cloned_tree": "cc903aac9584ba759cdc593b6f913b5dc81bc2b8",
+      "object_type": "commit",
+      "match": true
+    },
+    "synergeia_omega": {
+      "commit": "30d029e8c4b8773fbb840770e6ff28f8f8ae0e8f",
+      "expected_tree": "d1ffa7b9157e1f1dca6ab5e3b337e303fa314ef0",
+      "cloned_tree": "d1ffa7b9157e1f1dca6ab5e3b337e303fa314ef0",
+      "object_type": "commit",
+      "match": true
+    },
+    "krisis_omega": {
+      "commit": "41e2820dd3c15d08a6cd68aa4317eba8ceed2eca",
+      "expected_tree": "d039ea45c78602952a1279d9eef7765c456f6316",
+      "cloned_tree": "d039ea45c78602952a1279d9eef7765c456f6316",
+      "object_type": "commit",
+      "match": true
+    },
+    "elenchos_omega": {
+      "commit": "7e6eebcab17b5ab7bed85c235336f7a26d370cfc",
+      "expected_tree": "bc28a5356ec88d25ad57ae57cb8a67366f04e512",
+      "cloned_tree": "bc28a5356ec88d25ad57ae57cb8a67366f04e512",
+      "object_type": "commit",
+      "match": true
+    },
+    "synoche_omega": {
+      "commit": "d51450310c258822a456e018382b1eb575963145",
+      "expected_tree": "a881dc08b1a0bf5037486232640d356ae70a6e7a",
+      "cloned_tree": "a881dc08b1a0bf5037486232640d356ae70a6e7a",
+      "object_type": "commit",
+      "match": true
+    }
+  },
+  "synoche_key_blobs": {
+    "part0_pp.c": {
+      "blob_sha1": "e82f5c474f9f011e5432aa78523d042615b9501c",
+      "workspace_match": true
+    },
+    "src/codegen.c": {
+      "blob_sha1": "26c1f1bf90444a195faa7d2964e7e6a2cd1bc965",
+      "workspace_match": true
+    },
+    "tools/synoche_independent_verifier.py": {
+      "blob_sha1": "dc20a41fb5707c49778eb4b6f1600ae59c092239",
+      "workspace_match": true
+    }
+  },
+  "pass": true
+}

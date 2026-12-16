@@ -1,0 +1,155 @@
+{
+  "schema": "zkaedi.autopistia.a10_execution_provenance.v1",
+  "generated_utc": "2026-12-16T11:50:47Z",
+  "local_execution_authenticated": true,
+  "external_third_party_attestation": "NOT_ESTABLISHED",
+  "provenance_records": [
+    {
+      "gate": "A01",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a01_a04_a05_init.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "toolchain": "Python 3.14.4 | git version 2.53.0",
+      "inputs_summary": "10 predecessor worktrees + 33 preserved evidence files",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A01_PREDECESSORS_AND_INVENTORY.json",
+      "output_sha256": "e98c4c9a6ddbd479444303d00421630af93501385cef151eca4cacbceebb2d33",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A02",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a02_git_bundle.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "toolchain": "git version 2.53.0",
+      "inputs_summary": "10 branch refs -> bundle eb4483b8b4ce4f49...",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A02_GIT_PROVENANCE_BUNDLE.json",
+      "output_sha256": "17f6fab12f575d645e177b5a3e622fb3cf10b75706087d5096450f67fbf699ad",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A03",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a03_a09_seal_capsule.py --seal",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "c9096ab5c38cc0904856f47aed0b1185f7e386ecabaca62bf66cb4f8f6f98880",
+      "toolchain": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026) | python3 cryptography",
+      "inputs_summary": "3868 capsule files + non-prod Ed25519 key (outside repo)",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A03_CRYPTO_AUTHENTICATION.json",
+      "output_sha256": "07c1ce108569e3e383fa35232bd69f08c74394d8d0267bde59cda54703ca9093",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A04",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a01_a04_a05_init.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "toolchain": "Python 3.14.4",
+      "inputs_summary": "33 artifacts + 62 obligations + 8 negative controls + 417 archived controls",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A04_IMMUTABLE_INVENTORIES.json",
+      "output_sha256": "435fa9d76ad5398ff503a6423b86021d3f78d11385103ff53a13ed90d65131e8",
+      "assurance_classes": [
+        "LIVE_EXECUTED",
+        "RAW_RECONSTRUCTED"
+      ]
+    },
+    {
+      "gate": "A05",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a01_a04_a05_init.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "toolchain": "Python 3.14.4",
+      "inputs_summary": "5-class assurance taxonomy & anti-masquerading specification",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A05_ASSURANCE_TAXONOMY.json",
+      "output_sha256": "f719cad1108e87741f83abd9b6f5216dd9a0ecd01f310d6b6071d29e3746e641",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A06",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a06_stat_reconstruct.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "toolchain": "Python 3.14.4 | elenchos_stats.py",
+      "inputs_summary": "24,750 TYFLOS + 3,300 K08 preserved trials (28,050 total)",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A06_STATISTICAL_RECONSTRUCTION.json",
+      "output_sha256": "ca83877e0c44150e237ef4b4cfe0e99c395c7b438897adbd1c4581bd7f47c660",
+      "assurance_classes": [
+        "RAW_RECONSTRUCTED",
+        "LIVE_EXECUTED",
+        "RECEIPT_VALIDATED"
+      ]
+    },
+    {
+      "gate": "A07",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a07_fresh_z3.py -> /usr/bin/z3 -smt2 -T:15 <file.smt2>",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "07892eb6f7874b9842fb1a4de74fb712f15a7c67f005a9abb028fe4ba5041af4",
+      "toolchain": "Z3 version 4.13.3 - 64 bit",
+      "inputs_summary": "62 obligation .smt2 + 8 negative-control .smt2",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A07_FRESH_FORMAL_VERIFICATION.json",
+      "output_sha256": "68876d8fd3154f150a6c70b08d695d9ac90a88e76f0ac2dcd6c01eba61fa8f13",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A08",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a08_differential_parity.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "3856000f8ae2bc4d57fd5dc033173c19c7779c6064fea44db037ce18081cc217",
+      "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "inputs_summary": "28 parity + partial refusal + adversarial differential checks",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A08_RUST_VERIFIER_PARITY.json",
+      "output_sha256": "3b8b25ba2b5c42a480bfcfdd444cdf38a577acc89321e40184d99c2b746c8a8a",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A09",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a03_a09_seal_capsule.py --verify-portability",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "98ff36ed2bd301be49039d1dd9704dd036f05cefe8597d310de7e28867ecb5bd",
+      "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25) + rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "inputs_summary": "Spaces+Unicode offline capsule extractions on Linux & Native Windows",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A09_OFFLINE_CAPSULE.json",
+      "output_sha256": "c8776abe84e5975754ee21e9520f091f07a270b9a767068f8d808cba38ca90d8",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    },
+    {
+      "gate": "A11",
+      "command": "wsl /home/ZKAEDI/.venv/bin/python -O -B tools/autopistia_a11_cross_platform.py",
+      "source_commit": "d51450310c258822a456e018382b1eb575963145",
+      "executable_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+      "toolchain": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0 | rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "inputs_summary": "WSL2/Linux Stage2==3 + Native Windows Rust/OpenSSL + MinGW cross-build attempt",
+      "exit_code": 0,
+      "output_file": "evidence/autopistia_omega/A11_CROSS_PLATFORM_REPRODUCTION.json",
+      "output_sha256": "30a4a0a84c8519553ee2f1a9435d3dc44447b4dfb39e3ca68d40649728c227fa",
+      "assurance_classes": [
+        "LIVE_EXECUTED"
+      ]
+    }
+  ],
+  "assurance_classes": [
+    "LIVE_EXECUTED"
+  ],
+  "pass": true
+}

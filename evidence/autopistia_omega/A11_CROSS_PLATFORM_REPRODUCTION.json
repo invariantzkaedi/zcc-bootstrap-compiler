@@ -1,0 +1,66 @@
+{
+  "schema": "zkaedi.autopistia.a11_cross_platform.v1",
+  "generated_utc": "2026-12-16T10:45:07Z",
+  "wsl_linux": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "architecture": "x86_64",
+    "object_format": "ELF64 x86_64 (System V AMD64 ABI, glibc)",
+    "zcc_strict_warnings": 0,
+    "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+    "stage2_3_s_identical": true,
+    "stage2_3_o_identical": true,
+    "c99_smoke_stdout": "SUM=55",
+    "rust_verifier_compiled": true,
+    "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "gcc_version": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+    "openssl_version": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)"
+  },
+  "native_windows": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "architecture": "AMD64",
+    "object_format": "PE32+ AMD64 (Windows 11)",
+    "python_version": "3.12.10",
+    "rust_verifier_compiled": true,
+    "rust_verifier_zero_warnings": true,
+    "rust_verifier_exe_sha256": "6f14264812644358129025b6d59247458b5c655c43cd2866d0481f0b3853f4e7",
+    "rust_verifier_native_exec": {
+      "executed": true,
+      "returncode": 2,
+      "stdout": "[AUTOPISTIA-RUST] REJECTED code=CLI_ERROR detail=Unknown arg --invalid-probe",
+      "stderr": ""
+    },
+    "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "openssl_version": "OpenSSL 4.1.0 23 Oct 2026 (Library: OpenSSL 4.1.0 23 Oct 2026)",
+    "openssl_verified": true,
+    "cross_built_frozen_zcc_pe32plus": {
+      "present": true,
+      "sha256": "b4079459d262892bf105af43d118e26a39fbcf813712ef113eb876c4f0c8e22d",
+      "bytes": 3308914,
+      "pe32plus_amd64_header_valid": true,
+      "machine_hex": "0x8664",
+      "native_execution_attempt": {
+        "executed": true,
+        "returncode": 0,
+        "stdout": "[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase 5] Native C Peephole Optimization... OK (3 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\ncodegen: PASS 1 DON",
+        "stderr": "zcc: warning: using synthesized header stub for stdio.h\npp_process_include: stdio.h added 334 macros, total is 370"
+      }
+    },
+    "mingw_cross_build_frozen_zcc": {
+      "cross_build_ok": true,
+      "returncode": 0,
+      "binary_path": "/mnt/d/zcc-autopistia-capsule/bin/zcc_win64_cross.exe",
+      "binary_sha256": "b4079459d262892bf105af43d118e26a39fbcf813712ef113eb876c4f0c8e22d",
+      "stderr_excerpt": ""
+    }
+  },
+  "preserved_environment_differences": [
+    "Executable/ABI format differs cleanly: ELF64 System V AMD64 (WSL2 Ubuntu Linux) vs PE32+ Win64 MSVC/MinGW (Windows 11).",
+    "Rust target triple differs cleanly: x86_64-unknown-linux-gnu vs x86_64-pc-windows-msvc.",
+    "C compiler/OpenSSL versions differ cleanly across Linux host and Windows Git/MSYS OpenSSL.",
+    "Differences are preserved verbatim rather than concealed via output normalization."
+  ],
+  "assurance_classes": [
+    "LIVE_EXECUTED"
+  ],
+  "pass": true
+}

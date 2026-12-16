@@ -1,0 +1,157 @@
+{
+  "schema": "zkaedi.autopistia.a05_assurance_taxonomy.v1",
+  "generated_utc": "2026-12-16T10:31:54Z",
+  "valid_classes": [
+    "LIVE_EXECUTED",
+    "RAW_RECONSTRUCTED",
+    "RECEIPT_VALIDATED",
+    "EXTERNALLY_ATTESTED",
+    "NOT_ESTABLISHED"
+  ],
+  "definitions": {
+    "LIVE_EXECUTED": "Reproduced during AUTOPISTIA execution via real binary/solver/process execution on this host.",
+    "RAW_RECONSTRUCTED": "Deterministically recomputed from preserved raw sample/input arrays without trusting summary caches.",
+    "RECEIPT_VALIDATED": "Historical execution record whose SHA-256 and internal invariants are verified, without claiming fresh re-execution of original timing hardware or old campaigns.",
+    "EXTERNALLY_ATTESTED": "Verified by an independent third-party outside ZKAEDI hardware/keys with externally anchored trust.",
+    "NOT_ESTABLISHED": "Explicitly not yet executed or externally proven (must remain labeled NOT_ESTABLISHED)."
+  },
+  "anti_masquerading_rules": [
+    "Any gate relying solely on historical receipts without fresh execution MUST NOT carry LIVE_EXECUTED.",
+    "Original 28,050 raw timing collection carries RECEIPT_VALIDATED while statistical derivations carry RAW_RECONSTRUCTED.",
+    "Local self-signed Ed25519 provenance MUST NOT carry EXTERNALLY_ATTESTED.",
+    "Third-party external reproduction MUST explicitly state NOT_ESTABLISHED until independently performed."
+  ],
+  "external_third_party_reproduction": "NOT_ESTABLISHED",
+  "external_trust_anchor": "NOT_ESTABLISHED",
+  "gate_expectations": {
+    "A01": {
+      "title": "Immutable predecessor preservation (10 worktrees + 33 artifacts)",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "RECEIPT_VALIDATED"
+      ],
+      "note": "In full workspace mode, runs live git rev-parse/status on all 10 worktrees + live SHA-256 on 33 artifacts; in relocatable capsule mode, git worktree pointers are absent outside workstation so lineage comes via A02 git bundle + A01 receipt hashes."
+    },
+    "A02": {
+      "title": "Complete Git provenance bundle & offline clone tree parity",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "note": "Runs live git bundle verify and offline clone tree SHA comparison."
+    },
+    "A03": {
+      "title": "Cryptographic evidence authentication (Ed25519 + SHA256SUMS + dual verify)",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "note": "Local non-production Ed25519 signature verified live by both OpenSSL and Python cryptography; external CA/third-party anchor remains NOT_ESTABLISHED."
+    },
+    "A04": {
+      "title": "Immutable qualification inventories & 417-row control reconciliation",
+      "expected_classes": [
+        "LIVE_EXECUTED",
+        "RAW_RECONSTRUCTED",
+        "RECEIPT_VALIDATED"
+      ],
+      "capsule_mode_classes": [
+        "LIVE_EXECUTED",
+        "RAW_RECONSTRUCTED",
+        "RECEIPT_VALIDATED"
+      ],
+      "note": "Exact inventories and leaf checks are executed live; E10/C11 row payloads preserve archived execution outcomes."
+    },
+    "A05": {
+      "title": "Explicit assurance taxonomy & anti-masquerading enforcement",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "note": "Enforces separation of LIVE_EXECUTED, RAW_RECONSTRUCTED, RECEIPT_VALIDATED, EXTERNALLY_ATTESTED, NOT_ESTABLISHED."
+    },
+    "A06": {
+      "title": "Independent statistical reconstruction of 28,050 preserved measurements",
+      "expected_classes": [
+        "RAW_RECONSTRUCTED",
+        "RECEIPT_VALIDATED"
+      ],
+      "capsule_mode_classes": [
+        "RAW_RECONSTRUCTED",
+        "RECEIPT_VALIDATED"
+      ],
+      "note": "Medians, CIs, Holm corrections, Pareto, and policy decisions are RAW_RECONSTRUCTED live from raw trials; original hardware benchmark collection remains RECEIPT_VALIDATED."
+    },
+    "A07": {
+      "title": "Fresh formal verification (62+8 independent Z3 OS subprocesses)",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "RECEIPT_VALIDATED",
+        "LIVE_EXECUTED"
+      ],
+      "note": "Runs 70 fresh z3 -smt2 processes and checks UNSAT/SAT outputs plus scope limitations."
+    },
+    "A08": {
+      "title": "Independent zero-dependency Rust verifier & differential parity",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "note": "Rust binary compiled with -D warnings executes independently and agrees with Python verifier on positive, partial, and adversarial controls."
+    },
+    "A09": {
+      "title": "Relocatable offline capsule & spaces/Unicode extraction reproduction",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "note": "Zero hardcoded workstation paths; verified live from unrelated paths containing spaces and Unicode Omega."
+    },
+    "A10": {
+      "title": "Execution provenance binding",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "RECEIPT_VALIDATED"
+      ],
+      "note": "Binds every execution artifact to executable SHA-256, commit, inputs, command, toolchain, exit code, and output SHA-256."
+    },
+    "A11": {
+      "title": "Cross-platform reproduction (WSL2/Linux & Native Windows)",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "RECEIPT_VALIDATED"
+      ],
+      "note": "Preserves real platform differences between ELF64/WSL2 Linux and PE32+/Native Windows cleanly without concealment."
+    },
+    "A12": {
+      "title": "Terminal dual-verifier assurance qualification",
+      "expected_classes": [
+        "LIVE_EXECUTED"
+      ],
+      "capsule_mode_classes": [
+        "NOT_ESTABLISHED"
+      ],
+      "external_reproduction": "NOT_ESTABLISHED",
+      "note": "Local dual-verifier consensus is LIVE_EXECUTED; external independent third-party reproduction and external signature trust remain NOT_ESTABLISHED."
+    }
+  },
+  "pass": true
+}

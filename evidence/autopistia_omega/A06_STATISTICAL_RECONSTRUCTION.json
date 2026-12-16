@@ -1,0 +1,51 @@
+{
+  "schema": "zkaedi.autopistia.a06_statistical_reconstruction.v1",
+  "generated_utc": "2026-12-16T10:41:33Z",
+  "reconstructed_counts": {
+    "tyflos_trials": 24750,
+    "k08_os_trials": 3300,
+    "total_trials_reconstructed": 28050,
+    "tyflos_workload_medians": 99,
+    "tyflos_aggregate_medians": 9,
+    "tyflos_session_medians": 45,
+    "k08_workload_medians": 110,
+    "k08_aggregate_medians": 10,
+    "tyflos_pairwise_comparisons": 864,
+    "k08_os_bootstrap_comparisons": 96
+  },
+  "max_median_discrepancy_ms": 0.0,
+  "recommended_O2_policy": "m25",
+  "recommended_Os_policy": "m29",
+  "smallest_os_all11_text_bytes": 3114743,
+  "experimental_profitability_gating": "OFF",
+  "revealed_pareto_frontiers": {
+    "runtime_vs_size": [
+      "m29",
+      "m09",
+      "m31",
+      "m15"
+    ],
+    "geomean_vs_size": [
+      "m29",
+      "m31"
+    ]
+  },
+  "statistical_assumptions": {
+    "resampling_design": "Separated non-parametric bootstrap (10,000 pooled / 3,000 per-session resamples) comparing paired_median_diff and diff_of_medians separately",
+    "determinism": "SHA-256 deterministic NumPy PCG64 seed per scope/pair (immune to PYTHONHASHSEED)",
+    "multiplicity_control": "Holm-Bonferroni adjusted over unique candidate binary SHA-256 hashes (clones deduplicated so identical binaries do not inflate family size m)",
+    "practical_significance": "Empirical A/A noise floor max(0.50%, P95_sym_abs_pct) across identical-binary clones",
+    "session_consistency": "Directional agreement required in >= ceil(0.8 * 5) = 4 of 5 independent blind sessions, with explicit FAIL/UNSTABLE guard if environment fluctuates >3% AA spread and >2x noise floor IQR"
+  },
+  "numerical_tolerances": {
+    "median_ci_pct_ms": 0.0005,
+    "bootstrap_p_value_and_geomean": 1e-05,
+    "observed_max_discrepancy_ms": 0.0
+  },
+  "derivation_assurance_classes": [
+    "RAW_RECONSTRUCTED",
+    "LIVE_EXECUTED"
+  ],
+  "historical_raw_benchmark_collection_assurance": "RECEIPT_VALIDATED",
+  "pass": true
+}

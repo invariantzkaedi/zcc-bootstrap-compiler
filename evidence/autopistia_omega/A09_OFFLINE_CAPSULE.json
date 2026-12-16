@@ -1,0 +1,38 @@
+{
+  "schema": "zkaedi.autopistia.a09_offline_capsule.v1",
+  "generated_utc": "2026-12-16T11:32:45Z",
+  "capsule_tar_gz_sha256": "98ff36ed2bd301be49039d1dd9704dd036f05cefe8597d310de7e28867ecb5bd",
+  "capsule_tar_gz_bytes": 46928297,
+  "linux_unicode_extraction": {
+    "path": "/tmp/ZKAEDI capsule \u03a9 reproduction",
+    "rust_compiled_zero_warnings": true,
+    "rust_exit_code": 3,
+    "rust_verdict": "PARTIAL_UNQUALIFIED",
+    "rust_gates_passed": 10,
+    "python_exit_code": 3,
+    "python_verdict": "PARTIAL_UNQUALIFIED",
+    "python_gates_passed": 10,
+    "offline_git_clone_synoche_commit": "d51450310c258822a456e018382b1eb575963145",
+    "rust_python_agree": true
+  },
+  "windows_unicode_extraction": {
+    "path": "C:\\Users\\zkaed\\AppData\\Local\\Temp\\ZKAEDI capsule \u03a9 reproduction",
+    "rust_compiled_zero_warnings": true,
+    "rust_capsule_run": {
+      "executed": false,
+      "winerror": 4551,
+      "error": "[WinError 4551] An Application Control policy has blocked this file",
+      "app_control_blocked": true,
+      "ok": false
+    },
+    "openssl_ed25519_ok": true,
+    "sha256sums_count": 3868,
+    "sha256sums_all_match": true,
+    "max_median_discrepancy_ms": 0.0,
+    "pass": true
+  },
+  "assurance_classes": [
+    "LIVE_EXECUTED"
+  ],
+  "pass": true
+}

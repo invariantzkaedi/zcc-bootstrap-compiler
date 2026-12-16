@@ -1,0 +1,13 @@
+{
+  "schema": "zkaedi.autopistia.capsule_signature.v1",
+  "algorithm": "Ed25519",
+  "non_production_key": true,
+  "trust_scope": "LOCAL_SELF_SIGNED_NOT_EXTERNALLY_ANCHORED",
+  "external_trust_anchor": "NOT_ESTABLISHED",
+  "domain_separator": "ZKAEDI-AUTOPISTIA-CAPSULE-V1",
+  "raw_manifest_sha256": "3af71cb9577c79e26fb44dd0b56b87b155e827d7c4c1b6459a6b0f5f5ba27238",
+  "canonical_manifest_sha256": "585fad3adfc0258f1a55fa005f5b07e3b67673b4d25627b2593797ea8a7b9247",
+  "public_key_pem_sha256": "c9096ab5c38cc0904856f47aed0b1185f7e386ecabaca62bf66cb4f8f6f98880",
+  "public_key_der_sha256_fingerprint": "85970851e216ef106d8b8ef8fcb8be9bd4dbe44b0d5fab20148d25d3336c3dfb",
+  "signature_b64": "VF049J5S7yKwVzLS+UTdMfZlZQR/uhEMYE4gqrio5kWU9xo3iZHC5fnqU4++SHS2ZJZIRIQI/2x1i3WhxSxhCw=="
+}
