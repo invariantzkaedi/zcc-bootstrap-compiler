@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-krisis-wt"
+ROOT = "/mnt/d/zcc-elenchos-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 MIN_DIR = os.path.join(EVIDENCE_DIR, "MINIMIZED_REPRODUCERS")
 

@@ -20,8 +20,8 @@ import json
 from pathlib import Path
 import z3
 
-ROOT = Path("/mnt/d/zcc-krisis-wt")
-OUT_PATH = ROOT / "evidence" / "krisis_omega" / "K10_APODEIXIS_Z3.json"
+ROOT = Path("/mnt/d/zcc-elenchos-wt")
+OUT_PATH = ROOT / "evidence" / "elenchos_omega" / "E08_APODEIXIS_Z3.json"
 
 MASK64 = (1 << 64) - 1
 INT32_MIN = -(1 << 31)

@@ -1,0 +1,18 @@
+{
+  "schema": "zkaedi.elenchos.e08_formal_cardinality_closure.v1",
+  "generated_utc": "2026-12-16T07:53:09Z",
+  "z3_cardinality_audit": {
+    "obligations_count": 62,
+    "unique_obligations_count": 62,
+    "obligations_unsat_count": 62,
+    "negative_controls_count": 8,
+    "unique_negative_controls_count": 8,
+    "negative_controls_sat_nonempty_witness_count": 8,
+    "m3_concrete_witness_and_unconditional_flag": true,
+    "pass": true
+  },
+  "k09_preconditions_ok": true,
+  "k11_fingerprint_parity_ok": true,
+  "k21_translation_validation_ok": true,
+  "pass": true
+}

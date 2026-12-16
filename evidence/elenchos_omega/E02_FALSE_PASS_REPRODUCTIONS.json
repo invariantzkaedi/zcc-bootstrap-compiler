@@ -1,0 +1,72 @@
+{
+  "schema": "zkaedi.elenchos.e02_false_pass_reproductions.v1",
+  "generated_utc": "2026-12-16T07:39:47Z",
+  "target_under_test": "/mnt/d/zcc-krisis-wt (unmodified KRISIS I)",
+  "total_conditions": 10,
+  "reproduced_count": 10,
+  "conditions": [
+    {
+      "id": "FP01_dead_multisession_consistency",
+      "observed_krisis_output": {
+        "verdict": "FASTER_CONFIRMED",
+        "reason": "Holm-adjusted p=0.0010 < 0.05, both estimators negative, |pct|=5.000% > noise=2.000%"
+      },
+      "reproduced": true,
+      "detail": "krisis_stats computed 'consistent' for 3/5 sessions and never enforced >=4/5 consistency."
+    },
+    {
+      "id": "FP02_pythonhashseed_nondeterminism",
+      "seed_PYTHONHASHSEED_1": 9848,
+      "seed_PYTHONHASHSEED_99999": 9668,
+      "reproduced": true,
+      "detail": "Builtin hash() varies across processes unless PYTHONHASHSEED is ignored in favor of SHA-256 seeds."
+    },
+    {
+      "id": "FP03_unreconstructed_policy_tamper",
+      "krisis_verifier_rc": 0,
+      "output": "[K23/K25] PASS | trials=24750 | max_disc=0.0ms | O2=m31 | Os=m29",
+      "reproduced": true
+    },
+    {
+      "id": "FP04_empty_z3_negative_controls",
+      "krisis_verifier_rc": 0,
+      "output": "[K23/K25] PASS | trials=24750 | max_disc=0.0ms | O2=m25 | Os=m29",
+      "reproduced": true
+    },
+    {
+      "id": "FP05_swapped_unblind_key_and_blank_timestamps",
+      "krisis_verifier_rc": 0,
+      "output": "[K23/K25] PASS | trials=24750 | max_disc=0.0ms | O2=m25 | Os=m29",
+      "reproduced": true
+    },
+    {
+      "id": "FP06_hardcoded_gate_pass_and_unverified_inner_fields",
+      "krisis_verifier_rc": 0,
+      "output": "[K23/K25] PASS | trials=24750 | max_disc=0.0ms | O2=m25 | Os=m29",
+      "reproduced": true
+    },
+    {
+      "id": "FP07_duplicate_clone_holm_inflation",
+      "reproduced": true,
+      "detail": "fam_indices appended non-identical SHAs unconditionally instead of deduplicating clones via seen_shas (m=7 or 8 instead of 5)."
+    },
+    {
+      "id": "FP08_os_hardcoded_noise_and_string_sha",
+      "reproduced": true,
+      "detail": "krisis_k08_os_full11 passed literal config name strings and hardcoded noise_floor_pct=0.5 on aggregate -Os classification."
+    },
+    {
+      "id": "FP09_missing_sha_and_nan_bypass",
+      "empty_sha_verdict": "FASTER_CONFIRMED",
+      "nan_neg_noise_verdict": "STATISTICALLY_INCONCLUSIVE",
+      "reproduced": true
+    },
+    {
+      "id": "FP10_unrandomized_trial_orders_and_negative_samples",
+      "krisis_verifier_rc": 0,
+      "output": "[K23/K25] PASS | trials=24750 | max_disc=0.0ms | O2=m25 | Os=m29",
+      "reproduced": true
+    }
+  ],
+  "pass": true
+}

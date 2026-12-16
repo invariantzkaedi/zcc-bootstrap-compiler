@@ -1,0 +1,20 @@
+{
+  "schema": "zkaedi.elenchos.e04_classifier_15552.v1",
+  "generated_utc": "2026-12-16T07:40:22Z",
+  "dimensions": "2 x 3 x 2 x 3 x 3 x 2 x 3 x 3 x 8 = 15552",
+  "total_scenarios": 15552,
+  "oracle_exact_matches": 15552,
+  "verdict_distribution": {
+    "FASTER_CONFIRMED": 3,
+    "SLOWER_CONFIRMED": 3,
+    "STATISTICALLY_INCONCLUSIVE": 1092,
+    "BELOW_PRACTICAL_THRESHOLD": 28,
+    "BINARY_IDENTICAL": 2592,
+    "ENVIRONMENTALLY_UNSTABLE": 1296,
+    "SESSION_DEPENDENT": 170,
+    "INVALID_MEASUREMENT": 10368
+  },
+  "safety_invariants_violated": [],
+  "cross_pythonhashseed_bootstrap_identical": true,
+  "pass": true
+}
