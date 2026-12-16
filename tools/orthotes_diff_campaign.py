@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-hyperopt-wt"
+ROOT = "/mnt/d/zcc-synergeia-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 MIN_DIR = os.path.join(EVIDENCE_DIR, "MINIMIZED_REPRODUCERS")
 
@@ -190,28 +190,41 @@ def compile_and_run_subset(zcc_bin, zcc_flags, items, td, tag, check_clang=False
     return og_r.stdout.strip(), oz_r.stdout.strip(), src, oc
 
 
-def bisect_and_analyze(zcc_bin, zcc_flags, td, tag, items, env_extra=None):
+def bisect_and_analyze(zcc_bin, zcc_flags, td, tag, items, env_extra=None, check_clang=False):
     if len(items) == 1:
         fi, _, _, _ = items[0]
-        og, oz, src, _ = compile_and_run_subset(zcc_bin, zcc_flags, items, td, f"{tag}_s_{fi}", env_extra=env_extra)
-        if og != oz:
+        og, oz, src, oc = compile_and_run_subset(zcc_bin, zcc_flags, items, td, f"{tag}_s_{fi}", check_clang=check_clang, env_extra=env_extra)
+        clang_mismatch = bool(check_clang and (oc != og or oc != oz or oc == "CLANG_COMPILE_FAIL"))
+        if og != oz or clang_mismatch:
             os.makedirs(MIN_DIR, exist_ok=True)
             orig_p = os.path.join(MIN_DIR, f"original_diff_{fi}.c")
             min_p = os.path.join(MIN_DIR, f"minimized_diff_{fi}.c")
             with open(orig_p, "w") as f:
                 f.write(src)
             ub = oe.check_defined_behavior_i04(orig_p)
-            min_src = oe.delta_minimize_i05(zcc_bin, zcc_flags, src) if ub["ub_free"] else src
+            is_ub = (ub["classification"] == "SANITIZER_CONFIRMED_UB")
+            if is_ub:
+                cls = "SANITIZER_CONFIRMED_UB"
+            elif clang_mismatch:
+                cls = "ORACLE_DISAGREEMENT"
+            elif ub["ub_free"]:
+                cls = "CONFIRMED_WRONG_CODE"
+            else:
+                cls = ub["classification"]
+            min_src = oe.delta_minimize_i05(zcc_bin, zcc_flags, src) if (not is_ub and og != oz) else src
             with open(min_p, "w") as f:
                 f.write(min_src)
-            iso = oe.isolate_passes_i06(zcc_bin, min_p) if ub["ub_free"] else None
+            iso = oe.isolate_passes_i06(zcc_bin, min_p) if (not is_ub and og != oz) else None
             culprit = iso.get("bisection_culprit") if iso else None
-            asm_d = oe.semantic_asm_diff_i07_i08(zcc_bin, zcc_flags, zcc_bin, ["-O2", culprit or "-fno-loadstore"], min_p) if ub["ub_free"] else None
+            asm_d = oe.semantic_asm_diff_i07_i08(zcc_bin, zcc_flags, zcc_bin, ["-O2", culprit or "-fno-loadstore"], min_p) if (not is_ub and og != oz) else None
             return [{
                 "func_id": fi,
+                "classification": cls,
                 "gcc_out": og,
                 "zcc_out": oz,
+                "clang_out": oc,
                 "ub_classification": ub["classification"],
+                "sanitizer_diagnostic": ub.get("diagnostic", ""),
                 "original_file": os.path.relpath(orig_p, ROOT),
                 "minimized_file": os.path.relpath(min_p, ROOT),
                 "isolation": iso,
@@ -221,9 +234,10 @@ def bisect_and_analyze(zcc_bin, zcc_flags, td, tag, items, env_extra=None):
     mid = len(items) // 2
     repros = []
     for sub_tag, sub in ((f"{tag}_L", items[:mid]), (f"{tag}_R", items[mid:])):
-        og, oz, _, _ = compile_and_run_subset(zcc_bin, zcc_flags, sub, td, sub_tag, env_extra=env_extra)
-        if og != oz:
-            repros.extend(bisect_and_analyze(zcc_bin, zcc_flags, td, sub_tag, sub, env_extra=env_extra))
+        og, oz, _, oc = compile_and_run_subset(zcc_bin, zcc_flags, sub, td, sub_tag, check_clang=check_clang, env_extra=env_extra)
+        sub_clang_bad = bool(check_clang and (oc != og or oc != oz or oc == "CLANG_COMPILE_FAIL"))
+        if og != oz or sub_clang_bad:
+            repros.extend(bisect_and_analyze(zcc_bin, zcc_flags, td, sub_tag, sub, env_extra=env_extra, check_clang=check_clang))
     return repros
 
 
@@ -240,15 +254,22 @@ def worker_run_batch(args_tuple):
             zcc_bin, zcc_flags, items, td, f"b{b:04d}",
             check_clang=check_clang, env_extra=env_extra, ubsan=use_ubsan,
         )
-        clang_ok = True if not check_clang else (oc == og)
+        clang_ok = True if not check_clang else (oc == og and oc == oz and oc != "CLANG_COMPILE_FAIL")
         if og == oz and og not in ("GCC_COMPILE_FAIL", "GCC_RUN_FAIL") and clang_ok:
-            return len(items), 0, [], clang_ok
-        repros = bisect_and_analyze(zcc_bin, zcc_flags, td, f"b{b:04d}", items, env_extra=env_extra)
-        if not repros and og != oz:
-            repros = [{"batch": b, "error": f"batch mismatch without isolated single reproducer: og={og} oz={oz}"}]
-        ub_cnt = sum(1 for r in repros if r.get("ub_classification") == "UB_TRIGGERED")
-        real_fails = max(1, len(repros) - ub_cnt) if (len(repros) - ub_cnt) > 0 else 0
-        return len(items) - len(repros), real_fails, repros, clang_ok
+            return len(items), 0, [], clang_ok, check_clang
+        repros = bisect_and_analyze(zcc_bin, zcc_flags, td, f"b{b:04d}", items, env_extra=env_extra, check_clang=check_clang)
+        if not repros and (og != oz or not clang_ok):
+            repros = [{
+                "batch": b,
+                "classification": "ORACLE_DISAGREEMENT" if not clang_ok else "UNEXPLAINED_DISCREPANCY",
+                "gcc_out": og,
+                "zcc_out": oz,
+                "clang_out": oc,
+                "error": f"batch discrepancy without isolated single reproducer: og={og} oz={oz} oc={oc}",
+            }]
+        ub_cnt = sum(1 for r in repros if r.get("ub_classification") == "SANITIZER_CONFIRMED_UB")
+        real_fails = len(repros) - ub_cnt
+        return len(items) - len(repros), real_fails, repros, clang_ok, check_clang
 
 
 def run_stage(name, total_funcs, batch_size, workers, zcc_bin, expected_sha, zcc_flags, seed,
@@ -272,13 +293,13 @@ def run_stage(name, total_funcs, batch_size, workers, zcc_bin, expected_sha, zcc
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futs = [pool.submit(worker_run_batch, t) for t in tasks]
         for done_i, fut in enumerate(concurrent.futures.as_completed(futs), 1):
-            p, f, rep, cok = fut.result()
+            p, f, rep, cok, was_clang = fut.result()
             passed += p
             failed += f
-            if done_i <= clang_spot_batches:
-                pass
-            if cok:
-                clang_spot_matched += 1
+            if was_clang:
+                clang_spot_checked += 1
+                if cok:
+                    clang_spot_matched += 1
             findings.extend(rep)
             now = time.time()
             if now - last_hb >= 15.0 or done_i == n_batches:
@@ -286,8 +307,29 @@ def run_stage(name, total_funcs, batch_size, workers, zcc_bin, expected_sha, zcc
                 print(f"[{name}] {done_i}/{n_batches} batches | funcs={passed + failed}/{total_funcs} | pass={passed} fail={failed} | {rate:.0f} fn/s | elapsed={now - t0:.1f}s", flush=True)
                 last_hb = now
 
-    ub_excluded = sum(1 for r in findings if r.get("ub_classification") == "UB_TRIGGERED")
-    real_mismatches = [r for r in findings if r.get("ub_classification") != "UB_TRIGGERED"]
+    ub_exclusions = [
+        {
+            "func_id": r.get("func_id"),
+            "classification": r.get("ub_classification"),
+            "sanitizer_diagnostic": r.get("sanitizer_diagnostic", ""),
+            "original_file": r.get("original_file", ""),
+        }
+        for r in findings if r.get("ub_classification") == "SANITIZER_CONFIRMED_UB"
+    ]
+    ub_excluded = len(ub_exclusions)
+    real_mismatches = [r for r in findings if r.get("ub_classification") != "SANITIZER_CONFIRMED_UB"]
+    oracle_disagreements = sum(1 for r in real_mismatches if r.get("classification") == "ORACLE_DISAGREEMENT")
+    unexplained_exclusions = sum(
+        1 for r in ub_exclusions if not r.get("sanitizer_diagnostic")
+    )
+    ok = (
+        len(real_mismatches) == 0
+        and oracle_disagreements == 0
+        and unexplained_exclusions == 0
+        and failed == 0
+        and clang_spot_checked == clang_spot_matched
+        and passed >= total_funcs - ub_excluded
+    )
     return {
         "name": name,
         "zcc_sha256": expected_sha,
@@ -296,43 +338,257 @@ def run_stage(name, total_funcs, batch_size, workers, zcc_bin, expected_sha, zcc
         "batch_size": batch_size,
         "batches": n_batches,
         "clang_spot_batches": clang_spot_batches,
+        "clang_spot_checked": clang_spot_checked,
+        "clang_spot_matched": clang_spot_matched,
+        "oracle_disagreements": oracle_disagreements,
         "ubsan_sample_batches": ubsan_sample_batches,
         "functions_targeted": total_funcs,
         "functions_passed": passed,
         "functions_excluded_ub": ub_excluded,
-        "confirmed_wrong_code": len(real_mismatches),
+        "unexplained_exclusions": unexplained_exclusions,
+        "ub_exclusions": ub_exclusions,
+        "confirmed_wrong_code": len(real_mismatches) - oracle_disagreements,
         "findings": real_mismatches,
         "elapsed_s": round(time.time() - t0, 2),
-        "verdict": "PASS" if (len(real_mismatches) == 0 and failed == 0 and passed >= total_funcs - ub_excluded) else "FAIL",
+        "verdict": "PASS" if ok else "FAIL",
     }
 
 
-def eval_holdout_func_python(idx, p0, p1, consts):
-    """Independent pure-Python semantic oracle matching generated C99 uint64 arithmetic for I17."""
-    MASK64 = (1 << 64) - 1
-    MASK32 = (1 << 32) - 1
-    def to_i64(x):
-        x &= MASK64
-        return x - (1 << 64) if x & (1 << 63) else x
-    def to_i32(x):
-        x &= MASK32
-        return x - (1 << 32) if x & (1 << 31) else x
+HOLDOUT_FAMILIES = [
+    "F0_nested_loops_branch",
+    "F1_array_sib_indexing",
+    "F2_pointer_aliasing_volatile",
+    "F3_width_sign_zero_ext",
+    "F4_deep_expr_r10_pressure",
+    "F5_switch_and_setcc_chains",
+    "F6_struct_bitfield_abi",
+    "F7_loop_inc_stride_shifts",
+]
+
+HOLDOUT_HELPER_HDR = r'''#include <stdint.h>
+#include <stdio.h>
+typedef struct { uint64_t a; uint32_t b; int16_t c; uint8_t d; } HoldRec;
+__attribute__((noinline))
+static uint64_t hold_abi_callee(uint64_t r0, uint64_t r1, uint32_t r2, int32_t r3, uint64_t r4, uint64_t r5, uint64_t s6, int16_t s7) {
+    return (r0 * 3ULL + (r1 ^ (uint64_t)r2) + (uint64_t)(int64_t)r3 + (r4 >> 2) + (r5 & 0xFFFFULL) + s6 * 7ULL + (uint64_t)(int64_t)s7);
+}
+'''
+
+
+def eval_holdout_func_python(fam, idx, p0, p1, consts):
+    """Independent pure-Python semantic oracle covering all 8 structurally distinct holdout families."""
+    M64 = 0xFFFFFFFFFFFFFFFF
+    M32 = 0xFFFFFFFF
+    M16 = 0xFFFF
+    M8 = 0xFF
+    def u64(x): return x & M64
+    def u32(x): return x & M32
+    def s64(x):
+        x &= M64
+        return x - (1 << 64) if (x & (1 << 63)) else x
+    def s32(x):
+        x &= M32
+        return x - (1 << 32) if (x & (1 << 31)) else x
+    def s16(x):
+        x &= M16
+        return x - (1 << 16) if (x & (1 << 15)) else x
+    def s8(x):
+        x &= M8
+        return x - (1 << 8) if (x & (1 << 7)) else x
 
     k0, k1, k2, k3, sh = consts
-    u0 = p0 & MASK64
-    u1 = p1 & MASK64
-    a = (u0 + k0) & MASK64
-    b = (u1 ^ k1) & MASK64
-    c = ((a >> sh) | ((b & 0xFFFF) << sh)) & MASK64
-    d = 0
-    for i in range(4):
-        if ((a ^ (i * 13)) & 1) == 0:
-            d = (d + ((to_i32(a + i) * to_i32(b - i)) & MASK64)) & MASK64
+    ua = u64(p0 + k0)
+    ub = u64(p1 ^ k1)
+
+    if fam == 0:
+        acc = u64(ua ^ ub)
+        for i in range(4):
+            for j in range(3):
+                if ((acc + i + j) & 3) == 0:
+                    acc = u64(acc + u64(ua & M16) + i * k2)
+                else:
+                    acc = u64(acc ^ u64((ub >> sh) + j * k3))
+        return u64(acc + k0 * 17)
+    if fam == 1:
+        arr = [0] * 8
+        for i in range(8):
+            arr[i] = u32((ua + i * k0 + (ub & 31)) & M32)
+        total = 0
+        for i in range(4):
+            j = (i * 2 + (k1 & 1)) & 7
+            val = arr[j]
+            arr[j] = u32(val + k2)
+            total = u64(total + val * (i + 1) + arr[(j + 3) & 7])
+        return u64(total ^ ua ^ ub)
+    if fam == 2:
+        x = u64(ua)
+        y = u64(ub)
+        v = u32((x ^ y) & M32)
+        if ((p0 ^ p1) & 1) == 0:
+            x = u64(x + v + k0)
         else:
-            d = (d ^ (c + k2 + i)) & MASK64
-    t = (a + b) if ((p0 & 3) < (p1 & 3)) else (c ^ k3)
-    res = ((a * 131 + b * 17 + c * 7 + d + t) & MASK64)
-    return res
+            y = u64(y + v + k1)
+        x = u64(x ^ u64(v + k2))
+        y = u64(y + u64(x & M16) + k3)
+        return u64(x * 13 + y * 29 + v)
+    if fam == 3:
+        b8 = (ua ^ k0) & M8
+        sb8 = s8(b8)
+        w16 = (ub + k1) & M16
+        sw16 = s16(w16)
+        d32 = u32((u64(b8) * 131 + u64(w16) + k2) & M32)
+        sd32 = s32(d32)
+        return u64(u64(sb8) + u64(b8) * 3 + u64(sw16) * 5 + u64(w16) + u64(sd32) + u64(d32) + k3)
+    if fam == 4:
+        e0 = u64(ua + k0)
+        e1 = u64(ub ^ k1)
+        e2 = u64((e0 & M32) + (e1 >> sh) + k2)
+        e3 = u64((e0 ^ e1) + (e2 * k3))
+        comb = u64(u64(e0 + e1) - u64(e2 ^ e3) + u64((e0 & 0xFF) * (e1 & 0xFF) + (e2 ^ k0) * (k1 + 3)))
+        return u64(comb ^ u64(s32(e0) * s32(e1) + s32(e2)))
+    if fam == 5:
+        sel = ((ua ^ ub) + k0) & 7
+        c = ua
+        if sel == 0: c = u64(c + k1)
+        elif sel == 1: c = u64(c ^ k2)
+        elif sel == 2: c = u64(c - k3)
+        elif sel == 3: c = u64(c + (ub & M16))
+        elif sel == 4: c = u64(c ^ (k1 * 7))
+        elif sel == 5: c = u64(c + (k2 << sh))
+        else: c = u64(c + 99)
+        f1 = 1 if (u32(c) < u32(ub)) else 0
+        f2 = 1 if (s32(ua) <= s32(ub)) else 0
+        f3 = 1 if (u32(c) == (k3 & 7)) else 0
+        res = c
+        if f1: res = u64(res + 101)
+        if not f2: res = u64(res ^ 0x333)
+        if f3: res = u64(res + k0)
+        return u64(res)
+    if fam == 6:
+        rec_a = ua
+        rec_b = u32((ub + k0) & M32)
+        rec_c = s16((p0 - k1) & M16)
+        rec_d = (k2 ^ (p1 & M8)) & M8
+        called = u64(
+            u64(rec_a * 3)
+            + u64(ub ^ u64(rec_b))
+            + u64(s32(ub + k3))
+            + u64(rec_a >> 2)
+            + u64(ub & M16)
+            + u64(rec_c) * 7
+            + u64(s16(rec_d))
+        )
+        return u64(called ^ u64(rec_b + k3))
+    # fam == 7
+    acc = ua
+    idx_var = s32(k0 & 15)
+    for step in range(4):
+        idx_var = s32(idx_var + 3 - (k1 & 1))
+        shv = (step + sh) & 7
+        acc = u64(acc + u64(s32(idx_var) * 19) + u64((ub >> shv) ^ k2))
+    return u64(acc + u64(s32(idx_var)) + k3)
+
+
+def gen_holdout_func_c(fam, idx, p0, p1, consts):
+    k0, k1, k2, k3, sh = consts
+    if fam == 0:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL, acc = ua ^ ub;
+    for (int i = 0; i < 4; i++) {{
+        for (int j = 0; j < 3; j++) {{
+            if (((acc + (uint64_t)i + (uint64_t)j) & 3ULL) == 0ULL) {{
+                acc += (ua & 0xFFFFULL) + (uint64_t)(i * {k2});
+            }} else {{
+                acc ^= ((ub >> {sh}) + (uint64_t)(j * {k3}));
+            }}
+        }}
+    }}
+    return acc + {k0 * 17}ULL;
+}}'''
+    if fam == 1:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL;
+    uint32_t arr[8];
+    for (int i = 0; i < 8; i++) arr[i] = (uint32_t)(ua + (uint64_t)i * {k0}ULL + (ub & 31ULL));
+    uint64_t total = 0;
+    for (int i = 0; i < 4; i++) {{
+        int j = (i * 2 + ({k1} & 1)) & 7;
+        uint32_t val = arr[j];
+        arr[j] = val + {k2}U;
+        total += (uint64_t)val * (uint64_t)(i + 1) + (uint64_t)arr[(j + 3) & 7];
+    }}
+    return (total ^ ua ^ ub);
+}}'''
+    if fam == 2:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t x = (uint64_t)p0 + {k0}ULL, y = (uint64_t)p1 ^ {k1}ULL;
+    uint64_t *px = &x, *py = &y;
+    volatile uint32_t v = (uint32_t)((x ^ y) & 0xFFFFFFFFULL);
+    if (((p0 ^ p1) & 1) == 0) *px += (uint64_t)v + {k0}ULL;
+    else *py += (uint64_t)v + {k1}ULL;
+    *px ^= (uint64_t)v + {k2}ULL;
+    *py += (*px & 0xFFFFULL) + {k3}ULL;
+    return (x * 13ULL + y * 29ULL + (uint64_t)v);
+}}'''
+    if fam == 3:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL;
+    uint8_t b8 = (uint8_t)((ua ^ {k0}ULL) & 0xFFULL);
+    int8_t sb8 = (int8_t)b8;
+    uint16_t w16 = (uint16_t)((ub + {k1}ULL) & 0xFFFFULL);
+    int16_t sw16 = (int16_t)w16;
+    uint32_t d32 = (uint32_t)((uint64_t)b8 * 131ULL + (uint64_t)w16 + {k2}ULL);
+    int32_t sd32 = (int32_t)d32;
+    return (uint64_t)(int64_t)sb8 + (uint64_t)b8 * 3ULL + (uint64_t)(int64_t)sw16 * 5ULL + (uint64_t)w16 + (uint64_t)(int64_t)sd32 + (uint64_t)d32 + {k3}ULL;
+}}'''
+    if fam == 4:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL;
+    uint64_t e0 = ua + {k0}ULL, e1 = ub ^ {k1}ULL;
+    uint64_t e2 = (e0 & 0xFFFFFFFFULL) + (e1 >> {sh}) + {k2}ULL;
+    uint64_t e3 = (e0 ^ e1) + (e2 * {k3}ULL);
+    uint64_t comb = (e0 + e1) - (e2 ^ e3) + ((e0 & 0xFFULL) * (e1 & 0xFFULL) + (e2 ^ {k0}ULL) * {k1 + 3}ULL);
+    return comb ^ (uint64_t)((int64_t)(int32_t)e0 * (int64_t)(int32_t)e1 + (int64_t)(int32_t)e2);
+}}'''
+    if fam == 5:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL;
+    uint64_t c = ua;
+    switch ((int)(((ua ^ ub) + {k0}ULL) & 7ULL)) {{
+        case 0: c += {k1}ULL; break;
+        case 1: c ^= {k2}ULL; break;
+        case 2: c -= {k3}ULL; break;
+        case 3: c += (ub & 0xFFFFULL); break;
+        case 4: c ^= {k1 * 7}ULL; break;
+        case 5: c += ({k2}ULL << {sh}); break;
+        default: c += 99ULL; break;
+    }}
+    int f1 = ((uint32_t)c < (uint32_t)ub);
+    int f2 = ((int32_t)ua <= (int32_t)ub);
+    int f3 = ((uint32_t)c == ({k3}U & 7U));
+    uint64_t res = c;
+    if (f1) res += 101ULL;
+    if (!f2) res ^= 0x333ULL;
+    if (f3) res += {k0}ULL;
+    return res;
+}}'''
+    if fam == 6:
+        return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL;
+    HoldRec rec = {{ ua, (uint32_t)(ub + {k0}ULL), (int16_t)((p0 - {k1}) & 0xFFFF), (uint8_t)(({k2} ^ (p1 & 255)) & 255) }};
+    uint64_t called = hold_abi_callee(rec.a, ub, rec.b, (int32_t)(ub + {k3}ULL), rec.a, ub, (uint64_t)(int64_t)rec.c, (int16_t)rec.d);
+    return called ^ (uint64_t)(rec.b + {k3}U);
+}}'''
+    return f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
+    uint64_t ua = (uint64_t)p0 + {k0}ULL, ub = (uint64_t)p1 ^ {k1}ULL, acc = ua;
+    int32_t iv = (int32_t)({k0} & 15);
+    for (int step = 0; step < 4; step++) {{
+        iv += (3 - ({k1} & 1));
+        int shv = (step + {sh}) & 7;
+        acc += (uint64_t)((int64_t)iv * 19LL) + ((ub >> shv) ^ {k2}ULL);
+    }}
+    return acc + (uint64_t)(int64_t)iv + {k3}ULL;
+}}'''
 
 
 def _run_holdout_batch(args_tuple):
@@ -343,10 +599,13 @@ def _run_holdout_batch(args_tuple):
     fns = []
     calls = []
     py_expected = 0x123456789ABCDEF0
-    do_py = (b in (0, 1))  # 2 x 500 = 1,000 functions cross-checked vs pure-Python 3rd oracle
+    do_py = (b in (0, 1, 2, 3))  # 4 x 500 = 2,000 functions cross-checked across all 8 families
     py_checked = 0
+    fam_counts = {name: 0 for name in HOLDOUT_FAMILIES}
     for j in range(batch_size):
         idx = b * batch_size + j
+        fam = idx % len(HOLDOUT_FAMILIES)
+        fam_counts[HOLDOUT_FAMILIES[fam]] += 1
         k0 = rng.randint(1, 500)
         k1 = rng.randint(1, 500)
         k2 = rng.randint(1, 500)
@@ -355,29 +614,13 @@ def _run_holdout_batch(args_tuple):
         p0 = rng.randint(-50000, 50000)
         p1 = rng.randint(-50000, 50000)
         if do_py:
-            r_py = eval_holdout_func_python(idx, p0, p1, (k0, k1, k2, k3, sh))
+            r_py = eval_holdout_func_python(fam, idx, p0, p1, (k0, k1, k2, k3, sh))
             py_expected = ((py_expected * 1315423911) ^ r_py) & ((1 << 64) - 1)
             py_checked += 1
-
-        fn_code = f'''__attribute__((noinline)) uint64_t hold_fn_{idx}(int64_t p0, int64_t p1) {{
-    uint64_t a = (uint64_t)p0 + {k0}ULL;
-    uint64_t b = (uint64_t)p1 ^ {k1}ULL;
-    uint64_t c = (a >> {sh}) | ((b & 0xFFFFULL) << {sh});
-    uint64_t d = 0;
-    for (int i = 0; i < 4; i++) {{
-        if (((a ^ (uint64_t)(i * 13)) & 1ULL) == 0ULL) {{
-            d += (uint64_t)((int64_t)(int32_t)(a + (uint64_t)i) * (int64_t)(int32_t)(b - (uint64_t)i));
-        }} else {{
-            d ^= (c + {k2}ULL + (uint64_t)i);
-        }}
-    }}
-    uint64_t t = ((p0 & 3) < (p1 & 3)) ? (a + b) : (c ^ {k3}ULL);
-    return (uint64_t)(a * 131ULL + b * 17ULL + c * 7ULL + d + t);
-}}'''
-        fns.append(fn_code)
+        fns.append(gen_holdout_func_c(fam, idx, p0, p1, (k0, k1, k2, k3, sh)))
         calls.append(f"    acc = (acc * 1315423911ULL) ^ hold_fn_{idx}({p0}LL, {p1}LL);")
 
-    src = "#include <stdint.h>\n#include <stdio.h>\n" + "\n".join(fns) + "\nint main(void) {\n    uint64_t acc = 0x123456789ABCDEF0ULL;\n" + "\n".join(calls) + '\n    printf("%016llx\\n", (unsigned long long)acc);\n    return 0;\n}\n'
+    src = HOLDOUT_HELPER_HDR + "\n" + "\n".join(fns) + "\nint main(void) {\n    uint64_t acc = 0x123456789ABCDEF0ULL;\n" + "\n".join(calls) + '\n    printf("%016llx\\n", (unsigned long long)acc);\n    return 0;\n}\n'
     with tempfile.TemporaryDirectory(prefix=f"orth_h_{b}_") as td:
         cf = os.path.join(td, f"h_{b}.c")
         open(cf, "w").write(src)
@@ -396,47 +639,55 @@ def _run_holdout_batch(args_tuple):
         oz_out = subprocess.run([bz], capture_output=True, text=True, check=True, timeout=15).stdout.strip()
         py_hex = f"{py_expected:016x}" if do_py else None
         ok = (og == oc == oz_out) and (not do_py or oz_out == py_hex)
-        return batch_size if ok else 0, py_checked, (0 if (not do_py or oz_out == py_hex) else 1), (None if ok else {"batch": b, "gcc": og, "clang": oc, "zcc": oz_out, "py": py_hex})
+        return batch_size if ok else 0, py_checked, (0 if (not do_py or oz_out == py_hex) else 1), (0 if og == oc else 1), fam_counts, (None if ok else {"batch": b, "gcc": og, "clang": oc, "zcc": oz_out, "py": py_hex})
 
 
 def run_fresh_holdout_i17(zcc_bin, expected_sha, workers=12):
-    """I17: 25,000 fresh-grammar functions (50 x 500) vs gcc -O2 & clang -O2 + 1,000 Python 3rd-oracle check."""
-    print("[I17] Starting 25,000 fresh holdout functions (50 x 500, distinct grammar & seed)...", flush=True)
+    """I17: 25,000 8-family holdout functions (50 x 500) vs gcc -O2 & clang -O2 + 2,000 Python 3rd-oracle check."""
+    print("[I17] Starting 25,000 fresh 8-family holdout functions (50 x 500, distinct grammar & seed)...", flush=True)
     total = 25000
     batch_size = 500
     n_batches = total // batch_size
 
     py_checked = 0
     py_mismatches = 0
+    oracle_disagreements = 0
     total_passed = 0
+    family_totals = {name: 0 for name in HOLDOUT_FAMILIES}
     findings = []
     t0 = time.time()
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         futs = [pool.submit(_run_holdout_batch, (b, batch_size, zcc_bin, expected_sha)) for b in range(n_batches)]
         for idx_done, fut in enumerate(concurrent.futures.as_completed(futs), 1):
-            p, pc, pm, err = fut.result()
+            p, pc, pm, odis, fcnt, err = fut.result()
             total_passed += p
             py_checked += pc
             py_mismatches += pm
+            oracle_disagreements += odis
+            for k, v in fcnt.items():
+                family_totals[k] += v
             if err:
                 findings.append(err)
             if idx_done % 10 == 0 or idx_done == n_batches:
-                print(f"[I17] {idx_done}/{n_batches} batches | passed={total_passed}/{total} | py1k={py_checked} | elapsed={time.time() - t0:.1f}s", flush=True)
+                print(f"[I17] {idx_done}/{n_batches} batches | passed={total_passed}/{total} | py2k={py_checked} | elapsed={time.time() - t0:.1f}s", flush=True)
 
     doc = {
         "gate": "I17",
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "zcc_sha256": expected_sha,
         "seed": 998877665,
+        "generator_families": HOLDOUT_FAMILIES,
+        "family_function_counts": family_totals,
         "total_functions": total,
         "passed_functions": total_passed,
-        "oracles": ["gcc -O2", "clang -O2", "pure_python_3rd_oracle_1000"],
+        "oracles": ["gcc -O2", "clang -O2", "pure_python_3rd_oracle_2000"],
         "python_oracle_checked": py_checked,
         "python_oracle_mismatches": py_mismatches,
+        "oracle_disagreements": oracle_disagreements,
         "findings": findings,
         "elapsed_s": round(time.time() - t0, 2),
-        "verdict": "PASS" if (total_passed == total and py_mismatches == 0 and len(findings) == 0) else "FAIL",
+        "verdict": "PASS" if (total_passed == total and py_mismatches == 0 and oracle_disagreements == 0 and len(findings) == 0) else "FAIL",
     }
     out_p = os.path.join(EVIDENCE_DIR, "FRESH_HOLDOUT_RESULTS.json")
     with open(out_p, "w") as f:

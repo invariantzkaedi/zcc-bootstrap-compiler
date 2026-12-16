@@ -1,0 +1,64 @@
+{
+  "gate": "S03_BASELINE",
+  "generated_utc": "2026-12-16T03:16:20Z",
+  "worktree": "/mnt/d/zcc-synergeia-wt",
+  "branch": "zkaedi/synergeia-omega",
+  "base_commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+  "predecessors": [
+    {
+      "name": "beltistos",
+      "path": "/mnt/d/zcc-beltistos-wt",
+      "commit": "499b7a385579449ed6d4a01a7ec7c70ac1d1abc4",
+      "clean": true
+    },
+    {
+      "name": "arete",
+      "path": "/mnt/d/zcc-arete-wt",
+      "commit": "aac7575b6dbdf5f020b4009ca355435885422c2c",
+      "clean": true
+    },
+    {
+      "name": "tachys",
+      "path": "/mnt/d/zcc-tachys-wt",
+      "commit": "f50ca11d3d4f4e3ec3ba1ceeac6a9602c81a19cb",
+      "clean": true
+    },
+    {
+      "name": "hypertachys",
+      "path": "/mnt/d/zcc-hypertachys-wt",
+      "commit": "b9cccce27ee20a1121a42f9d8ecae23b2fb151a7",
+      "clean": true
+    },
+    {
+      "name": "orthotes",
+      "path": "/mnt/d/zcc-orthotes-wt",
+      "commit": "e427eb77ac0415c057d0c2d92d4b57965c0589f3",
+      "clean": true
+    },
+    {
+      "name": "hyperopt",
+      "path": "/mnt/d/zcc-hyperopt-wt",
+      "commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+      "clean": true
+    }
+  ],
+  "binaries": {
+    "zcc": {
+      "sha256": "07c0c8cbb0b94dc80cea82ec46ece7c90c751974b87131a6a4bc7f916fd66c72",
+      "size_bytes": 2727432
+    },
+    "zcc-opt": {
+      "sha256": "5067ddff4f26ea5d19744aa2be87c13c82e7e3d6ba672c98c01dea7934eb5acf",
+      "size_bytes": 101272
+    },
+    "zcc-verify": {
+      "sha256": "ffd2224341697db6e877e572705b95901f44e66ecd64565d7a4df92e8bc5cb4b",
+      "size_bytes": 39896
+    }
+  },
+  "key_sources": {
+    "part4.c": "9efc996b5ac54f451902a20bb73b80896aed9fcc3320056a4508fed1fbc1339a",
+    "part5.c": "819e70e25b21df36a4db647e7dd52eafe7ce6637efe5d28375ab7636a03ce1f2",
+    "src/codegen.c": "33f270ffa27ebe03f64601502083f97ac33da79992a6e07190b0b9d58f8380a7"
+  }
+}

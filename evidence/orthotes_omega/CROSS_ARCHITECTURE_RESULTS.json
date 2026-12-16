@@ -1,0 +1,42 @@
+{
+  "gate": "I18",
+  "generated_utc": "2026-12-16T04:44:48.256535+00:00",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "verdict": "PASS",
+  "targets": {
+    "x86_64": {
+      "status": "PASS",
+      "execution_environment": "native_linux_x86_64",
+      "gcc_output": "XARCH:13253290093560",
+      "zcc_output": "XARCH:13253290093560"
+    },
+    "wasm32": {
+      "status": "PASS",
+      "execution_environment": "wasm32_nodejs",
+      "wasm_validate": true,
+      "wasm_bytes": 492,
+      "native_expected": "XARCH:13253290093560",
+      "wasm_output": "XARCH:13253290093560"
+    },
+    "aarch64": {
+      "status": "PASS_EMULATED",
+      "execution_environment": "EMULATED_QEMU_AARCH64",
+      "physical_hardware_executed": false,
+      "native_expected": "XARCH:13253290093560",
+      "qemu_output": "XARCH:13253290093560"
+    },
+    "win64": {
+      "status": "STATIC_CROSS_BUILD_NO_NATIVE_EXEC",
+      "execution_environment": "wsl2_static_cross_no_pe_exec",
+      "physical_hardware_executed": false,
+      "zcc_win64_asm_bytes": 1564,
+      "mingw_strict_compile_ok": true
+    },
+    "riscv64": {
+      "status": "ASM_EMISSION_ONLY_UNSUPPORTED_TOOLCHAIN_ABSENT",
+      "execution_environment": "UNSUPPORTED_TOOLCHAIN_ABSENT",
+      "zcc_riscv64_asm_bytes": 6203,
+      "cross_compiler_present": false
+    }
+  }
+}

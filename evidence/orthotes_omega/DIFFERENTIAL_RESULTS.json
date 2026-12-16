@@ -1,0 +1,87 @@
+{
+  "gate": "I15_I16",
+  "generated_utc": "2026-12-16T05:12:14.997259+00:00",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "i15_100k_shadow_verified": {
+    "name": "I15_100K_SHADOW_VERIFIED",
+    "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+    "flags": [
+      "-O2",
+      "-fverify-opt-state"
+    ],
+    "seed": 20261216,
+    "batch_size": 500,
+    "batches": 200,
+    "clang_spot_batches": 5,
+    "clang_spot_checked": 5,
+    "clang_spot_matched": 5,
+    "oracle_disagreements": 0,
+    "ubsan_sample_batches": 2,
+    "functions_targeted": 100000,
+    "functions_passed": 99999,
+    "functions_excluded_ub": 1,
+    "unexplained_exclusions": 0,
+    "ub_exclusions": [
+      {
+        "func_id": 22153,
+        "classification": "SANITIZER_CONFIRMED_UB",
+        "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_22153.c:22:89: runtime error: signed integer overflow: 75106 * -151017 cannot be represented in type 'int32_t' (aka 'int')",
+        "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_22153.c"
+      }
+    ],
+    "confirmed_wrong_code": 0,
+    "findings": [],
+    "elapsed_s": 94.67,
+    "verdict": "PASS"
+  },
+  "i16_1m_extended_differential": {
+    "name": "I16_1M_DIFFERENTIAL",
+    "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+    "flags": [
+      "-O2"
+    ],
+    "seed": 88881216,
+    "batch_size": 500,
+    "batches": 2000,
+    "clang_spot_batches": 5,
+    "clang_spot_checked": 5,
+    "clang_spot_matched": 5,
+    "oracle_disagreements": 0,
+    "ubsan_sample_batches": 2,
+    "functions_targeted": 1000000,
+    "functions_passed": 999996,
+    "functions_excluded_ub": 4,
+    "unexplained_exclusions": 0,
+    "ub_exclusions": [
+      {
+        "func_id": 98165,
+        "classification": "SANITIZER_CONFIRMED_UB",
+        "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_98165.c:23:50: runtime error: signed integer overflow: 2494312 * 2494312 cannot be represented in type 'int'",
+        "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_98165.c"
+      },
+      {
+        "func_id": 139226,
+        "classification": "SANITIZER_CONFIRMED_UB",
+        "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_139226.c:22:139: runtime error: signed integer overflow: 162141 * -15872 cannot be represented in type 'int32_t' (aka 'int')",
+        "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_139226.c"
+      },
+      {
+        "func_id": 593748,
+        "classification": "SANITIZER_CONFIRMED_UB",
+        "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_593748.c:25:46: runtime error: signed integer overflow: -15705396 * -15705396 cannot be represented in type 'int32_t' (aka 'int')",
+        "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_593748.c"
+      },
+      {
+        "func_id": 954462,
+        "classification": "SANITIZER_CONFIRMED_UB",
+        "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_954462.c:22:91: runtime error: signed integer overflow: 36823410 * 227 cannot be represented in type 'int'",
+        "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_diff_954462.c"
+      }
+    ],
+    "confirmed_wrong_code": 0,
+    "findings": [],
+    "elapsed_s": 959.25,
+    "verdict": "PASS"
+  },
+  "verdict": "PASS"
+}

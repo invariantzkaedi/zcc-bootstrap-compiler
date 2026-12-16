@@ -1,0 +1,95 @@
+{
+  "gate": "I14",
+  "generated_utc": "2026-12-16T04:44:47.440889+00:00",
+  "total_mutants": 4,
+  "detected_mutants": 4,
+  "verdict": "PASS",
+  "mutants": [
+    {
+      "id": "M1_stale_bb_slots_full_clear_omitted",
+      "description": "Omit belt_bb_reset_all(st) on BELT_EV_FULL_CLEAR in belt_bb_apply_transition so %rbp slots go stale across arithmetic modifying %rax",
+      "ub_classification": "DEFINED_UB_FREE",
+      "healthy_zcc_passed": true,
+      "mutant_wrong_code_or_crash_detected": false,
+      "mutant_shadow_verifier_caught": true,
+      "detected_overall": true,
+      "mismatch_detail": null,
+      "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_M1_stale_bb_slots_full_clear_omitted.c",
+      "minimized_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/minimized_M1_stale_bb_slots_full_clear_omitted.c",
+      "orig_lines": 17,
+      "min_lines": 17,
+      "expected_culprit": "-fno-loadstore",
+      "isolated_culprit": null,
+      "fixing_toggles": []
+    },
+    {
+      "id": "M2_volatile_barrier_erasure",
+      "description": "Skip belt_bb_reset_all(st) on BELT_EV_VOLATILE_TAG/VOLATILE_INSN so # volatile load clobbers %rax without invalidating cached -N(%rbp) slot",
+      "ub_classification": "DEFINED_UB_FREE",
+      "healthy_zcc_passed": true,
+      "mutant_wrong_code_or_crash_detected": false,
+      "mutant_shadow_verifier_caught": true,
+      "detected_overall": true,
+      "mismatch_detail": null,
+      "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_M2_volatile_barrier_erasure.c",
+      "minimized_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/minimized_M2_volatile_barrier_erasure.c",
+      "orig_lines": 18,
+      "min_lines": 18,
+      "expected_culprit": "-fno-loadstore",
+      "isolated_culprit": null,
+      "fixing_toggles": []
+    },
+    {
+      "id": "M3_peephole_upper32_neg1_truncation",
+      "description": "Relax movq $pos_imm32 -> movl $pos_imm32 check in belt_peephole_pass to imm >= -1, causing zero-extension of -1 to 0xffffffff",
+      "ub_classification": "DEFINED_UB_FREE",
+      "healthy_zcc_passed": true,
+      "mutant_wrong_code_or_crash_detected": true,
+      "mutant_shadow_verifier_caught": false,
+      "detected_overall": true,
+      "mismatch_detail": {
+        "kind": "WRONG_CODE",
+        "gcc_rc": 0,
+        "zcc_rc": 0,
+        "gcc_out": "41",
+        "zcc_out": "4294967337"
+      },
+      "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_M3_peephole_upper32_neg1_truncation.c",
+      "minimized_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/minimized_M3_peephole_upper32_neg1_truncation.c",
+      "orig_lines": 12,
+      "min_lines": 10,
+      "expected_culprit": "-fno-peephole",
+      "isolated_culprit": "-fno-inline",
+      "fixing_toggles": [
+        "-fno-inline",
+        "-fno-dce",
+        "-fno-peephole"
+      ]
+    },
+    {
+      "id": "M4_branch_merge_label_leak",
+      "description": "Omit belt_bb_reset_all(st) on BELT_EV_LABEL_MERGE inside belt_bb_apply_transition so taken-branch stack cache leaks across merge label",
+      "ub_classification": "DEFINED_UB_FREE",
+      "healthy_zcc_passed": true,
+      "mutant_wrong_code_or_crash_detected": true,
+      "mutant_shadow_verifier_caught": true,
+      "detected_overall": true,
+      "mismatch_detail": {
+        "kind": "WRONG_CODE",
+        "gcc_rc": 0,
+        "zcc_rc": 0,
+        "gcc_out": "4420|4494",
+        "zcc_out": "4010|4494"
+      },
+      "original_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/original_M4_branch_merge_label_leak.c",
+      "minimized_file": "evidence/orthotes_omega/MINIMIZED_REPRODUCERS/minimized_M4_branch_merge_label_leak.c",
+      "orig_lines": 24,
+      "min_lines": 21,
+      "expected_culprit": "-fno-loadstore",
+      "isolated_culprit": "-fno-loadstore",
+      "fixing_toggles": [
+        "-fno-loadstore"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "gate": "S01_S02",
+  "generated_utc": "2026-12-16T04:39:59Z",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "replay_diff_22153": {
+    "classification": "SANITIZER_CONFIRMED_UB",
+    "diagnostic": "/mnt/d/zcc-synergeia-wt/evidence/synergeia_omega/REPLAY_DIFF_22153.c:22:89: runtime error: signed integer overflow: 75106 * -151017 cannot be represented in type 'int32_t' (aka 'int')",
+    "pass": true
+  },
+  "nonzero_exit_control": {
+    "classification": "NONZERO_PROGRAM_EXIT",
+    "pass": true
+  },
+  "clang_disagreement_negative_control": {
+    "gcc_out": "123",
+    "zcc_out": "123",
+    "clang_out": "456",
+    "verdict_returned": "FAIL",
+    "oracle_disagreements": 1,
+    "caught": true
+  },
+  "holdout_8_families_smoke": {
+    "passed": 500,
+    "python_checked": 500,
+    "python_mismatches": 0,
+    "oracle_disagreements": 0,
+    "family_counts": {
+      "F0_nested_loops_branch": 63,
+      "F1_array_sib_indexing": 63,
+      "F2_pointer_aliasing_volatile": 63,
+      "F3_width_sign_zero_ext": 63,
+      "F4_deep_expr_r10_pressure": 62,
+      "F5_switch_and_setcc_chains": 62,
+      "F6_struct_bitfield_abi": 62,
+      "F7_loop_inc_stride_shifts": 62
+    },
+    "pass": true
+  },
+  "verdict": "PASS"
+}

@@ -1,0 +1,134 @@
+{
+  "schema": "zkaedi.synergeia.independent_verification.v1",
+  "generated_utc": "2026-12-16T05:14:12Z",
+  "frozen_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "sha_bindings": {
+    "S01_S02": true,
+    "PHASE3": true,
+    "I15_I16": true,
+    "I17": true,
+    "I13": true,
+    "I19": true,
+    "I20": true
+  },
+  "zero_assert_audit": {
+    "checked": [
+      "apodeixis_independent_verifier.py",
+      "apodeixis_z3_verify.py",
+      "orthotes_cross_arch.py",
+      "orthotes_diff_campaign.py",
+      "orthotes_engine.py",
+      "orthotes_independent_verifier.py",
+      "orthotes_invalidation_audit.py",
+      "orthotes_inventory.py",
+      "orthotes_overhead_bench.py",
+      "orthotes_seal_closure.py",
+      "orthotes_selfhost_4mode.py",
+      "orthotes_upstream_check.py",
+      "synergeia_bonus_and_validation.py",
+      "synergeia_independent_verifier.py",
+      "synergeia_phase3_fingerprints.py",
+      "synergeia_s01_s02_verify.py",
+      "synergeia_tournament.py"
+    ],
+    "violations": [],
+    "pass": true
+  },
+  "predecessor_check": {
+    "predecessors": [
+      {
+        "name": "beltistos",
+        "path": "/mnt/d/zcc-beltistos-wt",
+        "expected_commit": "499b7a385579449ed6d4a01a7ec7c70ac1d1abc4",
+        "observed_commit": "499b7a385579449ed6d4a01a7ec7c70ac1d1abc4",
+        "clean": true,
+        "ok": true
+      },
+      {
+        "name": "arete",
+        "path": "/mnt/d/zcc-arete-wt",
+        "expected_commit": "aac7575b6dbdf5f020b4009ca355435885422c2c",
+        "observed_commit": "aac7575b6dbdf5f020b4009ca355435885422c2c",
+        "clean": true,
+        "ok": true
+      },
+      {
+        "name": "tachys",
+        "path": "/mnt/d/zcc-tachys-wt",
+        "expected_commit": "f50ca11d3d4f4e3ec3ba1ceeac6a9602c81a19cb",
+        "observed_commit": "f50ca11d3d4f4e3ec3ba1ceeac6a9602c81a19cb",
+        "clean": true,
+        "ok": true
+      },
+      {
+        "name": "hypertachys",
+        "path": "/mnt/d/zcc-hypertachys-wt",
+        "expected_commit": "b9cccce27ee20a1121a42f9d8ecae23b2fb151a7",
+        "observed_commit": "b9cccce27ee20a1121a42f9d8ecae23b2fb151a7",
+        "clean": true,
+        "ok": true
+      },
+      {
+        "name": "orthotes",
+        "path": "/mnt/d/zcc-orthotes-wt",
+        "expected_commit": "e427eb77ac0415c057d0c2d92d4b57965c0589f3",
+        "observed_commit": "e427eb77ac0415c057d0c2d92d4b57965c0589f3",
+        "clean": true,
+        "ok": true
+      },
+      {
+        "name": "hyperopt",
+        "path": "/mnt/d/zcc-hyperopt-wt",
+        "expected_commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+        "observed_commit": "c27a4f2882923cdea0aa26a17da0dc8de690d705",
+        "clean": true,
+        "ok": true
+      }
+    ],
+    "pass": true
+  },
+  "raw_trials_verified_count": 10560,
+  "differential_reconciliation": {
+    "i15_targeted": 100000,
+    "i15_passed": 99999,
+    "i15_ub_excluded": 1,
+    "i16_targeted": 1000000,
+    "i16_passed": 999996,
+    "i16_ub_excluded": 4,
+    "i17_targeted": 25000,
+    "i17_passed": 25000,
+    "i17_python_checked": 2000,
+    "total_targeted": 1125000,
+    "total_passed": 1124995
+  },
+  "z3_summary": {
+    "obligations": {
+      "total": 62,
+      "UNSAT": 62,
+      "SAT": 0,
+      "UNKNOWN": 0,
+      "TIMEOUT": 0
+    },
+    "negative_controls": {
+      "total": 8,
+      "UNSAT": 0,
+      "SAT": 8,
+      "UNKNOWN": 0,
+      "TIMEOUT": 0
+    }
+  },
+  "terminal_conditions": {
+    "VERIFICATION_INTEGRITY": "PASS",
+    "FACTORIAL_COVERAGE": "32/32",
+    "RAW_TRIAL_ACCOUNTING": "COMPLETE",
+    "ORACLE_DISAGREEMENTS": "0 UNRESOLVED",
+    "CONFIRMED_WRONG_CODE": 0,
+    "UNEXPLAINED_EXCLUSIONS": 0,
+    "BOOTSTRAP_CONVERGENCE": "5/5",
+    "FORMAL_PROOF_SCOPE": "EXPLICIT",
+    "PREDECESSOR_PRESERVATION": "PASS",
+    "INDEPENDENT_REPRODUCTION": "PASS",
+    "EXTERNAL_PUBLICATION": "HOLD"
+  },
+  "verdict": "PASS"
+}

@@ -1,0 +1,965 @@
+{
+  "gate": "I13",
+  "generated_utc": "2026-12-16T04:42:49.689243+00:00",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "total_registered": 20,
+  "ub_free_cases": 18,
+  "ub_excluded_cases": 2,
+  "passed_cases": 18,
+  "failed_cases": 0,
+  "verdict": "PASS",
+  "results": [
+    {
+      "id": "ORTH-REG-01",
+      "alias": "mismatch_908",
+      "path": "tests/orthotes_regressions/reg_01_mismatch_908.c",
+      "source_sha256": "13fb0f230ac25cece38387e3385eb0e57fcfa8eca6dbb7087ae4a4453a708d7e",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "7544bafde90a68d32da6b01d1ccbdbd4ab91de08259bf437cd6270ba444d3b37"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "7544bafde90a68d32da6b01d1ccbdbd4ab91de08259bf437cd6270ba444d3b37"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "7544bafde90a68d32da6b01d1ccbdbd4ab91de08259bf437cd6270ba444d3b37"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "7544bafde90a68d32da6b01d1ccbdbd4ab91de08259bf437cd6270ba444d3b37"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "7544bafde90a68d32da6b01d1ccbdbd4ab91de08259bf437cd6270ba444d3b37"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "7544bafde90a68d32da6b01d1ccbdbd4ab91de08259bf437cd6270ba444d3b37"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "ORTH-REG-02",
+      "alias": "mismatch_2366",
+      "path": "tests/orthotes_regressions/reg_02_mismatch_2366.c",
+      "source_sha256": "fd7986e3199d77c72829ec03ec8b32a1ee676a13ca3ebdf2cf6bfe8fb527f511",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "98ea764a48c87144b32ccbb9c3c7d31f4d81b09afbafcba58256e46906820c60"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "98ea764a48c87144b32ccbb9c3c7d31f4d81b09afbafcba58256e46906820c60"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "98ea764a48c87144b32ccbb9c3c7d31f4d81b09afbafcba58256e46906820c60"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "98ea764a48c87144b32ccbb9c3c7d31f4d81b09afbafcba58256e46906820c60"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "98ea764a48c87144b32ccbb9c3c7d31f4d81b09afbafcba58256e46906820c60"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "98ea764a48c87144b32ccbb9c3c7d31f4d81b09afbafcba58256e46906820c60"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "ORTH-REG-03",
+      "alias": "CG-VOLATILE-001",
+      "path": "tests/orthotes_regressions/reg_03_cg_volatile_001.c",
+      "source_sha256": "c6c4127936de22c94270e6be02eb75dc18392ed2ab685b1038573acd33213351",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9182930ff97441f295d2e2a147a94fe62665a5ecbfd69f1c57ffad7111f823a"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9182930ff97441f295d2e2a147a94fe62665a5ecbfd69f1c57ffad7111f823a"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9182930ff97441f295d2e2a147a94fe62665a5ecbfd69f1c57ffad7111f823a"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9182930ff97441f295d2e2a147a94fe62665a5ecbfd69f1c57ffad7111f823a"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9182930ff97441f295d2e2a147a94fe62665a5ecbfd69f1c57ffad7111f823a"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9182930ff97441f295d2e2a147a94fe62665a5ecbfd69f1c57ffad7111f823a"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "ORTH-REG-04",
+      "alias": "str_slash_macro",
+      "path": "tests/orthotes_regressions/reg_04_quoted_comments_macros.c",
+      "source_sha256": "9671d2f5e8bce892ffd6b80f6f77d2349a257b25183cc4768d65e91c657a9366",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9e255dedb915e57e27d7b8550771330d3823c36797a11439dfe3eb5e58db307"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9e255dedb915e57e27d7b8550771330d3823c36797a11439dfe3eb5e58db307"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9e255dedb915e57e27d7b8550771330d3823c36797a11439dfe3eb5e58db307"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9e255dedb915e57e27d7b8550771330d3823c36797a11439dfe3eb5e58db307"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9e255dedb915e57e27d7b8550771330d3823c36797a11439dfe3eb5e58db307"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "b9e255dedb915e57e27d7b8550771330d3823c36797a11439dfe3eb5e58db307"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "ORTH-REG-05",
+      "alias": "int_width_upper_bit",
+      "path": "tests/orthotes_regressions/reg_05_int_width_upper_bit.c",
+      "source_sha256": "b0d5f2605da530a7af829e3a3bae884f530df5bb8e94c3c0019e51396dba859a",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "e095439f22644e0d6df4079cc9a4045ffb6aa5e54e0d22950340c7df3515a467"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "e095439f22644e0d6df4079cc9a4045ffb6aa5e54e0d22950340c7df3515a467"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "e095439f22644e0d6df4079cc9a4045ffb6aa5e54e0d22950340c7df3515a467"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "e095439f22644e0d6df4079cc9a4045ffb6aa5e54e0d22950340c7df3515a467"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "e095439f22644e0d6df4079cc9a4045ffb6aa5e54e0d22950340c7df3515a467"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "e095439f22644e0d6df4079cc9a4045ffb6aa5e54e0d22950340c7df3515a467"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "ORTH-REG-06",
+      "alias": "vla_alloca",
+      "path": "tests/orthotes_regressions/reg_06_vla_alloca.c",
+      "source_sha256": "00ee0c5c51f4759c96552514cd2c9ebec75023de52069504801881bc8d4cc029",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "8307cd905c70e6acca842ba707e093548bc5da43bbe0dc4f17e8e678f05dd147"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "8307cd905c70e6acca842ba707e093548bc5da43bbe0dc4f17e8e678f05dd147"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "8307cd905c70e6acca842ba707e093548bc5da43bbe0dc4f17e8e678f05dd147"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "8307cd905c70e6acca842ba707e093548bc5da43bbe0dc4f17e8e678f05dd147"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "8307cd905c70e6acca842ba707e093548bc5da43bbe0dc4f17e8e678f05dd147"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "8307cd905c70e6acca842ba707e093548bc5da43bbe0dc4f17e8e678f05dd147"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "ORTH-REG-07",
+      "alias": "reg_reload_bb_dse",
+      "path": "tests/orthotes_regressions/reg_07_reg_reload_bb_dse.c",
+      "source_sha256": "d48ff64dae813d47f7c94b5fbfe4302549607ba973e8fbfe38ba0771bfe54ca1",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "aa35241aed3aa329e4aa03c110fb420a759211383d5c261b87e3ca9772070764"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "aa35241aed3aa329e4aa03c110fb420a759211383d5c261b87e3ca9772070764"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "aa35241aed3aa329e4aa03c110fb420a759211383d5c261b87e3ca9772070764"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "aa35241aed3aa329e4aa03c110fb420a759211383d5c261b87e3ca9772070764"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "aa35241aed3aa329e4aa03c110fb420a759211383d5c261b87e3ca9772070764"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "aa35241aed3aa329e4aa03c110fb420a759211383d5c261b87e3ca9772070764"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-08",
+      "alias": "cg_int32_overflow_minimal",
+      "path": "tests/cg_int32_overflow_minimal.c",
+      "ub_classification": "SANITIZER_CONFIRMED_UB",
+      "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/tests/cg_int32_overflow_minimal.c:23:20: runtime error: signed integer overflow: 1 + 2147483647 cannot be represented in type 'int'",
+      "verdict": "SKIPPED_NON_UB_FREE"
+    },
+    {
+      "id": "HIST-09",
+      "alias": "test_shift",
+      "path": "tests/test_shift.c",
+      "source_sha256": "abcf9bfd4ea544868a9b007d7a409e5d7b57220bba776fa6a894cff289f05055",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f28d9b4ca18b4067691453c88915c13f34de0964e9044e237837724196c6b181"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f28d9b4ca18b4067691453c88915c13f34de0964e9044e237837724196c6b181"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f28d9b4ca18b4067691453c88915c13f34de0964e9044e237837724196c6b181"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f28d9b4ca18b4067691453c88915c13f34de0964e9044e237837724196c6b181"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f28d9b4ca18b4067691453c88915c13f34de0964e9044e237837724196c6b181"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f28d9b4ca18b4067691453c88915c13f34de0964e9044e237837724196c6b181"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-10",
+      "alias": "test_shift2",
+      "path": "tests/test_shift2.c",
+      "source_sha256": "b58cebb314c5c16ec13cf52422857ed31e09b1a4a08be11336f43e1edf3f5ec9",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "a5f4edc93585fb9acdae4b42aa142fee8fb7a99b16b4a8d400acd1e1b522d74f"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "a5f4edc93585fb9acdae4b42aa142fee8fb7a99b16b4a8d400acd1e1b522d74f"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "a5f4edc93585fb9acdae4b42aa142fee8fb7a99b16b4a8d400acd1e1b522d74f"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "a5f4edc93585fb9acdae4b42aa142fee8fb7a99b16b4a8d400acd1e1b522d74f"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "a5f4edc93585fb9acdae4b42aa142fee8fb7a99b16b4a8d400acd1e1b522d74f"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "a5f4edc93585fb9acdae4b42aa142fee8fb7a99b16b4a8d400acd1e1b522d74f"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-11",
+      "alias": "test_vla",
+      "path": "tests/test_vla.c",
+      "source_sha256": "549a156368d4878a8e3271098c372dbeeb81c81365608aef30478d9d6e1e2402",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-12",
+      "alias": "test_vla_loop",
+      "path": "tests/test_vla_loop.c",
+      "source_sha256": "7c34eaa4feb5619c77f04bfe99496595f2cea8858664813452e81cef90c45bdf",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "84e3673959535f002ec12c82613e6d9cbed0f56c7ee02c3a0986ecb9aea5460f"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "84e3673959535f002ec12c82613e6d9cbed0f56c7ee02c3a0986ecb9aea5460f"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "84e3673959535f002ec12c82613e6d9cbed0f56c7ee02c3a0986ecb9aea5460f"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "84e3673959535f002ec12c82613e6d9cbed0f56c7ee02c3a0986ecb9aea5460f"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "84e3673959535f002ec12c82613e6d9cbed0f56c7ee02c3a0986ecb9aea5460f"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "84e3673959535f002ec12c82613e6d9cbed0f56c7ee02c3a0986ecb9aea5460f"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-13",
+      "alias": "test_hypertachys_h09_abi_alias",
+      "path": "tests/test_hypertachys_h09_abi_alias.c",
+      "source_sha256": "b0663c6ecf5c3e4aafedb7960cb36457e1a0469c47ff09698a647b456d696147",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "97e56aacd76267828a0e8e93b9b81c5f17910cebf479d7bf2caaf6ba42135f05"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "97e56aacd76267828a0e8e93b9b81c5f17910cebf479d7bf2caaf6ba42135f05"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "97e56aacd76267828a0e8e93b9b81c5f17910cebf479d7bf2caaf6ba42135f05"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "97e56aacd76267828a0e8e93b9b81c5f17910cebf479d7bf2caaf6ba42135f05"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "97e56aacd76267828a0e8e93b9b81c5f17910cebf479d7bf2caaf6ba42135f05"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "97e56aacd76267828a0e8e93b9b81c5f17910cebf479d7bf2caaf6ba42135f05"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-14",
+      "alias": "test_ir_spill_forced",
+      "path": "tests/test_ir_spill_forced.c",
+      "source_sha256": "e8ed442130ecada9f5e295a84f4fefaefea9bdfe8fb30b71f3850f2cba572213",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "695a7418ce056522fb0413f7a207f620213917eb0dd5ff22da1df8f2e19276a1"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "695a7418ce056522fb0413f7a207f620213917eb0dd5ff22da1df8f2e19276a1"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "695a7418ce056522fb0413f7a207f620213917eb0dd5ff22da1df8f2e19276a1"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "695a7418ce056522fb0413f7a207f620213917eb0dd5ff22da1df8f2e19276a1"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "695a7418ce056522fb0413f7a207f620213917eb0dd5ff22da1df8f2e19276a1"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "695a7418ce056522fb0413f7a207f620213917eb0dd5ff22da1df8f2e19276a1"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-15",
+      "alias": "test_ir_spill_pressure",
+      "path": "tests/test_ir_spill_pressure.c",
+      "ub_classification": "SANITIZER_CONFIRMED_UB",
+      "sanitizer_diagnostic": "/mnt/d/zcc-synergeia-wt/tests/test_ir_spill_pressure.c:9:24: runtime error: left shift of negative value -2401053089206501375",
+      "verdict": "SKIPPED_NON_UB_FREE"
+    },
+    {
+      "id": "HIST-16",
+      "alias": "test_phase11_stack_arg_spill",
+      "path": "tests/test_phase11_stack_arg_spill.c",
+      "source_sha256": "c50918678c81a7cc760404692055aedfcc7056004c71992c61641708b304e7ea",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "163bc8bf028a0c5d1e3cda0e904502d2b4d3d0796810f60f97088925e0c4bf0a"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "163bc8bf028a0c5d1e3cda0e904502d2b4d3d0796810f60f97088925e0c4bf0a"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "163bc8bf028a0c5d1e3cda0e904502d2b4d3d0796810f60f97088925e0c4bf0a"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "163bc8bf028a0c5d1e3cda0e904502d2b4d3d0796810f60f97088925e0c4bf0a"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "163bc8bf028a0c5d1e3cda0e904502d2b4d3d0796810f60f97088925e0c4bf0a"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "163bc8bf028a0c5d1e3cda0e904502d2b4d3d0796810f60f97088925e0c4bf0a"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-17",
+      "alias": "test_phase16_alias_aggregate_mutation",
+      "path": "tests/test_phase16_alias_aggregate_mutation.c",
+      "source_sha256": "5777f0fc0ba38a15c7748b99e8aa702a86d650fcd2629ce3aab00b653f4a8885",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "24163b025ccb0fd3b49dc93e139a4266f77d20668088f8ddd988e0699c9f4434"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "24163b025ccb0fd3b49dc93e139a4266f77d20668088f8ddd988e0699c9f4434"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "24163b025ccb0fd3b49dc93e139a4266f77d20668088f8ddd988e0699c9f4434"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "24163b025ccb0fd3b49dc93e139a4266f77d20668088f8ddd988e0699c9f4434"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "24163b025ccb0fd3b49dc93e139a4266f77d20668088f8ddd988e0699c9f4434"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "24163b025ccb0fd3b49dc93e139a4266f77d20668088f8ddd988e0699c9f4434"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-18",
+      "alias": "test_phase17_fp_integer_pressure",
+      "path": "tests/test_phase17_fp_integer_pressure.c",
+      "source_sha256": "2b1b5b00bed46b1f024f8506e5b20e4a8db150cc20e1758a223315c56437c997",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "cdbd8a4352c541df6ee90073186385b9b8e32908991b8ea0b4d71b1258311077"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "cdbd8a4352c541df6ee90073186385b9b8e32908991b8ea0b4d71b1258311077"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "cdbd8a4352c541df6ee90073186385b9b8e32908991b8ea0b4d71b1258311077"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "cdbd8a4352c541df6ee90073186385b9b8e32908991b8ea0b4d71b1258311077"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "cdbd8a4352c541df6ee90073186385b9b8e32908991b8ea0b4d71b1258311077"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "cdbd8a4352c541df6ee90073186385b9b8e32908991b8ea0b4d71b1258311077"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-19",
+      "alias": "abi_funcptr_int_to_double",
+      "path": "tests/abi_funcptr_int_to_double.c",
+      "source_sha256": "6d60a2d8824e2eee009ef387f75b45515580112c11abe6449f11220fcd65b8fd",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f92d5e43d098e5b6fd43870def6662a9491d26694a95f4165c9475b554e74e70"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f92d5e43d098e5b6fd43870def6662a9491d26694a95f4165c9475b554e74e70"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f92d5e43d098e5b6fd43870def6662a9491d26694a95f4165c9475b554e74e70"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f92d5e43d098e5b6fd43870def6662a9491d26694a95f4165c9475b554e74e70"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f92d5e43d098e5b6fd43870def6662a9491d26694a95f4165c9475b554e74e70"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "f92d5e43d098e5b6fd43870def6662a9491d26694a95f4165c9475b554e74e70"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "HIST-20",
+      "alias": "abi_int_to_double_bug",
+      "path": "tests/abi_int_to_double_bug.c",
+      "source_sha256": "3aefd611783ea813ebe21e2e0fdb2d276bc8f96d5f21e246ef38de7ebfdf45c2",
+      "ub_classification": "DEFINED_UB_FREE",
+      "configs": {
+        "O0": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "061c7fd91e70202b8217a6d674432cc613fbe75144b89dcbb60d2030575187b6"
+        },
+        "O1": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "061c7fd91e70202b8217a6d674432cc613fbe75144b89dcbb60d2030575187b6"
+        },
+        "O2": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "061c7fd91e70202b8217a6d674432cc613fbe75144b89dcbb60d2030575187b6"
+        },
+        "Os": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "061c7fd91e70202b8217a6d674432cc613fbe75144b89dcbb60d2030575187b6"
+        },
+        "O2_emit_obj": {
+          "matched_oracle": true,
+          "link_mode": "emit_obj_gcc_link",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "061c7fd91e70202b8217a6d674432cc613fbe75144b89dcbb60d2030575187b6"
+        },
+        "O2_verify_state": {
+          "matched_oracle": true,
+          "link_mode": "zld_direct",
+          "zcc_rc": 0,
+          "gcc_rc": 0,
+          "stdout_sha256": "061c7fd91e70202b8217a6d674432cc613fbe75144b89dcbb60d2030575187b6"
+        }
+      },
+      "verdict": "PASS"
+    }
+  ]
+}

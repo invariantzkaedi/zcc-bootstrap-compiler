@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-hyperopt-wt"
+ROOT = "/mnt/d/zcc-synergeia-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 MIN_DIR = os.path.join(EVIDENCE_DIR, "MINIMIZED_REPRODUCERS")
 
@@ -76,18 +76,32 @@ def check_defined_behavior_i04(c_path):
         for cc in ("gcc", "clang"):
             out_bin = os.path.join(td, f"ub_{cc}")
             cr = run_exe([cc, *san_flags, c_path, "-o", out_bin, "-lm"], cwd=td, timeout=30)
-            if cr["timed_out"] or cr["rc"] != 0:
-                details[cc] = {"compile_rc": cr["rc"], "status": "UNEXPECTED_COMPILE_ERROR", "stderr": cr["stderr"][:300]}
-                return {"classification": "UNEXPECTED_COMPILE_ERROR", "ub_free": False, "details": details}
+            if cr["timed_out"]:
+                details[cc] = {"compile_rc": cr["rc"], "status": "TIMEOUT", "stderr": cr["stderr"][:300]}
+                return {"classification": "TIMEOUT", "ub_free": False, "details": details, "diagnostic": "sanitizer compile timeout"}
+            if cr["rc"] != 0:
+                details[cc] = {"compile_rc": cr["rc"], "status": "REFERENCE_COMPILE_FAILURE", "stderr": cr["stderr"][:300]}
+                return {"classification": "REFERENCE_COMPILE_FAILURE", "ub_free": False, "details": details, "diagnostic": cr["stderr"].strip()[:300]}
             rr = run_exe([out_bin], cwd=td, env=env, timeout=8)
             if rr["timed_out"]:
-                details[cc] = {"run_rc": rr["rc"], "status": "TIMEOUT_OR_NONTERM"}
-                return {"classification": "TIMEOUT_OR_NONTERM", "ub_free": False, "details": details}
+                details[cc] = {"run_rc": rr["rc"], "status": "TIMEOUT"}
+                return {"classification": "TIMEOUT", "ub_free": False, "details": details, "diagnostic": "sanitizer runtime timeout"}
             if rr["rc"] != 0:
-                details[cc] = {"run_rc": rr["rc"], "status": "UB_TRIGGERED", "stderr": rr["stderr"][:300]}
-                return {"classification": "UB_TRIGGERED", "ub_free": False, "details": details}
+                stderr_txt = rr["stderr"] or ""
+                diag_lines = [
+                    ln.strip() for ln in stderr_txt.splitlines()
+                    if ("runtime error:" in ln or "UndefinedBehaviorSanitizer" in ln or "AddressSanitizer" in ln)
+                ]
+                if diag_lines:
+                    details[cc] = {"run_rc": rr["rc"], "status": "SANITIZER_CONFIRMED_UB", "stderr": stderr_txt[:400]}
+                    return {"classification": "SANITIZER_CONFIRMED_UB", "ub_free": False, "details": details, "diagnostic": diag_lines[0][:300]}
+                if rr["rc"] < 0:
+                    details[cc] = {"run_rc": rr["rc"], "status": "SANITIZER_RUNTIME_FAILURE", "stderr": stderr_txt[:400]}
+                    return {"classification": "SANITIZER_RUNTIME_FAILURE", "ub_free": False, "details": details, "diagnostic": f"signal_rc={rr['rc']}"}
+                details[cc] = {"run_rc": rr["rc"], "status": "NONZERO_PROGRAM_EXIT", "stderr": stderr_txt[:400]}
+                return {"classification": "NONZERO_PROGRAM_EXIT", "ub_free": False, "details": details, "diagnostic": f"exit_rc={rr['rc']}"}
             details[cc] = {"run_rc": 0, "stdout_sha256": hashlib.sha256(rr["stdout"].encode("utf-8")).hexdigest()}
-    return {"classification": "DEFINED_UB_FREE", "ub_free": True, "details": details}
+    return {"classification": "DEFINED_UB_FREE", "ub_free": True, "details": details, "diagnostic": ""}
 
 
 def compile_and_run_single(compiler_bin, flags, c_path, td, env_extra=None, emit_obj=False):
@@ -392,12 +406,23 @@ def run_historical_regressions_i13():
         c_sha = sha256_file(full_p)
         ub_res = check_defined_behavior_i04(full_p)
         if not ub_res["ub_free"]:
-            # Preserve honest classification without fabricating pass
-            results.append({
-                "id": item["id"], "alias": item["alias"], "path": item["path"],
-                "ub_classification": ub_res["classification"], "verdict": "SKIPPED_NON_UB_FREE",
-            })
-            registry_records.append({**item, "source_sha256": c_sha, "ub_classification": ub_res["classification"], "status": "EXCLUDED_UB"})
+            if ub_res["classification"] == "SANITIZER_CONFIRMED_UB":
+                results.append({
+                    "id": item["id"], "alias": item["alias"], "path": item["path"],
+                    "ub_classification": ub_res["classification"],
+                    "sanitizer_diagnostic": ub_res.get("diagnostic", ""),
+                    "verdict": "SKIPPED_NON_UB_FREE",
+                })
+                registry_records.append({**item, "source_sha256": c_sha, "ub_classification": ub_res["classification"], "diagnostic": ub_res.get("diagnostic", ""), "status": "EXCLUDED_UB"})
+            else:
+                all_passed = False
+                results.append({
+                    "id": item["id"], "alias": item["alias"], "path": item["path"],
+                    "ub_classification": ub_res["classification"],
+                    "diagnostic": ub_res.get("diagnostic", ""),
+                    "verdict": "FAIL",
+                })
+                registry_records.append({**item, "source_sha256": c_sha, "ub_classification": ub_res["classification"], "diagnostic": ub_res.get("diagnostic", ""), "status": "INCONCLUSIVE"})
             continue
 
         with tempfile.TemporaryDirectory(prefix="orthotes_reg_") as td:
@@ -624,8 +649,8 @@ int main(void) {
             "expected_culprit": "-fno-peephole",
             "patch": lambda s: replace_exact(
                 s,
-                "    if (g_opt_peephole && strncmp(s, \"    movq $\", 10) == 0) {\n      long long imm = 0;\n      char expect[64];\n      if (sscanf(s, \"    movq $%lld, %%rax\", &imm) == 1 && imm > 0 && imm <= 2147483647LL) {",
-                "    if (g_opt_peephole && strncmp(s, \"    movq $\", 10) == 0) {\n      long long imm = 0;\n      char expect[64];\n      if (sscanf(s, \"    movq $%lld, %%rax\", &imm) == 1 && imm >= -1 && imm <= 2147483647LL) {",
+                "    if ((only_phase == 0 || only_phase == 1) && g_opt_peephole && strncmp(s, \"    movq $\", 10) == 0) {\n      long long imm = 0;\n      char expect[64];\n      if (sscanf(s, \"    movq $%lld, %%rax\", &imm) == 1 && imm > 0 && imm <= 2147483647LL) {",
+                "    if ((only_phase == 0 || only_phase == 1) && g_opt_peephole && strncmp(s, \"    movq $\", 10) == 0) {\n      long long imm = 0;\n      char expect[64];\n      if (sscanf(s, \"    movq $%lld, %%rax\", &imm) == 1 && imm >= -1 && imm <= 2147483647LL) {",
                 "M3",
             ),
             "reproducer_c": r'''#include <stdint.h>

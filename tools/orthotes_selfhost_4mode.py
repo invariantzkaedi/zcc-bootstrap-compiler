@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-hyperopt-wt"
+ROOT = "/mnt/d/zcc-synergeia-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 
 

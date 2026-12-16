@@ -1,0 +1,219 @@
+{
+  "schema": "zkaedi.synergeia.opt_fingerprints.v1",
+  "generated_utc": "2026-12-16T04:39:59Z",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "compilation_units": {
+    "quickjs": {
+      "source": "third_party/upstream_deps/quickjs-2024-01-13/quickjs.c",
+      "byte_identical_s_and_o": true,
+      "baseline": {
+        "s_sha256": "eb99585ee5c32a557dbd45c6cdf790378229d45cfe9ead8a2986d514220cd526",
+        "o_sha256": "bded30d77eac6b84a54458d06cb3935bf4ac170b10ccf5954769b7b7aa2bedd7",
+        "o_bytes": 2422720
+      },
+      "functions_reported": 1389,
+      "target_function": "JS_CallInternal",
+      "explain_sample": [
+        "[OPT-EXPLAIN] fn=JS_CallInternal opt=O2 order=12345 insns=16898->15943 reg_pressure=14 stack=4096->4096 applied(sib=2,r10=0,setcc=0,ext=309,loop=0) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)",
+        "[OPT-EXPLAIN] fn=JS_CallInternal opt=O2 order=12345 insns=16898->15943 reg_pressure=14 stack=4096->4096 applied(sib=2,r10=0,setcc=0,ext=309,loop=0) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)"
+      ],
+      "trace_event_count": 622,
+      "trace_sample": [
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=JS_CallInternal pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\""
+      ]
+    },
+    "deflate": {
+      "source": "third_party/upstream_deps/zlib-1.3.1/deflate.c",
+      "byte_identical_s_and_o": true,
+      "baseline": {
+        "s_sha256": "eb956a902d01378dd13258dbdd5d3391f075411737ee773867365667af299dd6",
+        "o_sha256": "ba561207eb03d8e504e189a43e1aac6a43d2d0a3900952bb5fbd6117c99cae12",
+        "o_bytes": 57656
+      },
+      "functions_reported": 27,
+      "target_function": "longest_match",
+      "explain_sample": [
+        "[OPT-EXPLAIN] fn=longest_match opt=O2 order=12345 insns=384->331 reg_pressure=13 stack=262->262 applied(sib=3,r10=0,setcc=0,ext=42,loop=0) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)",
+        "[OPT-EXPLAIN] fn=longest_match opt=O2 order=12345 insns=384->331 reg_pressure=13 stack=262->262 applied(sib=3,r10=0,setcc=0,ext=42,loop=0) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)"
+      ],
+      "trace_event_count": 90,
+      "trace_sample": [
+        "[OPT-TRACE] fn=longest_match pass=sib_fold status=applied reason=sib_load_fold before=\"    leaq (%rdi,%r12,1), %rax\" after=\"    movzbq (%rdi,%r12,1), %rax\"",
+        "[OPT-TRACE] fn=longest_match pass=sib_fold status=applied reason=sib_load_fold before=\"    leaq (%r13,%r12,1), %rax\" after=\"    movzbq (%r13,%r12,1), %rax\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=mov_roundtrip_to_reg before=\"    movq %rax, %r13\" after=\"\"",
+        "[OPT-TRACE] fn=longest_match pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\""
+      ]
+    },
+    "lua_lvm": {
+      "source": "third_party/upstream_deps/lua-5.4.6/src/lvm.c",
+      "byte_identical_s_and_o": true,
+      "baseline": {
+        "s_sha256": "aafb8ad527c386d604c0e4aa6b748021aa76519cd353458aa10a1160dda7f03f",
+        "o_sha256": "13ff2017736753911fe606dc8acb8f0bf5ae347952ab7221a664521ca887d1f9",
+        "o_bytes": 102256
+      },
+      "functions_reported": 32,
+      "target_function": "luaV_execute",
+      "explain_sample": [
+        "[OPT-EXPLAIN] fn=luaV_execute opt=O2 order=12345 insns=9120->8131 reg_pressure=14 stack=16777215->16777215 applied(sib=1,r10=0,setcc=0,ext=166,loop=0) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)",
+        "[OPT-EXPLAIN] fn=luaV_execute opt=O2 order=12345 insns=9120->8131 reg_pressure=14 stack=16777215->16777215 applied(sib=1,r10=0,setcc=0,ext=166,loop=0) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)"
+      ],
+      "trace_event_count": 334,
+      "trace_sample": [
+        "[OPT-TRACE] fn=luaV_execute pass=sib_fold status=applied reason=sib_load_fold before=\"    leaq (%rcx,%rax,8), %rax\" after=\"    movq (%rcx,%rax,8), %rax\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\"",
+        "[OPT-TRACE] fn=luaV_execute pass=ext_elim status=applied reason=zext_cltq_movl_elim before=\"    cltq\" after=\"\""
+      ]
+    },
+    "bench_matmul": {
+      "source": "tests/benchmarks/bench_matmul.c",
+      "byte_identical_s_and_o": true,
+      "baseline": {
+        "s_sha256": "f132cde7190e0c80f66cf271df58cdc3291a9ca0c6e476fac6b5eb94f2b4e513",
+        "o_sha256": "c075b322d85149e03e7da9edc909c17f2228e1ea9088834c7ccfbacde3e0d3d0",
+        "o_bytes": 3816
+      },
+      "functions_reported": 1,
+      "target_function": "main",
+      "explain_sample": [
+        "[OPT-EXPLAIN] fn=main opt=O2 order=12345 insns=228->202 reg_pressure=11 stack=128->128 applied(sib=2,r10=0,setcc=0,ext=0,loop=5) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)",
+        "[OPT-EXPLAIN] fn=main opt=O2 order=12345 insns=228->202 reg_pressure=11 stack=128->128 applied(sib=2,r10=0,setcc=0,ext=0,loop=5) rejected(r10_live=0,r10_clob=0,rax_live=0,flags_live=0,lbl_oob=0,disp_oob=0)"
+      ],
+      "trace_event_count": 14,
+      "trace_sample": [
+        "[OPT-TRACE] fn=main pass=sib_fold status=applied reason=sib_store_fold before=\"    leaq (%rax,%r15,8), %rax\" after=\"    movq %r11, (%rax,%r15,8)\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %r15, %rax\" after=\"    addl $1, %r15d\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %rbx, %rax\" after=\"    addl $1, %ebx\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %r12, %rax\" after=\"    addl $1, %r12d\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %r15, %rax\" after=\"    addl $1, %r15d\"",
+        "[OPT-TRACE] fn=main pass=sib_fold status=applied reason=sib_load_fold before=\"    leaq (%r14,%r15,8), %rax\" after=\"    movq (%r14,%r15,8), %rax\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %r15, %rax\" after=\"    addl $1, %r15d\"",
+        "[OPT-TRACE] fn=main pass=sib_fold status=applied reason=sib_store_fold before=\"    leaq (%rax,%r15,8), %rax\" after=\"    movq %r11, (%rax,%r15,8)\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %r15, %rax\" after=\"    addl $1, %r15d\"",
+        "[OPT-TRACE] fn=main pass=loop_inc status=applied reason=loop_inc32 before=\"    movq %rbx, %rax\" after=\"    addl $1, %ebx\""
+      ]
+    }
+  },
+  "highlighted_fingerprints": {
+    "JS_CallInternal": {
+      "schema": "zcc.opt_report.v1",
+      "function": "JS_CallInternal",
+      "optimization_level": "O2",
+      "opt_order": "12345",
+      "instructions_before": 16898,
+      "instructions_after": 15943,
+      "estimated_register_pressure": 14,
+      "stack_bytes_before": 4096,
+      "stack_bytes_after": 4096,
+      "passes_applied": [
+        "sib_fold:2",
+        "ext_elim:309"
+      ],
+      "passes_rejected": [],
+      "rejection_reasons": {
+        "r10_live_out": 0,
+        "r10_clobber_or_abort": 0,
+        "rax_live_out": 0,
+        "flags_live_out": 0,
+        "disp_oob": 0,
+        "label_oob": 0
+      }
+    },
+    "longest_match": {
+      "schema": "zcc.opt_report.v1",
+      "function": "longest_match",
+      "optimization_level": "O2",
+      "opt_order": "12345",
+      "instructions_before": 384,
+      "instructions_after": 331,
+      "estimated_register_pressure": 13,
+      "stack_bytes_before": 262,
+      "stack_bytes_after": 262,
+      "passes_applied": [
+        "sib_fold:3",
+        "ext_elim:42"
+      ],
+      "passes_rejected": [],
+      "rejection_reasons": {
+        "r10_live_out": 0,
+        "r10_clobber_or_abort": 0,
+        "rax_live_out": 0,
+        "flags_live_out": 0,
+        "disp_oob": 0,
+        "label_oob": 0
+      }
+    },
+    "luaV_execute": {
+      "schema": "zcc.opt_report.v1",
+      "function": "luaV_execute",
+      "optimization_level": "O2",
+      "opt_order": "12345",
+      "instructions_before": 9120,
+      "instructions_after": 8131,
+      "estimated_register_pressure": 14,
+      "stack_bytes_before": 16777215,
+      "stack_bytes_after": 16777215,
+      "passes_applied": [
+        "sib_fold:1",
+        "ext_elim:166"
+      ],
+      "passes_rejected": [],
+      "rejection_reasons": {
+        "r10_live_out": 0,
+        "r10_clobber_or_abort": 0,
+        "rax_live_out": 0,
+        "flags_live_out": 0,
+        "disp_oob": 0,
+        "label_oob": 0
+      }
+    },
+    "main": {
+      "schema": "zcc.opt_report.v1",
+      "function": "main",
+      "optimization_level": "O2",
+      "opt_order": "12345",
+      "instructions_before": 228,
+      "instructions_after": 202,
+      "estimated_register_pressure": 11,
+      "stack_bytes_before": 128,
+      "stack_bytes_after": 128,
+      "passes_applied": [
+        "sib_fold:2",
+        "loop_inc:5"
+      ],
+      "passes_rejected": [],
+      "rejection_reasons": {
+        "r10_live_out": 0,
+        "r10_clobber_or_abort": 0,
+        "rax_live_out": 0,
+        "flags_live_out": 0,
+        "disp_oob": 0,
+        "label_oob": 0
+      }
+    }
+  },
+  "all_byte_identical": true,
+  "verdict": "PASS"
+}

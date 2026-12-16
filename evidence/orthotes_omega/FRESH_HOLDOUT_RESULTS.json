@@ -1,0 +1,39 @@
+{
+  "gate": "I17",
+  "generated_utc": "2026-12-16T05:12:45.348365+00:00",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "seed": 998877665,
+  "generator_families": [
+    "F0_nested_loops_branch",
+    "F1_array_sib_indexing",
+    "F2_pointer_aliasing_volatile",
+    "F3_width_sign_zero_ext",
+    "F4_deep_expr_r10_pressure",
+    "F5_switch_and_setcc_chains",
+    "F6_struct_bitfield_abi",
+    "F7_loop_inc_stride_shifts"
+  ],
+  "family_function_counts": {
+    "F0_nested_loops_branch": 3125,
+    "F1_array_sib_indexing": 3125,
+    "F2_pointer_aliasing_volatile": 3125,
+    "F3_width_sign_zero_ext": 3125,
+    "F4_deep_expr_r10_pressure": 3125,
+    "F5_switch_and_setcc_chains": 3125,
+    "F6_struct_bitfield_abi": 3125,
+    "F7_loop_inc_stride_shifts": 3125
+  },
+  "total_functions": 25000,
+  "passed_functions": 25000,
+  "oracles": [
+    "gcc -O2",
+    "clang -O2",
+    "pure_python_3rd_oracle_2000"
+  ],
+  "python_oracle_checked": 2000,
+  "python_oracle_mismatches": 0,
+  "oracle_disagreements": 0,
+  "findings": [],
+  "elapsed_s": 30.35,
+  "verdict": "PASS"
+}

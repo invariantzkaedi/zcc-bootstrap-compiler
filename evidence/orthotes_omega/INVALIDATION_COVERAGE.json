@@ -1,0 +1,222 @@
+{
+  "gate": "I10_I11",
+  "generated_utc": "2026-12-16T04:40:46.749043+00:00",
+  "verdict": "PASS",
+  "stateless_peephole_audit": {
+    "function": "belt_peephole_pass",
+    "total_lines": 13,
+    "decoupled_stateless": true,
+    "bb_slots_references": [],
+    "have_slot_references": [],
+    "continue_sites": 0,
+    "rewrite_sites": 0,
+    "status": "PASS"
+  },
+  "single_exit_bb_pass_audit": {
+    "function": "belt_bb_loadstore_pass",
+    "total_lines": 163,
+    "single_exit_loop_enforced": true,
+    "central_transition_called": true,
+    "shadow_compare_called": true,
+    "post_classification_outer_bypasses": [],
+    "harmless_pre_or_inner_continues": [
+      {
+        "line": 2352,
+        "text": "if (!s || !s[0]) continue;",
+        "brace_depth": 2
+      },
+      {
+        "line": 2382,
+        "text": "if (!st.bb_slots[k].valid) continue;",
+        "brace_depth": 5
+      },
+      {
+        "line": 2396,
+        "text": "if (!st.bb_slots[k].valid) continue;",
+        "brace_depth": 5
+      }
+    ],
+    "early_returns": [],
+    "last_transition_offset_from_end": 7,
+    "status": "PASS"
+  },
+  "centralized_transition_dispatcher": {
+    "function": "belt_bb_apply_transition",
+    "handled_event_count": 15,
+    "handled_events": [
+      {
+        "event": "BELT_EV_DATA_ENTER",
+        "line": 1160
+      },
+      {
+        "event": "BELT_EV_TEXT_ENTER",
+        "line": 1165
+      },
+      {
+        "event": "BELT_EV_VOLATILE_TAG",
+        "line": 1170
+      },
+      {
+        "event": "BELT_EV_VOLATILE_INSN",
+        "line": 1174
+      },
+      {
+        "event": "BELT_EV_DEBUG_NOOP",
+        "line": 1178
+      },
+      {
+        "event": "BELT_EV_SAFE_REG_READ",
+        "line": 1179
+      },
+      {
+        "event": "BELT_EV_RBP_STORE",
+        "line": 1181
+      },
+      {
+        "event": "BELT_EV_RBP_LOAD_HIT_SAME",
+        "line": 1199
+      },
+      {
+        "event": "BELT_EV_RBP_LOAD_FWD",
+        "line": 1201
+      },
+      {
+        "event": "BELT_EV_RBP_LOAD_MISS",
+        "line": 1207
+      },
+      {
+        "event": "BELT_EV_REG_MOV",
+        "line": 1217
+      },
+      {
+        "event": "BELT_EV_RBP_CMP",
+        "line": 1222
+      },
+      {
+        "event": "BELT_EV_LABEL_MERGE",
+        "line": 1227
+      },
+      {
+        "event": "BELT_EV_FULL_CLEAR",
+        "line": 1228
+      },
+      {
+        "event": "BELT_EV_NONE",
+        "line": 1229
+      }
+    ],
+    "has_fail_safe_default": true
+  },
+  "additional_invalidation_paths": {
+    "beltistos_peephole_and_cfg": {
+      "total_lines": 219,
+      "decoupled_pass_calls": [
+        {
+          "line": 2542,
+          "text": "elim += belt_peephole_pass(ptrs, n, &vctx);"
+        },
+        {
+          "line": 2546,
+          "text": "elim += belt_bb_loadstore_pass(ptrs, n, &vctx);"
+        }
+      ],
+      "volatile_guard_sites": 0
+    },
+    "centralized_invalidation_sites_part5": [
+      {
+        "line": 974,
+        "text": "static void belt_slots_clear(BeltSlot *slots) {"
+      },
+      {
+        "line": 1152,
+        "text": "static void belt_bb_reset_all(BeltBBState *st) {"
+      },
+      {
+        "line": 1154,
+        "text": "belt_slots_clear(st->bb_slots);"
+      },
+      {
+        "line": 1157,
+        "text": "static void belt_bb_apply_transition(BeltBBState *st, BeltStateEventKind ev,"
+      },
+      {
+        "line": 1163,
+        "text": "belt_bb_reset_all(st);"
+      },
+      {
+        "line": 1168,
+        "text": "belt_bb_reset_all(st);"
+      },
+      {
+        "line": 1172,
+        "text": "belt_bb_reset_all(st);"
+      },
+      {
+        "line": 1176,
+        "text": "belt_bb_reset_all(st);"
+      },
+      {
+        "line": 1231,
+        "text": "belt_bb_reset_all(st);"
+      },
+      {
+        "line": 2347,
+        "text": "belt_bb_reset_all(&st);"
+      },
+      {
+        "line": 2495,
+        "text": "belt_bb_apply_transition(&st, ev, soff, sw, reg_arg, i);"
+      }
+    ],
+    "per_function_flag_resets_part4": [
+      {
+        "line": 49,
+        "text": "static int g_func_needs_abi_scratch = 0;"
+      },
+      {
+        "line": 50,
+        "text": "static int g_func_has_vla_or_alloca = 0;"
+      },
+      {
+        "line": 51,
+        "text": "static int g_func_has_inline_asm = 0;"
+      },
+      {
+        "line": 53,
+        "text": "static int g_func_has_calls = 0;"
+      },
+      {
+        "line": 54,
+        "text": "static int g_func_has_struct_copy = 0;"
+      },
+      {
+        "line": 55,
+        "text": "static int g_func_has_bitfield = 0;"
+      },
+      {
+        "line": 56,
+        "text": "static int g_func_has_va_arg = 0;"
+      },
+      {
+        "line": 8397,
+        "text": "g_func_has_vla_or_alloca = 0;"
+      },
+      {
+        "line": 8398,
+        "text": "g_func_has_inline_asm = 0;"
+      },
+      {
+        "line": 8400,
+        "text": "g_func_has_calls = 0;"
+      },
+      {
+        "line": 8402,
+        "text": "g_func_has_bitfield = 0;"
+      },
+      {
+        "line": 8403,
+        "text": "g_func_has_va_arg = 0;"
+      }
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "gate": "I19",
+  "generated_utc": "2026-12-16T04:50:44.388037+00:00",
+  "zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "h10_upstream_suites": {
+    "gate": "H10",
+    "elapsed_s": 345.79,
+    "suites": {
+      "g72_translation_validation": {
+        "script": "tools/beltistos_translation_validation.py",
+        "returncode": 0,
+        "elapsed_s": 219.85,
+        "stdout_tail": "[04:45:48Z]   sqlite_wal_regression: PASS\n[04:45:48Z] Running G49 long double ABI, G54 cleanroom install & strict GCC/Clang/MinGW warnings...\n[04:48:28Z]   g49_long_double_abi: PASS\n[04:48:28Z]   g54_cleanroom_install: PASS\n[04:48:28Z]   warnings_gcc_strict: PASS\n[04:48:28Z]   warnings_clang_strict: PASS\n[04:48:28Z]   warnings_mingw_codegen_strict: PASS\n[04:48:28Z] G72_COMPLETE verdict=PASS out=/mnt/d/zcc-synergeia-wt/evidence/beltistos_omega/G72_TRANSLATION_VALIDATION.json",
+        "stderr_tail": "",
+        "verdict": "PASS"
+      },
+      "quickjs": {
+        "script": "tools/arete_g77_quickjs.py",
+        "returncode": 0,
+        "elapsed_s": 27.92,
+        "stdout_tail": "[G77] Compiling unmodified QuickJS 2024-01-13 with zcc -O2...\n[G77] Compiling unmodified QuickJS 2024-01-13 with gcc -O2...\n[G77] Compiling unmodified QuickJS 2024-01-13 with clang -O2...\n[G77]   zcc tests: 11/11 eval_ok=True\n[G77]   gcc tests: 11/11 eval_ok=True\n[G77]   clang tests: 11/11 eval_ok=True\n[G77] G77_COMPLETE verdict=PASS",
+        "stderr_tail": "",
+        "verdict": "PASS"
+      },
+      "sqlite": {
+        "script": "tools/arete_g78_sqlite_expanded.py",
+        "returncode": 0,
+        "elapsed_s": 60.59,
+        "stdout_tail": "[G78] Compiling SQLite 3.45.0 (FTS5/RTree/JSON/Math) with zcc -O2...\n[G78] Compiling SQLite 3.45.0 (FTS5/RTree/JSON/Math) with gcc -O2...\n[G78] Compiling SQLite 3.45.0 (FTS5/RTree/JSON/Math) with clang -O2...\n[G78] G78_COMPLETE verdict=PASS_SCOPE_QUALIFIED",
+        "stderr_tail": "",
+        "verdict": "PASS"
+      },
+      "zlib": {
+        "script": "tools/tachys_t3_zlib.py",
+        "returncode": 0,
+        "elapsed_s": 10.81,
+        "stdout_tail": "[zlib] Qualifying with zcc_O2...\n[zlib]   zcc_O2: text=115160B med=115.36ms compile=0.199s\n[zlib] Qualifying with gcc_O2...\n[zlib]   gcc_O2: text=88909B med=59.92ms compile=0.288s\n[zlib] Qualifying with clang_O2...\n[zlib]   clang_O2: text=92768B med=61.77ms compile=0.189s\n[zlib] T3A_COMPLETE verdict=PASS out=/mnt/d/zcc-synergeia-wt/evidence/tachys_omega/T3_ZLIB_QUALIFICATION.json",
+        "stderr_tail": "",
+        "verdict": "PASS"
+      },
+      "cjson": {
+        "script": "tools/tachys_t3_cjson.py",
+        "returncode": 0,
+        "elapsed_s": 1.85,
+        "stdout_tail": "[cjson]   zcc_O2: text=33090B med=4.37ms out=CJSON_OK bad_rej=5 print=b14e8a4deb895a8f pretty=05818a1dcf229f46 min=2048d87b3ed3eace stress=8d6338abf084c350\n[cjson]   gcc_O2: text=24202B med=2.89ms out=CJSON_OK bad_rej=5 print=b14e8a4deb895a8f pretty=05818a1dcf229f46 min=2048d87b3ed3eace stress=8d6338abf084c350\n[cjson]   clang_O2: text=26356B med=2.77ms out=CJSON_OK bad_rej=5 print=b14e8a4deb895a8f pretty=05818a1dcf229f46 min=2048d87b3ed3eace stress=8d6338abf084c350\n[cjson] T3B_COMPLETE verdict=PASS out=/mnt/d/zcc-synergeia-wt/evidence/tachys_omega/T3_CJSON_QUALIFICATION.json",
+        "stderr_tail": "",
+        "verdict": "PASS"
+      },
+      "lua_conformance": {
+        "files_compiled": 33,
+        "gcc_output": "LUA_OK:723742979:16890176:false:40",
+        "zcc_output": "LUA_OK:723742979:16890176:false:40",
+        "verdict": "PASS"
+      }
+    },
+    "verdict": "PASS"
+  },
+  "shadow_verified_large_cus": {
+    "quickjs_c": {
+      "label": "quickjs",
+      "source": "third_party/upstream_deps/quickjs-2024-01-13/quickjs.c",
+      "returncode": 0,
+      "obj_bytes": 2238832,
+      "obj_sha256": "1d5bc17138b9b0fc36062d8c3c65a7810b05a5bb070cf5424c58b652a6bf5c61",
+      "elapsed_s": 3.21,
+      "stderr_tail": "",
+      "verdict": "PASS"
+    },
+    "lua_lvm_c": {
+      "label": "lua_lvm",
+      "source": "third_party/upstream_deps/lua-5.4.6/src/lvm.c",
+      "returncode": 0,
+      "obj_bytes": 102256,
+      "obj_sha256": "13ff2017736753911fe606dc8acb8f0bf5ae347952ab7221a664521ca887d1f9",
+      "elapsed_s": 0.6,
+      "stderr_tail": "",
+      "verdict": "PASS"
+    },
+    "sqlite3_c": {
+      "label": "sqlite3",
+      "source": "third_party/upstream_deps/sqlite-amalgamation-3450000/sqlite3.c",
+      "returncode": 0,
+      "obj_bytes": 2880416,
+      "obj_sha256": "b54a80d63913511e54fceff526f4058bc4d3498572233dc7a3bc85d67e13df75",
+      "elapsed_s": 6.13,
+      "stderr_tail": "",
+      "verdict": "PASS"
+    }
+  },
+  "elapsed_s": 355.92,
+  "verdict": "PASS"
+}
