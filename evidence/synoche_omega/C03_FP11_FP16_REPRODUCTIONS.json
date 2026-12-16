@@ -1,0 +1,60 @@
+{
+  "schema": "zkaedi.synoche.c03_fp11_fp16_reproductions.v1",
+  "generated_utc": "2026-12-16T08:50:47Z",
+  "target_verifier": "/mnt/d/zcc-elenchos-wt/tools/elenchos_independent_verifier.py",
+  "total_fp": 6,
+  "reproduced_count": 6,
+  "conditions": [
+    {
+      "id": "FP11",
+      "title": "Empty/truncated artifact inventory accepted silently",
+      "mutation": "Cleared E01.preserved_krisis_artifacts (17 -> 0 keys)",
+      "unmodified_verifier_verdict": "PASS",
+      "reproduced": true
+    },
+    {
+      "id": "FP12",
+      "title": "Spoofed Z3 obligation/negative-control names & stripped M3 unconditional witness accepted",
+      "mutation": "Renamed all 62 obligations -> SPOOFED_OBLIGATION_*, all 8 controls -> SPOOFED_NEG_CTRL_*, cleared M3 unconditional_contradiction & lhs/rhs",
+      "unmodified_verifier_verdict": "PASS",
+      "reproduced": true
+    },
+    {
+      "id": "FP13",
+      "title": "Missing/empty --zcc-bin silently skips compiler executable authentication",
+      "mutation": "CLI --zcc-bin /tmp/does_not_exist_zcc_binary and --zcc-bin ''",
+      "rc_missing_path": 0,
+      "stdout_missing_path": "[ELENCHOS E09/E20] PASS | trials=24750 | disc=0.0ms | O2=m25 | Os=m29",
+      "rc_empty_arg": 0,
+      "stdout_empty_arg": "[ELENCHOS E09/E20] PASS | trials=24750 | disc=0.0ms | O2=m25 | Os=m29",
+      "reproduced": true
+    },
+    {
+      "id": "FP14",
+      "title": "Contradictory leaf rows (ok=False, duplicate id) ignored when E10 summary claims pass=True",
+      "mutation": "Mutated E10.controls[0]={ok:False,observed:FALSE_PASS,id:DUP_CTRL} & controls[1].id=DUP_CTRL",
+      "unmodified_verifier_verdict": "PASS",
+      "reproduced": true
+    },
+    {
+      "id": "FP15",
+      "title": "Tampered CI bounds, Pareto frontiers, emptied aa_clone_audit, contradicting unblinded finalists & tampered -Os E07 stats all pass",
+      "mutation": "Tampered sealed ci95_low_ms/ci_excludes_zero, emptied blind/revealed Pareto & aa_clone_audit, contradicted finalists_vs_m25[m31], tampered E07 m29 CIs/p_holm/verdict",
+      "unmodified_verifier_verdict": "PASS",
+      "reproduced": true
+    },
+    {
+      "id": "FP16",
+      "title": "Partial verification (--no-predecessors --no-e10 --write) returns exit 0 and writes verdict=PASS despite SKIPPED gates",
+      "rc": 0,
+      "written_verdict": "PASS",
+      "skipped_gates": {
+        "E10_adversarial_256_plus_championship": "SKIPPED_INSIDE_E10",
+        "E16_fp01_to_fp10_regression_closure": "SKIPPED_INSIDE_E10",
+        "E18_8_predecessor_worktrees_clean": "SKIPPED_SANDBOX"
+      },
+      "reproduced": true
+    }
+  ],
+  "pass": true
+}

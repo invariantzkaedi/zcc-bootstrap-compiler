@@ -1,0 +1,22 @@
+{
+  "schema": "zkaedi.synoche.c15_cleanroom_reproduction.v1",
+  "generated_utc": "2026-12-16T10:08:38Z",
+  "cleanroom_dir": "/tmp/synoche_cleanroom",
+  "cleanroom_strict_warnings": 0,
+  "cleanroom_zcc_sha256": "f9ad1eae3cc64509fb14fe1413c7d22119a4b67511f240cb3457fd441c39bb2e",
+  "cleanroom_normalized_zcc_sha256": "7e55432720066a15b7ab094efc2467327a2c8e2bfc98d755edd815305073f56d",
+  "stage2_3_s_sha": "ad38ad786c2628d5e9adb0f75069fb887de7c35fcfd1fa7485c51db4e8a6bd13",
+  "stage2_3_s_identical": true,
+  "stage2_3_o_sha": "1a69c9c2fd09836ec4911942e07704612b5601709459e290d8753f1e59ca1ee7",
+  "stage2_3_o_or_elf_identical": true,
+  "partial_exit_code": 3,
+  "partial_verdict": "PARTIAL_UNQUALIFIED",
+  "cleanroom_gates_passed_count": 18,
+  "all_18_cleanroom_gates_pass": true,
+  "seed1_canonical_sha256": "5777865e421b12d68c154f1ec8693e8a70d0efc124f4cb3d14ed5f90b1f11d83",
+  "seed98765_canonical_sha256": "5777865e421b12d68c154f1ec8693e8a70d0efc124f4cb3d14ed5f90b1f11d83",
+  "cross_seed_canonical_identical": true,
+  "partial_write_refused": true,
+  "max_recalculated_median_discrepancy_ms": 0.0,
+  "pass": true
+}
