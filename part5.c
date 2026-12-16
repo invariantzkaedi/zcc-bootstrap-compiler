@@ -114,6 +114,11 @@ extern int g_opt_cf_regalloc;
 extern int g_opt_bb_dse;
 extern int g_opt_sccp_licm;
 extern int g_opt_verify_state;
+extern int g_opt_sib_fold;
+extern int g_opt_r10_pushpop;
+extern int g_opt_setcc_fuse;
+extern int g_opt_ext_elim;
+extern int g_opt_loop_inc;
 int zcc_wasm_export_minimal = 0;
 int zcc_wasm_export_runtime = 0;
 uint32_t zcc_wasm_max_pages = 0;
@@ -1370,6 +1375,235 @@ static int belt_is_label_line(const char *s) {
   return 0;
 }
 
+static int belt_is_gp_work_reg64(const char *r) {
+  if (!r || !belt_is_reg64(r)) return 0;
+  if (strcmp(r, "%rax") == 0 || strcmp(r, "%rsp") == 0 || strcmp(r, "%rbp") == 0) return 0;
+  return 1;
+}
+
+static const char *belt_reg64_to_reg32(const char *r64) {
+  static const char *const k64[16] = {
+    "%rax","%rbx","%rcx","%rdx","%rsi","%rdi","%rbp","%rsp",
+    "%r8","%r9","%r10","%r11","%r12","%r13","%r14","%r15"
+  };
+  static const char *const k32[16] = {
+    "%eax","%ebx","%ecx","%edx","%esi","%edi","%ebp","%esp",
+    "%r8d","%r9d","%r10d","%r11d","%r12d","%r13d","%r14d","%r15d"
+  };
+  if (!r64) return NULL;
+  for (int i = 0; i < 16; i++) {
+    if (strcmp(r64, k64[i]) == 0) return k32[i];
+  }
+  return NULL;
+}
+
+static int belt_is_reg32_non_eax(const char *r) {
+  static const char *const k32_ne[15] = {
+    "%ebx","%ecx","%edx","%esi","%edi","%ebp","%esp",
+    "%r8d","%r9d","%r10d","%r11d","%r12d","%r13d","%r14d","%r15d"
+  };
+  if (!r) return 0;
+  for (int i = 0; i < 15; i++) {
+    if (strcmp(r, k32_ne[i]) == 0) return 1;
+  }
+  return 0;
+}
+
+static int belt_line_reads_rax_any(const char *s) {
+  return (strstr(s, "%rax") || strstr(s, "%eax") || strstr(s, "%ax") ||
+          strstr(s, "%al") || strstr(s, "%ah")) ? 1 : 0;
+}
+
+static int belt_line_overwrites_rax_clean(const char *s) {
+  if (!s || strncmp(s, "    ", 4) != 0 || strncmp(s, "    .", 5) == 0 || strstr(s, ";")) return 0;
+  if (strcmp(s, "    xorl %eax, %eax\n") == 0 || strcmp(s, "    subl %eax, %eax\n") == 0) return 1;
+  if (strstr(s, ", %rax\n") != NULL) {
+    if (strncmp(s, "    movq ", 9) == 0 || strncmp(s, "    leaq ", 9) == 0 ||
+        strncmp(s, "    movzbq ", 11) == 0 || strncmp(s, "    movzwq ", 11) == 0 ||
+        strncmp(s, "    movsbq ", 11) == 0 || strncmp(s, "    movslq ", 11) == 0) {
+      return !belt_src_reads_rax(s);
+    }
+  }
+  if (strstr(s, ", %eax\n") != NULL) {
+    if (strncmp(s, "    movl ", 9) == 0 || strncmp(s, "    movzbl ", 11) == 0 ||
+        strncmp(s, "    movzwl ", 11) == 0 || strncmp(s, "    movsbl ", 11) == 0 ||
+        strncmp(s, "    movswl ", 11) == 0) {
+      return !belt_src_reads_rax(s);
+    }
+  }
+  return 0;
+}
+
+static int belt_find_label_idx(char **ptrs, int n, const char *lbl, int hint) {
+  if (!lbl || !lbl[0]) return -1;
+  char pat[80];
+  int plen = snprintf(pat, sizeof(pat), "%s:\n", lbl);
+  if (plen <= 0 || plen >= (int)sizeof(pat)) return -1;
+  int lo = hint - 256;
+  int hi = hint + 256;
+  if (lo < 0) lo = 0;
+  if (hi >= n) hi = n - 1;
+  for (int k = hint; k <= hi; k++) {
+    if (ptrs[k] && strcmp(ptrs[k], pat) == 0) return k;
+  }
+  for (int k = hint - 1; k >= lo; k--) {
+    if (ptrs[k] && strcmp(ptrs[k], pat) == 0) return k;
+  }
+  return -1;
+}
+
+static int belt_rax_is_dead_from(char **ptrs, int n, int start_idx, int depth) {
+  if (depth > 2) return 0;
+  int steps = 0;
+  for (int k = start_idx; k < n && steps < 16; k++) {
+    const char *sk = ptrs[k];
+    if (!sk || !sk[0] || sk[0] == '\n') continue;
+    if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0 ||
+        strncmp(sk, "    #", 5) == 0) continue;
+    if (belt_is_label_line(sk)) continue;
+    if (strncmp(sk, "    .", 5) == 0 || strstr(sk, ";")) return 0;
+    if (strncmp(sk, "    jmp ", 8) == 0) {
+      char lbl[64], tail[32];
+      if (sscanf(sk, "    jmp %63s%31s", lbl, tail) == 1 && lbl[0] == '.') {
+        int tidx = belt_find_label_idx(ptrs, n, lbl, k);
+        if (tidx >= 0) return belt_rax_is_dead_from(ptrs, n, tidx + 1, depth + 1);
+      }
+      return 0;
+    }
+    if (strncmp(sk, "    j", 5) == 0) {
+      char jop[16], lbl[64], tail[32];
+      if (sscanf(sk, "    %15s %63s%31s", jop, lbl, tail) == 2 && lbl[0] == '.') {
+        int tidx = belt_find_label_idx(ptrs, n, lbl, k);
+        if (tidx >= 0 && depth < 2) {
+          return belt_rax_is_dead_from(ptrs, n, tidx + 1, depth + 1) &&
+                 belt_rax_is_dead_from(ptrs, n, k + 1, depth + 1);
+        }
+      }
+      return 0;
+    }
+    if (strncmp(sk, "    call", 8) == 0 || strcmp(sk, "    ret\n") == 0 ||
+        strcmp(sk, "    leave\n") == 0) {
+      return 0;
+    }
+    if (belt_line_overwrites_rax_clean(sk)) return 1;
+    if (belt_line_reads_rax_any(sk)) return 0;
+    steps++;
+  }
+  return 0;
+}
+
+static int belt_r10_is_dead_from(char **ptrs, int n, int start_idx, int depth) {
+  if (depth > 2) return 0;
+  int steps = 0;
+  for (int k = start_idx; k < n && steps < 32; k++) {
+    const char *sk = ptrs[k];
+    if (!sk || !sk[0] || sk[0] == '\n') continue;
+    if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0 ||
+        strncmp(sk, "    #", 5) == 0) continue;
+    if (belt_is_label_line(sk)) continue;
+    if (strncmp(sk, "    .", 5) == 0 || strstr(sk, ";")) return 0;
+    if (strstr(sk, "%r10") != NULL) {
+      if ((strncmp(sk, "    movq ", 9) == 0 && strstr(sk, ", %r10\n") != NULL) ||
+          (strncmp(sk, "    movl ", 9) == 0 && strstr(sk, ", %r10d\n") != NULL)) {
+        const char *comma = strrchr(sk, ',');
+        if (comma) {
+          size_t plen = (size_t)(comma - sk);
+          char pbuf[128];
+          if (plen < sizeof(pbuf)) {
+            memcpy(pbuf, sk, plen);
+            pbuf[plen] = 0;
+            if (strstr(pbuf, "%r10") == NULL) return 1;
+          }
+        }
+      }
+      return 0;
+    }
+    if (strncmp(sk, "    call ", 9) == 0 || strcmp(sk, "    ret\n") == 0 ||
+        strcmp(sk, "    leave\n") == 0) {
+      return 1;
+    }
+    if (strncmp(sk, "    jmp ", 8) == 0) {
+      char lbl[64], tail[32];
+      if (sscanf(sk, "    jmp %63s%31s", lbl, tail) == 1 && lbl[0] == '.') {
+        int tidx = belt_find_label_idx(ptrs, n, lbl, k);
+        if (tidx >= 0) return belt_r10_is_dead_from(ptrs, n, tidx + 1, depth + 1);
+      }
+      return 0;
+    }
+    if (strncmp(sk, "    j", 5) == 0) {
+      char jop[16], lbl[64], tail[32];
+      if (sscanf(sk, "    %15s %63s%31s", jop, lbl, tail) == 2 && lbl[0] == '.') {
+        int tidx = belt_find_label_idx(ptrs, n, lbl, k);
+        if (tidx >= 0 && depth < 2) {
+          return belt_r10_is_dead_from(ptrs, n, tidx + 1, depth + 1) &&
+                 belt_r10_is_dead_from(ptrs, n, k + 1, depth + 1);
+        }
+      }
+      return 0;
+    }
+    steps++;
+  }
+  return 0;
+}
+
+static int belt_flags_dead_from(char **ptrs, int n, int start_idx, int depth) {
+  if (depth > 1) return 0;
+  int steps = 0;
+  for (int k = start_idx; k < n && steps < 12; k++) {
+    const char *sk = ptrs[k];
+    if (!sk || !sk[0] || sk[0] == '\n') continue;
+    if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0 ||
+        strncmp(sk, "    #", 5) == 0) continue;
+    if (belt_is_label_line(sk)) continue;
+    if (strncmp(sk, "    .", 5) == 0 || strstr(sk, ";")) return 0;
+    if (strncmp(sk, "    jmp ", 8) == 0) {
+      char lbl[64], tail[32];
+      if (sscanf(sk, "    jmp %63s%31s", lbl, tail) == 1 && lbl[0] == '.') {
+        int tidx = belt_find_label_idx(ptrs, n, lbl, k);
+        if (tidx >= 0) return belt_flags_dead_from(ptrs, n, tidx + 1, depth + 1);
+      }
+      return 0;
+    }
+    if (strncmp(sk, "    j", 5) == 0 || strncmp(sk, "    set", 7) == 0 ||
+        strncmp(sk, "    cmov", 8) == 0 || strncmp(sk, "    adc", 7) == 0 ||
+        strncmp(sk, "    sbb", 7) == 0) {
+      return 0;
+    }
+    if (strcmp(sk, "    ret\n") == 0 || strncmp(sk, "    call ", 9) == 0 ||
+        strncmp(sk, "    cmpq ", 9) == 0 || strncmp(sk, "    cmpl ", 9) == 0 ||
+        strncmp(sk, "    cmpw ", 9) == 0 || strncmp(sk, "    cmpb ", 9) == 0 ||
+        strncmp(sk, "    testq ", 10) == 0 || strncmp(sk, "    testl ", 10) == 0 ||
+        strncmp(sk, "    testw ", 10) == 0 || strncmp(sk, "    testb ", 10) == 0 ||
+        strncmp(sk, "    addq ", 9) == 0 || strncmp(sk, "    addl ", 9) == 0 ||
+        strncmp(sk, "    subq ", 9) == 0 || strncmp(sk, "    subl ", 9) == 0 ||
+        strncmp(sk, "    xorq ", 9) == 0 || strncmp(sk, "    xorl ", 9) == 0 ||
+        strncmp(sk, "    andq ", 9) == 0 || strncmp(sk, "    andl ", 9) == 0 ||
+        strncmp(sk, "    orq ", 8) == 0 || strncmp(sk, "    orl ", 8) == 0 ||
+        strncmp(sk, "    ucomisd ", 12) == 0 || strncmp(sk, "    ucomiss ", 12) == 0) {
+      return 1;
+    }
+    steps++;
+  }
+  return 0;
+}
+
+static const char *belt_setcc_to_jcc(const char *s) {
+  if (!s) return NULL;
+  if (strcmp(s, "    sete %al\n") == 0) return "je";
+  if (strcmp(s, "    setne %al\n") == 0) return "jne";
+  if (strcmp(s, "    setl %al\n") == 0) return "jl";
+  if (strcmp(s, "    setle %al\n") == 0) return "jle";
+  if (strcmp(s, "    setg %al\n") == 0) return "jg";
+  if (strcmp(s, "    setge %al\n") == 0) return "jge";
+  if (strcmp(s, "    setb %al\n") == 0) return "jb";
+  if (strcmp(s, "    setbe %al\n") == 0) return "jbe";
+  if (strcmp(s, "    seta %al\n") == 0) return "ja";
+  if (strcmp(s, "    setae %al\n") == 0) return "jae";
+  if (strcmp(s, "    sets %al\n") == 0) return "js";
+  if (strcmp(s, "    setns %al\n") == 0) return "jns";
+  return NULL;
+}
+
 static int belt_peephole_pass(char **ptrs, int n, BeltVerifyCtx *vctx) {
   int elim = 0;
   int volatile_next = 0;
@@ -1426,6 +1660,25 @@ static int belt_peephole_pass(char **ptrs, int n, BeltVerifyCtx *vctx) {
           (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
         belt_trace_emit(vctx, "peephole_g68", i, s2, "", 0, 0, 1, "xor_cltq_elim");
         s2[0] = 0; elim++; continue;
+      }
+      /* OPT-05c: xorl %eax, %eax; movq %rax, %REG -> xorl %r32, %r32 when %rax & flags dead */
+      if (g_opt_level >= 1 && g_opt_loop_inc && strcmp(s, "    xorl %eax, %eax\n") == 0 &&
+          strncmp(s2, "    movq %rax, %", 16) == 0) {
+        char rdst[32], ex2[64];
+        if (sscanf(s2, "    movq %%rax, %31s", rdst) == 1 && belt_is_gp_work_reg64(rdst)) {
+          const char *r32 = belt_reg64_to_reg32(rdst);
+          sprintf(ex2, "    movq %%rax, %s\n", rdst);
+          if (r32 && strcmp(s2, ex2) == 0 &&
+              belt_rax_is_dead_from(ptrs, n, nxt + 1, 0) &&
+              belt_flags_dead_from(ptrs, n, nxt + 1, 0)) {
+            char before_b[96];
+            belt_copy_json_safe(s2, before_b, (int)sizeof(before_b));
+            snprintf(s, 128, "    xorl %s, %s\n", r32, r32);
+            s2[0] = 0; elim++;
+            belt_trace_emit(vctx, "peephole_opt05", i, before_b, s, 0, 0, 1, "reg_zero_init");
+            continue;
+          }
+        }
       }
       if (strcmp(s, "    movl %eax, %eax\n") == 0 && strcmp(s2, "    cltq\n") == 0) {
         belt_trace_emit(vctx, "peephole_g68", i, s, "", 0, 0, 1, "movl_cltq_elim");
@@ -1550,6 +1803,258 @@ static int belt_peephole_pass(char **ptrs, int n, BeltVerifyCtx *vctx) {
             sprintf(s, "    andl $%lld, %%eax\n", imm);
             belt_trace_emit(vctx, "peephole_g68", i, expect, s, 0, 0, 1, "andq_testl_fold");
             s2[0] = 0; elim++; continue;
+          }
+        }
+      }
+    }
+
+    /* OPT-02: pushq %rax ... popq %rax -> movq %rax, %r10 ... movq %r10, %rax */
+    if (g_opt_level >= 1 && g_opt_r10_pushpop && strcmp(s, "    pushq %rax\n") == 0) {
+      int steps = 0;
+      int matched_r10 = 0;
+      for (int k = i + 1; k < n && steps < 24; k++) {
+        char *sk = ptrs[k];
+        if (!sk[0] || sk[0] == '\n') continue;
+        if (strncmp(sk, "    .loc ", 9) == 0 || strncmp(sk, "    .file ", 10) == 0) continue;
+        if (strcmp(sk, "    popq %rax\n") == 0) {
+          if (steps == 0) {
+            s[0] = 0; sk[0] = 0;
+            elim += 2; matched_r10 = 1;
+            belt_trace_emit(vctx, "peephole_opt02", i, "pushq/popq %rax", "", 0, 0, 1, "adj_push_pop_elim");
+          } else if (belt_r10_is_dead_from(ptrs, n, k + 1, 0)) {
+            strcpy(s, "    movq %rax, %r10\n");
+            strcpy(sk, "    movq %r10, %rax\n");
+            elim++; matched_r10 = 1;
+            belt_trace_emit(vctx, "peephole_opt02", i, "pushq %rax", s, 0, 0, 1, "r10_pushpop_elim");
+          }
+          break;
+        }
+        if (strstr(sk, "%r10") != NULL) break;
+        int abort_win = 0;
+        (void)belt_line_clobber_mask(sk, &abort_win);
+        if (abort_win) break;
+        steps++;
+      }
+      if (matched_r10) continue;
+    }
+
+    /* OPT-01: Fold leaq [disp](%rB,%rI,S), %rax + load/store 0?(%rax) -> SIB memory operand */
+    if (g_opt_level >= 1 && g_opt_sib_fold && nxt >= 0 && strncmp(s, "    leaq ", 9) == 0 && strstr(s, ", %rax\n") != NULL) {
+      char *s2 = ptrs[nxt];
+      char rB[32], rI[32], ex1[96];
+      long long disp1 = 0;
+      int sc = 0, got_lea = 0;
+      if (sscanf(s, "    leaq (%31[^,],%31[^,],%d), %%rax", rB, rI, &sc) == 3) {
+        snprintf(ex1, sizeof(ex1), "    leaq (%s,%s,%d), %%rax\n", rB, rI, sc);
+        if (strcmp(s, ex1) == 0) got_lea = 1;
+      } else if (sscanf(s, "    leaq %lld(%31[^,],%31[^,],%d), %%rax", &disp1, rB, rI, &sc) == 4) {
+        snprintf(ex1, sizeof(ex1), "    leaq %lld(%s,%s,%d), %%rax\n", disp1, rB, rI, sc);
+        if (strcmp(s, ex1) == 0) got_lea = 1;
+      }
+      if (got_lea && belt_is_reg64(rB) && belt_is_reg64(rI) && strcmp(rI, "%rsp") != 0 &&
+          (sc == 1 || sc == 2 || sc == 4 || sc == 8) &&
+          disp1 >= -1073741824LL && disp1 <= 1073741824LL) {
+        static const char *const ld_ops[6] = {"movq", "movl", "movzbq", "movzwq", "movsbq", "movslq"};
+        static const char *const ld_dst[6] = {"%rax", "%eax", "%rax", "%rax", "%rax", "%rax"};
+        int sib_done = 0;
+        for (int oi = 0; oi < 6 && !sib_done; oi++) {
+          char pat0[48], patd[48], outbuf[128];
+          snprintf(pat0, sizeof(pat0), "    %s (%%rax), %s\n", ld_ops[oi], ld_dst[oi]);
+          snprintf(patd, sizeof(patd), "    %s 0(%%rax), %s\n", ld_ops[oi], ld_dst[oi]);
+          long long disp2 = 0;
+          int ok_ld = (strcmp(s2, pat0) == 0 || strcmp(s2, patd) == 0);
+          if (!ok_ld) {
+            char tail[16];
+            if (sscanf(s2, "    %15s", tail) == 1 && strcmp(tail, ld_ops[oi]) == 0) {
+              char fmt[64], ex2[96];
+              snprintf(fmt, sizeof(fmt), "    %s %%lld(%%%%rax), %s", ld_ops[oi], ld_dst[oi]);
+              if (sscanf(s2, fmt, &disp2) == 1) {
+                snprintf(ex2, sizeof(ex2), "    %s %lld(%%rax), %s\n", ld_ops[oi], disp2, ld_dst[oi]);
+                if (strcmp(s2, ex2) == 0 && disp2 >= -1073741824LL && disp2 <= 1073741824LL) ok_ld = 1;
+              }
+            }
+          }
+          if (ok_ld) {
+            long long comb = disp1 + disp2;
+            if (comb >= -2147483648LL && comb <= 2147483647LL) {
+              int wlen = (comb == 0)
+                ? snprintf(outbuf, sizeof(outbuf), "    %s (%s,%s,%d), %s\n", ld_ops[oi], rB, rI, sc, ld_dst[oi])
+                : snprintf(outbuf, sizeof(outbuf), "    %s %lld(%s,%s,%d), %s\n", ld_ops[oi], comb, rB, rI, sc, ld_dst[oi]);
+              if (wlen > 0 && wlen < 127) {
+                char before_b[96];
+                belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+                s[0] = 0;
+                memcpy(s2, outbuf, (size_t)wlen + 1);
+                elim++; sib_done = 1;
+                belt_trace_emit(vctx, "peephole_opt01", i, before_b, s2, 0, 0, 1, "sib_load_fold");
+              }
+            }
+          }
+        }
+        if (!sib_done && (strncmp(s2, "    movq %", 10) == 0 || strncmp(s2, "    movl %", 10) == 0) &&
+            (strstr(s2, ", (%rax)\n") != NULL || strstr(s2, ", 0(%rax)\n") != NULL) &&
+            belt_rax_is_dead_from(ptrs, n, nxt + 1, 0)) {
+          char opst[8], rsrc[32], ex_a[80], ex_b[80], outbuf[128];
+          if (sscanf(s2, "    %7s %31[^,],", opst, rsrc) == 2 &&
+              ((strcmp(opst, "movq") == 0 && belt_is_reg64(rsrc) && strcmp(rsrc, "%rax") != 0) ||
+               (strcmp(opst, "movl") == 0 && belt_is_reg32_non_eax(rsrc)))) {
+            snprintf(ex_a, sizeof(ex_a), "    %s %s, (%%rax)\n", opst, rsrc);
+            snprintf(ex_b, sizeof(ex_b), "    %s %s, 0(%%rax)\n", opst, rsrc);
+            if (strcmp(s2, ex_a) == 0 || strcmp(s2, ex_b) == 0) {
+              int wlen = (disp1 == 0)
+                ? snprintf(outbuf, sizeof(outbuf), "    %s %s, (%s,%s,%d)\n", opst, rsrc, rB, rI, sc)
+                : snprintf(outbuf, sizeof(outbuf), "    %s %s, %lld(%s,%s,%d)\n", opst, rsrc, disp1, rB, rI, sc);
+              if (wlen > 0 && wlen < 127) {
+                char before_b[96];
+                belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+                s[0] = 0;
+                memcpy(s2, outbuf, (size_t)wlen + 1);
+                elim++; sib_done = 1;
+                belt_trace_emit(vctx, "peephole_opt01", i, before_b, s2, 0, 0, 1, "sib_store_fold");
+              }
+            }
+          }
+        }
+        if (sib_done) continue;
+      }
+    }
+
+    /* OPT-03: Fuse set<cc> %al; movzb[lq] %al, %[re]ax; test[lq] %[re]ax, %[re]ax; j[n]e .L -> jcc .L */
+    if (g_opt_level >= 1 && g_opt_setcc_fuse && strncmp(s, "    set", 7) == 0) {
+      const char *raw_jcc = belt_setcc_to_jcc(s);
+      int i2 = raw_jcc ? belt_next_real_idx(ptrs, n, i + 1) : -1;
+      int i3 = (i2 >= 0) ? belt_next_real_idx(ptrs, n, i2 + 1) : -1;
+      int i4 = (i3 >= 0) ? belt_next_real_idx(ptrs, n, i3 + 1) : -1;
+      if (i4 >= 0) {
+        char *s2 = ptrs[i2], *s3 = ptrs[i3], *s4 = ptrs[i4];
+        if ((strcmp(s2, "    movzbl %al, %eax\n") == 0 || strcmp(s2, "    movzbq %al, %rax\n") == 0) &&
+            (strcmp(s3, "    testl %eax, %eax\n") == 0 || strcmp(s3, "    testq %rax, %rax\n") == 0)) {
+          char jop[8], lbl[64], tail[32], ex4[96];
+          if (sscanf(s4, "    %7s %63s%31s", jop, lbl, tail) == 2 &&
+              (strcmp(jop, "je") == 0 || strcmp(jop, "jne") == 0) && lbl[0] == '.') {
+            snprintf(ex4, sizeof(ex4), "    %s %s\n", jop, lbl);
+            int is_je = (strcmp(jop, "je") == 0);
+            const char *fused = is_je ? belt_invert_jcc(raw_jcc) : raw_jcc;
+            if (fused && strcmp(s4, ex4) == 0) {
+              int tidx = belt_find_label_idx(ptrs, n, lbl, i4);
+              if (tidx >= 0 &&
+                  belt_rax_is_dead_from(ptrs, n, i4 + 1, 0) &&
+                  belt_rax_is_dead_from(ptrs, n, tidx + 1, 0) &&
+                  belt_flags_dead_from(ptrs, n, i4 + 1, 0) &&
+                  belt_flags_dead_from(ptrs, n, tidx + 1, 0)) {
+                char outbuf[128];
+                int wlen = snprintf(outbuf, sizeof(outbuf), "    %s %s\n", fused, lbl);
+                if (wlen > 0 && wlen < 127) {
+                  char before_b[96];
+                  belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+                  s[0] = 0; s2[0] = 0; s3[0] = 0;
+                  memcpy(s4, outbuf, (size_t)wlen + 1);
+                  elim += 3;
+                  belt_trace_emit(vctx, "peephole_opt03", i, before_b, s4, 0, 0, 1, "setcc_test_jcc_fuse");
+                  continue;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    /* OPT-04: Eliminate redundant cltq / movl %eax,%eax after guaranteed zero/sign-ext, and mov %R,%rax; mov %rax,%R */
+    if (g_opt_level >= 1 && g_opt_ext_elim && nxt >= 0) {
+      char *s2 = ptrs[nxt];
+      if ((strncmp(s, "    movzbq ", 11) == 0 || strncmp(s, "    movzwq ", 11) == 0 ||
+           strncmp(s, "    movzbl ", 11) == 0 || strncmp(s, "    movzwl ", 11) == 0) &&
+          (strstr(s, ", %rax\n") != NULL || strstr(s, ", %eax\n") != NULL) &&
+          (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
+        belt_trace_emit(vctx, "peephole_opt04", i, s2, "", 0, 0, 1, "zext_cltq_movl_elim");
+        s2[0] = 0; elim++; continue;
+      }
+      if ((strncmp(s, "    movsbq ", 11) == 0 || strncmp(s, "    movswq ", 11) == 0) &&
+          strstr(s, ", %rax\n") != NULL && strcmp(s2, "    cltq\n") == 0) {
+        belt_trace_emit(vctx, "peephole_opt04", i, s2, "", 0, 0, 1, "sext_cltq_elim");
+        s2[0] = 0; elim++; continue;
+      }
+      if (strncmp(s, "    andl $", 10) == 0 && strstr(s, ", %eax\n") != NULL &&
+          (strcmp(s2, "    cltq\n") == 0 || strcmp(s2, "    movl %eax, %eax\n") == 0)) {
+        long long imm = -1;
+        char expect[64];
+        if (sscanf(s, "    andl $%lld, %%eax", &imm) == 1 && imm >= 0 && imm <= 2147483647LL) {
+          snprintf(expect, sizeof(expect), "    andl $%lld, %%eax\n", imm);
+          if (strcmp(s, expect) == 0) {
+            belt_trace_emit(vctx, "peephole_opt04", i, s2, "", 0, 0, 1, "andl_ext_elim");
+            s2[0] = 0; elim++; continue;
+          }
+        }
+      }
+      if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    movq %rax, %", 16) == 0) {
+        char rs[32], rd[32], ex1[64], ex2[64];
+        if (sscanf(s, "    movq %31[^,], %%rax", rs) == 1 &&
+            sscanf(s2, "    movq %%rax, %31s", rd) == 1 &&
+            belt_is_reg64(rs) && strcmp(rs, "%rax") != 0 && strcmp(rs, rd) == 0) {
+          snprintf(ex1, sizeof(ex1), "    movq %s, %%rax\n", rs);
+          snprintf(ex2, sizeof(ex2), "    movq %%rax, %s\n", rd);
+          if (strcmp(s, ex1) == 0 && strcmp(s2, ex2) == 0) {
+            belt_trace_emit(vctx, "peephole_opt04", i, s2, "", 0, 0, 1, "mov_roundtrip_to_reg");
+            s2[0] = 0; elim++; continue;
+          }
+        }
+      }
+    }
+
+    /* OPT-05: In-place register increment/decrement (movq %R,%rax; addq/subq $I,%rax; [cltq;] movq %rax,%R) */
+    if (g_opt_level >= 1 && g_opt_loop_inc && nxt >= 0 && strncmp(s, "    movq %", 10) == 0) {
+      char rvar[32], ex1[64];
+      if (sscanf(s, "    movq %31[^,], %%rax", rvar) == 1 && belt_is_gp_work_reg64(rvar)) {
+        snprintf(ex1, sizeof(ex1), "    movq %s, %%rax\n", rvar);
+        if (strcmp(s, ex1) == 0) {
+          char *s2 = ptrs[nxt];
+          char aop[8], ex2[64];
+          long long imm = 0;
+          if ((strncmp(s2, "    addq $", 10) == 0 || strncmp(s2, "    subq $", 10) == 0) &&
+              sscanf(s2, "    %7s $%lld, %%rax", aop, &imm) == 2 &&
+              (strcmp(aop, "addq") == 0 || strcmp(aop, "subq") == 0) &&
+              imm >= -2147483648LL && imm <= 2147483647LL) {
+            snprintf(ex2, sizeof(ex2), "    %s $%lld, %%rax\n", aop, imm);
+            if (strcmp(s2, ex2) == 0) {
+              int i3 = belt_next_real_idx(ptrs, n, nxt + 1);
+              int i4 = (i3 >= 0) ? belt_next_real_idx(ptrs, n, i3 + 1) : -1;
+              char ex_store[64];
+              snprintf(ex_store, sizeof(ex_store), "    movq %%rax, %s\n", rvar);
+              if (i3 >= 0 && strcmp(ptrs[i3], ex_store) == 0 &&
+                  belt_rax_is_dead_from(ptrs, n, i3 + 1, 0)) {
+                char outbuf[128], before_b[96];
+                belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+                int wlen = snprintf(outbuf, sizeof(outbuf), "    %s $%lld, %s\n", aop, imm, rvar);
+                if (wlen > 0 && wlen < 127) {
+                  memcpy(s, outbuf, (size_t)wlen + 1);
+                  s2[0] = 0; ptrs[i3][0] = 0;
+                  elim += 2;
+                  belt_trace_emit(vctx, "peephole_opt05", i, before_b, s, 0, 0, 1, "loop_inc64");
+                  continue;
+                }
+              } else if (i3 >= 0 && i4 >= 0 && strcmp(ptrs[i3], "    cltq\n") == 0 &&
+                         strcmp(ptrs[i4], ex_store) == 0 &&
+                         belt_rax_is_dead_from(ptrs, n, i4 + 1, 0) &&
+                         belt_flags_dead_from(ptrs, n, i4 + 1, 0)) {
+                const char *r32 = belt_reg64_to_reg32(rvar);
+                const char *aop32 = (strcmp(aop, "addq") == 0) ? "addl" : "subl";
+                char out1[128], out2[128], before_b[96];
+                if (r32) {
+                  int w1 = snprintf(out1, sizeof(out1), "    %s $%lld, %s\n", aop32, imm, r32);
+                  int w2 = snprintf(out2, sizeof(out2), "    movslq %s, %s\n", r32, rvar);
+                  if (w1 > 0 && w1 < 127 && w2 > 0 && w2 < 127) {
+                    belt_copy_json_safe(s, before_b, (int)sizeof(before_b));
+                    memcpy(s, out1, (size_t)w1 + 1);
+                    memcpy(s2, out2, (size_t)w2 + 1);
+                    ptrs[i3][0] = 0; ptrs[i4][0] = 0;
+                    elim += 2;
+                    belt_trace_emit(vctx, "peephole_opt05", i, before_b, s, 0, 0, 1, "loop_inc32");
+                    continue;
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3540,6 +4045,16 @@ int zcc_main(int argc, char **argv) {
       g_opt_sccp_licm = 0;
     } else if (strcmp(argv[i], "-fverify-opt-state") == 0) {
       g_opt_verify_state = 1;
+    } else if (strcmp(argv[i], "-fno-sib-fold") == 0) {
+      g_opt_sib_fold = 0;
+    } else if (strcmp(argv[i], "-fno-r10-pushpop") == 0) {
+      g_opt_r10_pushpop = 0;
+    } else if (strcmp(argv[i], "-fno-setcc-fuse") == 0) {
+      g_opt_setcc_fuse = 0;
+    } else if (strcmp(argv[i], "-fno-ext-elim") == 0) {
+      g_opt_ext_elim = 0;
+    } else if (strcmp(argv[i], "-fno-loop-inc") == 0) {
+      g_opt_loop_inc = 0;
     } else if (strncmp(argv[i], "-l", 2) == 0 || strncmp(argv[i], "-L", 2) == 0) {
       /* ignore linker flags */
     } else if (strcmp(argv[i], "-zld") == 0) {

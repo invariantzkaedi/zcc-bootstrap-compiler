@@ -21,7 +21,7 @@ import sys
 import tempfile
 import time
 
-ROOT = "/mnt/d/zcc-orthotes-wt"
+ROOT = "/mnt/d/zcc-hyperopt-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 MIN_DIR = os.path.join(EVIDENCE_DIR, "MINIMIZED_REPRODUCERS")
 
@@ -30,6 +30,8 @@ OPT_TOGGLES = [
     "-fno-peephole", "-fno-loadstore", "-fno-cfg", "-fno-jumptable",
     "-fno-regalloc", "-fno-stack-align", "-fno-scratch-reuse",
     "-fno-spill-elim", "-fno-cf-regalloc", "-fno-bb-dse", "-fno-sccp-licm",
+    "-fno-sib-fold", "-fno-r10-pushpop", "-fno-setcc-fuse",
+    "-fno-ext-elim", "-fno-loop-inc",
 ]
 
 

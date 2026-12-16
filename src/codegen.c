@@ -554,6 +554,13 @@ static int parse_mem_operand(const char *s, int *reg, long long *disp) {
   return 0;
 }
 
+static int is_sib_mem(const char *s) {
+  const char *lp = s ? strchr(s, '(') : NULL;
+  const char *rp = lp ? strchr(lp, ')') : NULL;
+  const char *cm = lp ? strchr(lp, ',') : NULL;
+  return lp && rp && cm && cm < rp;
+}
+
 static int encode_mem_rm_ext(Segment *seg, const char *mem_str, int reg_op,
                              int has_66, int has_0f, unsigned char opcode,
                              int is_64, int force_rex) {
@@ -4496,6 +4503,12 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             if (copy_rip_label(lbl, sizeof(lbl), op2) != 0)
               goto asm_fail;
             encode_rip_relative(&text_seg, lbl, reg1, 0);
+          } else if (is_sib_mem(op1) && reg2 >= 0 && reg2 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, 0, 0, 0x8B, 1, 0) < 0)
+              goto asm_fail;
+          } else if (is_sib_mem(op2) && reg1 >= 0 && reg1 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op2, reg1, 0, 0, 0x89, 1, 0) < 0)
+              goto asm_fail;
           } else {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
@@ -4654,6 +4667,12 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             add_reloc(r);
             unsigned char z4[4] = {0, 0, 0, 0};
             seg_append(&text_seg, z4, 4);
+          } else if (is_sib_mem(op1) && reg2 >= 0 && reg2 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, 0, 0, 0x8B, 0, 0) < 0)
+              goto asm_fail;
+          } else if (is_sib_mem(op2) && reg1 >= 0 && reg1 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op2, reg1, 0, 0, 0x89, 0, 0) < 0)
+              goto asm_fail;
           } else {
             int is_mem1 = 0, is_mem2 = 0;
             long long disp1 = 0, disp2 = 0;
@@ -4754,21 +4773,40 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
           CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
           encode_movzwl(&text_seg, reg1, reg2, is_mem1, disp1);
         } else if (strcmp(mnemonic, "movzwq") == 0) {
-          int is_mem1 = 0;
-          long long disp1 = 0;
-          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
-          encode_movzwq(&text_seg, reg1, reg2, is_mem1, disp1);
+          if (is_sib_mem(op1) && reg2 >= 0 && reg2 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, 0, 1, 0xB7, 1, 0) < 0)
+              goto asm_fail;
+          } else {
+            int is_mem1 = 0;
+            long long disp1 = 0;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            encode_movzwq(&text_seg, reg1, reg2, is_mem1, disp1);
+          }
         } else if (strcmp(mnemonic, "movsbq") == 0) {
-          int is_mem1 = 0;
-          long long disp1 = 0;
-          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
-          encode_movsbq(&text_seg, reg1, reg2, is_mem1, disp1);
+          if (is_sib_mem(op1) && reg2 >= 0 && reg2 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, 0, 1, 0xBE, 1, 0) < 0)
+              goto asm_fail;
+          } else {
+            int is_mem1 = 0;
+            long long disp1 = 0;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            encode_movsbq(&text_seg, reg1, reg2, is_mem1, disp1);
+          }
         } else if (strcmp(mnemonic, "movzbq") == 0) {
-          int is_mem1 = 0;
-          long long disp1 = 0;
-          CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
-          encode_movzbq(&text_seg, reg1, reg2, is_mem1, disp1);
+          if (is_sib_mem(op1) && reg2 >= 0 && reg2 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, 0, 1, 0xB6, 1, 0) < 0)
+              goto asm_fail;
+          } else {
+            int is_mem1 = 0;
+            long long disp1 = 0;
+            CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
+            encode_movzbq(&text_seg, reg1, reg2, is_mem1, disp1);
+          }
         } else if (strcmp(mnemonic, "movslq") == 0) {
+          if (is_sib_mem(op1) && reg2 >= 0 && reg2 < 16) {
+            if (encode_mem_rm_ext(&text_seg, op1, reg2, 0, 0, 0x63, 1, 0) < 0)
+              goto asm_fail;
+          } else {
           int is_mem1 = 0;
           long long disp1 = 0;
           CHECK_MEM_OP(op1, reg1, disp1, is_mem1);
@@ -4826,6 +4864,7 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
             }
           } else {
             encode_movslq(&text_seg, reg1, reg2);
+          }
           }
         } else if (strcmp(mnemonic, "addss") == 0 ||
                    strcmp(mnemonic, "addsd") == 0 ||

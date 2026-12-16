@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT = "/mnt/d/zcc-orthotes-wt"
+ROOT = "/mnt/d/zcc-hyperopt-wt"
 EVIDENCE_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 
 

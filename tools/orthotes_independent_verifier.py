@@ -20,7 +20,7 @@ import os
 import subprocess
 import tempfile
 
-ROOT = "/mnt/d/zcc-orthotes-wt"
+ROOT = "/mnt/d/zcc-hyperopt-wt"
 EV_DIR = os.path.join(ROOT, "evidence", "orthotes_omega")
 DOMAIN_SEP = "ZKAEDI-ORTHOTES-OUTER-CLOSURE-V1"
 

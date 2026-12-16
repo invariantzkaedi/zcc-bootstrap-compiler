@@ -1,0 +1,3168 @@
+{
+  "schema": "zkaedi.hypertachys.interleaved_bench.v1",
+  "generated_utc": "2026-12-16T02:25:55Z",
+  "protocol": {
+    "order": "interleaved_fisher_yates_per_trial",
+    "warmups": 3,
+    "trials": 10,
+    "seed": 20261215,
+    "opt_levels": [
+      "-O0",
+      "-O1",
+      "-O2",
+      "-Os"
+    ]
+  },
+  "telemetry": {
+    "before": {
+      "timestamp_utc": "2026-12-16T02:16:30Z",
+      "machine": "x86_64",
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "cpu_model": "AMD Ryzen AI 7 350 w/ Radeon 860M",
+      "logical_cpus": 16,
+      "cpu_mhz_mean": 1996.2,
+      "loadavg": "4.01 4.00 2.27 1/346 2220409",
+      "thermal_sensors": "unavailable_in_wsl2"
+    },
+    "after": {
+      "timestamp_utc": "2026-12-16T02:25:55Z",
+      "machine": "x86_64",
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "cpu_model": "AMD Ryzen AI 7 350 w/ Radeon 860M",
+      "logical_cpus": 16,
+      "cpu_mhz_mean": 1996.2,
+      "loadavg": "1.65 1.81 1.83 1/342 2226934",
+      "thermal_sensors": "unavailable_in_wsl2"
+    }
+  },
+  "cpu_aggregate": {
+    "zcc_O0": {
+      "median_sum_ms": 436.91,
+      "text_bytes_sum": 11504
+    },
+    "base_O0": {
+      "median_sum_ms": 435.646,
+      "text_bytes_sum": 11504
+    },
+    "gcc_O0": {
+      "median_sum_ms": 228.484,
+      "text_bytes_sum": 4259
+    },
+    "clang_O0": {
+      "median_sum_ms": 235.035,
+      "text_bytes_sum": 3713
+    },
+    "zcc_O1": {
+      "median_sum_ms": 254.251,
+      "text_bytes_sum": 5414
+    },
+    "base_O1": {
+      "median_sum_ms": 263.361,
+      "text_bytes_sum": 5597
+    },
+    "gcc_O1": {
+      "median_sum_ms": 144.472,
+      "text_bytes_sum": 2373
+    },
+    "clang_O1": {
+      "median_sum_ms": 141.703,
+      "text_bytes_sum": 2307
+    },
+    "zcc_O2": {
+      "median_sum_ms": 203.019,
+      "text_bytes_sum": 4869
+    },
+    "base_O2": {
+      "median_sum_ms": 206.017,
+      "text_bytes_sum": 5084
+    },
+    "gcc_O2": {
+      "median_sum_ms": 137.909,
+      "text_bytes_sum": 3179
+    },
+    "clang_O2": {
+      "median_sum_ms": 135.855,
+      "text_bytes_sum": 3412
+    },
+    "zcc_Os": {
+      "median_sum_ms": 209.973,
+      "text_bytes_sum": 4953
+    },
+    "base_Os": {
+      "median_sum_ms": 216.184,
+      "text_bytes_sum": 5147
+    },
+    "gcc_Os": {
+      "median_sum_ms": 143.99,
+      "text_bytes_sum": 1788
+    },
+    "clang_Os": {
+      "median_sum_ms": 142.344,
+      "text_bytes_sum": 2045
+    }
+  },
+  "cpu_benchmarks": {
+    "matmul": {
+      "checksum": "BENCH_MATMUL=fc6c6a7b862d7325",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.2533,
+          "obj_text_bytes": 1798,
+          "peak_rss_kib": 2348,
+          "runtime": {
+            "n": 10,
+            "min_ms": 41.137,
+            "median_ms": 41.441,
+            "p95_ms": 43.172,
+            "mad_ms": 0.29,
+            "mean_ms": 41.783,
+            "max_ms": 43.897,
+            "stdev_ms": 0.851,
+            "ci95_halfwidth_ms": 0.599,
+            "drift_slope_ms_per_trial": -0.1235
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.2294,
+          "obj_text_bytes": 1798,
+          "peak_rss_kib": 2344,
+          "runtime": {
+            "n": 10,
+            "min_ms": 40.703,
+            "median_ms": 41.42,
+            "p95_ms": 43.658,
+            "mad_ms": 0.372,
+            "mean_ms": 41.675,
+            "max_ms": 44.849,
+            "stdev_ms": 1.201,
+            "ci95_halfwidth_ms": 0.845,
+            "drift_slope_ms_per_trial": -0.1668
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.1422,
+          "obj_text_bytes": 666,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 25.307,
+            "median_ms": 25.562,
+            "p95_ms": 26.24,
+            "mad_ms": 0.228,
+            "mean_ms": 25.673,
+            "max_ms": 26.38,
+            "stdev_ms": 0.356,
+            "ci95_halfwidth_ms": 0.251,
+            "drift_slope_ms_per_trial": -0.0016
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1292,
+          "obj_text_bytes": 547,
+          "peak_rss_kib": 2780,
+          "runtime": {
+            "n": 10,
+            "min_ms": 14.787,
+            "median_ms": 15.233,
+            "p95_ms": 16.842,
+            "mad_ms": 0.218,
+            "mean_ms": 15.523,
+            "max_ms": 17.156,
+            "stdev_ms": 0.734,
+            "ci95_halfwidth_ms": 0.517,
+            "drift_slope_ms_per_trial": -0.066
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.1665,
+          "obj_text_bytes": 772,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 22.062,
+            "median_ms": 22.509,
+            "p95_ms": 22.908,
+            "mad_ms": 0.206,
+            "mean_ms": 22.507,
+            "max_ms": 23.056,
+            "stdev_ms": 0.297,
+            "ci95_halfwidth_ms": 0.209,
+            "drift_slope_ms_per_trial": 0.0156
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.3028,
+          "obj_text_bytes": 812,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 25.131,
+            "median_ms": 25.682,
+            "p95_ms": 26.921,
+            "mad_ms": 0.508,
+            "mean_ms": 25.948,
+            "max_ms": 26.94,
+            "stdev_ms": 0.722,
+            "ci95_halfwidth_ms": 0.508,
+            "drift_slope_ms_per_trial": -0.0528
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.2917,
+          "obj_text_bytes": 424,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.448,
+            "median_ms": 6.604,
+            "p95_ms": 7.074,
+            "mad_ms": 0.092,
+            "mean_ms": 6.688,
+            "max_ms": 7.084,
+            "stdev_ms": 0.232,
+            "ci95_halfwidth_ms": 0.163,
+            "drift_slope_ms_per_trial": 0.0128
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.1723,
+          "obj_text_bytes": 406,
+          "peak_rss_kib": 2780,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.135,
+            "median_ms": 6.504,
+            "p95_ms": 7.239,
+            "mad_ms": 0.322,
+            "mean_ms": 6.622,
+            "max_ms": 7.251,
+            "stdev_ms": 0.427,
+            "ci95_halfwidth_ms": 0.301,
+            "drift_slope_ms_per_trial": -0.0051
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.2661,
+          "obj_text_bytes": 742,
+          "peak_rss_kib": 2248,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.904,
+            "median_ms": 21.417,
+            "p95_ms": 27.902,
+            "mad_ms": 0.269,
+            "mean_ms": 22.488,
+            "max_ms": 32.965,
+            "stdev_ms": 3.693,
+            "ci95_halfwidth_ms": 2.6,
+            "drift_slope_ms_per_trial": -0.4308
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.265,
+          "obj_text_bytes": 782,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.568,
+            "median_ms": 20.833,
+            "p95_ms": 21.741,
+            "mad_ms": 0.213,
+            "mean_ms": 20.972,
+            "max_ms": 22.167,
+            "stdev_ms": 0.483,
+            "ci95_halfwidth_ms": 0.34,
+            "drift_slope_ms_per_trial": -0.0273
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.1821,
+          "obj_text_bytes": 650,
+          "peak_rss_kib": 2408,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.463,
+            "median_ms": 6.796,
+            "p95_ms": 7.584,
+            "mad_ms": 0.295,
+            "mean_ms": 6.954,
+            "max_ms": 7.589,
+            "stdev_ms": 0.455,
+            "ci95_halfwidth_ms": 0.32,
+            "drift_slope_ms_per_trial": -0.0472
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.1432,
+          "obj_text_bytes": 1371,
+          "peak_rss_kib": 2804,
+          "runtime": {
+            "n": 10,
+            "min_ms": 5.206,
+            "median_ms": 5.569,
+            "p95_ms": 6.986,
+            "mad_ms": 0.246,
+            "mean_ms": 5.798,
+            "max_ms": 7.828,
+            "stdev_ms": 0.758,
+            "ci95_halfwidth_ms": 0.534,
+            "drift_slope_ms_per_trial": -0.0981
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.1665,
+          "obj_text_bytes": 742,
+          "peak_rss_kib": 2344,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.874,
+            "median_ms": 21.391,
+            "p95_ms": 22.16,
+            "mad_ms": 0.263,
+            "mean_ms": 21.434,
+            "max_ms": 22.566,
+            "stdev_ms": 0.488,
+            "ci95_halfwidth_ms": 0.343,
+            "drift_slope_ms_per_trial": 0.0025
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.1716,
+          "obj_text_bytes": 782,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.579,
+            "median_ms": 21.238,
+            "p95_ms": 22.717,
+            "mad_ms": 0.378,
+            "mean_ms": 21.389,
+            "max_ms": 23.329,
+            "stdev_ms": 0.799,
+            "ci95_halfwidth_ms": 0.562,
+            "drift_slope_ms_per_trial": -0.0562
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.151,
+          "obj_text_bytes": 333,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.547,
+            "median_ms": 7.034,
+            "p95_ms": 7.297,
+            "mad_ms": 0.2,
+            "mean_ms": 6.948,
+            "max_ms": 7.34,
+            "stdev_ms": 0.279,
+            "ci95_halfwidth_ms": 0.196,
+            "drift_slope_ms_per_trial": 0.0342
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.1366,
+          "obj_text_bytes": 488,
+          "peak_rss_kib": 2824,
+          "runtime": {
+            "n": 10,
+            "min_ms": 5.178,
+            "median_ms": 5.457,
+            "p95_ms": 6.263,
+            "mad_ms": 0.253,
+            "mean_ms": 5.609,
+            "max_ms": 6.332,
+            "stdev_ms": 0.406,
+            "ci95_halfwidth_ms": 0.286,
+            "drift_slope_ms_per_trial": -0.054
+          }
+        }
+      }
+    },
+    "sieve": {
+      "checksum": "BENCH_SIEVE=600bfc760780268b",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.2241,
+          "obj_text_bytes": 1083,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 38.719,
+            "median_ms": 39.762,
+            "p95_ms": 41.636,
+            "mad_ms": 0.216,
+            "mean_ms": 39.998,
+            "max_ms": 42.556,
+            "stdev_ms": 1.007,
+            "ci95_halfwidth_ms": 0.709,
+            "drift_slope_ms_per_trial": 0.1845
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.1815,
+          "obj_text_bytes": 1083,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 39.026,
+            "median_ms": 39.518,
+            "p95_ms": 55.844,
+            "mad_ms": 0.398,
+            "mean_ms": 42.686,
+            "max_ms": 56.55,
+            "stdev_ms": 6.911,
+            "ci95_halfwidth_ms": 4.866,
+            "drift_slope_ms_per_trial": 0.147
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.2107,
+          "obj_text_bytes": 340,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 18.679,
+            "median_ms": 19.001,
+            "p95_ms": 19.817,
+            "mad_ms": 0.224,
+            "mean_ms": 19.117,
+            "max_ms": 19.853,
+            "stdev_ms": 0.417,
+            "ci95_halfwidth_ms": 0.294,
+            "drift_slope_ms_per_trial": 0.0449
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1649,
+          "obj_text_bytes": 353,
+          "peak_rss_kib": 3704,
+          "runtime": {
+            "n": 10,
+            "min_ms": 19.953,
+            "median_ms": 20.233,
+            "p95_ms": 20.884,
+            "mad_ms": 0.236,
+            "mean_ms": 20.307,
+            "max_ms": 21.02,
+            "stdev_ms": 0.356,
+            "ci95_halfwidth_ms": 0.25,
+            "drift_slope_ms_per_trial": -0.0817
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.2383,
+          "obj_text_bytes": 494,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 17.936,
+            "median_ms": 18.077,
+            "p95_ms": 18.304,
+            "mad_ms": 0.105,
+            "mean_ms": 18.101,
+            "max_ms": 18.376,
+            "stdev_ms": 0.135,
+            "ci95_halfwidth_ms": 0.095,
+            "drift_slope_ms_per_trial": 0.0031
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.253,
+          "obj_text_bytes": 517,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 17.769,
+            "median_ms": 18.56,
+            "p95_ms": 19.097,
+            "mad_ms": 0.158,
+            "mean_ms": 18.482,
+            "max_ms": 19.385,
+            "stdev_ms": 0.476,
+            "ci95_halfwidth_ms": 0.335,
+            "drift_slope_ms_per_trial": -0.0572
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.2334,
+          "obj_text_bytes": 325,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 12.567,
+            "median_ms": 12.799,
+            "p95_ms": 14.443,
+            "mad_ms": 0.057,
+            "mean_ms": 13.073,
+            "max_ms": 15.364,
+            "stdev_ms": 0.829,
+            "ci95_halfwidth_ms": 0.584,
+            "drift_slope_ms_per_trial": 0.0426
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.1584,
+          "obj_text_bytes": 296,
+          "peak_rss_kib": 3704,
+          "runtime": {
+            "n": 10,
+            "min_ms": 12.849,
+            "median_ms": 13.362,
+            "p95_ms": 14.027,
+            "mad_ms": 0.385,
+            "mean_ms": 13.415,
+            "max_ms": 14.248,
+            "stdev_ms": 0.467,
+            "ci95_halfwidth_ms": 0.329,
+            "drift_slope_ms_per_trial": 0.0005
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.3047,
+          "obj_text_bytes": 464,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 17.432,
+            "median_ms": 17.795,
+            "p95_ms": 18.381,
+            "mad_ms": 0.289,
+            "mean_ms": 17.921,
+            "max_ms": 18.414,
+            "stdev_ms": 0.384,
+            "ci95_halfwidth_ms": 0.27,
+            "drift_slope_ms_per_trial": -0.0098
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.2926,
+          "obj_text_bytes": 487,
+          "peak_rss_kib": 3244,
+          "runtime": {
+            "n": 10,
+            "min_ms": 18.054,
+            "median_ms": 18.885,
+            "p95_ms": 19.709,
+            "mad_ms": 0.453,
+            "mean_ms": 18.845,
+            "max_ms": 19.822,
+            "stdev_ms": 0.569,
+            "ci95_halfwidth_ms": 0.401,
+            "drift_slope_ms_per_trial": -0.0674
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.1795,
+          "obj_text_bytes": 306,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 12.501,
+            "median_ms": 12.858,
+            "p95_ms": 13.528,
+            "mad_ms": 0.277,
+            "mean_ms": 12.942,
+            "max_ms": 13.599,
+            "stdev_ms": 0.378,
+            "ci95_halfwidth_ms": 0.266,
+            "drift_slope_ms_per_trial": 0.0206
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.1685,
+          "obj_text_bytes": 342,
+          "peak_rss_kib": 3732,
+          "runtime": {
+            "n": 10,
+            "min_ms": 12.081,
+            "median_ms": 12.449,
+            "p95_ms": 13.21,
+            "mad_ms": 0.267,
+            "mean_ms": 12.579,
+            "max_ms": 13.254,
+            "stdev_ms": 0.425,
+            "ci95_halfwidth_ms": 0.299,
+            "drift_slope_ms_per_trial": 0.0676
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.2567,
+          "obj_text_bytes": 464,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 17.476,
+            "median_ms": 17.883,
+            "p95_ms": 18.429,
+            "mad_ms": 0.116,
+            "mean_ms": 17.916,
+            "max_ms": 18.684,
+            "stdev_ms": 0.322,
+            "ci95_halfwidth_ms": 0.226,
+            "drift_slope_ms_per_trial": -0.0464
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.2301,
+          "obj_text_bytes": 487,
+          "peak_rss_kib": 3240,
+          "runtime": {
+            "n": 10,
+            "min_ms": 17.891,
+            "median_ms": 18.653,
+            "p95_ms": 19.604,
+            "mad_ms": 0.267,
+            "mean_ms": 18.735,
+            "max_ms": 19.648,
+            "stdev_ms": 0.541,
+            "ci95_halfwidth_ms": 0.381,
+            "drift_slope_ms_per_trial": 0.0143
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.1694,
+          "obj_text_bytes": 207,
+          "peak_rss_kib": 3308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 12.619,
+            "median_ms": 12.948,
+            "p95_ms": 13.399,
+            "mad_ms": 0.272,
+            "mean_ms": 12.996,
+            "max_ms": 13.412,
+            "stdev_ms": 0.297,
+            "ci95_halfwidth_ms": 0.209,
+            "drift_slope_ms_per_trial": -0.0074
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.153,
+          "obj_text_bytes": 234,
+          "peak_rss_kib": 3704,
+          "runtime": {
+            "n": 10,
+            "min_ms": 13.121,
+            "median_ms": 13.709,
+            "p95_ms": 14.435,
+            "mad_ms": 0.235,
+            "mean_ms": 13.744,
+            "max_ms": 14.561,
+            "stdev_ms": 0.439,
+            "ci95_halfwidth_ms": 0.309,
+            "drift_slope_ms_per_trial": 0.0025
+          }
+        }
+      }
+    },
+    "crypto_hash": {
+      "checksum": "BENCH_CRYPTO=1e4f2001f054db99c54f0c9925725b31",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.2441,
+          "obj_text_bytes": 4169,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 118.608,
+            "median_ms": 119.714,
+            "p95_ms": 126.028,
+            "mad_ms": 0.77,
+            "mean_ms": 120.677,
+            "max_ms": 129.98,
+            "stdev_ms": 3.367,
+            "ci95_halfwidth_ms": 2.371,
+            "drift_slope_ms_per_trial": -0.685
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.1737,
+          "obj_text_bytes": 4169,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 118.225,
+            "median_ms": 120.616,
+            "p95_ms": 122.504,
+            "mad_ms": 0.929,
+            "mean_ms": 120.518,
+            "max_ms": 123.221,
+            "stdev_ms": 1.452,
+            "ci95_halfwidth_ms": 1.022,
+            "drift_slope_ms_per_trial": -0.2098
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.1402,
+          "obj_text_bytes": 1542,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 34.804,
+            "median_ms": 35.535,
+            "p95_ms": 36.387,
+            "mad_ms": 0.302,
+            "mean_ms": 35.585,
+            "max_ms": 36.492,
+            "stdev_ms": 0.546,
+            "ci95_halfwidth_ms": 0.384,
+            "drift_slope_ms_per_trial": 0.0097
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1338,
+          "obj_text_bytes": 1349,
+          "peak_rss_kib": 2304,
+          "runtime": {
+            "n": 10,
+            "min_ms": 50.551,
+            "median_ms": 52.084,
+            "p95_ms": 54.839,
+            "mad_ms": 0.721,
+            "mean_ms": 52.266,
+            "max_ms": 55.833,
+            "stdev_ms": 1.536,
+            "ci95_halfwidth_ms": 1.081,
+            "drift_slope_ms_per_trial": 0.047
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.1347,
+          "obj_text_bytes": 2169,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 64.797,
+            "median_ms": 66.63,
+            "p95_ms": 82.653,
+            "mad_ms": 0.888,
+            "mean_ms": 69.343,
+            "max_ms": 86.895,
+            "stdev_ms": 7.163,
+            "ci95_halfwidth_ms": 5.044,
+            "drift_slope_ms_per_trial": 0.3912
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.1537,
+          "obj_text_bytes": 2207,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 68.562,
+            "median_ms": 69.608,
+            "p95_ms": 78.671,
+            "mad_ms": 0.929,
+            "mean_ms": 71.169,
+            "max_ms": 81.531,
+            "stdev_ms": 4.15,
+            "ci95_halfwidth_ms": 2.922,
+            "drift_slope_ms_per_trial": -0.853
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.1489,
+          "obj_text_bytes": 624,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.814,
+            "median_ms": 10.94,
+            "p95_ms": 11.237,
+            "mad_ms": 0.088,
+            "mean_ms": 10.981,
+            "max_ms": 11.31,
+            "stdev_ms": 0.159,
+            "ci95_halfwidth_ms": 0.112,
+            "drift_slope_ms_per_trial": -0.0066
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.1591,
+          "obj_text_bytes": 611,
+          "peak_rss_kib": 2192,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.346,
+            "median_ms": 10.583,
+            "p95_ms": 11.281,
+            "mad_ms": 0.123,
+            "mean_ms": 10.675,
+            "max_ms": 11.472,
+            "stdev_ms": 0.341,
+            "ci95_halfwidth_ms": 0.24,
+            "drift_slope_ms_per_trial": 0.0035
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.2456,
+          "obj_text_bytes": 1729,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 23.919,
+            "median_ms": 24.209,
+            "p95_ms": 25.828,
+            "mad_ms": 0.253,
+            "mean_ms": 24.506,
+            "max_ms": 26.36,
+            "stdev_ms": 0.755,
+            "ci95_halfwidth_ms": 0.531,
+            "drift_slope_ms_per_trial": -0.0571
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.2428,
+          "obj_text_bytes": 1799,
+          "peak_rss_kib": 1768,
+          "runtime": {
+            "n": 10,
+            "min_ms": 24.358,
+            "median_ms": 24.913,
+            "p95_ms": 26.706,
+            "mad_ms": 0.516,
+            "mean_ms": 25.219,
+            "max_ms": 27.57,
+            "stdev_ms": 0.953,
+            "ci95_halfwidth_ms": 0.671,
+            "drift_slope_ms_per_trial": -0.0139
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.2388,
+          "obj_text_bytes": 847,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.431,
+            "median_ms": 10.641,
+            "p95_ms": 11.89,
+            "mad_ms": 0.163,
+            "mean_ms": 10.842,
+            "max_ms": 12.368,
+            "stdev_ms": 0.594,
+            "ci95_halfwidth_ms": 0.418,
+            "drift_slope_ms_per_trial": -0.0865
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.1835,
+          "obj_text_bytes": 590,
+          "peak_rss_kib": 2300,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.356,
+            "median_ms": 10.734,
+            "p95_ms": 11.343,
+            "mad_ms": 0.156,
+            "mean_ms": 10.804,
+            "max_ms": 11.372,
+            "stdev_ms": 0.322,
+            "ci95_halfwidth_ms": 0.226,
+            "drift_slope_ms_per_trial": 0.0329
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.2534,
+          "obj_text_bytes": 1850,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 25.333,
+            "median_ms": 25.717,
+            "p95_ms": 27.579,
+            "mad_ms": 0.299,
+            "mean_ms": 25.994,
+            "max_ms": 28.159,
+            "stdev_ms": 0.889,
+            "ci95_halfwidth_ms": 0.626,
+            "drift_slope_ms_per_trial": -0.0278
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.2402,
+          "obj_text_bytes": 1899,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 27.394,
+            "median_ms": 28.011,
+            "p95_ms": 28.538,
+            "mad_ms": 0.375,
+            "mean_ms": 28.023,
+            "max_ms": 28.577,
+            "stdev_ms": 0.439,
+            "ci95_halfwidth_ms": 0.309,
+            "drift_slope_ms_per_trial": -0.0259
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.1735,
+          "obj_text_bytes": 527,
+          "peak_rss_kib": 1832,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.252,
+            "median_ms": 10.431,
+            "p95_ms": 10.773,
+            "mad_ms": 0.106,
+            "mean_ms": 10.478,
+            "max_ms": 10.902,
+            "stdev_ms": 0.187,
+            "ci95_halfwidth_ms": 0.131,
+            "drift_slope_ms_per_trial": -0.0248
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.1621,
+          "obj_text_bytes": 548,
+          "peak_rss_kib": 2304,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.5,
+            "median_ms": 10.819,
+            "p95_ms": 12.216,
+            "mad_ms": 0.299,
+            "mean_ms": 11.045,
+            "max_ms": 12.904,
+            "stdev_ms": 0.731,
+            "ci95_halfwidth_ms": 0.515,
+            "drift_slope_ms_per_trial": 0.0677
+          }
+        }
+      }
+    },
+    "sort": {
+      "checksum": "BENCH_SORT=0f5be227fccaa3a5",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.2524,
+          "obj_text_bytes": 2321,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 121.247,
+            "median_ms": 124.101,
+            "p95_ms": 126.911,
+            "mad_ms": 1.464,
+            "mean_ms": 123.957,
+            "max_ms": 127.832,
+            "stdev_ms": 2.057,
+            "ci95_halfwidth_ms": 1.448,
+            "drift_slope_ms_per_trial": -0.3912
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.2632,
+          "obj_text_bytes": 2321,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 122.366,
+            "median_ms": 124.208,
+            "p95_ms": 126.825,
+            "mad_ms": 1.597,
+            "mean_ms": 124.289,
+            "max_ms": 127.056,
+            "stdev_ms": 1.77,
+            "ci95_halfwidth_ms": 1.246,
+            "drift_slope_ms_per_trial": -0.422
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.2384,
+          "obj_text_bytes": 864,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 66.938,
+            "median_ms": 68.392,
+            "p95_ms": 74.987,
+            "mad_ms": 0.612,
+            "mean_ms": 69.497,
+            "max_ms": 78.891,
+            "stdev_ms": 3.43,
+            "ci95_halfwidth_ms": 2.415,
+            "drift_slope_ms_per_trial": -0.1164
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1554,
+          "obj_text_bytes": 734,
+          "peak_rss_kib": 2780,
+          "runtime": {
+            "n": 10,
+            "min_ms": 65.577,
+            "median_ms": 66.751,
+            "p95_ms": 68.016,
+            "mad_ms": 0.748,
+            "mean_ms": 66.823,
+            "max_ms": 68.152,
+            "stdev_ms": 0.877,
+            "ci95_halfwidth_ms": 0.617,
+            "drift_slope_ms_per_trial": 0.0016
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.2515,
+          "obj_text_bytes": 961,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 62.004,
+            "median_ms": 62.936,
+            "p95_ms": 64.345,
+            "mad_ms": 0.564,
+            "mean_ms": 63.051,
+            "max_ms": 64.588,
+            "stdev_ms": 0.823,
+            "ci95_halfwidth_ms": 0.58,
+            "drift_slope_ms_per_trial": -0.1314
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.2437,
+          "obj_text_bytes": 1018,
+          "peak_rss_kib": 2348,
+          "runtime": {
+            "n": 10,
+            "min_ms": 62.074,
+            "median_ms": 63.526,
+            "p95_ms": 67.307,
+            "mad_ms": 0.339,
+            "mean_ms": 63.935,
+            "max_ms": 70.037,
+            "stdev_ms": 2.217,
+            "ci95_halfwidth_ms": 1.561,
+            "drift_slope_ms_per_trial": -0.0592
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.2328,
+          "obj_text_bytes": 475,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 44.804,
+            "median_ms": 45.519,
+            "p95_ms": 46.67,
+            "mad_ms": 0.334,
+            "mean_ms": 45.65,
+            "max_ms": 46.941,
+            "stdev_ms": 0.652,
+            "ci95_halfwidth_ms": 0.459,
+            "drift_slope_ms_per_trial": -0.1076
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.1727,
+          "obj_text_bytes": 554,
+          "peak_rss_kib": 2832,
+          "runtime": {
+            "n": 10,
+            "min_ms": 42.52,
+            "median_ms": 43.141,
+            "p95_ms": 43.715,
+            "mad_ms": 0.347,
+            "mean_ms": 43.167,
+            "max_ms": 43.829,
+            "stdev_ms": 0.425,
+            "ci95_halfwidth_ms": 0.299,
+            "drift_slope_ms_per_trial": -0.0527
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.2562,
+          "obj_text_bytes": 931,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 62.114,
+            "median_ms": 63.593,
+            "p95_ms": 66.012,
+            "mad_ms": 0.436,
+            "mean_ms": 63.786,
+            "max_ms": 67.631,
+            "stdev_ms": 1.473,
+            "ci95_halfwidth_ms": 1.037,
+            "drift_slope_ms_per_trial": -0.1188
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.247,
+          "obj_text_bytes": 988,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 63.572,
+            "median_ms": 64.268,
+            "p95_ms": 65.169,
+            "mad_ms": 0.204,
+            "mean_ms": 64.352,
+            "max_ms": 65.294,
+            "stdev_ms": 0.505,
+            "ci95_halfwidth_ms": 0.356,
+            "drift_slope_ms_per_trial": -0.1373
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.2318,
+          "obj_text_bytes": 480,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 42.042,
+            "median_ms": 42.897,
+            "p95_ms": 43.926,
+            "mad_ms": 0.408,
+            "mean_ms": 42.987,
+            "max_ms": 44.186,
+            "stdev_ms": 0.64,
+            "ci95_halfwidth_ms": 0.45,
+            "drift_slope_ms_per_trial": 0.0263
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.1735,
+          "obj_text_bytes": 669,
+          "peak_rss_kib": 2800,
+          "runtime": {
+            "n": 10,
+            "min_ms": 37.837,
+            "median_ms": 38.58,
+            "p95_ms": 39.874,
+            "mad_ms": 0.445,
+            "mean_ms": 38.682,
+            "max_ms": 40.179,
+            "stdev_ms": 0.762,
+            "ci95_halfwidth_ms": 0.536,
+            "drift_slope_ms_per_trial": -0.1465
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.1782,
+          "obj_text_bytes": 931,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 62.321,
+            "median_ms": 63.534,
+            "p95_ms": 64.936,
+            "mad_ms": 0.288,
+            "mean_ms": 63.702,
+            "max_ms": 64.938,
+            "stdev_ms": 0.807,
+            "ci95_halfwidth_ms": 0.569,
+            "drift_slope_ms_per_trial": -0.1486
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.1681,
+          "obj_text_bytes": 988,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 63.186,
+            "median_ms": 63.951,
+            "p95_ms": 64.92,
+            "mad_ms": 0.511,
+            "mean_ms": 64.052,
+            "max_ms": 64.989,
+            "stdev_ms": 0.621,
+            "ci95_halfwidth_ms": 0.437,
+            "drift_slope_ms_per_trial": -0.0844
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.1919,
+          "obj_text_bytes": 354,
+          "peak_rss_kib": 2412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 42.301,
+            "median_ms": 43.401,
+            "p95_ms": 54.997,
+            "mad_ms": 0.349,
+            "mean_ms": 45.316,
+            "max_ms": 64.219,
+            "stdev_ms": 6.656,
+            "ci95_halfwidth_ms": 4.687,
+            "drift_slope_ms_per_trial": -1.2247
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.1223,
+          "obj_text_bytes": 369,
+          "peak_rss_kib": 2808,
+          "runtime": {
+            "n": 10,
+            "min_ms": 42.161,
+            "median_ms": 43.287,
+            "p95_ms": 43.869,
+            "mad_ms": 0.39,
+            "mean_ms": 43.278,
+            "max_ms": 43.88,
+            "stdev_ms": 0.55,
+            "ci95_halfwidth_ms": 0.387,
+            "drift_slope_ms_per_trial": -0.1199
+          }
+        }
+      }
+    },
+    "struct_walk": {
+      "checksum": "BENCH_STRUCT_WALK=8368583665680",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.2495,
+          "obj_text_bytes": 1254,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 59.419,
+            "median_ms": 62.582,
+            "p95_ms": 66.914,
+            "mad_ms": 2.104,
+            "mean_ms": 63.001,
+            "max_ms": 67.562,
+            "stdev_ms": 2.698,
+            "ci95_halfwidth_ms": 1.9,
+            "drift_slope_ms_per_trial": 0.5032
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.2433,
+          "obj_text_bytes": 1254,
+          "peak_rss_kib": 4768,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.786,
+            "median_ms": 61.062,
+            "p95_ms": 63.78,
+            "mad_ms": 1.133,
+            "mean_ms": 61.229,
+            "max_ms": 64.595,
+            "stdev_ms": 1.737,
+            "ci95_halfwidth_ms": 1.223,
+            "drift_slope_ms_per_trial": 0.2394
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.2195,
+          "obj_text_bytes": 533,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 60.473,
+            "median_ms": 62.847,
+            "p95_ms": 69.491,
+            "mad_ms": 1.147,
+            "mean_ms": 63.93,
+            "max_ms": 70.741,
+            "stdev_ms": 3.154,
+            "ci95_halfwidth_ms": 2.221,
+            "drift_slope_ms_per_trial": 0.2895
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1524,
+          "obj_text_bytes": 425,
+          "peak_rss_kib": 5260,
+          "runtime": {
+            "n": 10,
+            "min_ms": 61.633,
+            "median_ms": 63.121,
+            "p95_ms": 67.122,
+            "mad_ms": 0.885,
+            "mean_ms": 63.557,
+            "max_ms": 68.393,
+            "stdev_ms": 2.068,
+            "ci95_halfwidth_ms": 1.456,
+            "drift_slope_ms_per_trial": 0.1971
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.2467,
+          "obj_text_bytes": 622,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 59.094,
+            "median_ms": 61.343,
+            "p95_ms": 63.406,
+            "mad_ms": 1.006,
+            "mean_ms": 61.255,
+            "max_ms": 64.156,
+            "stdev_ms": 1.537,
+            "ci95_halfwidth_ms": 1.082,
+            "drift_slope_ms_per_trial": 0.1828
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.2408,
+          "obj_text_bytes": 638,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.72,
+            "median_ms": 62.744,
+            "p95_ms": 66.991,
+            "mad_ms": 1.597,
+            "mean_ms": 62.896,
+            "max_ms": 68.812,
+            "stdev_ms": 2.897,
+            "ci95_halfwidth_ms": 2.04,
+            "drift_slope_ms_per_trial": 0.7053
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.2189,
+          "obj_text_bytes": 319,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.243,
+            "median_ms": 59.951,
+            "p95_ms": 65.039,
+            "mad_ms": 0.749,
+            "mean_ms": 60.574,
+            "max_ms": 68.051,
+            "stdev_ms": 2.778,
+            "ci95_halfwidth_ms": 1.956,
+            "drift_slope_ms_per_trial": 0.3924
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.1322,
+          "obj_text_bytes": 273,
+          "peak_rss_kib": 5208,
+          "runtime": {
+            "n": 10,
+            "min_ms": 56.902,
+            "median_ms": 59.563,
+            "p95_ms": 64.701,
+            "mad_ms": 1.394,
+            "mean_ms": 60.229,
+            "max_ms": 66.145,
+            "stdev_ms": 2.803,
+            "ci95_halfwidth_ms": 1.974,
+            "drift_slope_ms_per_trial": 0.4928
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.1609,
+          "obj_text_bytes": 592,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.832,
+            "median_ms": 61.424,
+            "p95_ms": 66.73,
+            "mad_ms": 0.999,
+            "mean_ms": 61.872,
+            "max_ms": 68.774,
+            "stdev_ms": 2.882,
+            "ci95_halfwidth_ms": 2.03,
+            "drift_slope_ms_per_trial": 0.2881
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.1829,
+          "obj_text_bytes": 608,
+          "peak_rss_kib": 4776,
+          "runtime": {
+            "n": 10,
+            "min_ms": 59.771,
+            "median_ms": 62.404,
+            "p95_ms": 64.997,
+            "mad_ms": 1.567,
+            "mean_ms": 62.211,
+            "max_ms": 65.763,
+            "stdev_ms": 1.812,
+            "ci95_halfwidth_ms": 1.276,
+            "drift_slope_ms_per_trial": 0.1767
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.1734,
+          "obj_text_bytes": 610,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 55.165,
+            "median_ms": 58.184,
+            "p95_ms": 80.885,
+            "mad_ms": 1.991,
+            "mean_ms": 62.397,
+            "max_ms": 95.346,
+            "stdev_ms": 11.85,
+            "ci95_halfwidth_ms": 8.344,
+            "drift_slope_ms_per_trial": -0.0921
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.1286,
+          "obj_text_bytes": 273,
+          "peak_rss_kib": 5284,
+          "runtime": {
+            "n": 10,
+            "min_ms": 57.278,
+            "median_ms": 60.078,
+            "p95_ms": 62.598,
+            "mad_ms": 0.991,
+            "mean_ms": 60.028,
+            "max_ms": 62.931,
+            "stdev_ms": 1.843,
+            "ci95_halfwidth_ms": 1.298,
+            "drift_slope_ms_per_trial": 0.3263
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.141,
+          "obj_text_bytes": 592,
+          "peak_rss_kib": 4780,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.732,
+            "median_ms": 60.64,
+            "p95_ms": 64.886,
+            "mad_ms": 1.066,
+            "mean_ms": 61.28,
+            "max_ms": 66.631,
+            "stdev_ms": 2.223,
+            "ci95_halfwidth_ms": 1.565,
+            "drift_slope_ms_per_trial": 0.2549
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.1398,
+          "obj_text_bytes": 608,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.95,
+            "median_ms": 61.154,
+            "p95_ms": 63.569,
+            "mad_ms": 1.153,
+            "mean_ms": 61.345,
+            "max_ms": 63.626,
+            "stdev_ms": 1.581,
+            "ci95_halfwidth_ms": 1.113,
+            "drift_slope_ms_per_trial": 0.2381
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.1507,
+          "obj_text_bytes": 203,
+          "peak_rss_kib": 4844,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.414,
+            "median_ms": 61.103,
+            "p95_ms": 65.147,
+            "mad_ms": 1.227,
+            "mean_ms": 61.469,
+            "max_ms": 66.728,
+            "stdev_ms": 2.312,
+            "ci95_halfwidth_ms": 1.628,
+            "drift_slope_ms_per_trial": 0.0766
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.1168,
+          "obj_text_bytes": 255,
+          "peak_rss_kib": 5208,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.289,
+            "median_ms": 60.573,
+            "p95_ms": 69.371,
+            "mad_ms": 1.667,
+            "mean_ms": 62.088,
+            "max_ms": 73.649,
+            "stdev_ms": 4.489,
+            "ci95_halfwidth_ms": 3.161,
+            "drift_slope_ms_per_trial": 0.7418
+          }
+        }
+      }
+    },
+    "calls_fib": {
+      "checksum": "BENCH_CALLS_FIB=004b90595cad6eb1",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.1437,
+          "obj_text_bytes": 879,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 48.675,
+            "median_ms": 49.31,
+            "p95_ms": 49.91,
+            "mad_ms": 0.296,
+            "mean_ms": 49.288,
+            "max_ms": 50.033,
+            "stdev_ms": 0.427,
+            "ci95_halfwidth_ms": 0.301,
+            "drift_slope_ms_per_trial": 0.042
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.1375,
+          "obj_text_bytes": 879,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 48.332,
+            "median_ms": 48.822,
+            "p95_ms": 50.977,
+            "mad_ms": 0.299,
+            "mean_ms": 49.236,
+            "max_ms": 51.983,
+            "stdev_ms": 1.047,
+            "ci95_halfwidth_ms": 0.737,
+            "drift_slope_ms_per_trial": 0.1648
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.1226,
+          "obj_text_bytes": 314,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 16.438,
+            "median_ms": 17.147,
+            "p95_ms": 17.495,
+            "mad_ms": 0.174,
+            "mean_ms": 17.077,
+            "max_ms": 17.664,
+            "stdev_ms": 0.33,
+            "ci95_halfwidth_ms": 0.232,
+            "drift_slope_ms_per_trial": 0.0308
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1087,
+          "obj_text_bytes": 305,
+          "peak_rss_kib": 2216,
+          "runtime": {
+            "n": 10,
+            "min_ms": 17.076,
+            "median_ms": 17.613,
+            "p95_ms": 18.378,
+            "mad_ms": 0.238,
+            "mean_ms": 17.712,
+            "max_ms": 18.395,
+            "stdev_ms": 0.441,
+            "ci95_halfwidth_ms": 0.311,
+            "drift_slope_ms_per_trial": -0.0389
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.1212,
+          "obj_text_bytes": 396,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.825,
+            "median_ms": 22.756,
+            "p95_ms": 23.552,
+            "mad_ms": 0.533,
+            "mean_ms": 22.675,
+            "max_ms": 23.582,
+            "stdev_ms": 0.849,
+            "ci95_halfwidth_ms": 0.598,
+            "drift_slope_ms_per_trial": 0.1059
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.1259,
+          "obj_text_bytes": 405,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 21.622,
+            "median_ms": 23.241,
+            "p95_ms": 23.905,
+            "mad_ms": 0.446,
+            "mean_ms": 23.142,
+            "max_ms": 24.063,
+            "stdev_ms": 0.71,
+            "ci95_halfwidth_ms": 0.5,
+            "drift_slope_ms_per_trial": 0.0458
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.1385,
+          "obj_text_bytes": 206,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.327,
+            "median_ms": 8.659,
+            "p95_ms": 9.026,
+            "mad_ms": 0.27,
+            "mean_ms": 8.658,
+            "max_ms": 9.064,
+            "stdev_ms": 0.267,
+            "ci95_halfwidth_ms": 0.188,
+            "drift_slope_ms_per_trial": 0.0057
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.102,
+          "obj_text_bytes": 167,
+          "peak_rss_kib": 2348,
+          "runtime": {
+            "n": 10,
+            "min_ms": 7.897,
+            "median_ms": 8.55,
+            "p95_ms": 9.114,
+            "mad_ms": 0.345,
+            "mean_ms": 8.532,
+            "max_ms": 9.189,
+            "stdev_ms": 0.436,
+            "ci95_halfwidth_ms": 0.307,
+            "drift_slope_ms_per_trial": 0.0357
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.1249,
+          "obj_text_bytes": 411,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 14.331,
+            "median_ms": 14.581,
+            "p95_ms": 15.535,
+            "mad_ms": 0.161,
+            "mean_ms": 14.766,
+            "max_ms": 15.62,
+            "stdev_ms": 0.44,
+            "ci95_halfwidth_ms": 0.31,
+            "drift_slope_ms_per_trial": -0.0029
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.1355,
+          "obj_text_bytes": 420,
+          "peak_rss_kib": 1836,
+          "runtime": {
+            "n": 10,
+            "min_ms": 14.296,
+            "median_ms": 14.714,
+            "p95_ms": 15.631,
+            "mad_ms": 0.295,
+            "mean_ms": 14.835,
+            "max_ms": 15.692,
+            "stdev_ms": 0.485,
+            "ci95_halfwidth_ms": 0.341,
+            "drift_slope_ms_per_trial": -0.0377
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.1177,
+          "obj_text_bytes": 286,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.223,
+            "median_ms": 6.533,
+            "p95_ms": 7.205,
+            "mad_ms": 0.238,
+            "mean_ms": 6.644,
+            "max_ms": 7.229,
+            "stdev_ms": 0.391,
+            "ci95_halfwidth_ms": 0.276,
+            "drift_slope_ms_per_trial": 0.0179
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.1112,
+          "obj_text_bytes": 167,
+          "peak_rss_kib": 2200,
+          "runtime": {
+            "n": 10,
+            "min_ms": 7.999,
+            "median_ms": 8.445,
+            "p95_ms": 9.007,
+            "mad_ms": 0.268,
+            "mean_ms": 8.488,
+            "max_ms": 9.113,
+            "stdev_ms": 0.351,
+            "ci95_halfwidth_ms": 0.247,
+            "drift_slope_ms_per_trial": 0.0376
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.1205,
+          "obj_text_bytes": 374,
+          "peak_rss_kib": 1836,
+          "runtime": {
+            "n": 10,
+            "min_ms": 19.396,
+            "median_ms": 20.808,
+            "p95_ms": 22.972,
+            "mad_ms": 0.576,
+            "mean_ms": 21.023,
+            "max_ms": 23.01,
+            "stdev_ms": 1.208,
+            "ci95_halfwidth_ms": 0.85,
+            "drift_slope_ms_per_trial": 0.0992
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.1388,
+          "obj_text_bytes": 383,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 21.218,
+            "median_ms": 23.177,
+            "p95_ms": 25.128,
+            "mad_ms": 1.279,
+            "mean_ms": 23.253,
+            "max_ms": 25.133,
+            "stdev_ms": 1.481,
+            "ci95_halfwidth_ms": 1.043,
+            "drift_slope_ms_per_trial": 0.1211
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.1274,
+          "obj_text_bytes": 164,
+          "peak_rss_kib": 1772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.207,
+            "median_ms": 9.073,
+            "p95_ms": 9.59,
+            "mad_ms": 0.309,
+            "mean_ms": 8.973,
+            "max_ms": 9.85,
+            "stdev_ms": 0.484,
+            "ci95_halfwidth_ms": 0.341,
+            "drift_slope_ms_per_trial": 0.0499
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.1027,
+          "obj_text_bytes": 151,
+          "peak_rss_kib": 2340,
+          "runtime": {
+            "n": 10,
+            "min_ms": 7.953,
+            "median_ms": 8.499,
+            "p95_ms": 9.36,
+            "mad_ms": 0.199,
+            "mean_ms": 8.629,
+            "max_ms": 9.583,
+            "stdev_ms": 0.467,
+            "ci95_halfwidth_ms": 0.329,
+            "drift_slope_ms_per_trial": 0.0285
+          }
+        }
+      }
+    }
+  },
+  "workloads": {
+    "sqlite_3_45_0": {
+      "checksum": "13868|454308623|32759.4911306605",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 4.5096,
+          "obj_text_bytes": 3048829,
+          "peak_rss_kib": 9960,
+          "runtime": {
+            "n": 10,
+            "min_ms": 218.06,
+            "median_ms": 220.445,
+            "p95_ms": 241.395,
+            "mad_ms": 0.643,
+            "mean_ms": 223.998,
+            "max_ms": 255.632,
+            "stdev_ms": 11.224,
+            "ci95_halfwidth_ms": 7.903,
+            "drift_slope_ms_per_trial": 1.1008
+          }
+        },
+        "base_O0": {
+          "compile_s": 4.6904,
+          "obj_text_bytes": 3048829,
+          "peak_rss_kib": 9960,
+          "runtime": {
+            "n": 10,
+            "min_ms": 217.655,
+            "median_ms": 221.726,
+            "p95_ms": 225.381,
+            "mad_ms": 1.822,
+            "mean_ms": 222.069,
+            "max_ms": 225.387,
+            "stdev_ms": 2.464,
+            "ci95_halfwidth_ms": 1.735,
+            "drift_slope_ms_per_trial": 0.436
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 3.5581,
+          "obj_text_bytes": 1185574,
+          "peak_rss_kib": 8264,
+          "runtime": {
+            "n": 10,
+            "min_ms": 137.16,
+            "median_ms": 140.247,
+            "p95_ms": 144.827,
+            "mad_ms": 2.132,
+            "mean_ms": 140.978,
+            "max_ms": 146.184,
+            "stdev_ms": 2.742,
+            "ci95_halfwidth_ms": 1.931,
+            "drift_slope_ms_per_trial": 0.4659
+          }
+        },
+        "clang_O0": {
+          "compile_s": 1.0917,
+          "obj_text_bytes": 1045183,
+          "peak_rss_kib": 8632,
+          "runtime": {
+            "n": 10,
+            "min_ms": 87.729,
+            "median_ms": 88.732,
+            "p95_ms": 91.373,
+            "mad_ms": 0.676,
+            "mean_ms": 89.118,
+            "max_ms": 92.444,
+            "stdev_ms": 1.378,
+            "ci95_halfwidth_ms": 0.97,
+            "drift_slope_ms_per_trial": 0.1321
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 5.9371,
+          "obj_text_bytes": 1381741,
+          "peak_rss_kib": 8472,
+          "runtime": {
+            "n": 10,
+            "min_ms": 81.482,
+            "median_ms": 83.633,
+            "p95_ms": 85.299,
+            "mad_ms": 1.103,
+            "mean_ms": 83.597,
+            "max_ms": 85.347,
+            "stdev_ms": 1.392,
+            "ci95_halfwidth_ms": 0.98,
+            "drift_slope_ms_per_trial": 0.0748
+          }
+        },
+        "base_O1": {
+          "compile_s": 5.5085,
+          "obj_text_bytes": 1405247,
+          "peak_rss_kib": 8496,
+          "runtime": {
+            "n": 10,
+            "min_ms": 86.239,
+            "median_ms": 87.278,
+            "p95_ms": 94.474,
+            "mad_ms": 0.459,
+            "mean_ms": 88.54,
+            "max_ms": 98.577,
+            "stdev_ms": 3.644,
+            "ci95_halfwidth_ms": 2.566,
+            "drift_slope_ms_per_trial": -0.5584
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 9.5319,
+          "obj_text_bytes": 774263,
+          "peak_rss_kib": 7868,
+          "runtime": {
+            "n": 10,
+            "min_ms": 38.732,
+            "median_ms": 40.507,
+            "p95_ms": 41.01,
+            "mad_ms": 0.416,
+            "mean_ms": 40.217,
+            "max_ms": 41.033,
+            "stdev_ms": 0.759,
+            "ci95_halfwidth_ms": 0.535,
+            "drift_slope_ms_per_trial": 0.1056
+          }
+        },
+        "clang_O1": {
+          "compile_s": 12.8514,
+          "obj_text_bytes": 1057085,
+          "peak_rss_kib": 8552,
+          "runtime": {
+            "n": 10,
+            "min_ms": 38.442,
+            "median_ms": 39.415,
+            "p95_ms": 41.599,
+            "mad_ms": 0.458,
+            "mean_ms": 39.679,
+            "max_ms": 42.504,
+            "stdev_ms": 1.157,
+            "ci95_halfwidth_ms": 0.815,
+            "drift_slope_ms_per_trial": 0.0825
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 6.8288,
+          "obj_text_bytes": 1417031,
+          "peak_rss_kib": 8508,
+          "runtime": {
+            "n": 10,
+            "min_ms": 82.939,
+            "median_ms": 84.686,
+            "p95_ms": 87.837,
+            "mad_ms": 0.72,
+            "mean_ms": 85.153,
+            "max_ms": 89.048,
+            "stdev_ms": 1.724,
+            "ci95_halfwidth_ms": 1.214,
+            "drift_slope_ms_per_trial": 0.2631
+          }
+        },
+        "base_O2": {
+          "compile_s": 6.6252,
+          "obj_text_bytes": 1442244,
+          "peak_rss_kib": 8468,
+          "runtime": {
+            "n": 10,
+            "min_ms": 84.828,
+            "median_ms": 86.731,
+            "p95_ms": 90.747,
+            "mad_ms": 1.575,
+            "mean_ms": 87.042,
+            "max_ms": 91.484,
+            "stdev_ms": 2.294,
+            "ci95_halfwidth_ms": 1.615,
+            "drift_slope_ms_per_trial": -0.068
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 19.791,
+          "obj_text_bytes": 1010736,
+          "peak_rss_kib": 8100,
+          "runtime": {
+            "n": 10,
+            "min_ms": 37.161,
+            "median_ms": 38.207,
+            "p95_ms": 38.82,
+            "mad_ms": 0.472,
+            "mean_ms": 38.107,
+            "max_ms": 38.84,
+            "stdev_ms": 0.61,
+            "ci95_halfwidth_ms": 0.429,
+            "drift_slope_ms_per_trial": 0.036
+          }
+        },
+        "clang_O2": {
+          "compile_s": 14.8588,
+          "obj_text_bytes": 1091277,
+          "peak_rss_kib": 8684,
+          "runtime": {
+            "n": 10,
+            "min_ms": 37.423,
+            "median_ms": 37.826,
+            "p95_ms": 38.834,
+            "mad_ms": 0.345,
+            "mean_ms": 37.959,
+            "max_ms": 39.062,
+            "stdev_ms": 0.538,
+            "ci95_halfwidth_ms": 0.379,
+            "drift_slope_ms_per_trial": -0.0158
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 6.5569,
+          "obj_text_bytes": 1396909,
+          "peak_rss_kib": 8424,
+          "runtime": {
+            "n": 10,
+            "min_ms": 82.223,
+            "median_ms": 84.103,
+            "p95_ms": 87.496,
+            "mad_ms": 1.057,
+            "mean_ms": 84.378,
+            "max_ms": 88.204,
+            "stdev_ms": 1.902,
+            "ci95_halfwidth_ms": 1.339,
+            "drift_slope_ms_per_trial": -0.0817
+          }
+        },
+        "base_Os": {
+          "compile_s": 6.3567,
+          "obj_text_bytes": 1421288,
+          "peak_rss_kib": 8512,
+          "runtime": {
+            "n": 10,
+            "min_ms": 87.27,
+            "median_ms": 90.391,
+            "p95_ms": 92.869,
+            "mad_ms": 0.813,
+            "mean_ms": 90.176,
+            "max_ms": 93.932,
+            "stdev_ms": 1.946,
+            "ci95_halfwidth_ms": 1.37,
+            "drift_slope_ms_per_trial": 0.0943
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 13.3461,
+          "obj_text_bytes": 620450,
+          "peak_rss_kib": 7780,
+          "runtime": {
+            "n": 10,
+            "min_ms": 42.059,
+            "median_ms": 43.149,
+            "p95_ms": 45.379,
+            "mad_ms": 0.845,
+            "mean_ms": 43.549,
+            "max_ms": 45.851,
+            "stdev_ms": 1.228,
+            "ci95_halfwidth_ms": 0.864,
+            "drift_slope_ms_per_trial": -0.102
+          }
+        },
+        "clang_Os": {
+          "compile_s": 10.5897,
+          "obj_text_bytes": 738110,
+          "peak_rss_kib": 8308,
+          "runtime": {
+            "n": 10,
+            "min_ms": 39.495,
+            "median_ms": 41.008,
+            "p95_ms": 46.332,
+            "mad_ms": 1.15,
+            "mean_ms": 41.799,
+            "max_ms": 47.684,
+            "stdev_ms": 2.587,
+            "ci95_halfwidth_ms": 1.821,
+            "drift_slope_ms_per_trial": -0.2697
+          }
+        }
+      }
+    },
+    "lua_5_4_6": {
+      "checksum": "LUA_BENCH=00fb0e80",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 12.981,
+          "obj_text_bytes": 670261,
+          "peak_rss_kib": 3080,
+          "runtime": {
+            "n": 10,
+            "min_ms": 98.163,
+            "median_ms": 98.946,
+            "p95_ms": 101.478,
+            "mad_ms": 0.426,
+            "mean_ms": 99.286,
+            "max_ms": 102.113,
+            "stdev_ms": 1.226,
+            "ci95_halfwidth_ms": 0.863,
+            "drift_slope_ms_per_trial": -0.1782
+          }
+        },
+        "base_O0": {
+          "compile_s": 8.1667,
+          "obj_text_bytes": 670261,
+          "peak_rss_kib": 3104,
+          "runtime": {
+            "n": 10,
+            "min_ms": 96.486,
+            "median_ms": 97.407,
+            "p95_ms": 98.64,
+            "mad_ms": 0.772,
+            "mean_ms": 97.396,
+            "max_ms": 98.983,
+            "stdev_ms": 0.836,
+            "ci95_halfwidth_ms": 0.589,
+            "drift_slope_ms_per_trial": 0.1473
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 10.9724,
+          "obj_text_bytes": 268973,
+          "peak_rss_kib": 2796,
+          "runtime": {
+            "n": 10,
+            "min_ms": 22.256,
+            "median_ms": 22.8,
+            "p95_ms": 23.336,
+            "mad_ms": 0.247,
+            "mean_ms": 22.825,
+            "max_ms": 23.407,
+            "stdev_ms": 0.355,
+            "ci95_halfwidth_ms": 0.25,
+            "drift_slope_ms_per_trial": 0.1041
+          }
+        },
+        "clang_O0": {
+          "compile_s": 4.1398,
+          "obj_text_bytes": 246589,
+          "peak_rss_kib": 2656,
+          "runtime": {
+            "n": 10,
+            "min_ms": 27.335,
+            "median_ms": 27.753,
+            "p95_ms": 28.304,
+            "mad_ms": 0.321,
+            "mean_ms": 27.805,
+            "max_ms": 28.34,
+            "stdev_ms": 0.377,
+            "ci95_halfwidth_ms": 0.265,
+            "drift_slope_ms_per_trial": 0.0303
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 13.8406,
+          "obj_text_bytes": 316515,
+          "peak_rss_kib": 2784,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.556,
+            "median_ms": 21.077,
+            "p95_ms": 21.58,
+            "mad_ms": 0.215,
+            "mean_ms": 21.072,
+            "max_ms": 21.827,
+            "stdev_ms": 0.362,
+            "ci95_halfwidth_ms": 0.255,
+            "drift_slope_ms_per_trial": -0.0346
+          }
+        },
+        "base_O1": {
+          "compile_s": 10.9266,
+          "obj_text_bytes": 324186,
+          "peak_rss_kib": 2772,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.803,
+            "median_ms": 21.348,
+            "p95_ms": 22.532,
+            "mad_ms": 0.215,
+            "mean_ms": 21.462,
+            "max_ms": 23.322,
+            "stdev_ms": 0.707,
+            "ci95_halfwidth_ms": 0.497,
+            "drift_slope_ms_per_trial": -0.1117
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 9.7903,
+          "obj_text_bytes": 157906,
+          "peak_rss_kib": 2580,
+          "runtime": {
+            "n": 10,
+            "min_ms": 11.655,
+            "median_ms": 11.894,
+            "p95_ms": 12.27,
+            "mad_ms": 0.119,
+            "mean_ms": 11.934,
+            "max_ms": 12.425,
+            "stdev_ms": 0.215,
+            "ci95_halfwidth_ms": 0.152,
+            "drift_slope_ms_per_trial": -0.0331
+          }
+        },
+        "clang_O1": {
+          "compile_s": 4.8253,
+          "obj_text_bytes": 183691,
+          "peak_rss_kib": 2560,
+          "runtime": {
+            "n": 10,
+            "min_ms": 13.921,
+            "median_ms": 14.258,
+            "p95_ms": 14.949,
+            "mad_ms": 0.242,
+            "mean_ms": 14.323,
+            "max_ms": 15.23,
+            "stdev_ms": 0.389,
+            "ci95_halfwidth_ms": 0.274,
+            "drift_slope_ms_per_trial": 0.0322
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 11.011,
+          "obj_text_bytes": 320652,
+          "peak_rss_kib": 2648,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.651,
+            "median_ms": 21.032,
+            "p95_ms": 21.547,
+            "mad_ms": 0.223,
+            "mean_ms": 21.113,
+            "max_ms": 21.575,
+            "stdev_ms": 0.319,
+            "ci95_halfwidth_ms": 0.225,
+            "drift_slope_ms_per_trial": 0.0619
+          }
+        },
+        "base_O2": {
+          "compile_s": 11.5299,
+          "obj_text_bytes": 328747,
+          "peak_rss_kib": 2860,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.637,
+            "median_ms": 21.636,
+            "p95_ms": 22.17,
+            "mad_ms": 0.13,
+            "mean_ms": 21.639,
+            "max_ms": 22.204,
+            "stdev_ms": 0.429,
+            "ci95_halfwidth_ms": 0.302,
+            "drift_slope_ms_per_trial": -0.0386
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 14.3929,
+          "obj_text_bytes": 189391,
+          "peak_rss_kib": 2680,
+          "runtime": {
+            "n": 10,
+            "min_ms": 10.271,
+            "median_ms": 10.556,
+            "p95_ms": 11.912,
+            "mad_ms": 0.155,
+            "mean_ms": 10.771,
+            "max_ms": 12.745,
+            "stdev_ms": 0.721,
+            "ci95_halfwidth_ms": 0.508,
+            "drift_slope_ms_per_trial": -0.0491
+          }
+        },
+        "clang_O2": {
+          "compile_s": 6.4577,
+          "obj_text_bytes": 188359,
+          "peak_rss_kib": 2564,
+          "runtime": {
+            "n": 10,
+            "min_ms": 13.475,
+            "median_ms": 13.874,
+            "p95_ms": 14.211,
+            "mad_ms": 0.203,
+            "mean_ms": 13.833,
+            "max_ms": 14.326,
+            "stdev_ms": 0.265,
+            "ci95_halfwidth_ms": 0.187,
+            "drift_slope_ms_per_trial": -0.012
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 11.6889,
+          "obj_text_bytes": 318641,
+          "peak_rss_kib": 2740,
+          "runtime": {
+            "n": 10,
+            "min_ms": 20.308,
+            "median_ms": 20.684,
+            "p95_ms": 23.717,
+            "mad_ms": 0.277,
+            "mean_ms": 21.234,
+            "max_ms": 25.543,
+            "stdev_ms": 1.556,
+            "ci95_halfwidth_ms": 1.095,
+            "drift_slope_ms_per_trial": -0.1979
+          }
+        },
+        "base_Os": {
+          "compile_s": 11.1613,
+          "obj_text_bytes": 326409,
+          "peak_rss_kib": 2760,
+          "runtime": {
+            "n": 10,
+            "min_ms": 21.133,
+            "median_ms": 21.501,
+            "p95_ms": 22.691,
+            "mad_ms": 0.15,
+            "mean_ms": 21.729,
+            "max_ms": 23.082,
+            "stdev_ms": 0.595,
+            "ci95_halfwidth_ms": 0.419,
+            "drift_slope_ms_per_trial": 0.0485
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 11.8546,
+          "obj_text_bytes": 135724,
+          "peak_rss_kib": 2580,
+          "runtime": {
+            "n": 10,
+            "min_ms": 11.068,
+            "median_ms": 11.767,
+            "p95_ms": 12.805,
+            "mad_ms": 0.303,
+            "mean_ms": 11.812,
+            "max_ms": 13.056,
+            "stdev_ms": 0.601,
+            "ci95_halfwidth_ms": 0.423,
+            "drift_slope_ms_per_trial": -0.0315
+          }
+        },
+        "clang_Os": {
+          "compile_s": 5.0997,
+          "obj_text_bytes": 139500,
+          "peak_rss_kib": 2448,
+          "runtime": {
+            "n": 10,
+            "min_ms": 13.917,
+            "median_ms": 14.259,
+            "p95_ms": 19.636,
+            "mad_ms": 0.14,
+            "mean_ms": 15.182,
+            "max_ms": 23.519,
+            "stdev_ms": 2.942,
+            "ci95_halfwidth_ms": 2.071,
+            "drift_slope_ms_per_trial": -0.3817
+          }
+        }
+      }
+    },
+    "quickjs_2024_01_13": {
+      "checksum": "QJS_BENCH=0",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 2.8858,
+          "obj_text_bytes": 2396552,
+          "peak_rss_kib": 4596,
+          "runtime": {
+            "n": 10,
+            "min_ms": 575.058,
+            "median_ms": 593.325,
+            "p95_ms": 629.985,
+            "mad_ms": 11.715,
+            "mean_ms": 598.175,
+            "max_ms": 642.955,
+            "stdev_ms": 20.473,
+            "ci95_halfwidth_ms": 14.416,
+            "drift_slope_ms_per_trial": 1.742
+          }
+        },
+        "base_O0": {
+          "compile_s": 2.8847,
+          "obj_text_bytes": 2396552,
+          "peak_rss_kib": 4480,
+          "runtime": {
+            "n": 10,
+            "min_ms": 551.553,
+            "median_ms": 573.537,
+            "p95_ms": 606.456,
+            "mad_ms": 4.55,
+            "mean_ms": 575.734,
+            "max_ms": 617.538,
+            "stdev_ms": 18.657,
+            "ci95_halfwidth_ms": 13.137,
+            "drift_slope_ms_per_trial": 0.827
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 1.8819,
+          "obj_text_bytes": 950313,
+          "peak_rss_kib": 3412,
+          "runtime": {
+            "n": 10,
+            "min_ms": 157.786,
+            "median_ms": 168.299,
+            "p95_ms": 206.447,
+            "mad_ms": 6.606,
+            "mean_ms": 174.78,
+            "max_ms": 215.72,
+            "stdev_ms": 17.71,
+            "ci95_halfwidth_ms": 12.47,
+            "drift_slope_ms_per_trial": 2.231
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.9213,
+          "obj_text_bytes": 932410,
+          "peak_rss_kib": 3292,
+          "runtime": {
+            "n": 10,
+            "min_ms": 182.269,
+            "median_ms": 189.546,
+            "p95_ms": 207.084,
+            "mad_ms": 5.568,
+            "mean_ms": 191.201,
+            "max_ms": 210.988,
+            "stdev_ms": 9.212,
+            "ci95_halfwidth_ms": 6.486,
+            "drift_slope_ms_per_trial": 0.8832
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 3.3042,
+          "obj_text_bytes": 1267579,
+          "peak_rss_kib": 3520,
+          "runtime": {
+            "n": 10,
+            "min_ms": 238.342,
+            "median_ms": 245.2,
+            "p95_ms": 263.227,
+            "mad_ms": 5.868,
+            "mean_ms": 247.621,
+            "max_ms": 267.001,
+            "stdev_ms": 9.429,
+            "ci95_halfwidth_ms": 6.639,
+            "drift_slope_ms_per_trial": -1.2017
+          }
+        },
+        "base_O1": {
+          "compile_s": 3.1926,
+          "obj_text_bytes": 1275534,
+          "peak_rss_kib": 3692,
+          "runtime": {
+            "n": 10,
+            "min_ms": 239.012,
+            "median_ms": 253.468,
+            "p95_ms": 291.611,
+            "mad_ms": 6.899,
+            "mean_ms": 258.184,
+            "max_ms": 299.768,
+            "stdev_ms": 18.745,
+            "ci95_halfwidth_ms": 13.199,
+            "drift_slope_ms_per_trial": -2.5936
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 6.0214,
+          "obj_text_bytes": 648373,
+          "peak_rss_kib": 3012,
+          "runtime": {
+            "n": 10,
+            "min_ms": 47.94,
+            "median_ms": 50.122,
+            "p95_ms": 64.43,
+            "mad_ms": 1.968,
+            "mean_ms": 53.352,
+            "max_ms": 69.878,
+            "stdev_ms": 6.845,
+            "ci95_halfwidth_ms": 4.82,
+            "drift_slope_ms_per_trial": 0.1116
+          }
+        },
+        "clang_O1": {
+          "compile_s": 7.5968,
+          "obj_text_bytes": 769299,
+          "peak_rss_kib": 3124,
+          "runtime": {
+            "n": 10,
+            "min_ms": 41.205,
+            "median_ms": 43.529,
+            "p95_ms": 53.096,
+            "mad_ms": 2.187,
+            "mean_ms": 45.913,
+            "max_ms": 54.064,
+            "stdev_ms": 4.96,
+            "ci95_halfwidth_ms": 3.493,
+            "drift_slope_ms_per_trial": -0.3716
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 3.809,
+          "obj_text_bytes": 1276392,
+          "peak_rss_kib": 3720,
+          "runtime": {
+            "n": 10,
+            "min_ms": 232.205,
+            "median_ms": 240.305,
+            "p95_ms": 252.224,
+            "mad_ms": 3.752,
+            "mean_ms": 240.825,
+            "max_ms": 257.859,
+            "stdev_ms": 7.412,
+            "ci95_halfwidth_ms": 5.219,
+            "drift_slope_ms_per_trial": 0.7887
+          }
+        },
+        "base_O2": {
+          "compile_s": 3.8388,
+          "obj_text_bytes": 1286106,
+          "peak_rss_kib": 3712,
+          "runtime": {
+            "n": 10,
+            "min_ms": 227.858,
+            "median_ms": 240.295,
+            "p95_ms": 258.086,
+            "mad_ms": 7.018,
+            "mean_ms": 240.144,
+            "max_ms": 267.598,
+            "stdev_ms": 11.864,
+            "ci95_halfwidth_ms": 8.354,
+            "drift_slope_ms_per_trial": 1.0759
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 13.0561,
+          "obj_text_bytes": 785911,
+          "peak_rss_kib": 3156,
+          "runtime": {
+            "n": 10,
+            "min_ms": 51.512,
+            "median_ms": 53.093,
+            "p95_ms": 65.056,
+            "mad_ms": 1.251,
+            "mean_ms": 55.525,
+            "max_ms": 65.113,
+            "stdev_ms": 5.366,
+            "ci95_halfwidth_ms": 3.778,
+            "drift_slope_ms_per_trial": 0.2351
+          }
+        },
+        "clang_O2": {
+          "compile_s": 8.4125,
+          "obj_text_bytes": 776502,
+          "peak_rss_kib": 3136,
+          "runtime": {
+            "n": 10,
+            "min_ms": 41.933,
+            "median_ms": 42.915,
+            "p95_ms": 46.996,
+            "mad_ms": 0.631,
+            "mean_ms": 43.763,
+            "max_ms": 47.418,
+            "stdev_ms": 1.976,
+            "ci95_halfwidth_ms": 1.391,
+            "drift_slope_ms_per_trial": -0.258
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 3.6635,
+          "obj_text_bytes": 1261101,
+          "peak_rss_kib": 3636,
+          "runtime": {
+            "n": 10,
+            "min_ms": 221.188,
+            "median_ms": 233.11,
+            "p95_ms": 254.649,
+            "mad_ms": 6.801,
+            "mean_ms": 234.537,
+            "max_ms": 265.339,
+            "stdev_ms": 12.875,
+            "ci95_halfwidth_ms": 9.066,
+            "drift_slope_ms_per_trial": 0.0353
+          }
+        },
+        "base_Os": {
+          "compile_s": 3.6165,
+          "obj_text_bytes": 1270454,
+          "peak_rss_kib": 3656,
+          "runtime": {
+            "n": 10,
+            "min_ms": 232.543,
+            "median_ms": 239.559,
+            "p95_ms": 246.137,
+            "mad_ms": 3.323,
+            "mean_ms": 239.638,
+            "max_ms": 247.286,
+            "stdev_ms": 4.663,
+            "ci95_halfwidth_ms": 3.283,
+            "drift_slope_ms_per_trial": 0.9596
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 8.4307,
+          "obj_text_bytes": 497083,
+          "peak_rss_kib": 2860,
+          "runtime": {
+            "n": 10,
+            "min_ms": 58.94,
+            "median_ms": 62.16,
+            "p95_ms": 66.955,
+            "mad_ms": 2.498,
+            "mean_ms": 62.574,
+            "max_ms": 67.539,
+            "stdev_ms": 3.031,
+            "ci95_halfwidth_ms": 2.134,
+            "drift_slope_ms_per_trial": -0.1105
+          }
+        },
+        "clang_Os": {
+          "compile_s": 7.437,
+          "obj_text_bytes": 562678,
+          "peak_rss_kib": 3000,
+          "runtime": {
+            "n": 10,
+            "min_ms": 40.738,
+            "median_ms": 43.166,
+            "p95_ms": 51.791,
+            "mad_ms": 1.776,
+            "mean_ms": 44.563,
+            "max_ms": 52.562,
+            "stdev_ms": 4.049,
+            "ci95_halfwidth_ms": 2.851,
+            "drift_slope_ms_per_trial": 0.6566
+          }
+        }
+      }
+    },
+    "zlib_1_3_1": {
+      "checksum": "ZLIB_OK=7c103851:647f3031:31547",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 1.6301,
+          "obj_text_bytes": 226288,
+          "peak_rss_kib": 3192,
+          "runtime": {
+            "n": 10,
+            "min_ms": 19.723,
+            "median_ms": 20.041,
+            "p95_ms": 20.535,
+            "mad_ms": 0.304,
+            "mean_ms": 20.083,
+            "max_ms": 20.628,
+            "stdev_ms": 0.337,
+            "ci95_halfwidth_ms": 0.237,
+            "drift_slope_ms_per_trial": -0.0337
+          }
+        },
+        "base_O0": {
+          "compile_s": 1.6534,
+          "obj_text_bytes": 226288,
+          "peak_rss_kib": 3188,
+          "runtime": {
+            "n": 10,
+            "min_ms": 19.552,
+            "median_ms": 20.119,
+            "p95_ms": 20.946,
+            "mad_ms": 0.382,
+            "mean_ms": 20.231,
+            "max_ms": 21.104,
+            "stdev_ms": 0.489,
+            "ci95_halfwidth_ms": 0.344,
+            "drift_slope_ms_per_trial": -0.0333
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 2.7396,
+          "obj_text_bytes": 84797,
+          "peak_rss_kib": 3180,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.492,
+            "median_ms": 8.864,
+            "p95_ms": 9.999,
+            "mad_ms": 0.266,
+            "mean_ms": 9.063,
+            "max_ms": 10.169,
+            "stdev_ms": 0.532,
+            "ci95_halfwidth_ms": 0.374,
+            "drift_slope_ms_per_trial": -0.0311
+          }
+        },
+        "clang_O0": {
+          "compile_s": 1.0032,
+          "obj_text_bytes": 82880,
+          "peak_rss_kib": 3180,
+          "runtime": {
+            "n": 10,
+            "min_ms": 9.352,
+            "median_ms": 9.585,
+            "p95_ms": 10.062,
+            "mad_ms": 0.167,
+            "mean_ms": 9.682,
+            "max_ms": 10.13,
+            "stdev_ms": 0.26,
+            "ci95_halfwidth_ms": 0.183,
+            "drift_slope_ms_per_trial": 0.018
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 1.7798,
+          "obj_text_bytes": 109933,
+          "peak_rss_kib": 3204,
+          "runtime": {
+            "n": 10,
+            "min_ms": 7.89,
+            "median_ms": 8.092,
+            "p95_ms": 8.66,
+            "mad_ms": 0.117,
+            "mean_ms": 8.155,
+            "max_ms": 9.024,
+            "stdev_ms": 0.324,
+            "ci95_halfwidth_ms": 0.228,
+            "drift_slope_ms_per_trial": 0.0064
+          }
+        },
+        "base_O1": {
+          "compile_s": 1.8234,
+          "obj_text_bytes": 111294,
+          "peak_rss_kib": 3140,
+          "runtime": {
+            "n": 10,
+            "min_ms": 9.016,
+            "median_ms": 9.135,
+            "p95_ms": 9.341,
+            "mad_ms": 0.063,
+            "mean_ms": 9.166,
+            "max_ms": 9.363,
+            "stdev_ms": 0.109,
+            "ci95_halfwidth_ms": 0.077,
+            "drift_slope_ms_per_trial": 0.0005
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 3.5531,
+          "obj_text_bytes": 53409,
+          "peak_rss_kib": 3052,
+          "runtime": {
+            "n": 10,
+            "min_ms": 5.2,
+            "median_ms": 5.6,
+            "p95_ms": 6.347,
+            "mad_ms": 0.371,
+            "mean_ms": 5.67,
+            "max_ms": 6.356,
+            "stdev_ms": 0.464,
+            "ci95_halfwidth_ms": 0.327,
+            "drift_slope_ms_per_trial": 0.0465
+          }
+        },
+        "clang_O1": {
+          "compile_s": 1.7549,
+          "obj_text_bytes": 54761,
+          "peak_rss_kib": 2988,
+          "runtime": {
+            "n": 10,
+            "min_ms": 5.063,
+            "median_ms": 5.184,
+            "p95_ms": 5.546,
+            "mad_ms": 0.06,
+            "mean_ms": 5.248,
+            "max_ms": 5.649,
+            "stdev_ms": 0.178,
+            "ci95_halfwidth_ms": 0.125,
+            "drift_slope_ms_per_trial": 0.0034
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 1.7898,
+          "obj_text_bytes": 110524,
+          "peak_rss_kib": 3204,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.072,
+            "median_ms": 8.301,
+            "p95_ms": 9.032,
+            "mad_ms": 0.197,
+            "mean_ms": 8.453,
+            "max_ms": 9.099,
+            "stdev_ms": 0.385,
+            "ci95_halfwidth_ms": 0.271,
+            "drift_slope_ms_per_trial": -0.0138
+          }
+        },
+        "base_O2": {
+          "compile_s": 1.7683,
+          "obj_text_bytes": 111885,
+          "peak_rss_kib": 3200,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.803,
+            "median_ms": 9.34,
+            "p95_ms": 10.08,
+            "mad_ms": 0.276,
+            "mean_ms": 9.386,
+            "max_ms": 10.208,
+            "stdev_ms": 0.447,
+            "ci95_halfwidth_ms": 0.314,
+            "drift_slope_ms_per_trial": -0.0055
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 3.9748,
+          "obj_text_bytes": 58931,
+          "peak_rss_kib": 3052,
+          "runtime": {
+            "n": 10,
+            "min_ms": 4.989,
+            "median_ms": 5.428,
+            "p95_ms": 5.898,
+            "mad_ms": 0.345,
+            "mean_ms": 5.439,
+            "max_ms": 5.966,
+            "stdev_ms": 0.354,
+            "ci95_halfwidth_ms": 0.249,
+            "drift_slope_ms_per_trial": -0.0845
+          }
+        },
+        "clang_O2": {
+          "compile_s": 1.9285,
+          "obj_text_bytes": 64027,
+          "peak_rss_kib": 3052,
+          "runtime": {
+            "n": 10,
+            "min_ms": 4.604,
+            "median_ms": 4.782,
+            "p95_ms": 5.213,
+            "mad_ms": 0.125,
+            "mean_ms": 4.84,
+            "max_ms": 5.27,
+            "stdev_ms": 0.225,
+            "ci95_halfwidth_ms": 0.159,
+            "drift_slope_ms_per_trial": 0.0215
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 1.762,
+          "obj_text_bytes": 109862,
+          "peak_rss_kib": 3204,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.051,
+            "median_ms": 8.301,
+            "p95_ms": 8.607,
+            "mad_ms": 0.07,
+            "mean_ms": 8.313,
+            "max_ms": 8.72,
+            "stdev_ms": 0.189,
+            "ci95_halfwidth_ms": 0.133,
+            "drift_slope_ms_per_trial": -0.0233
+          }
+        },
+        "base_Os": {
+          "compile_s": 1.7068,
+          "obj_text_bytes": 111247,
+          "peak_rss_kib": 3140,
+          "runtime": {
+            "n": 10,
+            "min_ms": 8.933,
+            "median_ms": 9.121,
+            "p95_ms": 10.519,
+            "mad_ms": 0.123,
+            "mean_ms": 9.395,
+            "max_ms": 10.956,
+            "stdev_ms": 0.622,
+            "ci95_halfwidth_ms": 0.438,
+            "drift_slope_ms_per_trial": 0.0275
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 3.8315,
+          "obj_text_bytes": 40583,
+          "peak_rss_kib": 3052,
+          "runtime": {
+            "n": 10,
+            "min_ms": 5.455,
+            "median_ms": 5.673,
+            "p95_ms": 5.954,
+            "mad_ms": 0.156,
+            "mean_ms": 5.712,
+            "max_ms": 6.018,
+            "stdev_ms": 0.175,
+            "ci95_halfwidth_ms": 0.123,
+            "drift_slope_ms_per_trial": -0.0191
+          }
+        },
+        "clang_Os": {
+          "compile_s": 1.6478,
+          "obj_text_bytes": 45568,
+          "peak_rss_kib": 3052,
+          "runtime": {
+            "n": 10,
+            "min_ms": 5.177,
+            "median_ms": 5.508,
+            "p95_ms": 5.878,
+            "mad_ms": 0.258,
+            "mean_ms": 5.497,
+            "max_ms": 5.945,
+            "stdev_ms": 0.271,
+            "ci95_halfwidth_ms": 0.191,
+            "drift_slope_ms_per_trial": 0.0257
+          }
+        }
+      }
+    },
+    "cjson_1_7_18": {
+      "checksum": "CJSON_BENCH=aa08cde3b9bb6500",
+      "configs": {
+        "zcc_O0": {
+          "compile_s": 0.165,
+          "obj_text_bytes": 62079,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.844,
+            "median_ms": 7.112,
+            "p95_ms": 7.807,
+            "mad_ms": 0.241,
+            "mean_ms": 7.278,
+            "max_ms": 7.875,
+            "stdev_ms": 0.403,
+            "ci95_halfwidth_ms": 0.284,
+            "drift_slope_ms_per_trial": 0.0686
+          }
+        },
+        "base_O0": {
+          "compile_s": 0.1674,
+          "obj_text_bytes": 62079,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 6.89,
+            "median_ms": 7.154,
+            "p95_ms": 7.683,
+            "mad_ms": 0.219,
+            "mean_ms": 7.231,
+            "max_ms": 7.741,
+            "stdev_ms": 0.298,
+            "ci95_halfwidth_ms": 0.21,
+            "drift_slope_ms_per_trial": 0.0317
+          }
+        },
+        "gcc_O0": {
+          "compile_s": 0.3367,
+          "obj_text_bytes": 21430,
+          "peak_rss_kib": 1964,
+          "runtime": {
+            "n": 10,
+            "min_ms": 3.475,
+            "median_ms": 3.679,
+            "p95_ms": 4.803,
+            "mad_ms": 0.081,
+            "mean_ms": 3.879,
+            "max_ms": 5.502,
+            "stdev_ms": 0.589,
+            "ci95_halfwidth_ms": 0.415,
+            "drift_slope_ms_per_trial": 0.083
+          }
+        },
+        "clang_O0": {
+          "compile_s": 0.1387,
+          "obj_text_bytes": 21728,
+          "peak_rss_kib": 2456,
+          "runtime": {
+            "n": 10,
+            "min_ms": 4.659,
+            "median_ms": 4.914,
+            "p95_ms": 5.421,
+            "mad_ms": 0.16,
+            "mean_ms": 4.953,
+            "max_ms": 5.698,
+            "stdev_ms": 0.301,
+            "ci95_halfwidth_ms": 0.212,
+            "drift_slope_ms_per_trial": -0.0439
+          }
+        },
+        "zcc_O1": {
+          "compile_s": 0.1869,
+          "obj_text_bytes": 29663,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 3.836,
+            "median_ms": 3.945,
+            "p95_ms": 4.441,
+            "mad_ms": 0.104,
+            "mean_ms": 4.056,
+            "max_ms": 4.451,
+            "stdev_ms": 0.233,
+            "ci95_halfwidth_ms": 0.164,
+            "drift_slope_ms_per_trial": 0.0373
+          }
+        },
+        "base_O1": {
+          "compile_s": 0.183,
+          "obj_text_bytes": 30320,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 4.01,
+            "median_ms": 4.535,
+            "p95_ms": 4.828,
+            "mad_ms": 0.286,
+            "mean_ms": 4.44,
+            "max_ms": 4.889,
+            "stdev_ms": 0.323,
+            "ci95_halfwidth_ms": 0.227,
+            "drift_slope_ms_per_trial": -0.0197
+          }
+        },
+        "gcc_O1": {
+          "compile_s": 0.4656,
+          "obj_text_bytes": 12538,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 2.477,
+            "median_ms": 2.588,
+            "p95_ms": 3.412,
+            "mad_ms": 0.052,
+            "mean_ms": 2.756,
+            "max_ms": 3.536,
+            "stdev_ms": 0.359,
+            "ci95_halfwidth_ms": 0.253,
+            "drift_slope_ms_per_trial": 0.0292
+          }
+        },
+        "clang_O1": {
+          "compile_s": 0.3173,
+          "obj_text_bytes": 16986,
+          "peak_rss_kib": 2456,
+          "runtime": {
+            "n": 10,
+            "min_ms": 2.569,
+            "median_ms": 2.853,
+            "p95_ms": 3.329,
+            "mad_ms": 0.158,
+            "mean_ms": 2.903,
+            "max_ms": 3.396,
+            "stdev_ms": 0.27,
+            "ci95_halfwidth_ms": 0.19,
+            "drift_slope_ms_per_trial": 0.013
+          }
+        },
+        "zcc_O2": {
+          "compile_s": 0.1979,
+          "obj_text_bytes": 30425,
+          "peak_rss_kib": 1964,
+          "runtime": {
+            "n": 10,
+            "min_ms": 3.727,
+            "median_ms": 3.839,
+            "p95_ms": 4.256,
+            "mad_ms": 0.099,
+            "mean_ms": 3.901,
+            "max_ms": 4.446,
+            "stdev_ms": 0.217,
+            "ci95_halfwidth_ms": 0.153,
+            "drift_slope_ms_per_trial": 0.0419
+          }
+        },
+        "base_O2": {
+          "compile_s": 0.2248,
+          "obj_text_bytes": 31038,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 3.822,
+            "median_ms": 4.057,
+            "p95_ms": 4.584,
+            "mad_ms": 0.182,
+            "mean_ms": 4.131,
+            "max_ms": 4.622,
+            "stdev_ms": 0.284,
+            "ci95_halfwidth_ms": 0.2,
+            "drift_slope_ms_per_trial": 0.0147
+          }
+        },
+        "gcc_O2": {
+          "compile_s": 0.6301,
+          "obj_text_bytes": 15638,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 2.474,
+            "median_ms": 2.67,
+            "p95_ms": 3.203,
+            "mad_ms": 0.102,
+            "mean_ms": 2.73,
+            "max_ms": 3.248,
+            "stdev_ms": 0.26,
+            "ci95_halfwidth_ms": 0.183,
+            "drift_slope_ms_per_trial": -0.0257
+          }
+        },
+        "clang_O2": {
+          "compile_s": 0.3413,
+          "obj_text_bytes": 17209,
+          "peak_rss_kib": 2460,
+          "runtime": {
+            "n": 10,
+            "min_ms": 2.648,
+            "median_ms": 2.753,
+            "p95_ms": 3.324,
+            "mad_ms": 0.099,
+            "mean_ms": 2.906,
+            "max_ms": 3.398,
+            "stdev_ms": 0.285,
+            "ci95_halfwidth_ms": 0.201,
+            "drift_slope_ms_per_trial": 0.0287
+          }
+        },
+        "zcc_Os": {
+          "compile_s": 0.1904,
+          "obj_text_bytes": 30425,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 3.714,
+            "median_ms": 4.185,
+            "p95_ms": 4.634,
+            "mad_ms": 0.199,
+            "mean_ms": 4.159,
+            "max_ms": 4.807,
+            "stdev_ms": 0.325,
+            "ci95_halfwidth_ms": 0.229,
+            "drift_slope_ms_per_trial": -0.0287
+          }
+        },
+        "base_Os": {
+          "compile_s": 0.1778,
+          "obj_text_bytes": 31038,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 3.816,
+            "median_ms": 4.058,
+            "p95_ms": 4.216,
+            "mad_ms": 0.074,
+            "mean_ms": 4.034,
+            "max_ms": 4.261,
+            "stdev_ms": 0.133,
+            "ci95_halfwidth_ms": 0.093,
+            "drift_slope_ms_per_trial": 0.0021
+          }
+        },
+        "gcc_Os": {
+          "compile_s": 0.5367,
+          "obj_text_bytes": 9917,
+          "peak_rss_kib": 1900,
+          "runtime": {
+            "n": 10,
+            "min_ms": 2.554,
+            "median_ms": 2.803,
+            "p95_ms": 3.645,
+            "mad_ms": 0.166,
+            "mean_ms": 2.966,
+            "max_ms": 3.893,
+            "stdev_ms": 0.417,
+            "ci95_halfwidth_ms": 0.293,
+            "drift_slope_ms_per_trial": 0.0008
+          }
+        },
+        "clang_Os": {
+          "compile_s": 0.2818,
+          "obj_text_bytes": 11520,
+          "peak_rss_kib": 2320,
+          "runtime": {
+            "n": 10,
+            "min_ms": 2.594,
+            "median_ms": 2.743,
+            "p95_ms": 3.337,
+            "mad_ms": 0.117,
+            "mean_ms": 2.868,
+            "max_ms": 3.374,
+            "stdev_ms": 0.292,
+            "ci95_halfwidth_ms": 0.205,
+            "drift_slope_ms_per_trial": -0.0195
+          }
+        }
+      }
+    }
+  },
+  "summary_ratios": {
+    "cpu_agg_zcc_O2_over_gcc_O0": 0.8885,
+    "sqlite_zcc_O2_over_gcc_O0": 0.6038,
+    "lua_zcc_O2_over_gcc_O0": 0.9225,
+    "quickjs_zcc_O2_over_gcc_O0": 1.4278,
+    "zlib_zcc_O2_over_gcc_O0": 0.9365,
+    "cjson_zcc_O2_over_gcc_O0": 1.0435,
+    "cpu_agg_zcc_O2_over_base_O2": 0.9854,
+    "sqlite_zcc_O2_over_base_O2": 0.9764,
+    "lua_zcc_O2_over_base_O2": 0.9721,
+    "quickjs_zcc_O2_over_base_O2": 1.0
+  },
+  "verdict": "PASS"
+}
