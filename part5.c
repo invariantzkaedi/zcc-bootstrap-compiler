@@ -125,6 +125,14 @@ extern int g_opt_regbase_index;
 extern int g_opt_compound_mem_fast;
 extern int g_opt_stack_incdec;
 extern int g_opt_call_arg_direct;
+extern int g_opt_licm_row_hoist;
+extern int g_opt_loop_caller_ra;
+extern int g_opt_regalloc_goto_intervals;
+extern int g_opt_sib_compound_mem;
+extern int g_opt_param_reg_direct;
+extern int g_opt_cltq_dead_elim;
+extern int g_opt_loop_bottom_test;
+extern int g_opt_loop_align;
 extern int g_opt_report_json;
 extern int g_opt_explain;
 extern char g_opt_trace_fn[128];
@@ -2295,6 +2303,53 @@ static int belt_peephole_pass_ordered(char **ptrs, int n, BeltVerifyCtx *vctx, i
       }
     }
 
+    /* DYNAMIS D4: Eliminate cltq before 32-bit %eax rewrite or dead %rax cmpl, and movq %R,%rax; cmpl ...,%eax */
+    if ((only_phase == 0 || only_phase == 4) && g_opt_level >= 2 && g_opt_cltq_dead_elim && nxt >= 0) {
+      char *s2 = ptrs[nxt];
+      if (strcmp(s, "    cltq\n") == 0) {
+        int s2_kills_upper = (
+            (strncmp(s2, "    shll $", 10) == 0 || strncmp(s2, "    shrl $", 10) == 0 ||
+             strncmp(s2, "    sarl $", 10) == 0 || strncmp(s2, "    roll $", 10) == 0 ||
+             strncmp(s2, "    rorl $", 10) == 0 || strncmp(s2, "    addl $", 10) == 0 ||
+             strncmp(s2, "    subl $", 10) == 0 || strncmp(s2, "    andl $", 10) == 0 ||
+             strncmp(s2, "    orl $", 9) == 0   || strncmp(s2, "    xorl $", 10) == 0) &&
+            strstr(s2, ", %eax\n") != NULL);
+        int s2_cmpl_dead = (strncmp(s2, "    cmpl ", 9) == 0 && strstr(s2, ", %eax\n") != NULL &&
+                            belt_rax_is_dead_from(ptrs, n, nxt + 1, 0));
+        if (s2_kills_upper || s2_cmpl_dead) {
+          belt_trace_emit(vctx, "peephole_d4", i, s, "", 0, 0, 1, "cltq_dead_elim");
+          s[0] = 0; elim++; continue;
+        }
+      }
+      if (strncmp(s, "    movq %", 10) == 0 && strncmp(s2, "    cmpl ", 9) == 0 &&
+          strstr(s2, ", %eax\n") != NULL && belt_rax_is_dead_from(ptrs, n, nxt + 1, 0)) {
+        char rs[32], op1[32], ex1[64], ex2[80];
+        if (sscanf(s, "    movq %31[^,], %%rax", rs) == 1 && belt_is_gp_work_reg64(rs)) {
+          snprintf(ex1, sizeof(ex1), "    movq %s, %%rax\n", rs);
+          const char *r32 = belt_reg64_to_reg32(rs);
+          if (r32 && strcmp(s, ex1) == 0 && sscanf(s2, "    cmpl %31[^,], %%eax", op1) == 1) {
+            int op1_ok = belt_is_reg32_non_eax(op1);
+            long long imm = 0;
+            if (!op1_ok && op1[0] == '$' && sscanf(op1, "$%lld", &imm) == 1) {
+              char ex_imm[32];
+              snprintf(ex_imm, sizeof(ex_imm), "$%lld", imm);
+              if (strcmp(op1, ex_imm) == 0 && imm >= -2147483648LL && imm <= 2147483647LL) op1_ok = 1;
+            }
+            if (op1_ok) {
+              snprintf(ex2, sizeof(ex2), "    cmpl %s, %%eax\n", op1);
+              if (strcmp(s2, ex2) == 0) {
+                char outbuf[80];
+                snprintf(outbuf, sizeof(outbuf), "    cmpl %s, %s\n", op1, r32);
+                belt_trace_emit(vctx, "peephole_d4", i, s2, outbuf, 0, 0, 1, "mov_cmpl_fold");
+                memcpy(s2, outbuf, strlen(outbuf) + 1);
+                s[0] = 0; elim++; continue;
+              }
+            }
+          }
+        }
+      }
+    }
+
     /* OPT-05: In-place register increment/decrement (movq %R,%rax; addq/subq $I,%rax; [cltq;] movq %rax,%R) */
     if ((only_phase == 0 || only_phase == 5) && g_opt_level >= 1 && g_opt_loop_inc && nxt >= 0 && strncmp(s, "    movq %", 10) == 0) {
       char rvar[32], ex1[64];
@@ -4435,6 +4490,38 @@ int zcc_main(int argc, char **argv) {
       g_opt_call_arg_direct = 0;
     } else if (strcmp(argv[i], "-fcall-arg-direct") == 0) {
       g_opt_call_arg_direct = 1;
+    } else if (strcmp(argv[i], "-fno-licm-row-hoist") == 0) {
+      g_opt_licm_row_hoist = 0;
+    } else if (strcmp(argv[i], "-flicm-row-hoist") == 0) {
+      g_opt_licm_row_hoist = 1;
+    } else if (strcmp(argv[i], "-fno-loop-caller-ra") == 0) {
+      g_opt_loop_caller_ra = 0;
+    } else if (strcmp(argv[i], "-floop-caller-ra") == 0) {
+      g_opt_loop_caller_ra = 1;
+    } else if (strcmp(argv[i], "-fno-regalloc-goto-intervals") == 0) {
+      g_opt_regalloc_goto_intervals = 0;
+    } else if (strcmp(argv[i], "-fregalloc-goto-intervals") == 0) {
+      g_opt_regalloc_goto_intervals = 1;
+    } else if (strcmp(argv[i], "-fno-sib-compound-mem") == 0) {
+      g_opt_sib_compound_mem = 0;
+    } else if (strcmp(argv[i], "-fsib-compound-mem") == 0) {
+      g_opt_sib_compound_mem = 1;
+    } else if (strcmp(argv[i], "-fno-param-reg-direct") == 0) {
+      g_opt_param_reg_direct = 0;
+    } else if (strcmp(argv[i], "-fparam-reg-direct") == 0) {
+      g_opt_param_reg_direct = 1;
+    } else if (strcmp(argv[i], "-fno-cltq-dead-elim") == 0) {
+      g_opt_cltq_dead_elim = 0;
+    } else if (strcmp(argv[i], "-fcltq-dead-elim") == 0) {
+      g_opt_cltq_dead_elim = 1;
+    } else if (strcmp(argv[i], "-fno-loop-bottom-test") == 0) {
+      g_opt_loop_bottom_test = 0;
+    } else if (strcmp(argv[i], "-floop-bottom-test") == 0) {
+      g_opt_loop_bottom_test = 1;
+    } else if (strcmp(argv[i], "-fno-loop-align") == 0) {
+      g_opt_loop_align = 0;
+    } else if (strcmp(argv[i], "-floop-align") == 0) {
+      g_opt_loop_align = 1;
     } else if (strcmp(argv[i], "-fopt-report=json") == 0) {
       g_opt_report_json = 1;
     } else if (strcmp(argv[i], "-fopt-explain") == 0) {

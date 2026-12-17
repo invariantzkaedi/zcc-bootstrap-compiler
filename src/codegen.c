@@ -3620,16 +3620,36 @@ static int assemble(const char *in_s_filename, const char *out_o_filename,
         }
       } else if (strcmp(dir, ".align") == 0 || strcmp(dir, ".p2align") == 0) {
         long long align = 0;
-        sscanf(p + strlen(dir), "%lld", &align);
-        if (strcmp(dir, ".p2align") == 0 && align > 0) {
+        long long fill_val = (current_segment == 1) ? 0x90LL : 0x00LL;
+        long long max_skip = -1;
+        char abuf[128];
+        strncpy(abuf, p + strlen(dir), sizeof(abuf) - 1);
+        abuf[sizeof(abuf) - 1] = '\0';
+        char *c1 = strchr(abuf, ',');
+        if (c1) *c1 = '\0';
+        sscanf(abuf, "%lld", &align);
+        if (c1) {
+          char *p2 = c1 + 1;
+          char *c2 = strchr(p2, ',');
+          if (c2) {
+            *c2 = '\0';
+            sscanf(c2 + 1, "%lld", &max_skip);
+          }
+          long long fv = 0;
+          if (sscanf(p2, "%lld", &fv) == 1) fill_val = fv;
+        }
+        if (strcmp(dir, ".p2align") == 0 && align > 0 && align < 30) {
           align = 1LL << align;
         }
         if (align > 0) {
-          size_t pad_size = (align - (CUR_DATA_SEG->size % align)) % align;
-          if (pad_size > 0) {
-            unsigned char *zeros = (unsigned char *)calloc(1, pad_size);
-            seg_append(CUR_DATA_SEG, zeros, pad_size);
-            free(zeros);
+          Segment *tseg = (current_segment == 1) ? &text_seg : CUR_DATA_SEG;
+          size_t pad_size = ((size_t)align - (tseg->size % (size_t)align)) % (size_t)align;
+          if (pad_size > 0 && (max_skip < 0 || pad_size <= (size_t)max_skip)) {
+            unsigned char *pads = (unsigned char *)malloc(pad_size);
+            if (!pads) goto asm_fail;
+            memset(pads, (unsigned char)(fill_val & 0xFF), pad_size);
+            seg_append(tseg, pads, pad_size);
+            free(pads);
           }
         }
       } else if (strcmp(dir, ".file") == 0) {

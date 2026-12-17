@@ -47,6 +47,14 @@ int g_opt_regbase_index = 1;
 int g_opt_compound_mem_fast = 1;
 int g_opt_stack_incdec = 1;
 int g_opt_call_arg_direct = 1;
+int g_opt_licm_row_hoist = 1;
+int g_opt_loop_caller_ra = 1;
+int g_opt_regalloc_goto_intervals = 1;
+int g_opt_sib_compound_mem = 1;
+int g_opt_param_reg_direct = 1;
+int g_opt_cltq_dead_elim = 1;
+int g_opt_loop_bottom_test = 1;
+int g_opt_loop_align = 1;
 int g_opt_report_json = 0;
 int g_opt_explain = 0;
 char g_opt_trace_fn[128] = {0};
@@ -7664,10 +7672,38 @@ void codegen_stmt(Compiler *cc, Node *node) {
     char ir_lbl[32];
     lbl1 = new_label(cc); /* loop start */
     lbl2 = new_label(cc); /* loop end */
+    if (!backend_ops && g_opt_level >= 2 && !g_opt_size && g_opt_loop_bottom_test &&
+        !g_ir_primary && !g_emit_ir && node->cond && !cond_ok && !node_has_label(node->body)) {
+      int lbl_cond = new_label(cc);
+      old_break = cc->break_label;
+      old_continue = cc->continue_label;
+      cc->break_label = lbl2;
+      cc->continue_label = lbl_cond;
+      emit_label_fmt(cc, lbl_cond, FMT_JMP);
+      if (g_opt_loop_align) fprintf(cc->out, "    .p2align 4,,10\n");
+      emit_label_fmt(cc, lbl1, FMT_DEF);
+      codegen_stmt(cc, node->body);
+      emit_label_fmt(cc, lbl_cond, FMT_DEF);
+      if (!codegen_cond_branch(cc, node->cond, lbl1, 1)) {
+        codegen_expr_checked(cc, node->cond);
+        if (node->cond && is_sysv_ld(node->cond->type)) emit_sysv_ld_nz_flags(cc);
+        else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4)
+          fprintf(cc->out, "    cmpl $0, %%eax\n");
+        else
+          fprintf(cc->out, "    cmpq $0, %%rax\n");
+        emit_label_fmt(cc, lbl1, FMT_JNE);
+      }
+      emit_label_fmt(cc, lbl2, FMT_DEF);
+      cc->break_label = old_break;
+      cc->continue_label = old_continue;
+      return;
+    }
     old_break = cc->break_label;
     old_continue = cc->continue_label;
     cc->break_label = lbl2;
     cc->continue_label = lbl1;
+    if (!backend_ops && g_opt_level >= 2 && !g_opt_size && g_opt_loop_align && !g_ir_primary && !g_emit_ir)
+      fprintf(cc->out, "    .p2align 4,,10\n");
     emit_label_fmt(cc, lbl1, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl1);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
@@ -7735,34 +7771,45 @@ void codegen_stmt(Compiler *cc, Node *node) {
     lbl1 = new_label(cc); /* loop start */
     lbl2 = new_label(cc); /* loop end */
     lbl3 = new_label(cc); /* continue target (increment) */
+    int use_bottom_for = (!backend_ops && g_opt_level >= 2 && !g_opt_size && g_opt_loop_bottom_test &&
+                          !g_ir_primary && !g_emit_ir && node->cond && !cond_ok && !node_has_label(node->body));
+    int lbl_cond = use_bottom_for ? new_label(cc) : lbl1;
     old_break = cc->break_label;
     old_continue = cc->continue_label;
     cc->break_label = lbl2;
     cc->continue_label = lbl3;
     if (node->init)
       codegen_stmt(cc, node->init);
-    emit_label_fmt(cc, lbl1, FMT_DEF);
-    sprintf(ir_lbl, ".L%d", lbl1);
-    ZCC_EMIT_LABEL(ir_lbl, node->line);
-    if (node->cond) {
-      if (!codegen_cond_branch(cc, node->cond, lbl2, 0)) {
-        codegen_expr_checked(cc, node->cond);
-        ir_save_result(cond_ir);
-        if (backend_ops) {
-          if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
-            fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
-        } else if (is_sysv_ld(node->cond->type)) {
-          emit_sysv_ld_nz_flags(cc);
-        } else {
-          if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
-            fprintf(cc->out, "    cmpl $0, %%eax\n");
+    if (use_bottom_for) {
+      emit_label_fmt(cc, lbl_cond, FMT_JMP);
+      if (g_opt_loop_align) fprintf(cc->out, "    .p2align 4,,10\n");
+      emit_label_fmt(cc, lbl1, FMT_DEF);
+    } else {
+      if (!backend_ops && g_opt_level >= 2 && !g_opt_size && g_opt_loop_align && !g_ir_primary && !g_emit_ir)
+        fprintf(cc->out, "    .p2align 4,,10\n");
+      emit_label_fmt(cc, lbl1, FMT_DEF);
+      sprintf(ir_lbl, ".L%d", lbl1);
+      ZCC_EMIT_LABEL(ir_lbl, node->line);
+      if (node->cond) {
+        if (!codegen_cond_branch(cc, node->cond, lbl2, 0)) {
+          codegen_expr_checked(cc, node->cond);
+          ir_save_result(cond_ir);
+          if (backend_ops) {
+            if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
+              fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
+          } else if (is_sysv_ld(node->cond->type)) {
+            emit_sysv_ld_nz_flags(cc);
           } else {
-            fprintf(cc->out, "    cmpq $0, %%rax\n");
+            if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
+              fprintf(cc->out, "    cmpl $0, %%eax\n");
+            } else {
+              fprintf(cc->out, "    cmpq $0, %%rax\n");
+            }
           }
+          emit_label_fmt(cc, lbl2, FMT_JE);
+          sprintf(ir_lbl, ".L%d", lbl2);
+          ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
         }
-        emit_label_fmt(cc, lbl2, FMT_JE);
-        sprintf(ir_lbl, ".L%d", lbl2);
-        ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
       }
     }
     codegen_stmt(cc, node->body);
@@ -7797,9 +7844,22 @@ void codegen_stmt(Compiler *cc, Node *node) {
         if (is_sysv_ld(node->inc->type)) fprintf(cc->out, "    fstp %%st(0)\n");
       }
     }
-    emit_label_fmt(cc, lbl1, FMT_JMP);
-    sprintf(ir_lbl, ".L%d", lbl1);
-    ZCC_EMIT_BR(ir_lbl, node->line);
+    if (use_bottom_for) {
+      emit_label_fmt(cc, lbl_cond, FMT_DEF);
+      if (!codegen_cond_branch(cc, node->cond, lbl1, 1)) {
+        codegen_expr_checked(cc, node->cond);
+        if (is_sysv_ld(node->cond->type)) emit_sysv_ld_nz_flags(cc);
+        else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4)
+          fprintf(cc->out, "    cmpl $0, %%eax\n");
+        else
+          fprintf(cc->out, "    cmpq $0, %%rax\n");
+        emit_label_fmt(cc, lbl1, FMT_JNE);
+      }
+    } else {
+      emit_label_fmt(cc, lbl1, FMT_JMP);
+      sprintf(ir_lbl, ".L%d", lbl1);
+      ZCC_EMIT_BR(ir_lbl, node->line);
+    }
     emit_label_fmt(cc, lbl2, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl2);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
@@ -8280,8 +8340,22 @@ void codegen_stmt(Compiler *cc, Node *node) {
             !node->lhs->sym->is_global && !node->lhs->sym->is_tls &&
             node->lhs->sym->stack_offset < 0) {
           codegen_expr_checked(cc, node->rhs);
+          if (msz3 == 8 && ct3 && type_size(ct3) == 4 && !is_unsigned_type(ct3)) fprintf(cc->out, "    cltq\n");
           fprintf(cc->out, "    %s%s %s, %d(%%rbp)\n", opname, sfx, areg, node->lhs->sym->stack_offset);
           return;
+        }
+        if (g_opt_level >= 2 && g_opt_sib_compound_mem &&
+            node->lhs->kind == ND_DEREF && node->lhs->lhs) {
+          const char *breg = NULL, *ireg = NULL;
+          int sc = 0;
+          if (match_indexed_addr(node->lhs->lhs, &breg, &ireg, &sc)) {
+            char memop[96];
+            format_mem_operand(memop, sizeof(memop), 0, breg, ireg, sc);
+            codegen_expr_checked(cc, node->rhs);
+            if (msz3 == 8 && ct3 && type_size(ct3) == 4 && !is_unsigned_type(ct3)) fprintf(cc->out, "    cltq\n");
+            fprintf(cc->out, "    %s%s %s, %s\n", opname, sfx, areg, memop);
+            return;
+          }
         }
         int use_r9 = (!g_r9_in_use && !(g_ra_leaf_regs_mask & 2));
         codegen_addr_checked(cc, node->lhs);
@@ -8316,6 +8390,18 @@ static Symbol *ra_locals[1024];
 static long long ra_sym_weights[1024];
 static int num_ra_locals = 0, ra_has_setjmp = 0, ra_has_goto = 0, ra_has_computed_goto = 0;
 static int ra_loop_depth = 0;
+#define MAX_RA_CALLS 512
+#define MAX_RA_GLBLS 512
+static int ra_call_starts[MAX_RA_CALLS];
+static int ra_call_ends[MAX_RA_CALLS];
+static int ra_num_calls = 0;
+static int ra_call_overflow = 0;
+typedef struct { const char *name; int pc; } RaLabelSite;
+static RaLabelSite ra_def_labels[MAX_RA_GLBLS];
+static int ra_num_def_labels = 0;
+static RaLabelSite ra_goto_sites[MAX_RA_GLBLS];
+static int ra_num_gotos = 0;
+static int ra_goto_overflow = 0;
 static char *get_callee_reg(int i) {
   if (backend_ops) {
     if (i == 0) return "r4";
@@ -8382,6 +8468,24 @@ static void compute_liveness(Node *n) {
   if (n->kind == ND_GOTO || n->kind == ND_LABEL || n->kind == ND_GOTO_COMPUTED) {
     ra_has_goto = 1;
     if (n->kind == ND_GOTO_COMPUTED) ra_has_computed_goto = 1;
+    if (n->kind == ND_LABEL && n->label_name[0]) {
+      if (ra_num_def_labels < MAX_RA_GLBLS) {
+        ra_def_labels[ra_num_def_labels].name = n->label_name;
+        ra_def_labels[ra_num_def_labels].pc = pseudo_pc;
+        ra_num_def_labels++;
+      } else {
+        ra_goto_overflow = 1;
+      }
+    }
+    if (n->kind == ND_GOTO && n->label_name[0]) {
+      if (ra_num_gotos < MAX_RA_GLBLS) {
+        ra_goto_sites[ra_num_gotos].name = n->label_name;
+        ra_goto_sites[ra_num_gotos].pc = pseudo_pc;
+        ra_num_gotos++;
+      } else {
+        ra_goto_overflow = 1;
+      }
+    }
   }
   if (n->kind == ND_ADDR && n->lhs && n->lhs->kind == ND_VAR && n->lhs->sym) {
     n->lhs->sym->live_start = -1; /* disable alloc */
@@ -8433,6 +8537,13 @@ static void compute_liveness(Node *n) {
       if (ra_locals[i]->live_start >= call_start) {
         ra_locals[i]->live_end = pseudo_pc;
       }
+    }
+    if (ra_num_calls < MAX_RA_CALLS) {
+      ra_call_starts[ra_num_calls] = call_start;
+      ra_call_ends[ra_num_calls] = pseudo_pc;
+      ra_num_calls++;
+    } else {
+      ra_call_overflow = 1;
     }
     return;
   }
@@ -8495,22 +8606,81 @@ static int allocate_registers(Node *func) {
     param_limit -= (func->num_params * 8);
   }
   char *pool_regs[10];
+  unsigned char pool_caller_only[10];
   int pool_n = 0;
   char *active_regs[10];
   Symbol *active_syms[10];
   int active_ends[10];
   long long active_weights[10];
+  unsigned char sym_is_param_arr[1024];
+  unsigned char sym_call_free[1024];
   int used_regs_bitmask = 0;
 
   num_ra_locals = 0; ra_has_setjmp = 0; ra_has_goto = 0; ra_has_computed_goto = 0; ra_loop_depth = 0;
+  ra_num_calls = 0; ra_call_overflow = 0;
+  ra_num_def_labels = 0; ra_num_gotos = 0; ra_goto_overflow = 0;
   pseudo_pc = 1;
   compute_liveness(func->body); if (ra_has_setjmp) return 0;
 
   if (ra_has_goto) {
-    for (i = 0; i < num_ra_locals; i++) {
-      if (ra_locals[i]->live_start != -1) {
-        ra_locals[i]->live_start = 1;
-        ra_locals[i]->live_end = pseudo_pc;
+    int goto_interval_ok = (g_opt_level >= 2 && g_opt_regalloc_goto_intervals &&
+                            !ra_has_computed_goto && !ra_goto_overflow && ra_num_gotos > 0);
+    int edge_lo[MAX_RA_GLBLS], edge_hi[MAX_RA_GLBLS], edge_back[MAX_RA_GLBLS], n_edges = 0;
+    if (goto_interval_ok) {
+      for (int g = 0; g < ra_num_gotos; g++) {
+        int lpc = -1;
+        for (int l = 0; l < ra_num_def_labels; l++) {
+          if (strcmp(ra_goto_sites[g].name, ra_def_labels[l].name) == 0) {
+            lpc = ra_def_labels[l].pc;
+            break;
+          }
+        }
+        if (lpc < 0) {
+          goto_interval_ok = 0;
+          break;
+        }
+        int gpc = ra_goto_sites[g].pc;
+        if (gpc >= lpc) {
+          edge_lo[n_edges] = lpc;
+          edge_hi[n_edges] = gpc;
+          edge_back[n_edges] = 1;
+        } else {
+          edge_lo[n_edges] = gpc;
+          edge_hi[n_edges] = lpc;
+          edge_back[n_edges] = 0;
+        }
+        n_edges++;
+      }
+    }
+    if (goto_interval_ok) {
+      int changed = 1, passes = 0;
+      while (changed && passes < 16) {
+        changed = 0; passes++;
+        for (i = 0; i < num_ra_locals; i++) {
+          Symbol *ls = ra_locals[i];
+          if (ls->live_start == -1) continue;
+          for (int e = 0; e < n_edges; e++) {
+            if (edge_back[e]) {
+              if (!(ls->live_end < edge_lo[e] || ls->live_start > edge_hi[e])) {
+                if (edge_lo[e] < ls->live_start) { ls->live_start = edge_lo[e]; changed = 1; }
+                if (edge_hi[e] > ls->live_end) { ls->live_end = edge_hi[e]; changed = 1; }
+              }
+            } else {
+              if ((ls->live_start < edge_lo[e] && ls->live_end > edge_lo[e]) ||
+                  (ls->live_start < edge_hi[e] && ls->live_end > edge_hi[e])) {
+                if (edge_lo[e] < ls->live_start) { ls->live_start = edge_lo[e]; changed = 1; }
+                if (edge_hi[e] > ls->live_end) { ls->live_end = edge_hi[e]; changed = 1; }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      for (i = 0; i < num_ra_locals; i++) {
+        if (ra_locals[i]->live_start != -1) {
+          ra_locals[i]->live_start = 1;
+          ra_locals[i]->live_end = pseudo_pc;
+        }
       }
     }
   }
@@ -8521,14 +8691,23 @@ static int allocate_registers(Node *func) {
                       !g_func_has_vla_or_alloca && !is_varfn && !g_func_needs_abi_scratch &&
                       !g_func_has_struct_copy && !g_func_has_va_arg && !g_func_has_bitfield &&
                       !g_zsan_mode && !g_ir_primary && !is_ir_eligible(func));
+  int allow_loop_caller = (!is_pure_leaf && g_opt_level >= 2 && g_opt_loop_caller_ra &&
+                           !g_win64_abi_mode && !ra_has_setjmp && !ra_has_goto && !ra_call_overflow &&
+                           !g_func_has_vla_or_alloca && !is_varfn && !g_func_needs_abi_scratch &&
+                           !g_func_has_struct_copy && !g_func_has_va_arg && !g_func_has_bitfield &&
+                           !g_func_has_inline_asm && !g_zsan_mode && !g_ir_primary && !is_ir_eligible(func));
   if (is_pure_leaf) {
-    pool_regs[pool_n++] = (char *)"%r8";
-    pool_regs[pool_n++] = (char *)"%r9";
-    pool_regs[pool_n++] = (char *)"%rsi";
-    pool_regs[pool_n++] = (char *)"%rdi";
+    pool_caller_only[pool_n] = 0; pool_regs[pool_n++] = (char *)"%r8";
+    pool_caller_only[pool_n] = 0; pool_regs[pool_n++] = (char *)"%r9";
+    pool_caller_only[pool_n] = 0; pool_regs[pool_n++] = (char *)"%rsi";
+    pool_caller_only[pool_n] = 0; pool_regs[pool_n++] = (char *)"%rdi";
   }
   for (r = 0; r < 5; r++) {
-    pool_regs[pool_n++] = get_callee_reg(r);
+    pool_caller_only[pool_n] = 0; pool_regs[pool_n++] = get_callee_reg(r);
+  }
+  if (allow_loop_caller) {
+    pool_caller_only[pool_n] = 1; pool_regs[pool_n++] = (char *)"%r8";
+    pool_caller_only[pool_n] = 1; pool_regs[pool_n++] = (char *)"%r9";
   }
   for (r = 0; r < 10; r++) {
     active_regs[r] = 0;
@@ -8551,8 +8730,9 @@ static int allocate_registers(Node *func) {
         }
       }
     }
+    int is_p = (is_param || (sym->stack_offset >= param_limit && sym->stack_offset < 0));
     long long min_param_weight = (g_opt_level >= 2) ? (is_pure_leaf ? 2 : 3) : 8;
-    if (sym->live_start != -1 && (is_param || (sym->stack_offset >= param_limit && sym->stack_offset < 0))) {
+    if (sym->live_start != -1 && is_p) {
       if (!allow_param_regalloc || ra_sym_weights[i] < min_param_weight) {
         sym->live_start = -1;
       } else {
@@ -8564,6 +8744,7 @@ static int allocate_registers(Node *func) {
         (is_integer(sym->type) || sym->type->kind == TY_PTR)) {
       ra_locals[count] = sym;
       ra_sym_weights[count] = ra_sym_weights[i];
+      sym_is_param_arr[count] = (unsigned char)(is_p ? 1 : 0);
       count++;
     } else {
       sym->live_start = -1;
@@ -8593,12 +8774,29 @@ static int allocate_registers(Node *func) {
       if (do_swap) {
         Symbol *t = ra_locals[i];
         long long tw = ra_sym_weights[i];
+        unsigned char tp = sym_is_param_arr[i];
         ra_locals[i] = ra_locals[j];
         ra_sym_weights[i] = ra_sym_weights[j];
+        sym_is_param_arr[i] = sym_is_param_arr[j];
         ra_locals[j] = t;
         ra_sym_weights[j] = tw;
+        sym_is_param_arr[j] = tp;
       }
     }
+  }
+
+  for (i = 0; i < num_ra_locals; i++) {
+    Symbol *sym = ra_locals[i];
+    int cf = (allow_loop_caller && !sym_is_param_arr[i] && sym->live_start > 1);
+    if (cf) {
+      for (int c = 0; c < ra_num_calls; c++) {
+        if (!(sym->live_end < ra_call_starts[c] || sym->live_start > ra_call_ends[c])) {
+          cf = 0;
+          break;
+        }
+      }
+    }
+    sym_call_free[i] = (unsigned char)cf;
   }
 
   /* Priority-aware Linear Scan */
@@ -8616,6 +8814,7 @@ static int allocate_registers(Node *func) {
 
     int allocated = -1;
     for (r = 0; r < pool_n; r++) {
+      if (pool_caller_only[r] && !sym_call_free[i]) continue;
       if (!active_regs[r]) {
         allocated = r;
         break;
@@ -8625,6 +8824,7 @@ static int allocate_registers(Node *func) {
     if (allocated == -1 && g_opt_level >= 1) {
       int worst_r = -1;
       for (r = 0; r < pool_n; r++) {
+        if (pool_caller_only[r] && !sym_call_free[i]) continue;
         if (active_syms[r] && active_weights[r] < ra_sym_weights[i]) {
           if (worst_r == -1 || active_weights[r] < active_weights[worst_r]) {
             worst_r = r;
@@ -9175,7 +9375,12 @@ void codegen_func(Compiler *cc, Node *func) {
   }
   }
 
+  unsigned char ra_direct_param[1024];
+  memset(ra_direct_param, 0, sizeof(ra_direct_param));
   if (!backend_ops && func->func_params) {
+  int allow_direct_p = (g_opt_level >= 2 && g_opt_param_reg_direct && !g_win64_abi_mode &&
+                        !(func->func_type && func->func_type->is_variadic) &&
+                        !g_zsan_mode && !g_ir_primary && !is_ir_eligible(func));
   for (i = 0; i < func->num_params; i++) {
     Type *ptype = func->func_params->types[i];
     if (!ptype) continue;
@@ -9226,7 +9431,39 @@ void codegen_func(Compiler *cc, Node *func) {
             int fpid = g_win64_abi_mode ? gp_idx++ : f_idx++;
             fprintf(cc->out, ptype->kind == TY_FLOAT ? "    movss %%xmm%d, %d(%%rbp)\n" : "    movsd %%xmm%d, %d(%%rbp)\n", fpid, param_offset);
         } else if (!is_fp && gp_idx < max_gp_args) {
-            fprintf(cc->out, "    movq %%%s, %d(%%rbp)\n", argregs[gp_idx++], param_offset);
+            int did_direct = 0;
+            if (allow_direct_p && func->func_params->names[i][0] && (ptype->kind == TY_PTR || sz == 4 || sz == 8)) {
+              int match_ri = -1, match_cnt = 0;
+              for (int ri = 0; ri < num_ra_locals; ri++) {
+                if (ra_locals[ri]->stack_offset == param_offset) {
+                  match_cnt++;
+                  if (strcmp(ra_locals[ri]->name, func->func_params->names[i]) == 0) match_ri = ri;
+                }
+              }
+              if (match_cnt == 1 && match_ri >= 0 && ra_locals[match_ri]->assigned_reg &&
+                  is_callee_saved_reg64(ra_locals[match_ri]->assigned_reg)) {
+                Symbol *rsym = ra_locals[match_ri];
+                char src64[16], src32[16], dst32[16];
+                snprintf(src64, sizeof(src64), "%%%s", argregs[gp_idx]);
+                if (!rsym->type || rsym->type->kind == TY_PTR || sz >= 8) {
+                  fprintf(cc->out, "    movq %s, %s\n", src64, rsym->assigned_reg);
+                } else {
+                  reg64_to_reg32(src64, src32);
+                  if (is_unsigned_type(rsym->type)) {
+                    reg64_to_reg32(rsym->assigned_reg, dst32);
+                    fprintf(cc->out, "    movl %s, %s\n", src32, dst32);
+                  } else {
+                    fprintf(cc->out, "    movslq %s, %s\n", src32, rsym->assigned_reg);
+                  }
+                }
+                ra_direct_param[match_ri] = 1;
+                gp_idx++;
+                did_direct = 1;
+              }
+            }
+            if (!did_direct) {
+              fprintf(cc->out, "    movq %%%s, %d(%%rbp)\n", argregs[gp_idx++], param_offset);
+            }
         } else {
             /* Pass on stack */
             fprintf(cc->out, "    movq %d(%%rbp), %%rax\n", stack_arg_off);
@@ -9243,6 +9480,7 @@ void codegen_func(Compiler *cc, Node *func) {
   }
 
   for (int ri = 0; ri < num_ra_locals; ri++) {
+    if (ra_direct_param[ri]) continue;
     Symbol *rsym = ra_locals[ri];
     if (rsym && rsym->assigned_reg && rsym->stack_offset >= parser_param_limit && rsym->stack_offset < 0) {
       int psz = rsym->type ? type_size(rsym->type) : 8;

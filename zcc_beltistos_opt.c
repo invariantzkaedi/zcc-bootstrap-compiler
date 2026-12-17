@@ -1260,7 +1260,128 @@ static void belt_cse_block(Compiler *cc, Node *func, Node *blk, Symbol **addr_ta
 
 /* ================================================================ */
 /* G66: Loop-Invariant Code Motion (Pure Non-Trapping Integer Ops)  */
+/*      + DYNAMIS D1: Pointer Row-Base Reassociation & Hoisting     */
 /* ================================================================ */
+
+extern int g_opt_licm_row_hoist;
+
+static int belt_is_pure_ptr_var(Node *p, Symbol **addr_taken, int num_at, Symbol **written, int num_w) {
+  if (!p || is_bad_ptr(p) || p->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  if (p->kind != ND_VAR || !p->sym) return 0;
+  if (!p->sym->is_local || p->sym->is_global || p->sym->is_tls) return 0;
+  if (!p->type || p->type->kind != TY_PTR || p->type->is_volatile) return 0;
+  if (p->sym->type && (p->sym->type->kind != TY_PTR || p->sym->type->is_volatile)) return 0;
+  if (belt_sym_in_list(p->sym, addr_taken, num_at)) return 0;
+  if (written && belt_sym_in_list(p->sym, written, num_w)) return 0;
+  return 1;
+}
+
+static int belt_idx_reassoc_safe(Node *idx) {
+  if (!idx || is_bad_ptr(idx) || idx->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  if (idx->kind != ND_ADD || !idx->lhs || !idx->rhs) return 0;
+  if (!idx->type || !is_integer(idx->type) || idx->type->is_volatile) return 0;
+  int sz = (int)type_size(idx->type);
+  int uns = is_unsigned_type(idx->type);
+  if (sz < 4 || (uns && sz < 8)) return 0; /* Never reassociate 32-bit or narrower unsigned wrap */
+  if (!idx->lhs->type || !idx->rhs->type ||
+      !is_integer(idx->lhs->type) || !is_integer(idx->rhs->type)) return 0;
+  if (type_size(idx->lhs->type) != sz || type_size(idx->rhs->type) != sz) return 0;
+  if (is_unsigned_type(idx->lhs->type) != uns || is_unsigned_type(idx->rhs->type) != uns) return 0;
+  return 1;
+}
+
+static int belt_match_row_add(Node *n, Symbol **addr_taken, int num_at, Symbol **written, int num_w,
+                              Node **ptr_out, Node **inv_out, Node **var_out) {
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  if (n->kind != ND_ADD || !n->lhs || !n->rhs) return 0;
+  Node *ptr = NULL, *idx = NULL;
+  if (belt_is_pure_ptr_var(n->lhs, addr_taken, num_at, written, num_w)) {
+    ptr = n->lhs; idx = n->rhs;
+  } else if (belt_is_pure_ptr_var(n->rhs, addr_taken, num_at, written, num_w)) {
+    ptr = n->rhs; idx = n->lhs;
+  } else {
+    return 0;
+  }
+  /* Case A: ptr + (inv + var) -> (ptr + inv) + var */
+  if (belt_idx_reassoc_safe(idx)) {
+    int l_inv = belt_expr_is_pure_int(idx->lhs, addr_taken, num_at, written, num_w) && belt_expr_has_var(idx->lhs);
+    int r_inv = belt_expr_is_pure_int(idx->rhs, addr_taken, num_at, written, num_w) && belt_expr_has_var(idx->rhs);
+    if (l_inv && !belt_expr_is_pure_int(idx->rhs, addr_taken, num_at, written, num_w)) {
+      *ptr_out = ptr; *inv_out = idx->lhs; *var_out = idx->rhs; return 1;
+    }
+    if (r_inv && !belt_expr_is_pure_int(idx->lhs, addr_taken, num_at, written, num_w)) {
+      *ptr_out = ptr; *inv_out = idx->rhs; *var_out = idx->lhs; return 1;
+    }
+  }
+  /* Case B: pure ptr + inv -> hoisted row pointer */
+  if (belt_expr_is_pure_int(idx, addr_taken, num_at, written, num_w) && belt_expr_has_var(idx)) {
+    *ptr_out = ptr; *inv_out = idx; *var_out = NULL; return 2;
+  }
+  return 0;
+}
+
+static int belt_find_row_cand(Node *n, Symbol **addr_taken, int num_at, Symbol **written, int num_w,
+                              Node **ptr_out, Node **inv_out, int *kind_out) {
+  int i;
+  Node *v_dummy = NULL;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return 0;
+  int mk = belt_match_row_add(n, addr_taken, num_at, written, num_w, ptr_out, inv_out, &v_dummy);
+  if (mk > 0) { *kind_out = mk; return 1; }
+  if (belt_find_row_cand(n->lhs, addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+  if (belt_find_row_cand(n->rhs, addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+  if (belt_find_row_cand(n->cond, addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+  if (belt_find_row_cand(n->then_body, addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+  if (belt_find_row_cand(n->else_body, addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) {
+      if (belt_find_row_cand(n->stmts[i], addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+    }
+  }
+  if (n->args && !is_bad_ptr(n->args)) {
+    for (i = 0; i < n->num_args; i++) {
+      if (belt_find_row_cand(n->args[i], addr_taken, num_at, written, num_w, ptr_out, inv_out, kind_out)) return 1;
+    }
+  }
+  return 0;
+}
+
+static void belt_rewrite_row_occ(Compiler *cc, Node *n, Symbol *ptr_sym, Node *inv_clone,
+                                 Symbol *row_sym, Symbol **addr_taken, int num_at,
+                                 Symbol **written, int num_w) {
+  int i;
+  if (!n || is_bad_ptr(n) || n->magic != 0xC0FFEEBAD1234567ULL) return;
+  Node *p = NULL, *inv = NULL, *var = NULL;
+  int mk = belt_match_row_add(n, addr_taken, num_at, written, num_w, &p, &inv, &var);
+  if (mk > 0 && p && p->sym == ptr_sym && belt_expr_equal(inv, inv_clone)) {
+    if (mk == 1 && var) {
+      n->lhs = belt_make_var_node(cc, row_sym, n->line);
+      n->rhs = var;
+      n->type = p->type;
+      belt_rewrite_row_occ(cc, n->rhs, ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+      return;
+    } else if (mk == 2) {
+      Node *rv = belt_make_var_node(cc, row_sym, n->line);
+      rv->type = p->type;
+      belt_replace_in_place(n, rv);
+      return;
+    }
+  }
+  belt_rewrite_row_occ(cc, n->lhs, ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+  belt_rewrite_row_occ(cc, n->rhs, ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+  belt_rewrite_row_occ(cc, n->cond, ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+  belt_rewrite_row_occ(cc, n->then_body, ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+  belt_rewrite_row_occ(cc, n->else_body, ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+  if (n->stmts && !is_bad_ptr(n->stmts)) {
+    for (i = 0; i < n->num_stmts; i++) {
+      belt_rewrite_row_occ(cc, n->stmts[i], ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+    }
+  }
+  if (n->args && !is_bad_ptr(n->args)) {
+    for (i = 0; i < n->num_args; i++) {
+      belt_rewrite_row_occ(cc, n->args[i], ptr_sym, inv_clone, row_sym, addr_taken, num_at, written, num_w);
+    }
+  }
+}
 
 static Node *belt_find_licm_cand(Node *n, Symbol **addr_taken, int num_at, Symbol **written, int num_w) {
   int i;
@@ -1269,7 +1390,8 @@ static Node *belt_find_licm_cand(Node *n, Symbol **addr_taken, int num_at, Symbo
        n->kind == ND_SHL || n->kind == ND_SHR) &&
       belt_expr_is_pure_int(n, addr_taken, num_at, written, num_w) &&
       belt_expr_has_var(n) &&
-      !(n->rhs && n->rhs->kind == ND_NUM && n->lhs && n->lhs->kind == ND_VAR)) {
+      !((n->kind != ND_MUL || !g_opt_licm_row_hoist) &&
+        n->rhs && n->rhs->kind == ND_NUM && n->lhs && n->lhs->kind == ND_VAR)) {
     return n;
   }
   Node *r = belt_find_licm_cand(n->lhs, addr_taken, num_at, written, num_w);
@@ -1330,13 +1452,37 @@ static void opt_licm_walk(Compiler *cc, Node *func, Node *n, Symbol **addr_taken
       int has_asm = 0;
       { int w; for (w = 0; w < num_w; w++) if (!written[w]) has_asm = 1; }
       if (!has_asm) {
-        Node *hoist[8];
-        Symbol *hoist_tmp[8];
+        Node *hoist[16];
+        Symbol *hoist_tmp[16];
         int nh = 0;
         int iter;
         BeltSymMap empty_map;
         memset(&empty_map, 0, sizeof(empty_map));
-        for (iter = 0; iter < 6; iter++) {
+        if (g_opt_licm_row_hoist) {
+          for (iter = 0; iter < 8 && nh < 12; iter++) {
+            Node *r_ptr = NULL, *r_inv = NULL;
+            int r_kind = 0;
+            if (!belt_find_row_cand(n->body, addr_taken, num_at, written, num_w, &r_ptr, &r_inv, &r_kind)) break;
+            Node *ptr_cl = belt_make_var_node(cc, r_ptr->sym, n->line);
+            ptr_cl->type = r_ptr->type;
+            Node *inv_cl = belt_clone_node(cc, r_inv, &empty_map, n->line);
+            Node *add_cl = node_new(cc, ND_ADD, n->line);
+            add_cl->lhs = ptr_cl;
+            add_cl->rhs = inv_cl;
+            add_cl->type = r_ptr->type;
+            Symbol *tmp = belt_new_local_sym(cc, func, r_ptr->type, "row");
+            Node *asn = node_new(cc, ND_ASSIGN, n->line);
+            asn->lhs = belt_make_var_node(cc, tmp, n->line);
+            asn->rhs = add_cl;
+            asn->type = r_ptr->type;
+            belt_rewrite_row_occ(cc, n->body, r_ptr->sym, inv_cl, tmp, addr_taken, num_at, written, num_w);
+            if (num_w < BELT_MAX_WRITTEN) written[num_w++] = tmp;
+            hoist[nh] = asn;
+            hoist_tmp[nh] = tmp;
+            nh++;
+          }
+        }
+        for (iter = 0; iter < 6 && nh < 16; iter++) {
           Node *cand = belt_find_licm_cand(n->body, addr_taken, num_at, written, num_w);
           if (!cand) break;
           Node *cloned = belt_clone_node(cc, cand, &empty_map, n->line);
@@ -1346,6 +1492,7 @@ static void opt_licm_walk(Compiler *cc, Node *func, Node *n, Symbol **addr_taken
           asn->rhs = cloned;
           asn->type = cand->type;
           belt_replace_expr_occ(cc, n->body, cloned, tmp);
+          if (num_w < BELT_MAX_WRITTEN) written[num_w++] = tmp;
           hoist[nh] = asn;
           hoist_tmp[nh] = tmp;
           nh++;

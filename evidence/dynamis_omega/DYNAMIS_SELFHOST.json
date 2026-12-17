@@ -1,0 +1,102 @@
+{
+  "gate": "DYNAMIS_SELFHOST_5MODE",
+  "generated_utc": "2026-12-17T07:11:42.291232+00:00",
+  "zcc_sha256": "71101372734ac224804102de2b877645730fc234eb2aa56686cf23b4c4e1228b",
+  "modes_total": 5,
+  "modes_passed": 5,
+  "results": [
+    {
+      "mode": "O0",
+      "flags": [
+        "-O0",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2_s_sha256": "3565bd283e8c1d6477d24bb8e7bc491ee2aaa3d92086c5a291ef77d4e05d63cd",
+      "stage3_s_sha256": "3565bd283e8c1d6477d24bb8e7bc491ee2aaa3d92086c5a291ef77d4e05d63cd",
+      "s_match": true,
+      "stage2_o_sha256": "6c6e8832a172696e4dd68729a5efb55a22900e8a0f82443e46d77f80fd61f678",
+      "stage3_o_sha256": "6c6e8832a172696e4dd68729a5efb55a22900e8a0f82443e46d77f80fd61f678",
+      "o_match": true,
+      "stage2_stripped_sha256": "696b82899cd286c65139c45eca202201c0e5a7810c0b5d8161e5bec62f34d34a",
+      "stage3_stripped_sha256": "696b82899cd286c65139c45eca202201c0e5a7810c0b5d8161e5bec62f34d34a",
+      "stripped_elf_match": true,
+      "elapsed_s": 61.23,
+      "verdict": "PASS"
+    },
+    {
+      "mode": "O1",
+      "flags": [
+        "-O1",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2_s_sha256": "0335de0e3902e38ba751df03db19fa387e4aca20d03cdc4635489c2de7d8f636",
+      "stage3_s_sha256": "0335de0e3902e38ba751df03db19fa387e4aca20d03cdc4635489c2de7d8f636",
+      "s_match": true,
+      "stage2_o_sha256": "594d9b1c416702568cbe435dc10067b2c66615c012d804815e39987767d58a89",
+      "stage3_o_sha256": "594d9b1c416702568cbe435dc10067b2c66615c012d804815e39987767d58a89",
+      "o_match": true,
+      "stage2_stripped_sha256": "31e81f57069048aabbb14cf801472a565572f3c46c4ef60c278b9d83aa32d9ef",
+      "stage3_stripped_sha256": "31e81f57069048aabbb14cf801472a565572f3c46c4ef60c278b9d83aa32d9ef",
+      "stripped_elf_match": true,
+      "elapsed_s": 64.82,
+      "verdict": "PASS"
+    },
+    {
+      "mode": "O2",
+      "flags": [
+        "-O2",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2_s_sha256": "32f698b1c7b23fd7cb77b1d0c7b9493e502b58825ba1d13fc724cb356d4ecc74",
+      "stage3_s_sha256": "32f698b1c7b23fd7cb77b1d0c7b9493e502b58825ba1d13fc724cb356d4ecc74",
+      "s_match": true,
+      "stage2_o_sha256": "ede43fb55fdbfe4481b452f0fd69effd5d6b8c32480de977fd5f3605b82362b8",
+      "stage3_o_sha256": "ede43fb55fdbfe4481b452f0fd69effd5d6b8c32480de977fd5f3605b82362b8",
+      "o_match": true,
+      "stage2_stripped_sha256": "742f30f5effd9ce06058cbedb36b08b5cbbe6ddb50137112df7cf23015fa8fde",
+      "stage3_stripped_sha256": "742f30f5effd9ce06058cbedb36b08b5cbbe6ddb50137112df7cf23015fa8fde",
+      "stripped_elf_match": true,
+      "elapsed_s": 66.72,
+      "verdict": "PASS"
+    },
+    {
+      "mode": "Os",
+      "flags": [
+        "-Os",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2_s_sha256": "e62617d5729a4847eb25cfdc3cc323566631082912b622338976578f578a729b",
+      "stage3_s_sha256": "e62617d5729a4847eb25cfdc3cc323566631082912b622338976578f578a729b",
+      "s_match": true,
+      "stage2_o_sha256": "016823524b8ce40d0edf03e397af97ee16c8f7fe1e9f9d00166852f97b4c18e3",
+      "stage3_o_sha256": "016823524b8ce40d0edf03e397af97ee16c8f7fe1e9f9d00166852f97b4c18e3",
+      "o_match": true,
+      "stage2_stripped_sha256": "f7082becd423ab79c3209ee64e634cd2b8ec9103b20564ed8c488293ab65086b",
+      "stage3_stripped_sha256": "f7082becd423ab79c3209ee64e634cd2b8ec9103b20564ed8c488293ab65086b",
+      "stripped_elf_match": true,
+      "elapsed_s": 61.31,
+      "verdict": "PASS"
+    },
+    {
+      "mode": "O2_verify_fatal",
+      "flags": [
+        "-O2",
+        "-fno-asynchronous-unwind-tables",
+        "-fverify-opt-state"
+      ],
+      "stage2_s_sha256": "32f698b1c7b23fd7cb77b1d0c7b9493e502b58825ba1d13fc724cb356d4ecc74",
+      "stage3_s_sha256": "32f698b1c7b23fd7cb77b1d0c7b9493e502b58825ba1d13fc724cb356d4ecc74",
+      "s_match": true,
+      "stage2_o_sha256": "ede43fb55fdbfe4481b452f0fd69effd5d6b8c32480de977fd5f3605b82362b8",
+      "stage3_o_sha256": "ede43fb55fdbfe4481b452f0fd69effd5d6b8c32480de977fd5f3605b82362b8",
+      "o_match": true,
+      "stage2_stripped_sha256": "742f30f5effd9ce06058cbedb36b08b5cbbe6ddb50137112df7cf23015fa8fde",
+      "stage3_stripped_sha256": "742f30f5effd9ce06058cbedb36b08b5cbbe6ddb50137112df7cf23015fa8fde",
+      "stripped_elf_match": true,
+      "elapsed_s": 58.48,
+      "verdict": "PASS"
+    }
+  ],
+  "elapsed_s": 312.62,
+  "verdict": "PASS"
+}

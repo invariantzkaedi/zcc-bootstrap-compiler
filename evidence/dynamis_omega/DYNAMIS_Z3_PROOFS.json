@@ -1,0 +1,81 @@
+{
+  "gate": "DYNAMIS_Z3_PROOFS",
+  "generated_utc": "2026-12-17T07:03:25.333414+00:00",
+  "z3_version": "Z3 version 4.13.3 - 64 bit",
+  "total": 7,
+  "passed": 7,
+  "results": [
+    {
+      "id": "D_Z3_01_ptr_row_reassoc_u64",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_01_ptr_row_reassoc_u64.smt2",
+      "smt2_sha256": "906b436b5aa9941f261799a2e006e9359002a9cc9126a215381d1c9b6cdf16c3",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "64-bit index pointer reassociation: ptr + 8*(inv + j) == (ptr + 8*inv) + 8*j"
+    },
+    {
+      "id": "D_Z3_02_ptr_row_reassoc_s32_no_ovf",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_02_ptr_row_reassoc_s32_no_ovf.smt2",
+      "smt2_sha256": "82848c83391172875b7f8470f4b0af7418a2b196bfa91c3ad7f92c39d51c4bbb",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "Signed 32-bit no-overflow pointer reassociation: ptr + 8*sext(inv + j) == (ptr + 8*sext(inv)) + 8*sext(j)"
+    },
+    {
+      "id": "D_Z3_03_cltq_before_shll32",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_03_cltq_before_shll32.smt2",
+      "smt2_sha256": "a6a0ddbf1ba9a13dc7ff7b3f6be0aea2e174b69a4becc8d046a3793fc7f8a874",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "shll $k, %eax produces identical 64-bit zero-extended %rax with or without preceding cltq"
+    },
+    {
+      "id": "D_Z3_04_movq_cmpl_fold",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_04_movq_cmpl_fold.smt2",
+      "smt2_sha256": "e44fe78972c6182a016781f8025af8c5766dd17528510e085568dedd2311a20b",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "movq %r10, %rax ; cmpl %r11d, %eax sets identical ZF/SF/OF/CF as cmpl %r11d, %r10d"
+    },
+    {
+      "id": "D_Z3_NC01_u32_wrap_counterexample",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_NC01_u32_wrap_counterexample.smt2",
+      "smt2_sha256": "1b512416217b0adbe9df38e149c8115f183d1fe37044e86b978148b9908444d0",
+      "kind": "negative_control",
+      "expected": "sat",
+      "observed": "sat",
+      "ok": true,
+      "desc": "Negative control: 32-bit unsigned index wrap breaks pointer reassociation (SAT)"
+    },
+    {
+      "id": "D_Z3_NC02_cltq_needed_for_64b_add",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_NC02_cltq_needed_for_64b_add.smt2",
+      "smt2_sha256": "2630489a59d4d0d23467f5fefd1dd8dd92f400bf70547a02196706870de22dda",
+      "kind": "negative_control",
+      "expected": "sat",
+      "observed": "sat",
+      "ok": true,
+      "desc": "Negative control: omitting cltq before 64-bit use (addq $1, %rax) diverges on negative int32 (SAT)"
+    },
+    {
+      "id": "D_Z3_NC03_caller_saved_across_call",
+      "relpath": "evidence/dynamis_omega/smt2/D_Z3_NC03_caller_saved_across_call.smt2",
+      "smt2_sha256": "6e92177cab677312dd05fd117e549876215a8c142d3476e976d2ab973b206ee7",
+      "kind": "negative_control",
+      "expected": "sat",
+      "observed": "sat",
+      "ok": true,
+      "desc": "Negative control: allocating live-across-call variable into caller-saved %r8 allows clobber (SAT)"
+    }
+  ],
+  "elapsed_s": 0.186,
+  "verdict": "PASS"
+}

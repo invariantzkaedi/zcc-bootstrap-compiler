@@ -1,0 +1,6 @@
+(set-logic QF_BV)
+(declare-const x32 (_ BitVec 32))
+(define-fun rax_with_cltq () (_ BitVec 64) (bvadd ((_ sign_extend 32) x32) #x0000000000000001))
+(define-fun rax_no_cltq () (_ BitVec 64) (bvadd ((_ zero_extend 32) x32) #x0000000000000001))
+(assert (distinct rax_with_cltq rax_no_cltq))
+(check-sat)

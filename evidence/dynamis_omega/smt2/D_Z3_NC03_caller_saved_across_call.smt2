@@ -1,0 +1,5 @@
+(set-logic QF_BV)
+(declare-const v_before (_ BitVec 64))
+(declare-const r8_clobbered_by_callee (_ BitVec 64))
+(assert (distinct v_before r8_clobbered_by_callee))
+(check-sat)
