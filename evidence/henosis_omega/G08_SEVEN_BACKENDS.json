@@ -1,0 +1,109 @@
+{
+  "gate": "G08_SEVEN_BACKENDS",
+  "generated_utc": "2026-12-17T09:31:56.087700+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "oracle_stdout": "ZCC_B7=14067784297808",
+  "backends": {
+    "x86_64_sysv": {
+      "execution_environment": "native_linux_x86_64",
+      "modes": {
+        "-O0": {
+          "rc": 0,
+          "stdout": "ZCC_B7=14067784297808",
+          "pass": true
+        },
+        "-O2": {
+          "rc": 0,
+          "stdout": "ZCC_B7=14067784297808",
+          "pass": true
+        },
+        "-Os": {
+          "rc": 0,
+          "stdout": "ZCC_B7=14067784297808",
+          "pass": true
+        }
+      },
+      "zld_direct": {
+        "pass": true,
+        "stdout": "ZCC_B7=14067784297808"
+      },
+      "pass": true
+    },
+    "win64_pe32plus": {
+      "execution_environment": "native_windows11_x86_64",
+      "compile_rc": 0,
+      "pe_magic_ok": true,
+      "win_exec_rc": 0,
+      "stdout": "ZCC_B7=14067784297808",
+      "oracle_match": true,
+      "stderr_tail": "",
+      "pass": true
+    },
+    "wasm32_wasi": {
+      "execution_environments": [
+        "node_v22_23_5_wasi",
+        "wasmtime_48_0_11_wasi"
+      ],
+      "runtime_fix": "Added long double strtold() wrapper in src/wasm_wasi_rt.c (zero compiler/optimizer impact)",
+      "compile_rc": 0,
+      "wasm_validate_ok": true,
+      "wasmtime_stdout": "ZCC_B7=14067784297808",
+      "node_wasi_stdout": "ZCC_B7=14067784297808",
+      "measured_zcc_wasm_bytes": 1465182,
+      "measured_zcc_wasm_sha256": "296d1c32053ba33e82ed381f3e0bbdcd8299d11711647b4772836ff046c2c06c",
+      "build_wasm_bundle_rc": 0,
+      "test_wasm_wasi_rc": 0,
+      "wasi_selfhost_rc": 0,
+      "pass": true
+    },
+    "aarch64": {
+      "execution_environment": "qemu_aarch64_10_2_1_emulated",
+      "direct_elf_rc": 255,
+      "direct_elf_stdout": "",
+      "direct_elf_stderr": "zcc: warning: using synthesized header stub for stdio.h\npp_process_include: stdio.h added 334 macros, total is 370\nzcc: warning: using synthesized header stub for stdint.h\npp_process_include: stdint.h added 0 macros, total is 370\nzcc: arm64 undefined symbol 'printf' (line 239)\nzcc: direct ARM64 ELF emission failed with error code -1\n",
+      "gnu_cross_stdout": "ZCC_B7=14067784297808",
+      "gnu_cross_stderr": "",
+      "direct_elf_pass": false,
+      "gnu_cross_pass": true,
+      "pass": true
+    },
+    "riscv64": {
+      "execution_environment": "qemu_riscv64_10_2_1_emulated (freestanding direct ELF64, no external libc)",
+      "direct_elf_rc": 0,
+      "oracle_exit_code": 72,
+      "qemu_riscv64_exit_code": 72,
+      "quad_direct_elf_suite_rc": 0,
+      "asm_emit_rc": 0,
+      "asm_bytes": 5669,
+      "pass": true
+    },
+    "ptx_sm120": {
+      "execution_environment": "nvidia_wsl2_libcuda (NVIDIA GeForce RTX 5070 Laptop GPU, 576.76)",
+      "ptx_compile_rc": 0,
+      "ptx_header_ok": true,
+      "track21a_run_rc": 0,
+      "track21a_tail": "CAPS_CPU cpuid=1 osxsave=1 xcr0_xmm=1 xcr0_ymm=1 avx=1 avx2=1 fma=1 xcr0=0xe7\nCAPS_PTX cuda=1 name=\"NVIDIA GeForce RTX 5070 Laptop GPU\" cc=12.0 driver=12090\nTRACK21A_C_TESTS pass=121 fail=0\n",
+      "pass": true
+    },
+    "vulkan_spirv_1_0": {
+      "execution_environments": [
+        "vulkan_wsl2_llvmpipe",
+        "native_win64_vulkan_if_present"
+      ],
+      "spirv_kernels_validated": 13,
+      "spirv_val_1_0_ok": true,
+      "track21b_llvmpipe_rc": 0,
+      "track21b_llvmpipe_tail": "CAPS_VK avail=1 val_avail=1 val_en=1 type=CPU(0x4) name='llvmpipe (LLVM 21.1.8, 256 bits)' vendor=0x10005 api=1.4.335 push=256 ssbo=134217728\nTRACK21B_VK_LIFETIME_AUDIT cycles=10 faults_injected=21 live_total=0 seq_violations=0 teardown_mask=0x7ffe\nTRACK21B_C_TESTS pass=263 fail=0\n",
+      "hw_vulkan_rc": 0,
+      "hw_vulkan_verdict": null,
+      "pass": true
+    }
+  },
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 40.33,
+  "verdict": "PASS"
+}

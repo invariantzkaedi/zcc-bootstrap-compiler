@@ -1,0 +1,20 @@
+{
+  "gate": "G04_INTEGRATION_WORKTREE",
+  "generated_utc": "2026-12-17T09:09:02.440614+00:00",
+  "worktree_path": "/mnt/d/zcc-henosis-wt",
+  "branch": "zkaedi/henosis-omega",
+  "base_commit_sha": "79f5af2092471b69186bea418209dae84dfa5c80",
+  "matches_dynamis_omega": true,
+  "baseline_zcc_sha256": "71101372734ac224804102de2b877645730fc234eb2aa56686cf23b4c4e1228b",
+  "baseline_selfhost_O2_s_sha256": "32f698b1c7b23fd7cb77b1d0c7b9493e502b58825ba1d13fc724cb356d4ecc74",
+  "baseline_selfhost_match": true,
+  "untracked_or_modified_pre_g05": [
+    "?? tools/henosis_g01_g03_lineage_audit.py"
+  ],
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

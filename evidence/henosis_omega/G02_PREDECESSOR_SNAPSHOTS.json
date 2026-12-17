@@ -1,0 +1,68 @@
+{
+  "gate": "G02_PREDECESSOR_SNAPSHOTS",
+  "generated_utc": "2026-12-17T09:07:47.263464+00:00",
+  "tags": {
+    "main": {
+      "tag": "henosis-pred-main",
+      "commit_sha": "775f5dadba9368d3ec293d732738311666b96792",
+      "action": "created"
+    },
+    "dynamis_omega": {
+      "tag": "henosis-pred-dynamis",
+      "commit_sha": "79f5af2092471b69186bea418209dae84dfa5c80",
+      "action": "created"
+    },
+    "aether_v6_3_0": {
+      "tag": "henosis-pred-aether",
+      "commit_sha": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+      "action": "created"
+    }
+  },
+  "snapshots": {
+    "main": {
+      "commit_sha": "775f5dadba9368d3ec293d732738311666b96792",
+      "tag": "henosis-pred-main",
+      "bundle_rel": "predecessors/main_775f5dadb.bundle",
+      "bundle_bytes": 29532535,
+      "bundle_sha256": "e39672c403e611f7b53a017e5e9642ab73ac9da1d0637f4d55787256cd208020",
+      "bundle_verify_ok": true,
+      "archive_rel": "predecessors/main_775f5dadb_tree.tar.gz",
+      "archive_bytes": 14830981,
+      "archive_sha256": "b9c9666afba26064b2fe24ee2e4807bdfc5216184829251c495ec20a97f67424"
+    },
+    "dynamis_omega": {
+      "commit_sha": "79f5af2092471b69186bea418209dae84dfa5c80",
+      "tag": "henosis-pred-dynamis",
+      "bundle_rel": "predecessors/dynamis_omega_79f5af209.bundle",
+      "bundle_bytes": 31839221,
+      "bundle_sha256": "c7529a9becdfb9e5821badc528a73c8830d12bf5b93a44e25a570184259c4466",
+      "bundle_verify_ok": true,
+      "archive_rel": "predecessors/dynamis_omega_79f5af209_tree.tar.gz",
+      "archive_bytes": 14410414,
+      "archive_sha256": "f7a84b461e807cb51c1347f0844f09bc96b2bfada2d8d2f586406c08727f531a"
+    },
+    "aether_v6_3_0": {
+      "commit_sha": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+      "tag": "henosis-pred-aether",
+      "bundle_rel": "predecessors/aether_v6_3_0_3a98693d3.bundle",
+      "bundle_bytes": 31436055,
+      "bundle_sha256": "cbbc9783cd5592460cbb924d8efab1d9e500be1ddcb08cf36e8e71d3df5bb911",
+      "bundle_verify_ok": true,
+      "archive_rel": "predecessors/aether_v6_3_0_3a98693d3_tree.tar.gz",
+      "archive_bytes": 16793265,
+      "archive_sha256": "cb8f6cb5d30f97647d746219df822c5312bb861c97d60ee7c69ff836624279df"
+    }
+  },
+  "combined_bundle": {
+    "bundle_rel": "predecessors/henosis_3head_predecessors.bundle",
+    "bundle_bytes": 33804941,
+    "bundle_sha256": "78b5bdcdd94e76051a5c525115a1fda64b2648ee6c59c923448f3e8ed50e76f4",
+    "bundle_verify_ok": true
+  },
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

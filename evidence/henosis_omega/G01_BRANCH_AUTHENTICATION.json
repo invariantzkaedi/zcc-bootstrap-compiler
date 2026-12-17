@@ -1,0 +1,63 @@
+{
+  "gate": "G01_BRANCH_AUTHENTICATION",
+  "generated_utc": "2026-12-17T09:03:02.645380+00:00",
+  "branches": {
+    "main": {
+      "ref": "main",
+      "commit_sha": "775f5dadba9368d3ec293d732738311666b96792",
+      "tree_sha": "087959fca3201be61af90734f77e8a033ab07972",
+      "parents": [
+        "3d2fce68b13870bcc0e7811ecf40100ed9a834b3",
+        "b898d666147e570fe966f9db31b291553a0f68d5"
+      ],
+      "committer_date": "2026-11-27T20:31:36-08:00",
+      "subject": "Merge pull request #5 from invariantzkaedi/track21b/mesa-transitive-pr",
+      "tracked_file_count": 4392
+    },
+    "dynamis_omega": {
+      "ref": "zkaedi/dynamis-omega",
+      "commit_sha": "79f5af2092471b69186bea418209dae84dfa5c80",
+      "tree_sha": "df554166655131e7d38ad386e1496ad3eb4be021",
+      "parents": [
+        "a5d2900ef7e9275ad870511f5f0dd5424bb68435"
+      ],
+      "committer_date": "2026-12-16T23:21:33-08:00",
+      "subject": "ZKAEDI DYNAMIS OMEGA: LICM row-base pointer hoisting, call-free caller RA, goto CFG intervals, SIB compound-mem, direct param prologue, dead cltq elim, bottom-test loops, .text .p2align, 10k individual diff, 7/7 Z3, 5-mode selfhost, and 16-workload (11 main + 5 concealed holdout) ablation",
+      "tracked_file_count": 4684
+    },
+    "aether_v6_3_0": {
+      "ref": "aether/v6.3.0-anexelegktos",
+      "commit_sha": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+      "tree_sha": "0531341bd66108358dbd064f46f382e4af03de3c",
+      "parents": [
+        "be9eb855d2df5f9a6f3032baaa7cdf821adc387d"
+      ],
+      "committer_date": "2026-12-09T02:56:03-08:00",
+      "subject": "fix(release): hash authoritative git HEAD blobs in evidence seal for cleanroom parity (G34)",
+      "tracked_file_count": 4751
+    }
+  },
+  "pairwise_ancestors": {
+    "main__vs__dynamis_omega": {
+      "merge_base_sha": "775f5dadba9368d3ec293d732738311666b96792",
+      "main_commits_ahead": 0,
+      "dynamis_omega_commits_ahead": 70
+    },
+    "main__vs__aether_v6_3_0": {
+      "merge_base_sha": "775f5dadba9368d3ec293d732738311666b96792",
+      "main_commits_ahead": 0,
+      "aether_v6_3_0_commits_ahead": 29
+    },
+    "dynamis_omega__vs__aether_v6_3_0": {
+      "merge_base_sha": "775f5dadba9368d3ec293d732738311666b96792",
+      "dynamis_omega_commits_ahead": 70,
+      "aether_v6_3_0_commits_ahead": 29
+    }
+  },
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

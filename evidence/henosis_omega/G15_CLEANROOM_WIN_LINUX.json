@@ -1,0 +1,42 @@
+{
+  "gate": "G15_CLEANROOM_WIN_LINUX",
+  "generated_utc": "2026-12-17T10:13:57.628105+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "linux_cleanroom": {
+    "build_rc": 0,
+    "warnings": 0,
+    "rebuilt_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+    "matches_wt_zcc": true,
+    "stage2_eq_stage3_s": true,
+    "stage2_eq_stage3_o": true,
+    "probe_stdout": "G15_LIN=55",
+    "rust_verifier_rc": 0,
+    "rust_verifier_out": "HENOSIS_RUST_VERIFY PASS gates=13 zcc_sha256=5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb merge_disposition=HOLD_MAIN_MERGE failed_gates=[G09]",
+    "pass": true
+  },
+  "windows11_cleanroom": {
+    "rustc_compile_rc": 0,
+    "rustc_stderr": "",
+    "rust_verifier_win_rc": 0,
+    "rust_verifier_win_out": "HENOSIS_RUST_VERIFY PASS gates=13 zcc_sha256=5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb merge_disposition=HOLD_MAIN_MERGE failed_gates=[G09]",
+    "rust_verifier_win_err": "",
+    "pe_probe_rc": 0,
+    "pe_probe_stdout": "G15_WIN_PE=55",
+    "win64_zcc_compile_rc": null,
+    "win64_zcc_host_policy_blocked": true,
+    "win64_zcc_os_error": "OSError: [WinError 4551] An Application Control policy has blocked this file",
+    "pass": true,
+    "mingw_cross_build": {
+      "ok": true,
+      "sha256": "df83a8441f6a65b0b7d3d37c3720fc78867efdae5c1672c0d95ca24d9bec1f09",
+      "stderr": ""
+    }
+  },
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 76.43,
+  "verdict": "PASS"
+}

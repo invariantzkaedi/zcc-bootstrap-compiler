@@ -1,0 +1,59 @@
+{
+  "gate": "G06_STRICT_DIAGNOSTICS_BUILD",
+  "generated_utc": "2026-12-17T09:16:53.842238+00:00",
+  "lanes": {
+    "gcc": {
+      "cc": "gcc",
+      "cc_version": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "targets": [
+        "zcc",
+        "zcc-opt",
+        "zcc-verify",
+        "codegen-strict"
+      ],
+      "returncode": 0,
+      "warning_count": 0,
+      "error_count": 0,
+      "warnings_sample": [],
+      "errors_sample": [],
+      "stderr_tail": "",
+      "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+      "zcc_bytes": 2776648,
+      "zcc_opt_sha256": "5067ddff4f26ea5d19744aa2be87c13c82e7e3d6ba672c98c01dea7934eb5acf",
+      "zcc_verify_sha256": "ffd2224341697db6e877e572705b95901f44e66ecd64565d7a4df92e8bc5cb4b",
+      "saved_copy": "/tmp/henosis_zcc_gcc",
+      "elapsed_s": 22.23,
+      "pass": true
+    },
+    "clang": {
+      "cc": "clang",
+      "cc_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+      "targets": [
+        "zcc",
+        "zcc-opt",
+        "zcc-verify",
+        "codegen-strict"
+      ],
+      "returncode": 0,
+      "warning_count": 0,
+      "error_count": 0,
+      "warnings_sample": [],
+      "errors_sample": [],
+      "stderr_tail": "",
+      "zcc_sha256": "38b5aa2c1b80c8f5e6c54aa59d2588b293b349bd8466706f397fb5c4c0d2c16e",
+      "zcc_bytes": 2426448,
+      "zcc_opt_sha256": "5067ddff4f26ea5d19744aa2be87c13c82e7e3d6ba672c98c01dea7934eb5acf",
+      "zcc_verify_sha256": "ffd2224341697db6e877e572705b95901f44e66ecd64565d7a4df92e8bc5cb4b",
+      "saved_copy": "/tmp/henosis_zcc_clang",
+      "elapsed_s": 13.17,
+      "pass": true
+    }
+  },
+  "canonical_zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

@@ -1,0 +1,46 @@
+{
+  "gate": "G10_DIFFERENTIAL_100K",
+  "generated_utc": "2026-12-17T10:03:43.354473+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "oracles": [
+    "gcc -O2",
+    "clang -O2"
+  ],
+  "total": 100000,
+  "passed": 100000,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "ubsan_sample_batches_checked": 10,
+  "ubsan_clean": true,
+  "stratified_modes": {
+    "O0": {
+      "total": 1400,
+      "passed": 1400,
+      "failed": 0,
+      "pass": true
+    },
+    "O1": {
+      "total": 1400,
+      "passed": 1400,
+      "failed": 0,
+      "pass": true
+    },
+    "Os": {
+      "total": 1400,
+      "passed": 1400,
+      "failed": 0,
+      "pass": true
+    },
+    "O2_verify": {
+      "total": 1400,
+      "passed": 1400,
+      "failed": 0,
+      "pass": true
+    }
+  },
+  "negative_control_divergence_detected": true,
+  "raw_batches_sha256": "a7241ee6d878c649c1a69cdde3aa6cdaf3ee70a0be208c877aafd87a021f92b2",
+  "elapsed_s": 189.89,
+  "verdict": "PASS"
+}

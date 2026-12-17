@@ -1,0 +1,302 @@
+{
+  "gate": "G03_FULL_DIFF_ENUMERATION",
+  "generated_utc": "2026-12-17T09:08:16.364547+00:00",
+  "main_to_dynamis_summary": {
+    "total_changed_files": 398,
+    "by_category": {
+      "build_ci_config": 22,
+      "artifacts_other": 16,
+      "evidence_docs_receipts": 97,
+      "compiler_source": 77,
+      "tooling": 129,
+      "test": 57
+    },
+    "by_status": {
+      "M": 96,
+      "A": 297,
+      "D": 5
+    }
+  },
+  "main_to_aether_summary": {
+    "total_changed_files": 371,
+    "by_category": {
+      "build_ci_config": 13,
+      "evidence_docs_receipts": 173,
+      "artifacts_other": 93,
+      "compiler_source": 14,
+      "test": 29,
+      "tooling": 49
+    },
+    "by_status": {
+      "M": 12,
+      "A": 359
+    }
+  },
+  "dynamis_to_aether_summary": {
+    "total_changed_files": 760,
+    "by_category": {
+      "build_ci_config": 33,
+      "artifacts_other": 109,
+      "evidence_docs_receipts": 270,
+      "compiler_source": 84,
+      "tooling": 178,
+      "test": 86
+    },
+    "by_status": {
+      "M": 99,
+      "A": 364,
+      "D": 297
+    }
+  },
+  "overlapping_files_count": 9,
+  "overlapping_files": [
+    {
+      "path": ".gitattributes",
+      "dynamis_diff": {
+        "path": ".gitattributes",
+        "status": "M",
+        "category": "build_ci_config",
+        "insertions": "19",
+        "deletions": "37",
+        "blob_a": "5ec2efc12",
+        "blob_b": "1a82542fe"
+      },
+      "aether_diff": {
+        "path": ".gitattributes",
+        "status": "M",
+        "category": "build_ci_config",
+        "insertions": "10",
+        "deletions": "0",
+        "blob_a": "5ec2efc12",
+        "blob_b": "819fd601c"
+      },
+      "aether_commits": [
+        "1178b9252 aether(v6.0.0): AUTOKRATOR OMEGA security, trust sovereignty, .zcar cartridges, and multi-OS CI",
+        "98305e736 aether(v5.1.0): ATHANASIA II with 2-of-3 hybrid ML-DSA-65 root, SPHRAGIS III, and isolated CI",
+        "a1a2585f9 aether(v5.0.1): enforce LF for .tsv/.inc in .gitattributes and fail-closed pwsh CI",
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "af3d68d2aecd03f9ead3eccf4e9d3b250ede317451845c324e3b0462ae94ece5",
+      "aether_patch_bytes": 534
+    },
+    {
+      "path": ".github/workflows/github_actions_ci.yaml",
+      "dynamis_diff": {
+        "path": ".github/workflows/github_actions_ci.yaml",
+        "status": "M",
+        "category": "build_ci_config",
+        "insertions": "12",
+        "deletions": "3",
+        "blob_a": "21c79137d",
+        "blob_b": "252cfc2d9"
+      },
+      "aether_diff": {
+        "path": ".github/workflows/github_actions_ci.yaml",
+        "status": "M",
+        "category": "build_ci_config",
+        "insertions": "5",
+        "deletions": "5",
+        "blob_a": "21c79137d",
+        "blob_b": "baee4253e"
+      },
+      "aether_commits": [
+        "b6c8fc5c9 aether(v6.2.0): AKEPHALOS OMEGA \u2014 eliminate circular trust & harden containment"
+      ],
+      "aether_patch_sha256": "54a0967af3ff430758602eeb7966ea7f41c895e7632233de02548d3e3ea301db",
+      "aether_patch_bytes": 1854
+    },
+    {
+      "path": "part0_pp.c",
+      "dynamis_diff": {
+        "path": "part0_pp.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "683",
+        "deletions": "94",
+        "blob_a": "08c958bd8",
+        "blob_b": "e82f5c474"
+      },
+      "aether_diff": {
+        "path": "part0_pp.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "8",
+        "deletions": "3",
+        "blob_a": "08c958bd8",
+        "blob_b": "fc48e6eae"
+      },
+      "aether_commits": [
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "708e553cdc737456d43e7523501488121ab4352dec640cde1d054822b67eaf01",
+      "aether_patch_bytes": 1739
+    },
+    {
+      "path": "part1.c",
+      "dynamis_diff": {
+        "path": "part1.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "14",
+        "deletions": "9",
+        "blob_a": "445860687",
+        "blob_b": "f89b0e4ed"
+      },
+      "aether_diff": {
+        "path": "part1.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "16",
+        "deletions": "7",
+        "blob_a": "445860687",
+        "blob_b": "77f32f1f3"
+      },
+      "aether_commits": [
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "9d5fb7fc95bc30bce80e0d6f82e9d8384fc1084bc6755293d2ec983e1ebcc602",
+      "aether_patch_bytes": 4011
+    },
+    {
+      "path": "part2.c",
+      "dynamis_diff": {
+        "path": "part2.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "60",
+        "deletions": "21",
+        "blob_a": "6dbb2eba8",
+        "blob_b": "01c6bf0be"
+      },
+      "aether_diff": {
+        "path": "part2.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "10",
+        "deletions": "3",
+        "blob_a": "6dbb2eba8",
+        "blob_b": "8d5ceb085"
+      },
+      "aether_commits": [
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "a6de85c7a60875023a111393acf3b21c5707e5b727d7de859b370198a5764f93",
+      "aether_patch_bytes": 953
+    },
+    {
+      "path": "part3.c",
+      "dynamis_diff": {
+        "path": "part3.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "301",
+        "deletions": "84",
+        "blob_a": "a385b2a0b",
+        "blob_b": "d06441513"
+      },
+      "aether_diff": {
+        "path": "part3.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "48",
+        "deletions": "40",
+        "blob_a": "a385b2a0b",
+        "blob_b": "724ede0f5"
+      },
+      "aether_commits": [
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "fac1793e4f24fc2aa8f40e73cb401c0bdfd3e66b4d531c3ef7fe68830b4fed8e",
+      "aether_patch_bytes": 16180
+    },
+    {
+      "path": "part4.c",
+      "dynamis_diff": {
+        "path": "part4.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "11264",
+        "deletions": "8129",
+        "blob_a": "998c5f897",
+        "blob_b": "bb2d9ece6"
+      },
+      "aether_diff": {
+        "path": "part4.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "94",
+        "deletions": "29",
+        "blob_a": "998c5f897",
+        "blob_b": "64b43b8b1"
+      },
+      "aether_commits": [
+        "d7e20f88a feat(provenance): harden host toolchain selection and qualify 3-lane diversity (G27-G28)",
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "e987bae1f2f88c10ff294964ddc79b8b441d196cd2a2e5ad6164bc6aa00d1ece",
+      "aether_patch_bytes": 13779
+    },
+    {
+      "path": "part5.c",
+      "dynamis_diff": {
+        "path": "part5.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "2303",
+        "deletions": "26",
+        "blob_a": "1fb92741f",
+        "blob_b": "a57eaac7f"
+      },
+      "aether_diff": {
+        "path": "part5.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "48",
+        "deletions": "4",
+        "blob_a": "1fb92741f",
+        "blob_b": "c8ce9ce5a"
+      },
+      "aether_commits": [
+        "d7e20f88a feat(provenance): harden host toolchain selection and qualify 3-lane diversity (G27-G28)",
+        "90973b911 perf(codegen): integrate DYNAMIS x86-64 peephole optimization",
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "6a4ab8e76c7375a90aed38ec553621179dc1d49021ace9ead63c10db38c01e90",
+      "aether_patch_bytes": 7576
+    },
+    {
+      "path": "part6_wasm.c",
+      "dynamis_diff": {
+        "path": "part6_wasm.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "14",
+        "deletions": "9",
+        "blob_a": "26826344a",
+        "blob_b": "7eea69b93"
+      },
+      "aether_diff": {
+        "path": "part6_wasm.c",
+        "status": "M",
+        "category": "compiler_source",
+        "insertions": "21",
+        "deletions": "4",
+        "blob_a": "26826344a",
+        "blob_b": "dc66e1d1f"
+      },
+      "aether_commits": [
+        "e91454a66 aether(v5.0.1): add ATHANASIA OMEGA release closure, deterministic CI, and live edge artifacts"
+      ],
+      "aether_patch_sha256": "691b3bb30dec68ebc9417ad5507ced679dae0545f223738bba6fa6a7d6d7db6b",
+      "aether_patch_bytes": 2746
+    }
+  ],
+  "raw_inventory_sha256": "6a9c521b0e62021a2ce5cd8d35fc3fdf6154f2021249cda3fda4b581448825cd",
+  "raw_inventory_bytes": 451648,
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

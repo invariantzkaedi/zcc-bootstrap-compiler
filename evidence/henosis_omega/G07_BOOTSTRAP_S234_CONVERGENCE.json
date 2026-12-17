@@ -1,0 +1,181 @@
+{
+  "gate": "G07_BOOTSTRAP_S234_CONVERGENCE",
+  "generated_utc": "2026-12-17T09:28:01.668291+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "modes_234": [
+    {
+      "mode": "O0",
+      "flags": [
+        "-O0",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2": {
+        "s_sha256": "ff2dd65036200b7a8204d9cb361b006f943cbad506d5bda5a24c08bcfbf0584b",
+        "o_sha256": "c73cdb87fb5c27339b64d7eeb7c8f257b01ca67dfca8e5d15d90eb91b6c1318a",
+        "stripped_sha256": "369783c9fa8aebc5e3f1c3f44cf6434f2a3487d2e64966e574ec4dc3f82b31d2"
+      },
+      "stage3": {
+        "s_sha256": "ff2dd65036200b7a8204d9cb361b006f943cbad506d5bda5a24c08bcfbf0584b",
+        "o_sha256": "c73cdb87fb5c27339b64d7eeb7c8f257b01ca67dfca8e5d15d90eb91b6c1318a",
+        "stripped_sha256": "369783c9fa8aebc5e3f1c3f44cf6434f2a3487d2e64966e574ec4dc3f82b31d2"
+      },
+      "stage4": {
+        "s_sha256": "ff2dd65036200b7a8204d9cb361b006f943cbad506d5bda5a24c08bcfbf0584b",
+        "o_sha256": "c73cdb87fb5c27339b64d7eeb7c8f257b01ca67dfca8e5d15d90eb91b6c1318a",
+        "stripped_sha256": "369783c9fa8aebc5e3f1c3f44cf6434f2a3487d2e64966e574ec4dc3f82b31d2"
+      },
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "elapsed_s": 83.01,
+      "pass": true
+    },
+    {
+      "mode": "O1",
+      "flags": [
+        "-O1",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2": {
+        "s_sha256": "bcab195cb70547476bc37041f48dd1c0171a1e2bd759558446360bc5f6a90e5a",
+        "o_sha256": "30ea8f2bf035dd0d043b59ae4cf4bcb0fe8384d95b81841256415857afab7695",
+        "stripped_sha256": "b38833e6b1520460125d2c3f5e544cb095129dc3fb83f02491fd64b0a6d40cbe"
+      },
+      "stage3": {
+        "s_sha256": "bcab195cb70547476bc37041f48dd1c0171a1e2bd759558446360bc5f6a90e5a",
+        "o_sha256": "30ea8f2bf035dd0d043b59ae4cf4bcb0fe8384d95b81841256415857afab7695",
+        "stripped_sha256": "b38833e6b1520460125d2c3f5e544cb095129dc3fb83f02491fd64b0a6d40cbe"
+      },
+      "stage4": {
+        "s_sha256": "bcab195cb70547476bc37041f48dd1c0171a1e2bd759558446360bc5f6a90e5a",
+        "o_sha256": "30ea8f2bf035dd0d043b59ae4cf4bcb0fe8384d95b81841256415857afab7695",
+        "stripped_sha256": "b38833e6b1520460125d2c3f5e544cb095129dc3fb83f02491fd64b0a6d40cbe"
+      },
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "elapsed_s": 77.31,
+      "pass": true
+    },
+    {
+      "mode": "O2",
+      "flags": [
+        "-O2",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2": {
+        "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+        "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+        "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+      },
+      "stage3": {
+        "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+        "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+        "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+      },
+      "stage4": {
+        "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+        "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+        "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+      },
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "elapsed_s": 72.84,
+      "pass": true
+    },
+    {
+      "mode": "Os",
+      "flags": [
+        "-Os",
+        "-fno-asynchronous-unwind-tables"
+      ],
+      "stage2": {
+        "s_sha256": "d8be1393cb1cd82da088fb83f9aed77c9a3991eb5914724c44605fed4a0d6967",
+        "o_sha256": "f853d0bb74d241c6d2e79888cbdbd63e5a1ecf4d8e33e831445be2f3908d4cce",
+        "stripped_sha256": "fa8f2b0d0a0f223ce0217351c27eb89a899c48e63319adccb691e0e94149cd50"
+      },
+      "stage3": {
+        "s_sha256": "d8be1393cb1cd82da088fb83f9aed77c9a3991eb5914724c44605fed4a0d6967",
+        "o_sha256": "f853d0bb74d241c6d2e79888cbdbd63e5a1ecf4d8e33e831445be2f3908d4cce",
+        "stripped_sha256": "fa8f2b0d0a0f223ce0217351c27eb89a899c48e63319adccb691e0e94149cd50"
+      },
+      "stage4": {
+        "s_sha256": "d8be1393cb1cd82da088fb83f9aed77c9a3991eb5914724c44605fed4a0d6967",
+        "o_sha256": "f853d0bb74d241c6d2e79888cbdbd63e5a1ecf4d8e33e831445be2f3908d4cce",
+        "stripped_sha256": "fa8f2b0d0a0f223ce0217351c27eb89a899c48e63319adccb691e0e94149cd50"
+      },
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "elapsed_s": 67.82,
+      "pass": true
+    },
+    {
+      "mode": "O2_verify_fatal",
+      "flags": [
+        "-O2",
+        "-fno-asynchronous-unwind-tables",
+        "-fverify-opt-state"
+      ],
+      "stage2": {
+        "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+        "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+        "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+      },
+      "stage3": {
+        "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+        "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+        "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+      },
+      "stage4": {
+        "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+        "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+        "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+      },
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "elapsed_s": 68.41,
+      "pass": true
+    }
+  ],
+  "wheeler_ddc_gcc15_vs_clang21": {
+    "gcc_stage1_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+    "clang_stage1_sha256": "38b5aa2c1b80c8f5e6c54aa59d2588b293b349bd8466706f397fb5c4c0d2c16e",
+    "stage2_from_gcc": {
+      "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+      "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+      "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+    },
+    "stage2_from_clang": {
+      "s_sha256": "8d9313958e1beac2aa666903cf230217276fe078ac7af3221703bc8b3f4a88a3",
+      "o_sha256": "185b9be39d54d930eaa5351b7d0bbaf626b88e34c51566ab467603379440ebfc",
+      "stripped_sha256": "1516b5b9da272b0a6625422c74444e1591a283385c0d6cf4688a04dfa526816a"
+    },
+    "matches_o2_fixed_point": true,
+    "pass": true
+  },
+  "gate_sh": {
+    "returncode": 0,
+    "tail": " min_d=-120.0000 max_d=0.0000 inside=256 PASS\n=== [ZCC-SVG] ALL 12 SVG COMPILER, CLI, SDF & EVEX TARGETS PASSED ===\n  \u001b[1;32m[PASS: Differential & Metamorphic C99 Oracle + UBSan/ASan]\u001b[0m (32 seeds, 64 UB-free C99 TUs, 192 executions [ZCC2 + GCC -O0 + GCC UBSan/ASan], 0 divergences in 3.93s, SHA: a597e555c3cdbb9e...)\n=== [ARGON 4] ALL 6 VERIFICATION SUITES PASSED (0 REGRESSIONS) ===\n\n\u001b[1;32m================================================================================\u001b[0m\n   \u2728 SELFHOST-MV1.3b PASS\n   Bootstrap fixed-point, semantic-canary, and full SystemV ABI constraints satisfied.\n\u001b[1;32m================================================================================\u001b[0m\nChained Provenance Ledger: \u001b[1;34m/mnt/d/zcc-henosis-wt/evidence/zcc-omega-1797499446-1227111/provenance.jsonl\u001b[0m\n\n",
+    "pass": true
+  },
+  "gate_sh_self_test": {
+    "returncode": 0,
+    "tail": "n... OK\n[Phase 5] Native C Peephole Optimization... OK (96 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\nResult M: PASS (Surgical ABI return eightbyte corruption executed cleanly and was rejected with code 60)\nTesting Surgical Callee-Saved Register Mutation (Control N) (Expected: exit 60)...\n[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase 5] Native C Peephole Optimization... OK (11 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\nResult N: PASS (Surgical callee-saved register corruption executed cleanly with mask 10 and was rejected with code 60)\n=== ALL SELF-TEST CONTROL CHECKS PASSED (A, B, B2, C, D, E, F, G, H, I, J, K, L, M, N) ===\n",
+    "pass": true
+  },
+  "selfhost_sovereign": {
+    "returncode": 0,
+    "tail": "=3\ncodegen: PASS 1 DONE, text_seg.size=49, data_seg.size=0, labels=4, relocs=3\ncodegen: PASS 1 DONE, text_seg.size=236, data_seg.size=0, labels=12, relocs=12\ncodegen: PASS 1 DONE, text_seg.size=656, data_seg.size=24, labels=31, relocs=32\ncodegen: PASS 1 DONE, text_seg.size=1128, data_seg.size=8, labels=33, relocs=23\ncodegen: PASS 1 DONE, text_seg.size=2577, data_seg.size=0, labels=76, relocs=150\ncodegen: PASS 1 DONE, text_seg.size=1190, data_seg.size=16, labels=55, relocs=81\ncodegen: PASS 1 DONE, text_seg.size=1692, data_seg.size=0, labels=73, relocs=127\ncmp /mnt/d/zcc-henosis-wt/.zcc_tmp/sov_abi2 /mnt/d/zcc-henosis-wt/.zcc_tmp/sov_abi3\n/mnt/d/zcc-henosis-wt/.zcc_tmp/sov_abi3\np=0x1234 d=504.000000 x=42\n[PASS] selfhost-sovereign: byte-identical zero-binutils object & ELF emission verified.\n",
+    "pass": true
+  },
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 651.76,
+  "verdict": "PASS"
+}

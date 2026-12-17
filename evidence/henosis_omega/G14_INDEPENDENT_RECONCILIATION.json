@@ -1,0 +1,89 @@
+{
+  "gate": "G14_INDEPENDENT_RECONCILIATION",
+  "generated_utc": "2026-12-17T10:09:20.954009+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "rust_verifier_src_sha256": "2663c1596fc51200f01bdf658b34dd6fc51f506e9e7bc53f28baf417842265ea",
+  "failed_gates": [
+    "G09"
+  ],
+  "release_merge_disposition": "HOLD_MAIN_MERGE",
+  "positive": {
+    "python_pass": true,
+    "rust_pass": true,
+    "parity": true,
+    "python_msg": "PASS gates=13 zcc_sha256=5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb merge_disposition=HOLD_MAIN_MERGE failed_gates=['G09']",
+    "rust_msg": "HENOSIS_RUST_VERIFY PASS gates=13 zcc_sha256=5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb merge_disposition=HOLD_MAIN_MERGE failed_gates=[G09]"
+  },
+  "negative_controls": [
+    {
+      "id": "NC1_MISSING_GATE",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 1,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "VERIFY_FAIL(evidence): G09: read \"/tmp/henosis_g14_9tzcktiw/nc_NC1_MISSING_GATE_ev/G09_HISTORICAL_REGRESSIONS.json\": No such file or directory (os error 2)"
+    },
+    {
+      "id": "NC2_COUNT_EQUATION_TAMPER",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 1,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "VERIFY_FAIL(evidence): G10: count conservation invariant failed total=100000 passed=100000 failed=1 to=0 skip=0"
+    },
+    {
+      "id": "NC3_VERDICT_CONCEALMENT",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 1,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "VERIFY_FAIL(evidence): G10: verdict concealment detected (verdict=PASS with passed=99999/100000 failed=1 to=0 skip=0)"
+    },
+    {
+      "id": "NC4_ZCC_SHA_DRIFT",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 1,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "VERIFY_FAIL(evidence): G08: zcc_sha256 drift 0000000000000000000000000000000000000000000000000000000000000000 != 5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb"
+    },
+    {
+      "id": "NC5_G13_RAW_TAMPER",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 1,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "VERIFY_FAIL(evidence): G13 raw_samples_sha256 mismatch: f7c8a64a0bc2cc9cea63c528063f8332fdd77ba35d8f1acf6e01ed489c1ccb2b != 5fb31e8df579a5591b5f7439a07cffe1162f0fa985ef332502c346f43bd6b540"
+    },
+    {
+      "id": "NC6_G13_MEDIAN_MISMATCH",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 1,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "VERIFY_FAIL(evidence): cjson_1_7_18/henosis_O2: median mismatch 3.7536 vs 8.7536"
+    },
+    {
+      "id": "NC7_RELEASE_GATE_BLOCKS_FAILING_MERGE",
+      "python_rejected": true,
+      "rust_rejected": true,
+      "rust_rc": 3,
+      "parity": true,
+      "pass": true,
+      "rust_msg": "HOLD_MAIN_MERGE failed_gates=[G05,G09]"
+    }
+  ],
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 2.91,
+  "verdict": "PASS"
+}

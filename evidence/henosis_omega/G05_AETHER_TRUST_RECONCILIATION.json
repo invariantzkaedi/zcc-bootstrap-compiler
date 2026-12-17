@@ -1,0 +1,134 @@
+{
+  "gate": "G05_AETHER_TRUST_RECONCILIATION",
+  "generated_utc": "2026-12-17T09:15:26.156370+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "reconciled_hunks": [
+    {
+      "file": "part5.c",
+      "source_commit": "e91454a66",
+      "item": "ZCC_HOST_COMPILER_POLICY DENY/AUDIT guard"
+    },
+    {
+      "file": "part5.c",
+      "source_commit": "d7e20f88a",
+      "item": "ZCC_HOST_CC & ZCC_HOST_LINKER_FLAGS allowlists + clang -w"
+    },
+    {
+      "file": "part4.c",
+      "source_commit": "d7e20f88a",
+      "item": "ZCC_DEBUG_PREFIX_MAP & single .file 1 LLVM IAS guard"
+    },
+    {
+      "file": "gate.sh",
+      "source_commit": "1e156c274",
+      "item": "CLEAN_ENV ZCC_DEBUG_PREFIX_MAP canonicalization"
+    },
+    {
+      "file": "part6_wasm.c",
+      "source_commit": "e91454a66",
+      "item": "Fail-closed >2 GiB struct/global WASM32 rejection"
+    },
+    {
+      "file": "part0_pp.c",
+      "source_commit": "e91454a66",
+      "item": "Signed-zero aware signbit(x) macro"
+    },
+    {
+      "file": ".gitattributes",
+      "source_commit": "e91454a66..1178b9252",
+      "item": "LF/binary preservation for .wasm/.mjs/.tsv/.inc/releases"
+    },
+    {
+      "file": ".github/workflows/github_actions_ci.yaml",
+      "source_commit": "b6c8fc5c9",
+      "item": "SHA-pinned checkout & upload-artifact actions (AKEPHALOS)"
+    }
+  ],
+  "already_present_in_dynamis": [
+    {
+      "file": "part1.c",
+      "item": "long long offset/size in StructField and Type"
+    },
+    {
+      "file": "part0_pp.c",
+      "item": "getpid, sysconf, __builtin___clear_cache"
+    }
+  ],
+  "explicitly_excluded": [
+    {
+      "source_commit": "90973b911",
+      "file": "src/x86_codegen_sse.c",
+      "reason": "Optimizer peephole change prohibited during HENOSIS baseline convergence"
+    }
+  ],
+  "checks": [
+    {
+      "id": "POS_SOVEREIGN_ZERO_HOST_CC",
+      "pass": true,
+      "rc": 0
+    },
+    {
+      "id": "NC_HOST_POLICY_DENY",
+      "pass": true,
+      "rc": 77,
+      "expected_rc": 77
+    },
+    {
+      "id": "POS_HOST_POLICY_AUDIT",
+      "pass": true,
+      "rc": 0
+    },
+    {
+      "id": "NC_HOST_CC_REJECT",
+      "pass": true,
+      "rc": 78,
+      "expected_rc": 78
+    },
+    {
+      "id": "NC_HOST_LD_REJECT",
+      "pass": true,
+      "rc": 79,
+      "expected_rc": 79
+    },
+    {
+      "id": "POS_HOST_CC_CLANG_IAS",
+      "pass": true,
+      "rc": 0
+    },
+    {
+      "id": "POS_DEBUG_PREFIX_MAP_SINGLE_FILE1",
+      "pass": true,
+      "file1_count": 1
+    },
+    {
+      "id": "POS_SIGNBIT_NEG_ZERO",
+      "pass": true,
+      "stdout": "1,0"
+    },
+    {
+      "id": "NC_WASM_GT_2GIB_REJECT",
+      "pass": true,
+      "rc": 1
+    },
+    {
+      "id": "INV_NO_OPTIMIZER_FILES_EDITED",
+      "pass": true,
+      "touched_files": [
+        ".gitattributes",
+        ".github/workflows/github_actions_ci.yaml",
+        "gate.sh",
+        "part0_pp.c",
+        "part4.c",
+        "part5.c",
+        "part6_wasm.c"
+      ],
+      "forbidden_touched": []
+    }
+  ],
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

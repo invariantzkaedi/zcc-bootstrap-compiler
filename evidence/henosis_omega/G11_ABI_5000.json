@@ -1,0 +1,15 @@
+{
+  "gate": "G11_ABI_5000",
+  "generated_utc": "2026-12-17T10:04:04.084670+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "cross_tu_interop_script_pass": true,
+  "test_abi_c_pass": true,
+  "negative_control_abi_mismatch_detected": true,
+  "total": 5500,
+  "passed": 5500,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 10.57,
+  "verdict": "PASS"
+}

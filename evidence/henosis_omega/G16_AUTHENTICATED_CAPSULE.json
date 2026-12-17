@@ -1,0 +1,29 @@
+{
+  "gate": "G16_AUTHENTICATED_CAPSULE",
+  "generated_utc": "2026-12-17T10:19:48.276059+00:00",
+  "capsule_dir": "/mnt/d/zcc-henosis-capsule",
+  "payload_file_count": 3815,
+  "sha256sums_sha256": "805d7b1793d4fdd464f25b8db4fc10b5354f1cc4f9fd3b35a1498f26ef5e5ccb",
+  "payload_merkle_root": "b3817d3a221bc6aa451e4f7c873fc44d24e5279480d4d01be175c80547930541",
+  "tar_gz_bytes": 187176891,
+  "tar_gz_sha256": "4a2aa78bb4994928a11fc2f50d055d6006b369b3e25d009e75c50efad7754920",
+  "tar_gz_repro_identical": true,
+  "ed25519_dual_verify": {
+    "openssl_ok": true,
+    "py_ok": true,
+    "openssl_neg": true,
+    "py_neg": true
+  },
+  "unicode_cleanroom_offline_verify": {
+    "pos_ok": true,
+    "neg_tamper_rejected": true,
+    "rust_out": "HENOSIS_RUST_VERIFY PASS gates=13 files=3815 zcc_sha256=5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb merkle=b3817d3a221bc6aa451e4f7c873fc44d24e5279480d4d01be175c80547930541 merge_disposition=HOLD_MAIN_MERGE failed_gates=[G09]"
+  },
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 145.54,
+  "verdict": "PASS"
+}

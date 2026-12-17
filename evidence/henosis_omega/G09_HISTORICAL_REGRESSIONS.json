@@ -1,0 +1,602 @@
+{
+  "gate": "G09_HISTORICAL_REGRESSIONS",
+  "generated_utc": "2026-12-17T09:54:23.597266+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "suites": {
+    "tests_regressions": {
+      "total": 37,
+      "passed": 35,
+      "failed": 2,
+      "timed_out": 0,
+      "skipped": 0,
+      "known_limitation_probes": [
+        {
+          "file": "nested_struct_init_known_bug.c",
+          "kind": "documented_known_limitation_probe",
+          "zcc_compile_rc": 0,
+          "zcc_exec_rc": 0,
+          "note": "Pre-existing nested struct brace-init limitation documented in header; excluded from pass tally",
+          "pass": null
+        }
+      ],
+      "cases": [
+        {
+          "file": "ieee754_torture.c",
+          "kind": "positive",
+          "pass": false,
+          "stage": "zcc_compile",
+          "stderr": "h\npp_process_include: stdio.h added 334 macros, total is 370\nzcc: warning: using synthesized header stub for math.h\npp_process_include: math.h added 0 macros, total is 370\nzcc: warning: using synthesized header stub for float.h\npp_process_include: float.h added 0 macros, total is 370\nzcc: warning: using synthesized header stub for string.h\npp_process_include: string.h added 0 macros, total is 370\n"
+        },
+        {
+          "file": "nested_struct_init_known_bug.c",
+          "kind": "documented_known_limitation_probe",
+          "zcc_compile_rc": 0,
+          "zcc_exec_rc": 0,
+          "note": "Pre-existing nested struct brace-init limitation documented in header; excluded from pass tally",
+          "pass": null
+        },
+        {
+          "file": "repro_callee_saved_pressure.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "repro_chain_min.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "repro_mixed_abi_classification.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "repro_struct_progression.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "t_cast_signext_width.c",
+          "kind": "positive_diff",
+          "rc": 255,
+          "gcc_rc": 255,
+          "pass": true
+        },
+        {
+          "file": "t_div_signedness.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "t_phi_width.c",
+          "kind": "positive_diff",
+          "rc": 251,
+          "gcc_rc": 251,
+          "pass": true
+        },
+        {
+          "file": "t_pragma_pack_nesting.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "t_shift_mask.c",
+          "kind": "positive_diff",
+          "rc": 15,
+          "gcc_rc": 15,
+          "pass": true
+        },
+        {
+          "file": "t_short_circuit.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "t_sret_large.c",
+          "kind": "positive",
+          "rc": 0,
+          "gcc_rc": null,
+          "pass": true
+        },
+        {
+          "file": "t_variadic_sum.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "t_volatile_barrier.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "t_zkaedi_rigging_regressions.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_abi_complex.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_aggregate_stack.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_alignas.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_alignas_negative.c",
+          "kind": "negative_compile_macros",
+          "macros": [
+            "TEST_NEGATIVE_VAL",
+            "TEST_NON_CONSTANT",
+            "TEST_NON_POWER_OF_TWO",
+            "TEST_WEAKENED_ALIGN"
+          ],
+          "failed_macros": [
+            "TEST_NON_CONSTANT"
+          ],
+          "pass": false
+        },
+        {
+          "file": "test_bitfields.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_broken_packed_abi.c",
+          "kind": "compile_probe",
+          "rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_cg_sigfpe_003_diff.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_complex.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_complex_negative.c",
+          "kind": "negative_compile_macros",
+          "macros": [
+            "TEST_CHAR_COMPLEX",
+            "TEST_INT_COMPLEX"
+          ],
+          "failed_macros": [],
+          "pass": true
+        },
+        {
+          "file": "test_fp_casts.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_g23_typedef_compat.c",
+          "kind": "positive",
+          "rc": 0,
+          "gcc_rc": null,
+          "pass": true
+        },
+        {
+          "file": "test_g23_typedef_conflict_neg.c",
+          "kind": "negative_compile",
+          "rc": 1,
+          "pass": true
+        },
+        {
+          "file": "test_g41_pthread_conformance.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_g48_sqlite_official.c",
+          "kind": "sqlite_linked",
+          "rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_g51_concurrency.c",
+          "kind": "sqlite_linked",
+          "rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_generic.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_generic_negative.c",
+          "kind": "negative_compile_macros",
+          "macros": [
+            "TEST_DUPLICATE_DEFAULT",
+            "TEST_DUPLICATE_TYPE",
+            "TEST_NO_MATCH"
+          ],
+          "failed_macros": [],
+          "pass": true
+        },
+        {
+          "file": "test_packed_boundary_diff.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_safe_div.c",
+          "kind": "positive",
+          "rc": 0,
+          "gcc_rc": null,
+          "pass": true
+        },
+        {
+          "file": "test_string_ir.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_tls.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        },
+        {
+          "file": "test_tm_conflict.c",
+          "kind": "positive_diff",
+          "rc": 0,
+          "gcc_rc": 0,
+          "pass": true
+        }
+      ]
+    },
+    "compat_smoke": {
+      "cmd": "make compat-smoke",
+      "rc": 0,
+      "stdout_tail": "inated Successfully.\n[compat] tests/test_asm_real.c -> .compat_out/tests__test_asm_real.s\n[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase 5] Native C Peephole Optimization... OK (1 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\n[compat] tests/regressions/t_zkaedi_rigging_regressions.c -> .compat_out/tests__regressions__t_zkaedi_rigging_regressions.s\n[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase 5] Native C Peephole Optimization... OK (233 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\nCOMPAT SMOKE COMPLETE\n",
+      "stderr_tail": "",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "pass": true
+    },
+    "test_ir": {
+      "cmd": "make test-ir",
+      "rc": 0,
+      "stdout_tail": " ZCC Engine Compilation Terminated Successfully.\n[*] Testing --ir on tests/test_main.c...\n[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase IR] IR Pass Manager...\n[Phase 5] Native C Peephole Optimization... OK (2 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\n[*] Testing --ir on tests/test_flit.c...\n[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase IR] IR Pass Manager...\n[Phase 5] Native C Peephole Optimization... OK (4 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\nd = 0.500000\n=== test-ir: ALL TESTS PASSED ===\n",
+      "stderr_tail": "",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "pass": true
+    },
+    "check_rust_c_ffi": {
+      "cmd": "make check-rust-c-ffi",
+      "rc": 0,
+      "stdout_tail": "=====================================================================\n\n[*] [GATE 6: NEGATIVE CONTROL VERIFICATION]\n========================================================================\n[RUST-FFI-LAYOUT-001] BIDIRECTIONAL ZERO-COPY C & RUST GAUNTLET\n========================================================================\n[*] C Layout Vector: Size=48, Align=8, Offsets=[0,8,16,24,32,40]\n[!] Executing Negative Control (Expecting Mismatch Rejection)...\n[+] Negative Control Passed: Incompatible Layout Correctly Rejected by Rust Verifier with Error Code 11\n\n========================================================================\n  \ud83c\udfc6 [RUST-FFI-LAYOUT-001] ALL 7 VERIFICATION GATES PASSED CLEAN!\n========================================================================\nRUST-FFI-LAYOUT-001 VERIFIED\n",
+      "stderr_tail": "",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "pass": true
+    },
+    "test_xmm": {
+      "cmd": "make test-xmm",
+      "rc": 0,
+      "stdout_tail": "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u001b[0m\n\u001b[36m\ud83d\udd31 PHASE 5: output diff & golden checksum check\u001b[0m\n\u001b[36m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u001b[0m\n\u001b[32m\u2713 \u2713 \u2713  IDENTICAL OUTPUT TO GCC REFERENCE\u001b[0m\n\u001b[32m\u2713 \u2713 \u2713  GOLDEN MD5 VERIFIED (9fe81c3d00c986b2882e8973bb3c15a2)\u001b[0m\n\u001b[36m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u001b[0m\n\u001b[36m\ud83d\udd31 SUMMARY\u001b[0m\n\u001b[36m\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u001b[0m\n  ZCC binary     : \u001b[35m./zcc\u001b[0m\n  .s lines       : 1199\n  XMM regs used  : 4  (\u001b[35m%xmm0 %xmm1 %xmm2 %xmm3 \u001b[0m)\n  FP spills      : 66\n  Varargs al sets: 9\n  Output match   : \u001b[32mYES (bit-identical to GCC reference)\u001b[0m\n  Golden MD5     : \u001b[32m9fe81c3d00c986b2882e8973bb3c15a2 (MATCH)\u001b[0m\n\n\u001b[32m\ud83d\udd31 ZCC XMM STRESS TEST: PASS\u001b[0m\n",
+      "stderr_tail": "",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "pass": true
+    },
+    "test_float": {
+      "cmd": "make test-float",
+      "rc": 2,
+      "stdout_tail": " Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase 5] Native C Peephole Optimization... OK (263 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\n=== CG-FLOAT-012 family: -0.0f truth test ===\n  neg_zero bits should be 0x80000000, value == 0.0f\n\n[FAIL] !(-0.0f) == 1  1=1 f_not(neg_zero)=-2147483647\n[PASS] (-0.0f) && 1.0f == 0\n[PASS] (-0.0f) || 0.0f == 0\n[PASS] (-0.0f) || 1.0f == 1\n[PASS] if(-0.0f) not taken\n\n=== Positive control: these must all pass regardless ===\n[PASS] !(0.0f) == 1\n[FAIL] !(1.0f) == 0  0=0 f_not(pos_one)=1065353216\n[PASS] 1.0f && 1.0f == 1\n[PASS] 0.0f || 0.0f == 0\n[PASS] if(1.0f) taken\n[PASS] if(0.0f) not taken\n\n=== FINAL: 9 passed, 2 failed ===\n",
+      "stderr_tail": "ing synthesized header stub for stdio.h\npp_process_include: stdio.h added 334 macros, total is 370\nzcc: warning: using synthesized header stub for stdio.h\npp_process_include: stdio.h added 334 macros, total is 370\nzcc: warning: using synthesized header stub for string.h\npp_process_include: string.h added 0 macros, total is 370\nzcc: warning: using synthesized header stub for stdio.h\npp_process_include: stdio.h added 334 macros, total is 370\nmake: *** [mk/qualification.mk:350: test-float] Error 1\n",
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "timed_out": 0,
+      "skipped": 0,
+      "pass": false
+    },
+    "test_corpus": {
+      "cmd": "bash tests/test_corpus.sh",
+      "rc": 0,
+      "stdout_tail": "CORPUS_TOTAL=420\nCORPUS_PASS=396\nCORPUS_FAIL=24\nCORPUS_PCT=94.3%\nFAIL_LIST=[ test_bind.c test_c_inference.c test_float.c test_harness3.c test_harness4.c test_harness5.c test_kraken_weights.c test_mem.c test_pointer_ssa_intervals.c test_posix_bridge_native.c ]\nSTATUS=DEGRADED (24 failures)\n",
+      "stderr_tail": "",
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "timed_out": 0,
+      "skipped": 0,
+      "pass": false
+    },
+    "test_ir_bridge_guard_neg": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "rc": 1,
+      "pass": true
+    },
+    "dynamis_z3_smt2_direct": {
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "file": "D_Z3_01_ptr_row_reassoc_u64.smt2",
+          "expected": "unsat",
+          "got": "unsat",
+          "pass": true
+        },
+        {
+          "file": "D_Z3_02_ptr_row_reassoc_s32_no_ovf.smt2",
+          "expected": "unsat",
+          "got": "unsat",
+          "pass": true
+        },
+        {
+          "file": "D_Z3_03_cltq_before_shll32.smt2",
+          "expected": "unsat",
+          "got": "unsat",
+          "pass": true
+        },
+        {
+          "file": "D_Z3_04_movq_cmpl_fold.smt2",
+          "expected": "unsat",
+          "got": "unsat",
+          "pass": true
+        },
+        {
+          "file": "D_Z3_NC01_u32_wrap_counterexample.smt2",
+          "expected": "sat",
+          "got": "sat",
+          "pass": true
+        },
+        {
+          "file": "D_Z3_NC02_cltq_needed_for_64b_add.smt2",
+          "expected": "sat",
+          "got": "sat",
+          "pass": true
+        },
+        {
+          "file": "D_Z3_NC03_caller_saved_across_call.smt2",
+          "expected": "sat",
+          "got": "sat",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    "limit_001_007_probes": {
+      "total": 19,
+      "passed": 14,
+      "failed": 5,
+      "timed_out": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "probe": "probe_inline_asm",
+          "compile_rc": 0,
+          "link_rc": 0,
+          "exec_rc": 0,
+          "pass": true
+        },
+        {
+          "probe": "probe_limit004",
+          "compile_rc": 0,
+          "link_rc": 0,
+          "exec_rc": 0,
+          "pass": true
+        },
+        {
+          "probe": "test_limit003_complex",
+          "compile_rc": 0,
+          "exec_rc": 0,
+          "pass": true
+        },
+        {
+          "probe": "test_glibc_dual_headers",
+          "compile_rc": 0,
+          "exec_rc": 0,
+          "pass": true
+        },
+        {
+          "probe": "probe_ret2",
+          "compile_rc": 0,
+          "exec_rc": 0,
+          "pass": true
+        },
+        {
+          "probe": "probe_limit007_rs",
+          "v1_exec_rc": 0,
+          "ir_rc": 0,
+          "rust_frontend_suite_rc": 0,
+          "pass": true
+        },
+        {
+          "probe": "limit002:atomic_parse_positive",
+          "pass": true
+        },
+        {
+          "probe": "limit002:atomic_parse_negative",
+          "pass": true
+        },
+        {
+          "probe": "limit002:atomic_type_contexts",
+          "pass": true
+        },
+        {
+          "probe": "limit002:atomic_semantics",
+          "pass": true
+        },
+        {
+          "probe": "limit002:attributes_positive",
+          "pass": true
+        },
+        {
+          "probe": "limit002:attributes_malformed",
+          "pass": true
+        },
+        {
+          "probe": "limit002:attributes_placement",
+          "pass": true
+        },
+        {
+          "probe": "limit002:generic_regression",
+          "pass": true
+        },
+        {
+          "probe": "limit002:threads_create_join",
+          "pass": false
+        },
+        {
+          "probe": "limit002:threads_mutex",
+          "pass": false
+        },
+        {
+          "probe": "limit002:threads_condvar",
+          "pass": false
+        },
+        {
+          "probe": "limit002:threads_tss",
+          "pass": false
+        },
+        {
+          "probe": "limit002:threads_once",
+          "pass": false
+        }
+      ],
+      "pass": false
+    },
+    "upstream_projects": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "timed_out": 0,
+      "skipped": 0,
+      "projects": {
+        "sqlite_3_45_0": {
+          "pass": true,
+          "stdout": "SQLITE=1:42:henosis"
+        },
+        "lua_5_4_6": {
+          "pass": true,
+          "stdout": "LUA=5050"
+        },
+        "quickjs_2024_01_13": {
+          "pass": true,
+          "stdout": "QJS=5050"
+        },
+        "zlib_1_3_1": {
+          "pass": true,
+          "stdout": "ZLIB=HENOSIS_ZLIB_CHECK_1234567890"
+        },
+        "cjson_1_7_18": {
+          "pass": true,
+          "stdout": "CJSON=42"
+        }
+      },
+      "pass": true
+    }
+  },
+  "preexisting_dynamis_parity": {
+    "dynamis_zcc_sha256": "71101372734ac224804102de2b877645730fc234eb2aa56686cf23b4c4e1228b",
+    "henosis_failed_ids": [
+      "limit_001_007:limit002:threads_condvar",
+      "limit_001_007:limit002:threads_create_join",
+      "limit_001_007:limit002:threads_mutex",
+      "limit_001_007:limit002:threads_once",
+      "limit_001_007:limit002:threads_tss",
+      "test_corpus",
+      "test_float:probe_neg_zero_truth",
+      "tests_regressions:ieee754_torture.c",
+      "tests_regressions:test_alignas_negative.c"
+    ],
+    "dynamis_failed_ids": [
+      "limit_001_007:limit002:threads_condvar",
+      "limit_001_007:limit002:threads_create_join",
+      "limit_001_007:limit002:threads_mutex",
+      "limit_001_007:limit002:threads_once",
+      "limit_001_007:limit002:threads_tss",
+      "test_corpus",
+      "test_float:probe_neg_zero_truth",
+      "tests_regressions:ieee754_torture.c",
+      "tests_regressions:test_alignas_negative.c"
+    ],
+    "henosis_new_regressions": 0,
+    "new_regression_ids": [],
+    "dynamis_parity_verified": true
+  },
+  "total": 75,
+  "passed": 66,
+  "failed": 9,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 153.77,
+  "verdict": "FAIL"
+}
