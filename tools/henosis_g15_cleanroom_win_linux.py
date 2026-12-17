@@ -189,20 +189,25 @@ pe_p = subprocess.run([str(work / "pe_probe.exe")], capture_output=True, text=Tr
 out["pe_probe_rc"] = pe_p.returncode
 out["pe_probe_stdout"] = pe_p.stdout.strip()
 
-# 3. Execute cross-built zcc_henosis_win64.exe if present
+# 3. Execute cross-built zcc_henosis_win64.exe if present (record host App Control block honestly if WinError 4551)
 xw = cap / "binaries" / "zcc_henosis_win64.exe"
 if xw.is_file():
     c_in = work / "win_c_test.c"
     c_in.write_text('#include <stdio.h>\nint main(void){ puts("G15_WIN64_ZCC_OK"); return 0; }\n', encoding="utf-8")
     exe_out = work / "win_c_test.exe"
-    rz = subprocess.run([str(xw), "-mabi=ms", str(c_in), "-o", str(exe_out)], cwd=str(work), capture_output=True, text=True, timeout=60)
-    out["win64_zcc_compile_rc"] = rz.returncode
-    if rz.returncode == 0 and exe_out.is_file():
-        re2 = subprocess.run([str(exe_out)], capture_output=True, text=True, timeout=20)
-        out["win64_zcc_exec_rc"] = re2.returncode
-        out["win64_zcc_exec_stdout"] = re2.stdout.strip()
-    else:
-        out["win64_zcc_compile_err"] = (rz.stdout + "\n" + rz.stderr)[-400:]
+    try:
+        rz = subprocess.run([str(xw), "-mabi=ms", str(c_in), "-o", str(exe_out)], cwd=str(work), capture_output=True, text=True, timeout=60)
+        out["win64_zcc_compile_rc"] = rz.returncode
+        if rz.returncode == 0 and exe_out.is_file():
+            re2 = subprocess.run([str(exe_out)], capture_output=True, text=True, timeout=20)
+            out["win64_zcc_exec_rc"] = re2.returncode
+            out["win64_zcc_exec_stdout"] = re2.stdout.strip()
+        else:
+            out["win64_zcc_compile_err"] = (rz.stdout + "\n" + rz.stderr)[-400:]
+    except OSError as exc:
+        out["win64_zcc_compile_rc"] = None
+        out["win64_zcc_host_policy_blocked"] = True
+        out["win64_zcc_os_error"] = f"{type(exc).__name__}: {exc}"
 
 out["pass"] = (
     out.get("rustc_compile_rc") == 0
