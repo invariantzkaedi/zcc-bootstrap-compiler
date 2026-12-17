@@ -5524,6 +5524,23 @@ int wasm_lower_program(Compiler *cc, Node *prog, const char *output_file) {
     memset(wasm_string_offsets, 0, sizeof(wasm_string_offsets));
     wasm_cur_prog = prog;
 
+    /* Reject >2 GiB aggregate structs/globals before 32-bit WASM linear memory layout */
+    for (int st_i = 0; st_i < cc->num_structs; st_i++) {
+        if (cc->structs[st_i] && cc->structs[st_i]->size > 2147483647LL) {
+            fprintf(stderr, "zcc: wasm32 error: aggregate '%s' size %lld exceeds 32-bit WASM linear memory limit\n",
+                    cc->structs[st_i]->tag[0] ? cc->structs[st_i]->tag : "<anon>",
+                    cc->structs[st_i]->size);
+            goto fail_cleanup;
+        }
+    }
+    for (int g_i = 0; g_i < cc->num_globals; g_i++) {
+        if (cc->globals[g_i] && cc->globals[g_i]->type && cc->globals[g_i]->type->size > 2147483647LL) {
+            fprintf(stderr, "zcc: wasm32 error: global '%s' size %lld exceeds 32-bit WASM linear memory limit\n",
+                    cc->globals[g_i]->name, cc->globals[g_i]->type->size);
+            goto fail_cleanup;
+        }
+    }
+
     /* 0. Place String Literals and Global Variables into Data Segments */
     uint32_t global_static_offset = 1024;
 

@@ -165,7 +165,7 @@ static const char *zcc_stddef_text =
     "#define isinf(x) (((x) == (1.0/0.0)) || ((x) == (-1.0/0.0)))\n"
     "#define isfinite(x) (!isnan(x) && !isinf(x))\n"
     "#define isnormal(x) (isfinite(x) && ((x) != 0.0))\n"
-    "#define signbit(x) ((x) < 0.0)\n"
+    "#define signbit(x) (((x) < 0.0) || (((x) == 0.0) && ((1.0 / (x)) < 0.0)))\n"
     "#define DBL_MAX 1.7976931348623157e+308\n"
     "#define DBL_MIN 2.2250738585072014e-308\n"
     "#define FLT_MAX 3.402823466e+38F\n"
