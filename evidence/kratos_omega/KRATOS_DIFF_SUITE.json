@@ -1,0 +1,13 @@
+{
+  "gate": "KRATOS_DIFF_SUITE",
+  "generated_utc": "2026-12-17T05:08:09.625641+00:00",
+  "regressions_total": 8,
+  "regressions_passed": 8,
+  "differential_functions_total": 10000,
+  "differential_functions_passed": 10000,
+  "standalone_executables_total": 40,
+  "standalone_executables_passed": 40,
+  "failed_cases": [],
+  "elapsed_s": 80.42,
+  "verdict": "PASS"
+}

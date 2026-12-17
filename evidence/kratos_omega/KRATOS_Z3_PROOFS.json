@@ -1,0 +1,51 @@
+{
+  "gate": "KRATOS_Z3_PROOFS",
+  "generated_utc": "2026-12-17T05:08:09.900459+00:00",
+  "z3_version": "Z3 version 4.13.3 - 64 bit",
+  "total": 5,
+  "passed": 5,
+  "results": [
+    {
+      "id": "K_Z3_01_rbp_movq_hop",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "movq disp(%rbp), %rax ; movq %rax, %rdst == movq disp(%rbp), %rdst (live regs excluding dead %rax)"
+    },
+    {
+      "id": "K_Z3_02_rbp_movslq_hop",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "movslq disp(%rbp), %rax ; movq %rax, %rdst == movslq disp(%rbp), %rdst (live regs excluding dead %rax)"
+    },
+    {
+      "id": "K_Z3_03_rip_leaq_hop",
+      "kind": "positive",
+      "expected": "unsat",
+      "observed": "unsat",
+      "ok": true,
+      "desc": "leaq sym(%rip), %rax ; movq %rax, %rdst == leaq sym(%rip), %rdst (live regs excluding dead %rax)"
+    },
+    {
+      "id": "K_Z3_NC01_rax_live_out_movq",
+      "kind": "negative_control",
+      "expected": "sat",
+      "observed": "sat",
+      "ok": true,
+      "desc": "Negative control: if %rax IS live-out, eliminating load to %rax diverges (SAT)"
+    },
+    {
+      "id": "K_Z3_NC02_rax_live_out_leaq",
+      "kind": "negative_control",
+      "expected": "sat",
+      "observed": "sat",
+      "ok": true,
+      "desc": "Negative control: if %rax IS live-out after leaq, eliminating leaq -> %rax diverges (SAT)"
+    }
+  ],
+  "elapsed_s": 0.064,
+  "verdict": "PASS"
+}

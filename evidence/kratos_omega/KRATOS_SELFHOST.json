@@ -1,0 +1,94 @@
+{
+  "gate": "KRATOS_SELFHOST_4MODE",
+  "generated_utc": "2026-12-17T05:12:15.318664+00:00",
+  "zcc_sha256": "ffb3718d6f9f767c3da540c6a4a19c83d9db2ea8ca1d465fd0f35ce862b39e19",
+  "modes": {
+    "-O0": {
+      "mode": "-O0",
+      "flags": [
+        "-O0"
+      ],
+      "asm_identical": true,
+      "asm_sha256": "ae8d7f536f759bc7299dabf72b4e2114b5d94a4e58d14fb6d401b3d1c414c4df",
+      "asm_bytes": 18521615,
+      "obj_identical": true,
+      "obj_sha256": "8d7a262e015974bb17fbf46a49db59ce0ff33a5ad002ace895c1a386fced4339",
+      "obj_bytes": 8087672,
+      "bin_stripped_identical": true,
+      "bin_sha256": "bc3115ccba94e3f9a567dbed63e29008b2973d5fdc36096faccecec9634b9d2d",
+      "bin_bytes": 4115936,
+      "elapsed_s": 44.51,
+      "verdict": "PASS"
+    },
+    "-O1": {
+      "mode": "-O1",
+      "flags": [
+        "-O1"
+      ],
+      "asm_identical": true,
+      "asm_sha256": "a91cf5320e5776f008bd8af349018dc62b54a94c061c77311a723c5df0d66c00",
+      "asm_bytes": 8264706,
+      "obj_identical": true,
+      "obj_sha256": "b461f43b8064d2ba1cfeb0973b23274eef5d22770a55147114d7895dbcc0e3eb",
+      "obj_bytes": 4217568,
+      "bin_stripped_identical": true,
+      "bin_sha256": "fad3a23f530f0c32a2141496324f4eff5ba113517f72f75f9ab963203eb8f7ec",
+      "bin_bytes": 2739136,
+      "elapsed_s": 48.04,
+      "verdict": "PASS"
+    },
+    "-O2": {
+      "mode": "-O2",
+      "flags": [
+        "-O2"
+      ],
+      "asm_identical": true,
+      "asm_sha256": "10e37fde2249bdf0be79d5da1d673497c560a5ba5b0a2fe602d0435e8b3cf576",
+      "asm_bytes": 8388493,
+      "obj_identical": true,
+      "obj_sha256": "e085b454a4b98a36961bbc928be2c0c45d524edf4082e5e9a72a4e962df349b8",
+      "obj_bytes": 4264704,
+      "bin_stripped_identical": true,
+      "bin_sha256": "1e1fc4384912bb81bc78c1d5e21036d7a006731b2bd2ca075d475bd4fcb99d84",
+      "bin_bytes": 2759616,
+      "elapsed_s": 49.91,
+      "verdict": "PASS"
+    },
+    "-Os": {
+      "mode": "-Os",
+      "flags": [
+        "-Os"
+      ],
+      "asm_identical": true,
+      "asm_sha256": "9c17b7ab01e762935de6e91904295a61b59c421f4c4240a7c0e81c210fb66098",
+      "asm_bytes": 8300805,
+      "obj_identical": true,
+      "obj_sha256": "eadd9c73bbda5e554b79e7a0ebe837d89ba4d0c27cff32828b0933146ff06104",
+      "obj_bytes": 4233840,
+      "bin_stripped_identical": true,
+      "bin_sha256": "558a58537de89de9aeccedfe74de43738590ca309db5058a75cc767a5c7bd5ad",
+      "bin_bytes": 2743232,
+      "elapsed_s": 55.5,
+      "verdict": "PASS"
+    },
+    "-O2 -fverify-opt-state": {
+      "mode": "-O2",
+      "flags": [
+        "-O2",
+        "-fverify-opt-state"
+      ],
+      "asm_identical": true,
+      "asm_sha256": "10e37fde2249bdf0be79d5da1d673497c560a5ba5b0a2fe602d0435e8b3cf576",
+      "asm_bytes": 8388493,
+      "obj_identical": true,
+      "obj_sha256": "e085b454a4b98a36961bbc928be2c0c45d524edf4082e5e9a72a4e962df349b8",
+      "obj_bytes": 4264704,
+      "bin_stripped_identical": true,
+      "bin_sha256": "1e1fc4384912bb81bc78c1d5e21036d7a006731b2bd2ca075d475bd4fcb99d84",
+      "bin_bytes": 2759616,
+      "elapsed_s": 47.4,
+      "verdict": "PASS"
+    }
+  },
+  "verdict": "PASS"
+}
