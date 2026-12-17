@@ -147,16 +147,16 @@ def main() -> int:
         subprocess.run(["openssl", "genpkey", "-algorithm", "Ed25519", "-out", str(PRIV_KEY)], check=True, capture_output=True, timeout=20)
     subprocess.run(["openssl", "pkey", "-in", str(PRIV_KEY), "-pubout", "-out", str(pub_pem)], check=True, capture_output=True, timeout=20)
 
-    # 3. Compute SHA256SUMS over 100% of payload (excluding manifest metadata & outer tarball)
+    # 3. Compute SHA256SUMS over 100% of payload (sorted strictly by UTF-8/POSIX rel path to match Rust BTreeMap)
     print("[G16] Computing SHA256SUMS + payload Merkle root...", flush=True)
-    payload_files = sorted(
-        p for p in CAP_DIR.rglob("*")
+    payload_items = sorted(
+        (p.relative_to(CAP_DIR).as_posix(), p)
+        for p in CAP_DIR.rglob("*")
         if p.is_file() and p.relative_to(CAP_DIR).as_posix() not in EXCLUDES
     )
     leaves = []
     sums_lines = []
-    for p in payload_files:
-        rel = p.relative_to(CAP_DIR).as_posix()
+    for rel, p in payload_items:
         d = sha256_file(p)
         leaves.append((rel, d))
         sums_lines.append(f"{d}  {rel}")
