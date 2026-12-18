@@ -1,0 +1,33 @@
+{
+  "gate": "G51_SIGNER_TRUST_CLASSIFICATION",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T03:08:00Z",
+  "generated_utc": "2026-12-18T03:14:00.632556+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "LOCAL_SIGNER_EXPLICITLY_DECLARED_UNANCHORED",
+      "pass": true
+    },
+    {
+      "id": "SEPARATION_OF_CRYPTO_INTEGRITY_AND_HOSTED_CI_WITNESS",
+      "pass": true
+    },
+    {
+      "id": "NEGATIVE_CONTROL_UNANCHORED_KEY_REJECTED_IF_CLAIMED_EXTERNAL_PKI",
+      "pass": true
+    }
+  ],
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "signer_trust_status": "LOCAL_NONPROD_UNANCHORED",
+  "local_key_custody": "C:\\Users\\zkaed\\.gemini\\antigravity\\scratch\\.henosis_keys (outside repos & archives)",
+  "sphragis_public_key_sha256": "af0b8f6359d56398da64a2ad0e80b57c45b205f45ea0caf1ba5509002ac6a391",
+  "external_org_ca_or_sigstore_fulcio_present": false,
+  "independent_ci_witness_policy": "GitHub-hosted runner artifacts (G50 ubuntu-latest & windows-latest) provide independent cleanroom execution evidence from Git commit ancestry, NOT an X.509/PKI code-signing trust anchor for local capsule keys."
+}

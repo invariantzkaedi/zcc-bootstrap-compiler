@@ -1,0 +1,90 @@
+{
+  "gate": "G52_FINAL_MERGE_ADJUDICATION",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "zcc_ef_0_enforced": true,
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T03:08:00Z",
+  "generated_utc": "2026-12-18T04:05:00Z",
+  "source_commit": "dc49218dd2ebf2945d4ebbae517393b4dbdf9878",
+  "g50_hosted_ci_commit": "27cf1649045ea4a3ae71479807686ebd1a9eadd6",
+  "github_run_id": 50219147114,
+  "github_run_url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/50219147114",
+  "compiler_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "zcc_sphragis_win64_sha256": "756f4ae957698f05c4022dd8e9b57f9e15718bb0de4b03ce1c0b73fd64981557",
+  "compiler_c_h_diff_empty": true,
+  "capsule_tar_gz": "/mnt/d/zcc-bebaiosis-capsule/zkaedi_bebaiosis_omega_capsule.tar.gz",
+  "capsule_sha256": "d092540d96327b56b68e4891d34842be87415f080cb477fe80d5076ac0613ab1",
+  "capsule_bytes": 54561707,
+  "capsule_payload_file_count": 3889,
+  "capsule_manifest_sha256": "cbd6301b592ae9f3301e66f638168862f6ad42dd799d929de510affa3c3e8a71",
+  "sha256sums_sha256": "30bef0308b00a49cc266b73226beb1b7fc0d74c2c0734a4286e209eb84f5522d",
+  "payload_merkle_root": "8d28d3fe203605419f2b491c0d351fcfdb8b87130123b16400b5165564c12d6a",
+  "bundle_sha256": "5964ee6f0607c7a82895e7e0276c38a23aff4c03d2bc6f10beee504541fbcf05",
+  "bundle_bytes": 34169671,
+  "public_key_sha256": "99dbcc5c73a9edffdd4ed089fbf043bb47d806ac349b545a97168c9b0ebbc6de",
+  "signer_trust_status": "LOCAL_NONPROD_UNANCHORED",
+  "preserved_verifiers": {
+    "sphragis_g40_g45_linux_sha256": "0b0684b6e3efabe6f62755bdcf513a8e3af569aeb7233b23eadeb019bf2e2d23",
+    "sphragis_g44_outer_linux_sha256": "2ed2ca4d08b83789a1455c983a70ca601aa0f1a5f514a9bc562d3a9643c9bd0b",
+    "sphragis_win11_sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57",
+    "bebaiosis_canonical_linux_sha256": "a0a5fafaae966de6dcba79bdfb3ca868d2269b8cc7f2bc5bcef5e7153c939ff5",
+    "bebaiosis_win11_sha256": "0b30cb2f561a117f4a2adbd1c4d887c2ab3617be1c20f5a03cbc9f0944cd18d5"
+  },
+  "frozen_baselines_preserved": {
+    "main_commit": "775f5dadba9368d3ec293d732738311666b96792",
+    "dynamis_omega_commit": "79f5af2092471b69186bea418209dae84dfa5c80",
+    "aether_v6_3_0_commit": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+    "henosis_frozen_tag_object": "def7d61d9a4a6dcdb3941e634d1acd3be486e68c",
+    "henosis_frozen_commit": "502048b118c695b08cf1753eca5fac429293c553",
+    "henosis_capsule_sha256": "4a2aa78bb4994928a11fc2f50d055d6006b369b3e25d009e75c50efad7754920",
+    "epanorthosis_frozen_tag_object": "a48e50009d7ffae79d64fa6d9962520f2c38274c",
+    "epanorthosis_frozen_commit": "c2968d6eb6a47ec476f8b22ac1d1617e5dadfb13",
+    "epanorthosis_capsule_sha256": "6b2b686ad4dd1bd825b94da660abaec8a66ba2823e2d69bf17627befaff840d4",
+    "sphragis_frozen_tag_object": "913bd110147c3dd263eb5fb3cf9c42eef6afd005",
+    "sphragis_frozen_commit": "f40f653c0bc92b4a0709284cfc250cfa2da7ef3b",
+    "sphragis_capsule_sha256": "68c9584a6db68ee25de62279754efc94bf020c204ac9b9c8a958314c3eaa79b1"
+  },
+  "hosted_ci_artifacts": {
+    "gh_run_metadata_sha256": "6b46a2e1e0d9e2f750056cd2e95135e0e543036e4d4edba5b60555eee948d193",
+    "hosted_linux_qual_sha256": "33dc630f56346cedcde76b495345df979c5540f6eedd7a7ffdee431d69e686d2",
+    "hosted_windows_qual_sha256": "61d1a215fd07b96c2e24c1e76a5645140a9d3c34803f5ee74fbde16608ae0e22",
+    "hosted_linux_stage2_eq_stage3_s_sha256": "ac244564dd7e242442a815b899756707712e6076a27eb009e5d4e865884f360a"
+  },
+  "rust_51_gate_execution": {
+    "linux_rc": 0,
+    "win11_rc": 0,
+    "stdout": "BEBAIOSIS_RUST_VERIFY PASS henosis_gates=16 henosis_fails=[G09] epan_gates=19 epan_zcc=f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d sphragis_gates=10 beb_gates=6 total_gates=51 zcc_sha256=5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5 disposition=[READY_FOR_MAIN_MERGE_REVIEW_BEBAIOSIS_VERIFIED] failed=[]"
+  },
+  "reconciled_gate_counts": {
+    "G01_G16_henosis_preserved": 16,
+    "G01_G16_failed_preserved": ["G09"],
+    "G17_G35_epanorthosis_all": 19,
+    "G36_G45_sphragis_all": 10,
+    "G46_G51_bebaiosis_all": 6,
+    "G01_G51_total_prior": 51,
+    "adversarial_negative_controls": "12/12"
+  },
+  "audit_findings_closure_matrix": {
+    "SPH-F01": "CLOSED (G46): Both historical SPHRAGIS Linux Rust verifiers reproduced byte-for-byte from identical tools/sphragis_rust_verifier/src/main.rs (0b0684b6e3efabe6f62755bdcf513a8e3af569aeb7233b23eadeb019bf2e2d23 built from /tmp/sphragis_g40_linux/... and 2ed2ca4d08b83789a1455c983a70ca601aa0f1a5f514a9bc562d3a9643c9bd0b built from /mnt/d/zcc-sphragis-wt/...), both archived and executed with rc=0; canonical BEBAIOSIS Linux verifier (a0a5fafaae966de6dcba79bdfb3ca868d2269b8cc7f2bc5bcef5e7153c939ff5) built path-independently across /tmp/beb_repro_a and /tmp/beb_repro_b using --remap-path-prefix and -C strip=symbols; task-1251 rc=1 reconciled to trailing PS 5.1/bash -c syntax quoting after commit/seal/verifiers exited 0.",
+    "SPH-F02": "CLOSED (G47): Native Windows 11 execution transcripts preserved at exit_code=0 for sphragis_rust_verifier.exe (907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57), canonical bebaiosis_rust_verifier.exe (0b30cb2f561a117f4a2adbd1c4d887c2ab3617be1c20f5a03cbc9f0944cd18d5), zcc_sphragis_win64.exe, and all three PE32+ probes, plus explicit rc=3 negative-control proof.",
+    "SPH-F03": "DISCLOSED_HISTORY_PRESERVED (G39): Historical 173/500 transient batch scripts overwritten before commit a57615433 remain non-retroactively reconstructible; reconstructed 100,000-function sweep preserves 15/15 UBSan-confirmed signed-overflow attributions (non_ub=0) without overclaiming historical attribution.",
+    "SPH-F04": "CLOSED (G48 + G49): Standalone 34,169,671-byte git bundle zcc_bebaiosis_complete.bundle (5964ee6f0607c7a82895e7e0276c38a23aff4c03d2bc6f10beee504541fbcf05) verified via clean bare clone, mirror clone, tag-object vs peeled-commit table across all 10 refs, empty C/H compiler diff vs sphragis-omega-v1-frozen, packfile 1-byte tamper negative control, and exclusion of host .git pointer inside capsule source/.",
+    "G50_HOSTED_CI": "CLOSED (G50): GitHub Actions run 50219147114 succeeded on both ubuntu-latest and windows-latest from isolated branch zkaedi/bebaiosis-omega (27cf1649045ea4a3ae71479807686ebd1a9eadd6), reproducing Stage 2==Stage 3 assembly SHA ac244564dd7e242442a815b899756707712e6076a27eb009e5d4e865884f360a, Rust/MinGW builds, and 4 Windows PE32+ runtime probes.",
+    "G51_SIGNER_TRUST": "CLOSED_AS_DECLARED_LOCAL_SIGNER (G51): Local Ed25519 keys in .henosis_keys remain explicitly classified LOCAL_NONPROD_UNANCHORED; cryptographic archive integrity is separated from independent G50 GitHub-hosted CI execution witness."
+  },
+  "gate_verdicts": {
+    "G46_LINUX_VERIFIER_RECONCILIATION": "PASS",
+    "G47_WIN11_NATIVE_EXECUTION": "PASS",
+    "G48_STANDALONE_GIT_PROVENANCE": "PASS",
+    "G49_CAPSULE_AND_OUTER_BINDING": "PASS",
+    "G50_HOSTED_LINUX_WINDOWS_QUAL": "PASS",
+    "G51_SIGNER_TRUST_CLASSIFICATION": "PASS"
+  },
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "release_disposition": "READY_FOR_MAIN_MERGE_REVIEW_BEBAIOSIS_VERIFIED",
+  "verdict": "PASS"
+}

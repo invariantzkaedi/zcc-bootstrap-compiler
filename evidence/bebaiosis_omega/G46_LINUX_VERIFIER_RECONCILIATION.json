@@ -1,0 +1,85 @@
+{
+  "gate": "G46_LINUX_VERIFIER_RECONCILIATION",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T03:08:00Z",
+  "generated_utc": "2026-12-18T03:14:00.621021+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "G40_HISTORICAL_LINUX_VERIFIER_REPRODUCED_0B0684B6",
+      "sha256": "0b0684b6e3efabe6f62755bdcf513a8e3af569aeb7233b23eadeb019bf2e2d23",
+      "pass": true
+    },
+    {
+      "id": "G44_HISTORICAL_LINUX_VERIFIER_REPRODUCED_2ED2CA4D",
+      "sha256": "2ed2ca4d08b83789a1455c983a70ca601aa0f1a5f514a9bc562d3a9643c9bd0b",
+      "pass": true
+    },
+    {
+      "id": "HISTORICAL_G40_VERIFIER_EXECUTES_44_GATES_EXIT_0",
+      "rc": 0,
+      "stdout": "SPHRAGIS_RUST_VERIFY PASS henosis_gates=16 henosis_fails=[G09] epan_gates=19 epan_zcc=f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d sphragis_gates=9 total_gates=44 zcc_sha256=5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5 disposition=[READY_FOR_MAIN_MERGE_REVIEW_SPHRAGIS_VERIFIED] failed=[]",
+      "pass": true
+    },
+    {
+      "id": "HISTORICAL_G44_VERIFIER_EXECUTES_OUTER_ATTEST_EXIT_0",
+      "rc": 0,
+      "stdout": "SPHRAGIS_OUTER_ATTEST_VERIFY PASS trust=LOCAL_NONPROD_UNANCHORED",
+      "pass": true
+    },
+    {
+      "id": "CANONICAL_BEBAIOSIS_LINUX_VERIFIER_PATH_INDEPENDENT_DETERMINISTIC",
+      "sha_a": "a0a5fafaae966de6dcba79bdfb3ca868d2269b8cc7f2bc5bcef5e7153c939ff5",
+      "sha_b": "a0a5fafaae966de6dcba79bdfb3ca868d2269b8cc7f2bc5bcef5e7153c939ff5",
+      "pass": true
+    }
+  ],
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "root_cause_of_sph_f01": "Two unstripped rustc builds compiled the identical source tools/sphragis_rust_verifier/src/main.rs from different absolute input paths (/tmp/sphragis_g40_linux/tools/sphragis_rust_verifier/src/main.rs in G40 -> 0b0684b6... vs /mnt/d/zcc-sphragis-wt/tools/sphragis_rust_verifier/src/main.rs in G44 outer seal -> 2ed2ca4d...). rustc embeds source path strings in panic/symbol metadata unless --remap-path-prefix and -C strip=symbols are applied.",
+  "preserved_historical_binaries": {
+    "g40_g45_build": {
+      "path": "/mnt/d/zcc-bebaiosis-capsule/binaries/sphragis_rust_verifier_g40_0b0684b6",
+      "sha256": "0b0684b6e3efabe6f62755bdcf513a8e3af569aeb7233b23eadeb019bf2e2d23",
+      "source_file": "/mnt/d/zcc-sphragis-wt/tools/sphragis_rust_verifier/src/main.rs",
+      "build_input_path": "/tmp/sphragis_g40_linux/tools/sphragis_rust_verifier/src/main.rs",
+      "role": "44-gate SPHRAGIS verifier in G40 & G45"
+    },
+    "g44_outer_build": {
+      "path": "/mnt/d/zcc-bebaiosis-capsule/binaries/sphragis_rust_verifier_g44_2ed2ca4d",
+      "sha256": "2ed2ca4d08b83789a1455c983a70ca601aa0f1a5f514a9bc562d3a9643c9bd0b",
+      "source_file": "/mnt/d/zcc-sphragis-wt/tools/sphragis_rust_verifier/src/main.rs",
+      "build_input_path": "/mnt/d/zcc-sphragis-wt/tools/sphragis_rust_verifier/src/main.rs",
+      "role": "G44 outer attestation signer-verifier in sphragis_g44_seal_outer_bind.py"
+    }
+  },
+  "canonical_bebaiosis_linux_verifier": {
+    "path": "/mnt/d/zcc-bebaiosis-capsule/binaries/bebaiosis_rust_verifier_linux",
+    "sha256": "a0a5fafaae966de6dcba79bdfb3ca868d2269b8cc7f2bc5bcef5e7153c939ff5",
+    "flags": [
+      "-O",
+      "-D",
+      "warnings",
+      "--remap-path-prefix",
+      "<build_dir>=/zcc_bebaiosis",
+      "--remap-path-prefix",
+      "/home/ZKAEDI=/zcc_home",
+      "-C",
+      "strip=symbols"
+    ]
+  },
+  "task_1251_exit_code_1_reconciliation": {
+    "task_id": "630a8187-4243-4a34-a94d-b49b1e86f329/task-1251",
+    "commit_step": "SPHRAGIS_EVIDENCE_COMMIT=f40f653c0bc92b4a0709284cfc250cfa2da7ef3b (exit 0)",
+    "outer_seal_step": "[PASS] Outer binding attestation sealed (att_sha=12d269a8a69a4874 ev_commit=f40f653c0b) (exit 0)",
+    "python_rust_outer_10nc_step": "[PASS] 10/10 negative controls & [PASS] SPHRAGIS Python+Rust verified 44 gates (exit 0)",
+    "win11_rust_step": "SPHRAGIS_RUST_VERIFY PASS ... total_gates=44 ... disposition=[READY_FOR_MAIN_MERGE_REVIEW_SPHRAGIS_VERIFIED] (exit 0)",
+    "cause_of_exit_code_1": "The trailing bash -c inline script passed multi-line bash for-loop through PowerShell 5.1 double quotes, producing `bash -c: line 5: syntax error: unexpected end of file from for command on line 3` AFTER all commits, outer sealing, and verifiers had already passed. Immediately re-run via piped Python stdin in step 1255 exiting 0 with match=True across all 3 capsules and all 6 Git refs."
+  }
+}

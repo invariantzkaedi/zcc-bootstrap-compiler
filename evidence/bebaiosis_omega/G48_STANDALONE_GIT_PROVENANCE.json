@@ -1,0 +1,93 @@
+{
+  "gate": "G48_STANDALONE_GIT_PROVENANCE",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T03:08:00Z",
+  "generated_utc": "2026-12-18T03:57:36.433868+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "GIT_BUNDLE_VERIFY_STANDALONE_PASS",
+      "bundle_sha256": "5964ee6f0607c7a82895e7e0276c38a23aff4c03d2bc6f10beee504541fbcf05",
+      "pass": true
+    },
+    {
+      "id": "CLEANROOM_CLONE_MATCHES_ALL_10_REFS_AND_PEELED_COMMITS",
+      "pass": true
+    },
+    {
+      "id": "ANCESTRY_CHAIN_MAIN_HENOSIS_EPANORTHOSIS_SPHRAGIS_BEBAIOSIS",
+      "pass": true
+    },
+    {
+      "id": "ZERO_COMPILER_C_H_SOURCE_DIFF_SINCE_SPHRAGIS",
+      "pass": true
+    },
+    {
+      "id": "NEGATIVE_CONTROL_1_BYTE_BUNDLE_TAMPER_REJECTED",
+      "pass": true
+    }
+  ],
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "bundle_path": "/mnt/d/zcc-bebaiosis-capsule/git/zcc_bebaiosis_complete.bundle",
+  "bundle_sha256": "5964ee6f0607c7a82895e7e0276c38a23aff4c03d2bc6f10beee504541fbcf05",
+  "bundle_bytes": 34169671,
+  "compiler_c_h_diff_empty": true,
+  "refs_and_frozen_tags": {
+    "main": {
+      "object_type": "commit",
+      "object_sha1": "775f5dadba9368d3ec293d732738311666b96792",
+      "peeled_commit_sha1": "775f5dadba9368d3ec293d732738311666b96792"
+    },
+    "zkaedi/dynamis-omega": {
+      "object_type": "commit",
+      "object_sha1": "79f5af2092471b69186bea418209dae84dfa5c80",
+      "peeled_commit_sha1": "79f5af2092471b69186bea418209dae84dfa5c80"
+    },
+    "aether/v6.3.0-anexelegktos": {
+      "object_type": "commit",
+      "object_sha1": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+      "peeled_commit_sha1": "3a98693d306f6e83eb480f58ce8f6894ac470c67"
+    },
+    "zkaedi/henosis-omega": {
+      "object_type": "commit",
+      "object_sha1": "502048b118c695b08cf1753eca5fac429293c553",
+      "peeled_commit_sha1": "502048b118c695b08cf1753eca5fac429293c553"
+    },
+    "zkaedi/epanorthosis-omega": {
+      "object_type": "commit",
+      "object_sha1": "c2968d6eb6a47ec476f8b22ac1d1617e5dadfb13",
+      "peeled_commit_sha1": "c2968d6eb6a47ec476f8b22ac1d1617e5dadfb13"
+    },
+    "zkaedi/sphragis-omega": {
+      "object_type": "commit",
+      "object_sha1": "f40f653c0bc92b4a0709284cfc250cfa2da7ef3b",
+      "peeled_commit_sha1": "f40f653c0bc92b4a0709284cfc250cfa2da7ef3b"
+    },
+    "zkaedi/bebaiosis-omega": {
+      "object_type": "commit",
+      "object_sha1": "dc49218dd2ebf2945d4ebbae517393b4dbdf9878",
+      "peeled_commit_sha1": "dc49218dd2ebf2945d4ebbae517393b4dbdf9878"
+    },
+    "henosis-omega-v1-frozen": {
+      "object_type": "tag",
+      "object_sha1": "def7d61d9a4a6dcdb3941e634d1acd3be486e68c",
+      "peeled_commit_sha1": "502048b118c695b08cf1753eca5fac429293c553"
+    },
+    "epanorthosis-omega-v1-frozen": {
+      "object_type": "tag",
+      "object_sha1": "a48e50009d7ffae79d64fa6d9962520f2c38274c",
+      "peeled_commit_sha1": "c2968d6eb6a47ec476f8b22ac1d1617e5dadfb13"
+    },
+    "sphragis-omega-v1-frozen": {
+      "object_type": "tag",
+      "object_sha1": "913bd110147c3dd263eb5fb3cf9c42eef6afd005",
+      "peeled_commit_sha1": "f40f653c0bc92b4a0709284cfc250cfa2da7ef3b"
+    }
+  }
+}

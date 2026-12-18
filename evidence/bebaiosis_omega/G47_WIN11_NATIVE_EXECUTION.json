@@ -1,0 +1,184 @@
+{
+  "gate": "G47_WIN11_NATIVE_EXECUTION",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E2",
+  "evidence_tier_assigned_at": "2026-12-18T03:08:00Z",
+  "generated_utc": "2026-12-18T03:14:45.266178+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "sphragis_win_verifier_sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57",
+  "bebaiosis_win_verifier_sha256": "0b30cb2f561a117f4a2adbd1c4d887c2ab3617be1c20f5a03cbc9f0944cd18d5",
+  "zcc_sphragis_win64_sha256": "756f4ae957698f05c4022dd8e9b57f9e15718bb0de4b03ce1c0b73fd64981557",
+  "transcripts": {
+    "sphragis_44_gate_native_win11": {
+      "utc": "2026-12-18T03:14:31.602767+00:00",
+      "argv": [
+        "D:\\zcc-sphragis-capsule\\binaries\\sphragis_rust_verifier.exe",
+        "--henosis-evidence",
+        "D:\\zcc-henosis-wt\\evidence\\henosis_omega",
+        "--g13-raw",
+        "D:\\zcc-henosis-capsule\\evidence\\G13_RAW_SAMPLES.json",
+        "--epan-evidence",
+        "D:\\zcc-epanorthosis-wt\\evidence\\epanorthosis_omega",
+        "--g31-raw",
+        "D:\\zcc-epanorthosis-capsule\\evidence\\G31_RAW_SAMPLES.json",
+        "--sphragis-evidence",
+        "D:\\zcc-sphragis-wt\\evidence\\sphragis_omega",
+        "--g42-raw",
+        "D:\\zcc-sphragis-capsule\\evidence\\G42_RAW_SAMPLES.json",
+        "--include-g44",
+        "--require-all-pass"
+      ],
+      "exit_code": 0,
+      "outcome": "EXECUTED_NATIVE",
+      "stdout": "SPHRAGIS_RUST_VERIFY PASS henosis_gates=16 henosis_fails=[G09] epan_gates=19 epan_zcc=f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d sphragis_gates=9 total_gates=44 zcc_sha256=5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5 disposition=[READY_FOR_MAIN_MERGE_REVIEW_SPHRAGIS_VERIFIED] failed=[]",
+      "stderr": "",
+      "exe_sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57"
+    },
+    "sphragis_nc_native_win11": {
+      "utc": "2026-12-18T03:14:36.381243+00:00",
+      "argv": [
+        "D:\\zcc-sphragis-capsule\\binaries\\sphragis_rust_verifier.exe",
+        "--henosis-evidence",
+        "D:\\zcc-henosis-wt\\evidence\\henosis_omega",
+        "--g13-raw",
+        "D:\\zcc-henosis-capsule\\evidence\\G13_RAW_SAMPLES.json",
+        "--epan-evidence",
+        "D:\\zcc-epanorthosis-wt\\evidence\\epanorthosis_omega",
+        "--g31-raw",
+        "D:\\zcc-epanorthosis-capsule\\evidence\\G31_RAW_SAMPLES.json",
+        "--sphragis-evidence",
+        "C:\\Users\\zkaed\\AppData\\Local\\Temp\\beb_g47_nc_e6ofkurd\\sph_ev",
+        "--g42-raw",
+        "D:\\zcc-sphragis-capsule\\evidence\\G42_RAW_SAMPLES.json",
+        "--include-g44",
+        "--require-all-pass"
+      ],
+      "exit_code": 3,
+      "outcome": "NONZERO_EXIT",
+      "stdout": "",
+      "stderr": "HOLD_MAIN_MERGE failed_gates=[G40]"
+    },
+    "bebaiosis_rustc_compile": {
+      "utc": "2026-12-18T03:14:41.168714+00:00",
+      "argv": [
+        "rustc.exe",
+        "-O",
+        "-D",
+        "warnings",
+        "-C",
+        "strip=symbols",
+        "D:\\zcc-bebaiosis-wt\\tools\\bebaiosis_rust_verifier\\src\\main.rs",
+        "-o",
+        "D:\\zcc-bebaiosis-capsule\\binaries\\bebaiosis_rust_verifier.exe"
+      ],
+      "exit_code": 0,
+      "outcome": "EXECUTED_NATIVE",
+      "stdout": "",
+      "stderr": ""
+    },
+    "win64_compiler_invoke": {
+      "utc": "2026-12-18T03:14:45.070905+00:00",
+      "argv": [
+        "D:\\zcc-bebaiosis-capsule\\binaries\\zcc_sphragis_win64.exe",
+        "-mabi=ms",
+        "-O2",
+        "C:\\Users\\zkaed\\AppData\\Local\\Temp\\beb_g47_cc_5ldbe8p8\\g47_p.c",
+        "-o",
+        "C:\\Users\\zkaed\\AppData\\Local\\Temp\\beb_g47_cc_5ldbe8p8\\g47_p.exe"
+      ],
+      "exit_code": 0,
+      "outcome": "EXECUTED_NATIVE",
+      "stdout": "[Phase 1] Lexical Array Bootstrap... OK\n[Phase 2] AST Topological Generation... OK\n[Phase 3] Native AST Constant Folding... OK\n[Phase 4] SystemV ABI X86-64 Codegen... OK\n[Phase 5] Native C Peephole Optimization... OK (10 elided)\n[OK] ZCC Engine Compilation Terminated Successfully.\ncodegen: PASS 1 DONE, text_seg.size=174, data_seg.size=112, labels=13, relocs=4",
+      "stderr": "zcc: warning: using synthesized header stub for stdio.h\npp_process_include: stdio.h added 339 macros, total is 375"
+    },
+    "win64_emitted_probe_exec": {
+      "utc": "2026-12-18T03:14:45.111641+00:00",
+      "argv": [
+        "C:\\Users\\zkaed\\AppData\\Local\\Temp\\beb_g47_cc_5ldbe8p8\\g47_p.exe"
+      ],
+      "exit_code": null,
+      "outcome": "BLOCKED_BY_OS_POLICY",
+      "stdout": "",
+      "stderr": "",
+      "os_error": "OSError: [WinError 4551] An Application Control policy has blocked this file",
+      "pe_sha256": "bf8a8328087c852114fefe2c45016554a77a987b830c291961ad351aee34cb50",
+      "pe32plus_valid": true
+    },
+    "pe32plus_probes": [
+      {
+        "utc": "2026-12-18T03:14:45.131655+00:00",
+        "argv": [
+          "D:\\zcc-bebaiosis-capsule\\binaries\\g40_probes\\g40_cross_fp_align.exe"
+        ],
+        "exit_code": 0,
+        "outcome": "EXECUTED_NATIVE",
+        "stdout": "G40_WIN_FP=1:0:0",
+        "stderr": "",
+        "name": "g40_cross_fp_align.exe",
+        "sha256": "49b2ad8e584fbf7241ae9487bd1e07ff58ca1a54248fe0525a7f6ed3eb88ce49",
+        "pass": true
+      },
+      {
+        "utc": "2026-12-18T03:14:45.181297+00:00",
+        "argv": [
+          "D:\\zcc-bebaiosis-capsule\\binaries\\g40_probes\\g40_cross_hello.exe"
+        ],
+        "exit_code": 0,
+        "outcome": "EXECUTED_NATIVE",
+        "stdout": "G40_WIN_HELLO=42",
+        "stderr": "",
+        "name": "g40_cross_hello.exe",
+        "sha256": "bc8c12cf3f47c794f0eb53078b8fc532035f3dee3f6c044a06f1dc39747147fb",
+        "pass": true
+      },
+      {
+        "utc": "2026-12-18T03:14:45.223424+00:00",
+        "argv": [
+          "D:\\zcc-bebaiosis-capsule\\binaries\\g40_probes\\g40_win64_native_emit.exe"
+        ],
+        "exit_code": 0,
+        "outcome": "EXECUTED_NATIVE",
+        "stdout": "G40_NATIVE_WIN=1:0",
+        "stderr": "",
+        "name": "g40_win64_native_emit.exe",
+        "sha256": "d3a424fd36facc7d28fb06fc2b939de1a2ceb513195809ae12d129cc779520d2",
+        "pass": true
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "SPHRAGIS_WIN_VERIFIER_44_GATES_EXIT_0",
+      "sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "SPHRAGIS_WIN_VERIFIER_NEGATIVE_CONTROL_EXIT_NONZERO",
+      "rc": 3,
+      "pass": true
+    },
+    {
+      "id": "BEBAIOSIS_WIN_VERIFIER_COMPILED_ZERO_WARNINGS",
+      "sha256": "0b30cb2f561a117f4a2adbd1c4d887c2ab3617be1c20f5a03cbc9f0944cd18d5",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "WIN64_COMPILER_NATIVE_EMIT_VALID_PE_AND_HONEST_OUTCOME",
+      "compiler_sha256": "756f4ae957698f05c4022dd8e9b57f9e15718bb0de4b03ce1c0b73fd64981557",
+      "fresh_pe_outcome": "BLOCKED_BY_OS_POLICY",
+      "pass": true
+    },
+    {
+      "id": "ALL_3_PE32PLUS_PROBES_EXECUTED_NATIVE_EXIT_0",
+      "pass": true
+    }
+  ],
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

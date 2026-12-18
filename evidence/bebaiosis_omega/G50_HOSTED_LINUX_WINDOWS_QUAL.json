@@ -1,0 +1,105 @@
+{
+  "gate": "G50_HOSTED_LINUX_WINDOWS_QUAL",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T03:08:00Z",
+  "generated_utc": "2026-12-18T03:45:20.899803+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "github_run_id": 50219147114,
+  "github_run_url": "https://github.com/invariantzkaedi/zcc-bootstrap-compiler/actions/runs/50219147114",
+  "head_sha": "27cf1649045ea4a3ae71479807686ebd1a9eadd6",
+  "hosted_linux_qual": {
+    "runner": "ubuntu-latest",
+    "commit": "27cf1649045ea4a3ae71479807686ebd1a9eadd6",
+    "hosted_zcc_gcc_sha256": "80212aac996e1ce871211d6c593658d535e0d08dcb806f4a0e926697405c0c61",
+    "hosted_zcc_clang_sha256": "f4be6e3e744d4433dbbdba568347c4f855464595cbb1a24bb74443706e2ae0ac",
+    "stage2_eq_stage3_s_sha256": "ac244564dd7e242442a815b899756707712e6076a27eb009e5d4e865884f360a",
+    "s2_eq_s3_eq_ddc": true,
+    "aarch64_qemu_fp_match": true,
+    "make_test_float_rc": 0,
+    "ieee754_torture_match": true,
+    "rust_verifier_compile_rc": 0,
+    "rust_verifier_smoke_rc": 2,
+    "rust_verifier_sha256": "ed4d3d59a62cf2c5f5029668a451e5d6ab20540edc0cd89eababe8497181ac2c",
+    "g43_extract_verbatim_ok": true,
+    "verdict": "PASS"
+  },
+  "hosted_linux_qual_sha256": "33dc630f56346cedcde76b495345df979c5540f6eedd7a7ffdee431d69e686d2",
+  "hosted_windows_qual": {
+    "runner": "windows-latest",
+    "commit": "27cf1649045ea4a3ae71479807686ebd1a9eadd6",
+    "hosted_win64_zcc_sha256": "e368b52aae869f1b8b5084048fe601b2255ac1455b51573b0f298a8a3806eadb",
+    "pe32plus_probes": [
+      {
+        "name": "w01_fp_neg_zero",
+        "compile_rc": 0,
+        "exec_rc": 0,
+        "stdout": "FP=1:0:1:0",
+        "pe32plus_valid": true,
+        "pe_sha256": "b6edb6cb6b804aa2ceff564fbe6df4cb6269f9842c346a3ef82c28584802237f",
+        "pass": true
+      },
+      {
+        "name": "w02_alignas64",
+        "compile_rc": 0,
+        "exec_rc": 0,
+        "stdout": "A64=0",
+        "pe32plus_valid": true,
+        "pe_sha256": "9f5d94c1b04d8d5c25bd353a5486042c085b6d2b742ba33c66905e67101cef48",
+        "pass": true
+      },
+      {
+        "name": "w03_fib",
+        "compile_rc": 0,
+        "exec_rc": 0,
+        "stdout": "FIB=144",
+        "pe32plus_valid": true,
+        "pe_sha256": "05e438b20f4e0543fc77af373e731eba7e1ef673ec21fa4b2dcc9b1961a4f80c",
+        "pass": true
+      },
+      {
+        "name": "w04_structs",
+        "compile_rc": 0,
+        "exec_rc": 0,
+        "stdout": "SUM=42",
+        "pe32plus_valid": true,
+        "pe_sha256": "80400ef571815c4c6fe0a43e63bac4c65c1db6f9f011aa9087892bc7e9ba084f",
+        "pass": true
+      }
+    ],
+    "probes_all_pass": true,
+    "rust_verifier_compile_rc": 0,
+    "rust_verifier_smoke_rc": 2,
+    "rust_verifier_sha256": "fbb5c91adc7f17fa6719565d7d3d96c7fc9069204665029dbb978e785e6ab543",
+    "verdict": "PASS"
+  },
+  "hosted_windows_qual_sha256": "61d1a215fd07b96c2e24c1e76a5645140a9d3c34803f5ee74fbde16608ae0e22",
+  "gh_run_metadata_sha256": "6b46a2e1e0d9e2f750056cd2e95135e0e543036e4d4edba5b60555eee948d193",
+  "witness_scope_note": "Provides independent GitHub-hosted runner execution witness from commit ancestry; does not substitute for an external CA/org PKI code-signing certificate (see G51).",
+  "checks": [
+    {
+      "id": "GITHUB_RUN_50219147114_CONCLUSION_SUCCESS",
+      "run_id": 50219147114,
+      "pass": true
+    },
+    {
+      "id": "HOSTED_UBUNTU_LATEST_STRICT_SELFHOST_DDC_AARCH64_RUST_PASS",
+      "pass": true
+    },
+    {
+      "id": "HOSTED_WINDOWS_LATEST_UCRT64_PE32PLUS_AND_RUST_PASS",
+      "pass": true
+    },
+    {
+      "id": "HOSTED_STAGE2_ASSEMBLY_BYTE_IDENTICAL_TO_LOCAL_G38",
+      "sha256": "ac244564dd7e242442a815b899756707712e6076a27eb009e5d4e865884f360a",
+      "pass": true
+    }
+  ],
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}
