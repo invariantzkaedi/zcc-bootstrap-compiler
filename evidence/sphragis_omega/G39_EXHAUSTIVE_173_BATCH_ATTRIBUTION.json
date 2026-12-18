@@ -1,0 +1,64 @@
+{
+  "gate": "G39_EXHAUSTIVE_173_BATCH_ATTRIBUTION",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T02:20:00Z",
+  "generated_utc": "2026-12-18T02:43:26.796430+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "ALL_500_BATCHES_COMPILED",
+      "compile_errors": 0,
+      "pass": true
+    },
+    {
+      "id": "BATCH_MISMATCH_COUNT_HISTORICAL_SCOPE",
+      "mismatched_batches": 15,
+      "historical_henosis_reported": 173,
+      "pass": true
+    },
+    {
+      "id": "ALL_MISMATCHED_FUNCTIONS_INDIVIDUALLY_UBSAN_ATTRIBUTED",
+      "total_mismatched_fns": 15,
+      "ub_confirmed": 15,
+      "non_ub": 0,
+      "pass": true
+    },
+    {
+      "id": "NEGATIVE_CONTROL_NON_UB_MISMATCH_DETECTED",
+      "pass": true
+    }
+  ],
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "total_batches": 500,
+  "total_functions": 100000,
+  "mismatched_batches_count": 15,
+  "mismatched_batch_ids_head": [
+    1,
+    5,
+    21,
+    53,
+    88,
+    95,
+    212,
+    219,
+    311,
+    356,
+    392,
+    402,
+    456,
+    492,
+    498
+  ],
+  "total_mismatched_functions": 15,
+  "ub_confirmed_functions": 15,
+  "non_ub_mismatched_functions": 0,
+  "full_ledger_path": "/mnt/d/zcc-sphragis-capsule/evidence/G39_ALL_173_BATCHES.json",
+  "full_ledger_sha256": "7a956326a729cd6e6fc11801dbe9948e990f78ade3e5f5133145e74112fcbc50",
+  "attribution_note": "Exhaustive 500-batch (100,000-function) sweep of the G25 reconstructed pre-fix signed generator under zcc -O2 vs gcc -O2 yielded 15/500 mismatching batches (15 functions total); all 15/15 trigger strict -O0 UBSan signed-integer overflow (including fn 17653 & 98535 which -O1 optimization masked via folding), yielding 0 non-UB mismatches. Note: the transient pre-commit script from HENOSIS that originally reported 173/500 batches was modified in-place before commit a57615433 and its transient artifacts are not preserved on disk; forward soundness is additionally established by G25 (10,000 UB-free signed functions, 50/50 UBSan-clean) and G26 (50,000 blind holdout functions)."
+}

@@ -1,0 +1,45 @@
+{
+  "gate": "G38_AARCH64_FP_LOGICAL",
+  "generated_utc": "2026-12-18T02:32:48.500025+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "ORACLES_X86_A64_AGREE",
+      "pass": true
+    },
+    {
+      "id": "AARCH64_IEEE754_FP_LOGICAL_MATRIX",
+      "zcc_compile_rc": 0,
+      "as_link_rc": 0,
+      "qemu_rc": 0,
+      "oracle_match": true,
+      "stdout_tail": "F32_0=2205 F64_0=2205\nF32_1=2205 F64_1=2205\nF32_2=adfa F64_2=adfa\nF32_3=adfa F64_3=adfa\nF32_4=adfa F64_4=adfa\nF32_5=adfa F64_5=adfa\nF32_6=adfa F64_6=adfa\nF32_7=adfa F64_7=adfa\nF32_8=adfa F64_8=adfa\nLIT=375",
+      "pass": true
+    },
+    {
+      "id": "AARCH64_NEGATIVE_CONTROL_DETECTS_INVERSION",
+      "pass": true
+    },
+    {
+      "id": "SELFHOST_S2_EQ_S3_AND_WHEELER_DDC_O2",
+      "s_sha256": "ac244564dd7e242442a815b899756707712e6076a27eb009e5d4e865884f360a",
+      "pass": true
+    },
+    {
+      "id": "X86_64_MAKE_TEST_FLOAT",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "X86_64_IEEE754_TORTURE",
+      "pass": true
+    }
+  ],
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 53.86,
+  "verdict": "PASS"
+}

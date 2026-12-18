@@ -1,0 +1,46 @@
+{
+  "gate": "G41_RUNTIME_DECLS_NO_DUMMIES",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T02:20:00Z",
+  "generated_utc": "2026-12-18T02:43:27.261309+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "SOURCE_DIFF_HAS_DECLS_AND_CONSTANTS_ZERO_BODIES",
+      "dummy_hits": 0,
+      "pass": true
+    },
+    {
+      "id": "OBJECT_NM_U_EMITS_REAL_EXTERNAL_SYMBOLS",
+      "missing": [],
+      "pass": true
+    },
+    {
+      "id": "LIVE_EXECUTION_SOCKETPAIR_CHMOD_NEXTAFTER_PTHREAD",
+      "stdout": "G41_RUNTIME_OK mode=0700 sizeof_attr=4",
+      "pass": true
+    },
+    {
+      "id": "NEGATIVE_CONTROL_DUMMY_STUB_BODY_REJECTED",
+      "pass": true
+    }
+  ],
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "classification": "PURE_DECLARATIONS_OCTAL_CONSTANTS_AND_ABI_TYPEDEFS",
+  "dummy_function_implementations_count": 0,
+  "nm_undefined_external_symbols": [
+    "chmod",
+    "nextafter",
+    "nextafterf",
+    "pthread_mutexattr_settype",
+    "socketpair",
+    "stat"
+  ],
+  "diff_summary_lines": 22
+}

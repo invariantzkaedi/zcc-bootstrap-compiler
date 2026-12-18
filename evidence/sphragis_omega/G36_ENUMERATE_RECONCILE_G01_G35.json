@@ -1,0 +1,313 @@
+{
+  "gate": "G36_ENUMERATE_RECONCILE_G01_G35",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T02:20:00Z",
+  "generated_utc": "2026-12-18T02:34:26.761178+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "G01_G16_COUNT_16",
+      "count": 16,
+      "pass": true
+    },
+    {
+      "id": "G17_G34_COUNT_18_RESOLVES_F01",
+      "count": 18,
+      "pass": true
+    },
+    {
+      "id": "G17_G35_COUNT_19",
+      "count": 19,
+      "pass": true
+    },
+    {
+      "id": "G01_G35_COMBINED_35",
+      "count": 35,
+      "pass": true
+    },
+    {
+      "id": "HISTORICAL_G09_FAIL_PRESERVED_AND_SUPERSEDED_BY_G24",
+      "pass": true
+    },
+    {
+      "id": "EPANORTHOSIS_ALL_19_PASS_AND_SHA_INVARIANT",
+      "zcc_sha256_set": [
+        "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d"
+      ],
+      "pass": true
+    },
+    {
+      "id": "G35_TOTAL_FIELD_18_MATCHES_G17_G34",
+      "g35_total": 18,
+      "pass": true
+    },
+    {
+      "id": "NEGATIVE_CONTROL_CARDINALITY_AND_G09_IMMUTABILITY",
+      "pass": true
+    }
+  ],
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "cardinalities": {
+    "G01_G16": 16,
+    "G17_G34": 18,
+    "G17_G35": 19,
+    "G01_G34": 34,
+    "G01_G35": 35
+  },
+  "f01_explanation": "G33 text previously stated 17 for G17..G34; exact enumeration confirms G17..G34 is 18 gates and G17..G35 is 19 gates. Historical G09=FAIL remains unmodified and superseded by G24=PASS.",
+  "enumerated_henosis_g01_g16": [
+    {
+      "gate_id": "G01",
+      "file": "G01_BRANCH_AUTHENTICATION.json",
+      "sha256": "450c4462b0ce1987e5d5169e27b6e7229848920de11fe149964331f83497f3fb",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:03:02.645380+00:00"
+    },
+    {
+      "gate_id": "G02",
+      "file": "G02_PREDECESSOR_SNAPSHOTS.json",
+      "sha256": "178ad30f8df0df09829334dc7074b809e8a74beaa682aa32e3bed2b4744a02f5",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:07:47.263464+00:00"
+    },
+    {
+      "gate_id": "G03",
+      "file": "G03_FULL_DIFF_ENUMERATION.json",
+      "sha256": "43f687e83610e59fe6423d61e06c87b33ac5b804ba68ac658e8f1ae67679094f",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:08:16.364547+00:00"
+    },
+    {
+      "gate_id": "G04",
+      "file": "G04_INTEGRATION_WORKTREE.json",
+      "sha256": "ff20cb84900e57eb01f612b0caa7fb5cb1e3b861e4dd1cdf194081e169286768",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:09:02.440614+00:00"
+    },
+    {
+      "gate_id": "G05",
+      "file": "G05_AETHER_TRUST_RECONCILIATION.json",
+      "sha256": "c7145f30053e4f7ddbbdc74f41cf0a4567c919ce19965a64e46c2da274becbb0",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:15:26.156370+00:00"
+    },
+    {
+      "gate_id": "G06",
+      "file": "G06_STRICT_DIAGNOSTICS_BUILD.json",
+      "sha256": "7e7ed14ec6e9ecbb1884b8861cc4b7779b94b3b67e755c590c252cbb18b56475",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:16:53.842238+00:00"
+    },
+    {
+      "gate_id": "G07",
+      "file": "G07_BOOTSTRAP_S234_CONVERGENCE.json",
+      "sha256": "fdf3f91dd51b55579c5fd09b35dfcaddf9fcd3aba90f35fba0f8f8a02276ff9a",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:28:01.668291+00:00"
+    },
+    {
+      "gate_id": "G08",
+      "file": "G08_SEVEN_BACKENDS.json",
+      "sha256": "a502051d5668247ef3463f54c43d1cdc5cb1eccf0300b64efc69947d27635914",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T09:31:56.087700+00:00"
+    },
+    {
+      "gate_id": "G09",
+      "file": "G09_HISTORICAL_REGRESSIONS.json",
+      "sha256": "c6873e3d9fa6a27d272885a7aea20b4a239ec5b967729ef33a462d193613ce96",
+      "verdict": "FAIL",
+      "generated_utc": "2026-12-17T09:54:23.597266+00:00"
+    },
+    {
+      "gate_id": "G10",
+      "file": "G10_DIFFERENTIAL_100K.json",
+      "sha256": "f22ad2bf62d094993af65a4907f73a23045565b489aca0a88fcec7f9b752388f",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:03:43.354473+00:00"
+    },
+    {
+      "gate_id": "G11",
+      "file": "G11_ABI_5000.json",
+      "sha256": "a13ef88783908f49be33b79e8351bebf92c20284309eb5dafa689bd9663561ce",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:04:04.084670+00:00"
+    },
+    {
+      "gate_id": "G12",
+      "file": "G12_METAMORPHIC_10K.json",
+      "sha256": "5eae23cbcda635531373f94b54dd0c36ad380f71c5b641d879ce6e0466555c8b",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:04:34.281293+00:00"
+    },
+    {
+      "gate_id": "G13",
+      "file": "G13_DYNAMIS_BENCH_REPRO.json",
+      "sha256": "1b3aa4627603e47c00100fd02d3578f36091b5c2fa5496604a33df80bf3d0c06",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:08:28.079510+00:00"
+    },
+    {
+      "gate_id": "G14",
+      "file": "G14_INDEPENDENT_RECONCILIATION.json",
+      "sha256": "d9a3916cff6d756ba31ed304cf13e3376ce9cc8516448f2b6e840358ea10a08d",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:09:20.954009+00:00"
+    },
+    {
+      "gate_id": "G15",
+      "file": "G15_CLEANROOM_WIN_LINUX.json",
+      "sha256": "a292d9093a03eaf860f35ea7f0b8d070afffda47b4274489169650ef00293955",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:13:57.628105+00:00"
+    },
+    {
+      "gate_id": "G16",
+      "file": "G16_AUTHENTICATED_CAPSULE.json",
+      "sha256": "fd3d9e647bf2dbf9a6d6352f8455b0b642b30cf860eaad06e63b00d9235cacb4",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T10:19:48.276059+00:00"
+    }
+  ],
+  "enumerated_epanorthosis_g17_g35": [
+    {
+      "gate_id": "G17",
+      "file": "G17_HENOSIS_AUTHENTICATION.json",
+      "sha256": "aea0695fe63deb3e84c30a48063048f9c1d912a094d1846e3ab9eb216dcde727",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:30:39.836489+00:00"
+    },
+    {
+      "gate_id": "G18",
+      "file": "G18_REPRODUCE_9_FAILURES.json",
+      "sha256": "c1d22c93c519045b1421a4b32f58e26cb29a4f8d62b219961ed1add43e66b793",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:31:30.575441+00:00"
+    },
+    {
+      "gate_id": "G19",
+      "file": "G19_CORPUS_24_CLASSIFICATION.json",
+      "sha256": "429356c172e91a953452f4b6c07f194501444ba8d814e2e9016d9e27f6fb3f48",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:32:16.926928+00:00"
+    },
+    {
+      "gate_id": "G20",
+      "file": "G20_FP_LOGICAL_CONFORMANCE.json",
+      "sha256": "43af0da87b17af0f0fc648b0468b344d0c8c71d4b60cbcf89c59846c5f349701",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:50:11.192926+00:00"
+    },
+    {
+      "gate_id": "G21",
+      "file": "G21_MATH_RUNTIME_CONFORMANCE.json",
+      "sha256": "4a83a62c02234d2ee64fb9a6e2509baed5a4c7a533f81d7eecb1190be3acbb80",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:50:12.632225+00:00"
+    },
+    {
+      "gate_id": "G22",
+      "file": "G22_ALIGNAS_CONFORMANCE.json",
+      "sha256": "a5d858f18e6f3f68854b8f0a2dfb1b5dd2b3c92e016b57be7c80f4e30cc6fc8e",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:50:13.101812+00:00"
+    },
+    {
+      "gate_id": "G23",
+      "file": "G23_THREADING_ABI_CONFORMANCE.json",
+      "sha256": "33f8615837bc1c095ddf0353d858f09ac8cb32b017c29ce823c23acfd922a89c",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:50:31.671905+00:00"
+    },
+    {
+      "gate_id": "G24",
+      "file": "G24_FULL_HISTORICAL_REPLAY.json",
+      "sha256": "7a7d27aa35cb8d3e4bcdb2aa6c2100e9be18739fb48ea9b270a76cb1a729860c",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T11:55:37.855542+00:00"
+    },
+    {
+      "gate_id": "G25",
+      "file": "G25_DIFFERENTIAL_GENERATOR_VALIDATION.json",
+      "sha256": "f4b53c9ccc1e4248d343f7b4b390dbc0988a3e7cf104b394981ac4ae038e1842",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T12:07:12.546143+00:00"
+    },
+    {
+      "gate_id": "G26",
+      "file": "G26_FRESH_BLIND_DIFFERENTIAL.json",
+      "sha256": "69db40f7ccc19eb8eb5ed5a151aa889d03c2b70c19ac99a70aafb5cd6f33a142",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T12:16:42.955002+00:00"
+    },
+    {
+      "gate_id": "G27",
+      "file": "G27_ABI_REQUALIFICATION.json",
+      "sha256": "16d3222a079eb992c0f9d9f14cf2be438e4a440f2c55ddaabeabc05faa96f4b0",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T12:17:27.707901+00:00"
+    },
+    {
+      "gate_id": "G28",
+      "file": "G28_METAMORPHIC_MUTATION.json",
+      "sha256": "75b01132e80268d82ee9e52b1711143d04a1665da3be9199f72dde93c8d49405",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T12:18:25.049718+00:00"
+    },
+    {
+      "gate_id": "G29",
+      "file": "G29_SEVEN_BACKENDS_REQUAL.json",
+      "sha256": "f2ef6e37d19e312a33bd40fec6d0710d34a83b9d89eb2023d591ba9e349f6769",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-17T12:20:27.998135+00:00"
+    },
+    {
+      "gate_id": "G30",
+      "file": "G30_BOOTSTRAP_CONVERGENCE_DDC.json",
+      "sha256": "7974780f697c72d9094a3866019fa9a6c6422ac038f8fcfc064d16544ac0df9b",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-18T01:38:11.074616+00:00"
+    },
+    {
+      "gate_id": "G31",
+      "file": "G31_STATISTICAL_PERF_EQUIVALENCE.json",
+      "sha256": "0aeb9585c4d4cdccb9fcb023fdd3688f3be0bf8e3625b4fb984ba888851f04f7",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-18T01:52:10.102042+00:00"
+    },
+    {
+      "gate_id": "G32",
+      "file": "G32_CLEANROOM_WIN_LINUX.json",
+      "sha256": "90a801aff2940b4b870f04541c4f073eaaa12c1c066e3d0d4524d33d96420227",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-18T02:06:06.613505+00:00"
+    },
+    {
+      "gate_id": "G33",
+      "file": "G33_FINAL_INDEPENDENT_RECONCILIATION.json",
+      "sha256": "ade2705dc2832d7fe0956aca9a8a268454c5eb87b8122433c9cd528ba8458414",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-18T02:06:12.799039+00:00"
+    },
+    {
+      "gate_id": "G34",
+      "file": "G34_AUTHENTICATED_CAPSULE.json",
+      "sha256": "1f9deae6be4edf9516178337cb989e66410dc250b53656e3eb47056f112a60de",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-18T02:08:31.337933+00:00"
+    },
+    {
+      "gate_id": "G35",
+      "file": "G35_FINAL_RELEASE_ADJUDICATION.json",
+      "sha256": "d16f7a491fe29fde9c07109982175bfacbcd5b7cdd188642626148435757e32c",
+      "verdict": "PASS",
+      "generated_utc": "2026-12-18T02:09:16.886157+00:00"
+    }
+  ]
+}

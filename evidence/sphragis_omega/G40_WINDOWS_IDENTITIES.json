@@ -1,0 +1,113 @@
+{
+  "gate": "G40_WINDOWS_IDENTITIES",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E2",
+  "evidence_tier_assigned_at": "2026-12-18T02:20:00Z",
+  "generated_utc": "2026-12-18T02:54:09.080324+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "source_commit": "4bc1b44270d4c0155f9b671363bf30ce21511439",
+  "no_prior_run_substitution": true,
+  "os_policy_preserved_no_bypass": true,
+  "linux_cleanroom": {
+    "source_commit": "4bc1b44270d4c0155f9b671363bf30ce21511439",
+    "build_rc": 0,
+    "warnings": 0,
+    "rebuilt_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+    "matches_wt_zcc": true,
+    "stage2_eq_stage3_s": true,
+    "x86_probe_stdout": "G40_LIN=1:0",
+    "aarch64_qemu_stdout": "G40_LIN=1:0",
+    "rust_verifier_compile_rc": 0,
+    "linux_rust_verifier_sha256": "0b0684b6e3efabe6f62755bdcf513a8e3af569aeb7233b23eadeb019bf2e2d23",
+    "pass": true
+  },
+  "zcc_sphragis_win64_sha256": "756f4ae957698f05c4022dd8e9b57f9e15718bb0de4b03ce1c0b73fd64981557",
+  "sphragis_rust_verifier_win64_sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57",
+  "native_windows_compiler_execution": "EXECUTED_NATIVE",
+  "windows11_cleanroom": {
+    "rustc_compile_rc": 0,
+    "rustc_stderr": "",
+    "rust_verifier_win_ran": true,
+    "rust_verifier_win_sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57",
+    "rust_verifier_win_rc": 2,
+    "zcc_sphragis_win64_sha256": "756f4ae957698f05c4022dd8e9b57f9e15718bb0de4b03ce1c0b73fd64981557",
+    "native_windows_compiler_execution": "EXECUTED_NATIVE",
+    "win64_zcc_asm_rc": 0,
+    "win64_zcc_exe_rc": 0,
+    "pe32plus_artifacts": [
+      {
+        "name": "g40_cross_fp_align.exe",
+        "path": "D:\\zcc-sphragis-capsule\\binaries\\g40_probes\\g40_cross_fp_align.exe",
+        "bytes": 3072,
+        "sha256": "49b2ad8e584fbf7241ae9487bd1e07ff58ca1a54248fe0525a7f6ed3eb88ce49",
+        "pe_machine_hex": "0x8664",
+        "pe_magic_hex": "0x20b",
+        "pe32plus_valid": true,
+        "rc": 0,
+        "stdout": "G40_WIN_FP=1:0:0",
+        "stderr": "",
+        "outcome": "EXECUTED_NATIVE"
+      },
+      {
+        "name": "g40_cross_hello.exe",
+        "path": "D:\\zcc-sphragis-capsule\\binaries\\g40_probes\\g40_cross_hello.exe",
+        "bytes": 3072,
+        "sha256": "bc8c12cf3f47c794f0eb53078b8fc532035f3dee3f6c044a06f1dc39747147fb",
+        "pe_machine_hex": "0x8664",
+        "pe_magic_hex": "0x20b",
+        "pe32plus_valid": true,
+        "rc": 0,
+        "stdout": "G40_WIN_HELLO=42",
+        "stderr": "",
+        "outcome": "EXECUTED_NATIVE"
+      },
+      {
+        "name": "g40_win64_native_emit.exe",
+        "path": "D:\\zcc-sphragis-capsule\\binaries\\g40_probes\\g40_win64_native_emit.exe",
+        "bytes": 3072,
+        "sha256": "d3a424fd36facc7d28fb06fc2b939de1a2ceb513195809ae12d129cc779520d2",
+        "pe_machine_hex": "0x8664",
+        "pe_magic_hex": "0x20b",
+        "pe32plus_valid": true,
+        "rc": 0,
+        "stdout": "G40_NATIVE_WIN=1:0",
+        "stderr": "",
+        "outcome": "EXECUTED_NATIVE"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "LINUX_CLEANROOM_STRICT_SELFHOST_AND_AARCH64",
+      "pass": true
+    },
+    {
+      "id": "MINGW_WIN64_CROSS_BUILD_AND_PE32PLUS_HEADERS",
+      "pass": true
+    },
+    {
+      "id": "NATIVE_WIN11_RUST_VERIFIER_SHA_AND_EXEC_BOUND",
+      "sha256": "907cab1deb0da7751c75a9beb9c95b98d61d0b66ca8cd33564547ea0c2e8de57",
+      "pass": true
+    },
+    {
+      "id": "NATIVE_WIN11_COMPILER_SHA_AND_OUTCOME_BOUND",
+      "sha256": "756f4ae957698f05c4022dd8e9b57f9e15718bb0de4b03ce1c0b73fd64981557",
+      "outcome": "EXECUTED_NATIVE",
+      "pass": true
+    },
+    {
+      "id": "ALL_PE32PLUS_ARTIFACTS_EXACT_SHA_OUTCOME_BOUND",
+      "count": 3,
+      "cross_shas_match": true,
+      "pass": true
+    }
+  ],
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 74.84,
+  "verdict": "PASS"
+}

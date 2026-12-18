@@ -1,0 +1,44 @@
+{
+  "gate": "G43_POLICY_PROVENANCE",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "evidence_tier": "E3",
+  "evidence_tier_assigned_at": "2026-12-18T02:20:00Z",
+  "generated_utc": "2026-12-18T02:37:51.301560+00:00",
+  "zcc_sha256": "5173b666e857c977c3c108ce77468e177cbae8007fbc55eabfa1e953f4d5edf5",
+  "checks": [
+    {
+      "id": "VERBATIM_EXTRACT_COVERS_ZCC_EF_0_AND_ZCC_EF_7",
+      "pass": true
+    },
+    {
+      "id": "AGENTS_MD_HASH_MATCHES_HENOSIS_AND_EPANORTHOSIS",
+      "agents_sha256": "b2ca1a91e47ea83bc314948bc319cea4da67db420485dc96940f8fc1bdec4dcd",
+      "pass": true
+    },
+    {
+      "id": "EXTRACT_BYTE_FOR_BYTE_MATCHES_LINES_3_335",
+      "line_count": 333,
+      "extract_sha256": "5948a05beb95f90b5e0920a63e78bebe73e9afd1a78eee309591086986cb707d",
+      "pass": true
+    },
+    {
+      "id": "NEGATIVE_CONTROL_1_BYTE_MUTATION_REJECTED",
+      "pass": true
+    }
+  ],
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "source_file": "AGENTS.md",
+  "source_lines_1_indexed": [
+    3,
+    335
+  ],
+  "source_agents_md_sha256": "b2ca1a91e47ea83bc314948bc319cea4da67db420485dc96940f8fc1bdec4dcd",
+  "extract_file": "evidence/sphragis_omega/ZCC_EF_GOVERNANCE_EXTRACT.md",
+  "extract_sha256": "5948a05beb95f90b5e0920a63e78bebe73e9afd1a78eee309591086986cb707d",
+  "last_commit_touching_agents_md": "4191411b71d14928364af379d5080ece514e5a49 2026-10-26T01:00:05-07:00"
+}
