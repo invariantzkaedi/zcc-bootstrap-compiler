@@ -1,0 +1,209 @@
+# SPHRAGIS OMEGA - BEBAIOSIS Gate G50: Independent Hosted Linux & Windows Qualification
+# Scoped exclusively to isolated branch zkaedi/bebaiosis-omega (main untouched).
+# Provides independent cleanroom GitHub-hosted builds and test evidence on ubuntu-latest and windows-latest.
+
+name: BEBAIOSIS Hosted Qualification (G50)
+
+on:
+  push:
+    branches:
+      - 'zkaedi/bebaiosis-omega'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hosted-linux-x86_64:
+    name: Hosted Linux (ubuntu-latest) Strict + Selfhost + AArch64 + Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang gcc-aarch64-linux-gnu qemu-user
+          gcc --version
+          clang --version
+          rustc --version
+          qemu-aarch64 --version
+      - name: Strict zero-warning builds (GCC and Clang)
+        run: |
+          make clean
+          make -j$(nproc) STRICT_WARNINGS=1 CC=gcc zcc zcc-opt zcc-verify codegen-strict
+          cp zcc /tmp/hosted_zcc_gcc
+          make clean
+          make -j$(nproc) STRICT_WARNINGS=1 CC=clang zcc
+          cp zcc /tmp/hosted_zcc_clang
+          cp /tmp/hosted_zcc_gcc zcc
+          sha256sum /tmp/hosted_zcc_gcc /tmp/hosted_zcc_clang
+      - name: Run Stage 2==3, Wheeler DDC, make test-float, ieee754_torture, AArch64 FP matrix, G43 & Rust verifier
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess, tempfile
+
+          def sha256(p):
+              return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+
+          # 1. Stage 2 == Stage 3 (-O2) & Wheeler DDC
+          subprocess.run(["make", "zcc.c"], check=True)
+          with tempfile.TemporaryDirectory() as td:
+              td_p = pathlib.Path(td)
+              subprocess.run(["/tmp/hosted_zcc_gcc", "-O2", "-fno-asynchronous-unwind-tables", "-S", "zcc.c", "-o", str(td_p / "gcc_s2.s")], check=True)
+              subprocess.run(["/tmp/hosted_zcc_gcc", "-O2", "-fno-asynchronous-unwind-tables", "zcc.c", "-o", str(td_p / "gcc_s2.bin")], check=True)
+              subprocess.run([str(td_p / "gcc_s2.bin"), "-O2", "-fno-asynchronous-unwind-tables", "-S", "zcc.c", "-o", str(td_p / "gcc_s3.s")], check=True)
+              subprocess.run(["/tmp/hosted_zcc_clang", "-O2", "-fno-asynchronous-unwind-tables", "-S", "zcc.c", "-o", str(td_p / "clang_s2.s")], check=True)
+              s2_sha = sha256(td_p / "gcc_s2.s")
+              s3_sha = sha256(td_p / "gcc_s3.s")
+              dc_sha = sha256(td_p / "clang_s2.s")
+              assert_ok_s23 = (s2_sha == s3_sha == dc_sha)
+
+              # 2. AArch64 IEEE-754 FP logical parity under qemu-aarch64
+              fp_c = td_p / "a64_fp.c"
+              fp_c.write_text(
+                  '#include <stdio.h>\n#include <stdint.h>\n#include <string.h>\n'
+                  'static double mk(uint64_t u){ double d; memcpy(&d,&u,8); return d; }\n'
+                  'static int ev(uint64_t u){ double x=mk(u); double nx=-x; return (!x<<0)|(!!x<<1)|(!nx<<2)|(x&&1.0?8:0)|(x||0.0?16:0); }\n'
+                  'int main(void){ uint64_t vs[5]={0ULL,0x8000000000000000ULL,0x0000000000000001ULL,0x7ff0000000000000ULL,0x7ff8000000000000ULL};'
+                  'for(int i=0;i<5;i++) printf("%d:%d\\n",i,ev(vs[i])); return 0; }\n',
+                  encoding="utf-8",
+              )
+              subprocess.run(["aarch64-linux-gnu-gcc", "-O2", "-static", str(fp_c), "-o", str(td_p / "g_a64")], check=True)
+              ref_out = subprocess.run(["qemu-aarch64", str(td_p / "g_a64")], check=True, capture_output=True, text=True).stdout.strip()
+              subprocess.run(["/tmp/hosted_zcc_gcc", "--target=aarch64", "-S", str(fp_c), "-o", str(td_p / "z_a64.s")], check=True)
+              subprocess.run(["aarch64-linux-gnu-gcc", "-static", str(td_p / "z_a64.s"), "-o", str(td_p / "z_a64")], check=True)
+              z_out = subprocess.run(["qemu-aarch64", str(td_p / "z_a64")], check=True, capture_output=True, text=True).stdout.strip()
+
+              # 3. make test-float & ieee754_torture.c
+              tf_rc = subprocess.run(["make", "test-float"]).returncode
+              ie_src = pathlib.Path("tests/regressions/ieee754_torture.c")
+              subprocess.run(["gcc", "-O2", "-w", str(ie_src), "-lm", "-o", str(td_p / "ie_g")], check=True)
+              og = subprocess.run([str(td_p / "ie_g")], check=True, capture_output=True, text=True).stdout.strip()
+              subprocess.run(["/tmp/hosted_zcc_gcc", "-O2", "-Iinclude", str(ie_src), "-lm", "-o", str(td_p / "ie_z")], check=True)
+              oz = subprocess.run([str(td_p / "ie_z")], check=True, capture_output=True, text=True).stdout.strip()
+
+              # 4. Compile BEBAIOSIS Rust verifier cleanly with -D warnings
+              rv_bin = td_p / "bebaiosis_rust_verifier"
+              rv_rc = subprocess.run(["rustc", "-O", "-D", "warnings", "-C", "strip=symbols", "tools/bebaiosis_rust_verifier/src/main.rs", "-o", str(rv_bin)]).returncode
+              rv_smoke = subprocess.run([str(rv_bin)], capture_output=True, text=True).returncode
+
+              # 5. Verify verbatim ZCC-EF governance extract vs AGENTS.md lines 3..335
+              a_lines = pathlib.Path("AGENTS.md").read_text(encoding="utf-8").splitlines(keepends=True)
+              ext_ok = ("".join(a_lines[2:335]) == pathlib.Path("evidence/sphragis_omega/ZCC_EF_GOVERNANCE_EXTRACT.md").read_text(encoding="utf-8"))
+
+              out = {
+                  "runner": "ubuntu-latest",
+                  "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                  "hosted_zcc_gcc_sha256": sha256("/tmp/hosted_zcc_gcc"),
+                  "hosted_zcc_clang_sha256": sha256("/tmp/hosted_zcc_clang"),
+                  "stage2_eq_stage3_s_sha256": s2_sha,
+                  "s2_eq_s3_eq_ddc": assert_ok_s23,
+                  "aarch64_qemu_fp_match": (z_out == ref_out),
+                  "make_test_float_rc": tf_rc,
+                  "ieee754_torture_match": (oz == og),
+                  "rust_verifier_compile_rc": rv_rc,
+                  "rust_verifier_smoke_rc": rv_smoke,
+                  "rust_verifier_sha256": sha256(rv_bin),
+                  "g43_extract_verbatim_ok": ext_ok,
+                  "verdict": "PASS" if all([assert_ok_s23, z_out == ref_out, tf_rc == 0, oz == og, rv_rc == 0, rv_smoke == 2, ext_ok]) else "FAIL",
+              }
+              pathlib.Path("hosted_linux_qual.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+              print(json.dumps(out, indent=2))
+              if out["verdict"] != "PASS":
+                  raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bebaiosis-hosted-linux
+          path: hosted_linux_qual.json
+
+  hosted-windows-x86_64:
+    name: Hosted Windows (windows-latest) Strict Win64 + PE32+ Exec + Rust
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            make
+            diffutils
+            mingw-w64-ucrt-x86_64-python
+      - name: Strict Win64 UCRT64 build
+        run: |
+          make clean
+          make zcc zcc-opt zcc-verify STRICT_WARNINGS=1
+          test -f zcc.exe -o -f zcc
+          test -f zcc-opt.exe -o -f zcc-opt
+          test -f zcc-verify.exe -o -f zcc-verify
+      - name: Compile and execute C99 PE32+ probes natively and build Rust verifier
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, shutil, struct, subprocess, tempfile
+
+          def sha256(p):
+              return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+
+          zcc_p = pathlib.Path("zcc.exe" if pathlib.Path("zcc.exe").exists() else "zcc")
+          cases = [
+              ("w01_fp_neg_zero", '#include <stdio.h>\nint main(void){ double z=-0.0; float fz=-0.0f; printf("FP=%d:%d:%d:%d\\n", !z, !!z, !fz, !!fz); return 0; }\n', "FP=1:0:1:0"),
+              ("w02_alignas64", '#include <stdio.h>\n#include <stdint.h>\n_Alignas(64) int a64 = 7;\nint main(void){ printf("A64=%llu\\n", (unsigned long long)((uintptr_t)&a64 % 64U)); return 0; }\n', "A64=0"),
+              ("w03_fib", '#include <stdio.h>\nint fib(int n){ return n<=1?n:fib(n-1)+fib(n-2); }\nint main(void){ printf("FIB=%d\\n", fib(12)); return 0; }\n', "FIB=144"),
+              ("w04_structs", '#include <stdio.h>\nstruct P{ int x; long long y; };\nint main(void){ struct P p={11,31}; printf("SUM=%lld\\n", (long long)p.x+p.y); return 0; }\n', "SUM=42"),
+          ]
+          probe_results = []
+          with tempfile.TemporaryDirectory() as td:
+              td_p = pathlib.Path(td)
+              for name, code, exp in cases:
+                  cp = td_p / f"{name}.c"
+                  ep = td_p / f"{name}.exe"
+                  cp.write_text(code, encoding="utf-8")
+                  rc_c = subprocess.run([str(zcc_p), "-mabi=ms", "-O2", str(cp), "-o", str(ep)], capture_output=True, text=True).returncode
+                  r_e = subprocess.run([str(ep)], capture_output=True, text=True) if (rc_c == 0 and ep.is_file()) else None
+                  b = ep.read_bytes() if ep.is_file() else b""
+                  lfa = struct.unpack_from("<I", b, 0x3C)[0] if len(b) >= 64 else 0
+                  pe_ok = (len(b) >= lfa + 26 and b[:2] == b"MZ" and b[lfa:lfa+4] == b"PE\x00\x00" and struct.unpack_from("<H", b, lfa+4)[0] == 0x8664 and struct.unpack_from("<H", b, lfa+24)[0] == 0x020B)
+                  probe_results.append({
+                      "name": name,
+                      "compile_rc": rc_c,
+                      "exec_rc": r_e.returncode if r_e else -1,
+                      "stdout": r_e.stdout.strip() if r_e else "",
+                      "pe32plus_valid": pe_ok,
+                      "pe_sha256": sha256(ep) if ep.is_file() else "",
+                      "pass": bool(rc_c == 0 and pe_ok and r_e and r_e.returncode == 0 and r_e.stdout.strip() == exp),
+                  })
+
+              # Build & smoke-test BEBAIOSIS Rust verifier natively on GitHub Windows runner
+              rustc_path = shutil.which("rustc") or os.path.expandvars(r"%USERPROFILE%\.cargo\bin\rustc.exe")
+              rv_exe = td_p / "bebaiosis_rust_verifier.exe"
+              rv_rc = subprocess.run([rustc_path, "-O", "-D", "warnings", "-C", "strip=symbols", "tools/bebaiosis_rust_verifier/src/main.rs", "-o", str(rv_exe)]).returncode
+              rv_smoke = subprocess.run([str(rv_exe)], capture_output=True, text=True).returncode if rv_rc == 0 else -1
+
+              out = {
+                  "runner": "windows-latest",
+                  "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                  "hosted_win64_zcc_sha256": sha256(zcc_p),
+                  "pe32plus_probes": probe_results,
+                  "rust_verifier_compile_rc": rv_rc,
+                  "rust_verifier_smoke_rc": rv_smoke,
+                  "rust_verifier_sha256": sha256(rv_exe) if rv_exe.is_file() else "",
+                  "verdict": "PASS" if (all(p["pass"] for p in probe_results) and rv_rc == 0 and rv_smoke == 2) else "FAIL",
+              }
+              pathlib.Path("hosted_windows_qual.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
+              print(json.dumps(out, indent=2))
+              if out["verdict"] != "PASS":
+                  raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bebaiosis-hosted-windows
+          path: hosted_windows_qual.json
