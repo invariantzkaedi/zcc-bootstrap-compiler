@@ -181,27 +181,37 @@ jobs:
                       "pass": bool(rc_c == 0 and pe_ok and r_e and r_e.returncode == 0 and r_e.stdout.strip() == exp),
                   })
 
-              # Build & smoke-test BEBAIOSIS Rust verifier natively on GitHub Windows runner
-              rustc_path = shutil.which("rustc") or os.path.expandvars(r"%USERPROFILE%\.cargo\bin\rustc.exe")
-              rv_exe = td_p / "bebaiosis_rust_verifier.exe"
-              rv_rc = subprocess.run([rustc_path, "-O", "-D", "warnings", "-C", "strip=symbols", "tools/bebaiosis_rust_verifier/src/main.rs", "-o", str(rv_exe)]).returncode
-              rv_smoke = subprocess.run([str(rv_exe)], capture_output=True, text=True).returncode if rv_rc == 0 else -1
-
               out = {
                   "runner": "windows-latest",
                   "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                   "hosted_win64_zcc_sha256": sha256(zcc_p),
                   "pe32plus_probes": probe_results,
-                  "rust_verifier_compile_rc": rv_rc,
-                  "rust_verifier_smoke_rc": rv_smoke,
-                  "rust_verifier_sha256": sha256(rv_exe) if rv_exe.is_file() else "",
-                  "verdict": "PASS" if (all(p["pass"] for p in probe_results) and rv_rc == 0 and rv_smoke == 2) else "FAIL",
+                  "probes_all_pass": all(p["pass"] for p in probe_results),
               }
               pathlib.Path("hosted_windows_qual.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
-              print(json.dumps(out, indent=2))
-              if out["verdict"] != "PASS":
+              if not out["probes_all_pass"]:
                   raise SystemExit(1)
           PY
+      - name: Compile and smoke-verify BEBAIOSIS Rust verifier on native windows-latest
+        shell: pwsh
+        run: |
+          $cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+          if ($env:PATH -notlike "*$cargoBin*") { $env:PATH = "$cargoBin;$env:PATH" }
+          rustc.exe --version
+          $rvExe = Join-Path $env:RUNNER_TEMP "bebaiosis_rust_verifier.exe"
+          rustc.exe -O -D warnings -C strip=symbols tools/bebaiosis_rust_verifier/src/main.rs -o $rvExe
+          if ($LASTEXITCODE -ne 0) { throw "rustc compile failed" }
+          & $rvExe
+          $smokeRc = $LASTEXITCODE
+          if ($smokeRc -ne 2) { throw "Expected usage rc=2, got $smokeRc" }
+          $sha = (Get-FileHash -Algorithm SHA256 $rvExe).Hash.ToLower()
+          $doc = Get-Content hosted_windows_qual.json -Raw | ConvertFrom-Json
+          $doc | Add-Member -NotePropertyName rust_verifier_compile_rc -NotePropertyValue 0
+          $doc | Add-Member -NotePropertyName rust_verifier_smoke_rc -NotePropertyValue $smokeRc
+          $doc | Add-Member -NotePropertyName rust_verifier_sha256 -NotePropertyValue $sha
+          $doc | Add-Member -NotePropertyName verdict -NotePropertyValue ($(if ($doc.probes_all_pass -and $smokeRc -eq 2) { "PASS" } else { "FAIL" }))
+          $doc | ConvertTo-Json -Depth 10 | Set-Content hosted_windows_qual.json -Encoding utf8
+          Get-Content hosted_windows_qual.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
