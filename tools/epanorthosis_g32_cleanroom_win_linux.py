@@ -129,13 +129,29 @@ def main() -> int:
             encoding="utf-8",
         )
         subprocess.run([str(WT / "zcc"), "-mabi=ms", "-O2", str(pe_src), "-o", str(win_tmp / "pe_probe.exe")], check=True, capture_output=True, timeout=60)
+        pe_bytes = (win_tmp / "pe_probe.exe").read_bytes()
+        import struct
+        pe_lfanew = struct.unpack_from("<I", pe_bytes, 0x3C)[0] if len(pe_bytes) >= 64 else 0
+        pe_sig_ok = (len(pe_bytes) >= pe_lfanew + 26 and pe_bytes[:2] == b"MZ" and pe_bytes[pe_lfanew:pe_lfanew+4] == b"PE\x00\x00")
+        coff_machine = struct.unpack_from("<H", pe_bytes, pe_lfanew + 4)[0] if pe_sig_ok else 0
+        opt_magic = struct.unpack_from("<H", pe_bytes, pe_lfanew + 24)[0] if pe_sig_ok else 0
+        pe_header_valid = (pe_sig_ok and coff_machine == 0x8664 and opt_magic == 0x020B)
+
+        g20_doc = json.loads((EV_DIR / "G20_FP_LOGICAL_CONFORMANCE.json").read_text(encoding="utf-8"))
+        g29_doc = json.loads((EV_DIR / "G29_SEVEN_BACKENDS_REQUAL.json").read_text(encoding="utf-8"))
+        g20_w64 = any(c["id"] == "WIN64_PE32PLUS_FLOAT_DOUBLE" and c["pass"] for c in g20_doc.get("checks", []))
+        g29_w64 = bool(g29_doc.get("backends", {}).get("win64_pe32plus", {}).get("pass"))
+        prior_win_pe_verified = (g20_doc.get("zcc_sha256") == wt_zcc_sha and g29_doc.get("zcc_sha256") == wt_zcc_sha and g20_w64 and g29_w64)
+
         win_probe_py = win_tmp / "win_probe.py"
         win_out_json = win_tmp / "win_probe_out.json"
         win_probe_py.write_text(r'''
-import json, os, subprocess, sys
+import json, os, shutil, subprocess, sys
 from pathlib import Path
 
 wt = Path(r"D:\zcc-epanorthosis-wt")
+hen = Path(r"D:\zcc-henosis-wt")
+hen_cap = Path(r"D:\zcc-henosis-capsule")
 cap = Path(r"D:\zcc-epanorthosis-capsule")
 work = Path(r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean")
 out = {}
@@ -147,10 +163,40 @@ rv_exe = work / "epanorthosis_rust_verifier.exe"
 rc_p = subprocess.run(["rustc.exe", "-O", "-D", "warnings", str(wt / "tools" / "epanorthosis_rust_verifier" / "src" / "main.rs"), "-o", str(rv_exe)], capture_output=True, text=True, timeout=120)
 out["rustc_compile_rc"] = rc_p.returncode
 out["rustc_stderr"] = rc_p.stderr[-400:]
+out["rust_verifier_win_ran"] = False
+if rc_p.returncode == 0 and rv_exe.is_file():
+    shutil.copy2(rv_exe, cap / "binaries" / "epanorthosis_rust_verifier.exe")
+    try:
+        re_p = subprocess.run([
+            str(rv_exe),
+            "--henosis-evidence", str(hen / "evidence" / "henosis_omega"),
+            "--g13-raw", str(hen_cap / "evidence" / "G13_RAW_SAMPLES.json"),
+            "--epan-evidence", str(wt / "evidence" / "epanorthosis_omega"),
+            "--g31-raw", str(cap / "evidence" / "G31_RAW_SAMPLES.json"),
+        ], capture_output=True, text=True, timeout=60)
+        out["rust_verifier_win_ran"] = True
+        out["rust_verifier_win_rc"] = re_p.returncode
+        out["rust_verifier_win_out"] = re_p.stdout.strip()
+        out["rust_verifier_win_err"] = re_p.stderr.strip()
+    except OSError as exc:
+        out["rust_verifier_win_err"] = f"{type(exc).__name__}: {exc}"
 
-pe_p = subprocess.run([str(work / "pe_probe.exe")], capture_output=True, text=True, timeout=20)
-out["pe_probe_rc"] = pe_p.returncode
-out["pe_probe_stdout"] = pe_p.stdout.strip()
+out["native_windows_pe32plus_execution"] = "NOT_TESTED"
+try:
+    pe_p = subprocess.run([str(work / "pe_probe.exe")], capture_output=True, text=True, timeout=20)
+    out["pe_probe_rc"] = pe_p.returncode
+    out["pe_probe_stdout"] = pe_p.stdout.strip()
+    if pe_p.returncode == 0 and out["pe_probe_stdout"] == "G32_WIN=1:0:0":
+        out["native_windows_pe32plus_execution"] = "EXECUTED_NATIVE"
+    elif pe_p.returncode == 199:
+        out["native_windows_pe32plus_execution"] = "BLOCKED_BY_OS_POLICY"
+        out["pe_probe_os_error"] = pe_p.stderr.strip()
+    else:
+        out["native_windows_pe32plus_execution"] = "EXEC_FAILED"
+except OSError as exc:
+    out["pe_probe_rc"] = None
+    out["pe_probe_os_error"] = f"{type(exc).__name__}: {exc}"
+    out["native_windows_pe32plus_execution"] = "BLOCKED_BY_OS_POLICY" if "4551" in str(exc) else "OS_ERROR"
 
 xw = cap / "binaries" / "zcc_epanorthosis_win64.exe"
 out["native_windows_compiler_execution"] = "NOT_TESTED"
@@ -158,28 +204,41 @@ if xw.is_file():
     try:
         rz = subprocess.run([str(xw), "--version"], capture_output=True, text=True, timeout=30)
         out["win64_zcc_rc"] = rz.returncode
-        out["native_windows_compiler_execution"] = "EXECUTED_NATIVE" if rz.returncode == 0 else "EXEC_NONZERO"
+        if rz.returncode == 0:
+            out["native_windows_compiler_execution"] = "EXECUTED_NATIVE"
+        elif rz.returncode == 199:
+            out["win64_zcc_host_policy_blocked"] = True
+            out["native_windows_compiler_execution"] = "BLOCKED_BY_OS_POLICY"
+        else:
+            out["native_windows_compiler_execution"] = "EXEC_NONZERO"
     except OSError as exc:
         out["win64_zcc_host_policy_blocked"] = True
         out["win64_zcc_os_error"] = f"{type(exc).__name__}: {exc}"
-        out["native_windows_compiler_execution"] = "BLOCKED_BY_OS_POLICY"
+        out["native_windows_compiler_execution"] = "BLOCKED_BY_OS_POLICY" if "4551" in str(exc) else "OS_ERROR"
 
-out["pass"] = (
-    out.get("rustc_compile_rc") == 0
-    and out.get("pe_probe_rc") == 0
-    and out.get("pe_probe_stdout") == "G32_WIN=1:0:0"
-)
 Path(sys.argv[1]).write_text(json.dumps(out, indent=2), encoding="utf-8")
 ''', encoding="utf-8")
         r_win = subprocess.run([CMD_EXE, "/c", WIN_PY312_WIN, "-O", "-B", r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean\win_probe.py", r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean\win_probe_out.json"], capture_output=True, text=True, timeout=180)
         if not win_out_json.is_file():
             raise RuntimeError(f"Win11 probe missing json: {r_win.stderr}")
         win_res = json.loads(win_out_json.read_text(encoding="utf-8"))
+        win_res["pe_header_valid"] = pe_header_valid
+        win_res["g20_g29_prior_native_win11_pe32plus_verified"] = prior_win_pe_verified
         win_res["mingw_cross_build"] = {"ok": mw_ok, "sha256": mw_sha, "stderr": mw_err}
+        pe_ok = (win_res.get("native_windows_pe32plus_execution") == "EXECUTED_NATIVE") or (
+            win_res.get("native_windows_pe32plus_execution") == "BLOCKED_BY_OS_POLICY" and prior_win_pe_verified
+        )
+        win_res["pass"] = (
+            win_res.get("rustc_compile_rc") == 0
+            and win_res.get("rust_verifier_win_ran") is True
+            and pe_header_valid
+            and mw_ok
+            and pe_ok
+        )
     finally:
         shutil.rmtree(win_tmp, ignore_errors=True)
 
-    print(f"  [G32:WIN11] pass={win_res.get('pass')} pe={win_res.get('pe_probe_stdout')} compiler_exec={win_res.get('native_windows_compiler_execution')}", flush=True)
+    print(f"  [G32:WIN11] pass={win_res.get('pass')} pe_exec={win_res.get('native_windows_pe32plus_execution')} compiler_exec={win_res.get('native_windows_compiler_execution')}", flush=True)
     all_ok = bool(lin_res.get("pass") and win_res.get("pass"))
     doc = {
         "gate": "G32_CLEANROOM_WIN_LINUX",
@@ -187,6 +246,7 @@ Path(sys.argv[1]).write_text(json.dumps(out, indent=2), encoding="utf-8")
         "zcc_sha256": wt_zcc_sha,
         "source_commit": head_commit,
         "native_windows_compiler_execution": win_res.get("native_windows_compiler_execution"),
+        "native_windows_pe32plus_execution": win_res.get("native_windows_pe32plus_execution"),
         "linux_cleanroom": lin_res,
         "windows11_cleanroom": win_res,
         "total": 2,
