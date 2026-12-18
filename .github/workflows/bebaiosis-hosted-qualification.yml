@@ -152,7 +152,9 @@ jobs:
           def sha256(p):
               return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
 
-          zcc_p = pathlib.Path("zcc.exe" if pathlib.Path("zcc.exe").exists() else "zcc")
+          if not pathlib.Path("zcc.exe").exists() and pathlib.Path("zcc").exists():
+              pathlib.Path("zcc.exe").write_bytes(pathlib.Path("zcc").read_bytes())
+          zcc_p = pathlib.Path("zcc.exe").resolve()
           cases = [
               ("w01_fp_neg_zero", '#include <stdio.h>\nint main(void){ double z=-0.0; float fz=-0.0f; printf("FP=%d:%d:%d:%d\\n", !z, !!z, !fz, !!fz); return 0; }\n', "FP=1:0:1:0"),
               ("w02_alignas64", '#include <stdio.h>\n#include <stdint.h>\n_Alignas(64) int a64 = 7;\nint main(void){ printf("A64=%llu\\n", (unsigned long long)((uintptr_t)&a64 % 64U)); return 0; }\n', "A64=0"),
@@ -183,7 +185,7 @@ jobs:
 
               out = {
                   "runner": "windows-latest",
-                  "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+                  "commit": os.environ.get("GITHUB_SHA", ""),
                   "hosted_win64_zcc_sha256": sha256(zcc_p),
                   "pe32plus_probes": probe_results,
                   "probes_all_pass": all(p["pass"] for p in probe_results),
