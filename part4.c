@@ -319,6 +319,19 @@ static void emit_sysv_ld_nz_flags(Compiler *cc) {
   fprintf(cc->out, "    testl %%eax, %%eax\n");
 }
 
+static int is_aarch64_backend(void) {
+  return backend_ops && backend_ops->ptr_size == 8 &&
+         !(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j');
+}
+
+static void emit_aarch64_fp_nz_flags(Compiler *cc, int is_f32) {
+  if (is_f32) {
+    fprintf(cc->out, "    tst w0, #0x7fffffff\n");
+  } else {
+    fprintf(cc->out, "    tst x0, #0x7fffffffffffffff\n");
+  }
+}
+
 static void emit_sse_fp_nz_flags(Compiler *cc, int is_f32) {
   if (is_f32) {
     fprintf(cc->out, "    movd %%eax, %%xmm0\n    pxor %%xmm1, %%xmm1\n    ucomiss %%xmm1, %%xmm0\n");
@@ -1840,11 +1853,19 @@ static void emit_cond_jump(Compiler *cc, Node *cond, int target_lbl, int branch_
   if (codegen_cond_branch(cc, cond, target_lbl, branch_on_true)) return;
   codegen_expr_checked(cc, cond);
   if (cond && cond->type && is_float_type(cond->type)) {
-    if (is_sysv_ld(cond->type)) {
+    if (is_aarch64_backend()) {
+      emit_aarch64_fp_nz_flags(cc, cond->type->kind == TY_FLOAT);
+    } else if (is_sysv_ld(cond->type)) {
       emit_sysv_ld_nz_flags(cc);
     } else {
       emit_sse_fp_nz_flags(cc, cond->type->kind == TY_FLOAT);
     }
+  } else if (backend_ops) {
+    if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j')) {
+      fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
+    }
+    emit_label_fmt(cc, target_lbl, branch_on_true ? FMT_JNE : FMT_JE);
+    return;
   } else if (cond && cond->type && type_size(cond->type) <= 4) {
     fprintf(cc->out, "    cmpl $0, %%eax\n");
   } else {
@@ -2065,11 +2086,13 @@ void codegen_expr(Compiler *cc, Node *node) {
         float fv = (float)node->f_val;
         unsigned int fbits;
         memcpy(&fbits, &fv, sizeof(float));
-        fprintf(cc->out, "    ldr r0, =%u\n", fbits);
+        if (is_aarch64_backend()) backend_ops->emit_num(cc, (long long)fbits);
+        else fprintf(cc->out, "    ldr r0, =%u\n", fbits);
       } else {
         unsigned long long bits;
         memcpy(&bits, &node->f_val, sizeof(double));
-        fprintf(cc->out, "    ldr r0, =%u\n", (unsigned int)bits);
+        if (is_aarch64_backend()) backend_ops->emit_num(cc, (long long)bits);
+        else fprintf(cc->out, "    ldr r0, =%u\n", (unsigned int)bits);
       }
       return;
     }
@@ -4372,10 +4395,13 @@ sub_common_emit:
       if (is_sysv_ld(node->type)) {
         fprintf(cc->out, "    fchs\n");
       } else if (node->type->kind == TY_FLOAT) {
-        if (backend_ops) fprintf(cc->out, "    eor r0, r0, #-2147483648\n");
+        if (is_aarch64_backend()) fprintf(cc->out, "    eor w0, w0, #0x80000000\n");
+        else if (backend_ops) fprintf(cc->out, "    eor r0, r0, #-2147483648\n");
         else fprintf(cc->out, "    xorl $0x80000000, %%eax\n");
       } else {
-        if (backend_ops) {
+        if (is_aarch64_backend()) {
+          fprintf(cc->out, "    eor x0, x0, #0x8000000000000000\n");
+        } else if (backend_ops) {
           fprintf(cc->out, "    # double negation\n");
         } else {
           fprintf(cc->out, "    movabsq $-9223372036854775808, %%r11\n");
@@ -4427,7 +4453,10 @@ sub_common_emit:
     /* CG-FLOAT-012: float/double operands require SSE zero-compare.
      * cmpq $0, %rax treats -0.0f (0x80000000) as non-zero, wrong. */
     lnot_is_float = node->lhs->type && is_float_type(node->lhs->type);
-    if (!backend_ops && lnot_is_float) {
+    if (is_aarch64_backend() && lnot_is_float) {
+      emit_aarch64_fp_nz_flags(cc, node->lhs->type->kind == TY_FLOAT);
+      fprintf(cc->out, "    cset x0, eq\n");
+    } else if (!backend_ops && lnot_is_float) {
       if (is_sysv_ld(node->lhs->type)) {
         fprintf(cc->out, "    fldz\n");
         fprintf(cc->out, "    fucomip %%st(1), %%st\n");
@@ -4774,7 +4803,10 @@ sub_common_emit:
     /* CG-FLOAT-012: use SSE zero-compare if LHS is float/double */
     land_lhs_float = node->lhs && node->lhs->type && is_float_type(node->lhs->type);
     land_lhs_f32   = land_lhs_float && node->lhs->type->kind == TY_FLOAT;
-    if (!backend_ops && land_lhs_float) {
+    if (is_aarch64_backend() && land_lhs_float) {
+      emit_aarch64_fp_nz_flags(cc, land_lhs_f32);
+      fprintf(cc->out, "    beq .L%d\n", lbl1);
+    } else if (!backend_ops && land_lhs_float) {
       if (is_sysv_ld(node->lhs->type)) {
         emit_sysv_ld_nz_flags(cc);
         fprintf(cc->out, "    je .L%d\n", lbl1);
@@ -4802,7 +4834,10 @@ sub_common_emit:
     codegen_expr_checked(cc, node->rhs);
     land_rhs_float = node->rhs && node->rhs->type && is_float_type(node->rhs->type);
     land_rhs_f32   = land_rhs_float && node->rhs->type->kind == TY_FLOAT;
-    if (!backend_ops && land_rhs_float) {
+    if (is_aarch64_backend() && land_rhs_float) {
+      emit_aarch64_fp_nz_flags(cc, land_rhs_f32);
+      fprintf(cc->out, "    cset x0, ne\n");
+    } else if (!backend_ops && land_rhs_float) {
       if (is_sysv_ld(node->rhs->type)) {
         emit_sysv_ld_nz_flags(cc);
         fprintf(cc->out, "    movzbl %%al, %%eax\n");
@@ -4857,7 +4892,10 @@ sub_common_emit:
     /* CG-FLOAT-012: use SSE zero-compare if LHS is float/double */
     lor_lhs_float = node->lhs && node->lhs->type && is_float_type(node->lhs->type);
     lor_lhs_f32   = lor_lhs_float && node->lhs->type->kind == TY_FLOAT;
-    if (!backend_ops && lor_lhs_float) {
+    if (is_aarch64_backend() && lor_lhs_float) {
+      emit_aarch64_fp_nz_flags(cc, lor_lhs_f32);
+      fprintf(cc->out, "    bne .L%d\n", lbl1);
+    } else if (!backend_ops && lor_lhs_float) {
       if (is_sysv_ld(node->lhs->type)) {
         emit_sysv_ld_nz_flags(cc);
         fprintf(cc->out, "    jne .L%d\n", lbl1);
@@ -4894,7 +4932,10 @@ sub_common_emit:
     codegen_expr_checked(cc, node->rhs);
     lor_rhs_float = node->rhs && node->rhs->type && is_float_type(node->rhs->type);
     lor_rhs_f32   = lor_rhs_float && node->rhs->type->kind == TY_FLOAT;
-    if (!backend_ops && lor_rhs_float) {
+    if (is_aarch64_backend() && lor_rhs_float) {
+      emit_aarch64_fp_nz_flags(cc, lor_rhs_f32);
+      fprintf(cc->out, "    bne .L%d\n", lbl1);
+    } else if (!backend_ops && lor_rhs_float) {
       if (is_sysv_ld(node->rhs->type)) {
         emit_sysv_ld_nz_flags(cc);
         fprintf(cc->out, "    jne .L%d\n", lbl1);
@@ -5469,7 +5510,9 @@ sub_common_emit:
     lbl2 = new_label(cc);
     codegen_expr_checked(cc, node->cond);
     ir_save_result(ternary_cond_ir);
-    if (backend_ops) { if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j')) fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n"); }
+    if (is_aarch64_backend() && node->cond && node->cond->type && is_float_type(node->cond->type)) {
+      emit_aarch64_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
+    } else if (backend_ops) { if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j')) fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n"); }
     else {
       /* CG-FLOAT-012: float/double ternary condition needs SSE zero-compare */
       int tern_is_float = node->cond && node->cond->type &&
@@ -7573,7 +7616,9 @@ void codegen_stmt(Compiler *cc, Node *node) {
     if (!codegen_cond_branch(cc, node->cond, lbl1, 0)) {
       codegen_expr_checked(cc, node->cond);
       ir_save_result(cond_ir);
-      if (backend_ops) fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
+      if (is_aarch64_backend() && node->cond && node->cond->type && is_float_type(node->cond->type)) {
+        emit_aarch64_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
+      } else if (backend_ops) fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
       else {
         /* CG-FLOAT-012: use SSE zero-compare for float/double conditions */
         int cond_is_float = node->cond && node->cond->type &&
@@ -7683,8 +7728,10 @@ void codegen_stmt(Compiler *cc, Node *node) {
     if (!codegen_cond_branch(cc, node->cond, lbl2, 0)) {
       codegen_expr_checked(cc, node->cond);
       ir_save_result(cond_ir);
-      if (backend_ops) {
-        fprintf(cc->out, "    cmp r0, #0\n");
+      if (is_aarch64_backend() && node->cond && node->cond->type && is_float_type(node->cond->type)) {
+        emit_aarch64_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
+      } else if (backend_ops) {
+        fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
       } else if (node->cond && is_sysv_ld(node->cond->type)) {
         emit_sysv_ld_nz_flags(cc);
       } else if (node->cond && node->cond->type && is_float_type(node->cond->type)) {
@@ -7769,7 +7816,9 @@ void codegen_stmt(Compiler *cc, Node *node) {
         if (!codegen_cond_branch(cc, node->cond, lbl2, 0)) {
           codegen_expr_checked(cc, node->cond);
           ir_save_result(cond_ir);
-          if (backend_ops) {
+          if (is_aarch64_backend() && node->cond && node->cond->type && is_float_type(node->cond->type)) {
+            emit_aarch64_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
+          } else if (backend_ops) {
             if (!(backend_ops->jump_mnemonic && backend_ops->jump_mnemonic[0] == 'j'))
               fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
           } else if (is_sysv_ld(node->cond->type)) {
@@ -7881,8 +7930,10 @@ void codegen_stmt(Compiler *cc, Node *node) {
     if (!codegen_cond_branch(cc, node->cond, lbl1, 1)) {
       codegen_expr_checked(cc, node->cond);
       ir_save_result(cond_ir);
-      if (backend_ops) {
-        fprintf(cc->out, "    cmp r0, #0\n");
+      if (is_aarch64_backend() && node->cond && node->cond->type && is_float_type(node->cond->type)) {
+        emit_aarch64_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
+      } else if (backend_ops) {
+        fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
       } else if (node->cond && is_sysv_ld(node->cond->type)) {
         emit_sysv_ld_nz_flags(cc);
       } else if (node->cond && node->cond->type && is_float_type(node->cond->type)) {
