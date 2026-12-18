@@ -214,6 +214,8 @@ jobs:
           $doc | Add-Member -NotePropertyName verdict -NotePropertyValue ($(if ($doc.probes_all_pass -and $smokeRc -eq 2) { "PASS" } else { "FAIL" }))
           $doc | ConvertTo-Json -Depth 10 | Set-Content hosted_windows_qual.json -Encoding utf8
           Get-Content hosted_windows_qual.json
+          if ($doc.verdict -ne "PASS") { throw "Windows qual failed" }
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
