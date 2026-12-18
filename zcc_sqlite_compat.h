@@ -7,10 +7,10 @@
 #ifdef __ZCC__
 /* Missing type definitions under ZCC */
 typedef int pid_t;
-typedef int uid_t;
-typedef int gid_t;
-typedef int mode_t;
-typedef int dev_t;
+typedef unsigned int uid_t;
+typedef unsigned int gid_t;
+typedef unsigned int mode_t;
+typedef unsigned long dev_t;
 
 struct timespec {
     long tv_sec;

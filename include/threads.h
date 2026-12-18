@@ -157,13 +157,18 @@ static void thrd_yield(void) {
 /* ---------------------------------------------------------------- */
 /* Mutex Management                                                 */
 /* ---------------------------------------------------------------- */
-typedef struct {
+#ifndef _ZCC_PTHREAD_MUTEXATTR_T_DEFINED
+#define _ZCC_PTHREAD_MUTEXATTR_T_DEFINED
+typedef union {
     char __size[4];
     int __align;
 } pthread_mutexattr_t;
+#endif
+#ifndef _ZCC_PTHREAD_H_
 extern int pthread_mutexattr_init(pthread_mutexattr_t *attr);
 extern int pthread_mutexattr_settype(pthread_mutexattr_t *attr, int kind);
 extern int pthread_mutexattr_destroy(pthread_mutexattr_t *attr);
+#endif
 
 static int mtx_init(mtx_t *mtx, int type) {
     if (type & mtx_recursive) {

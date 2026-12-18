@@ -356,6 +356,8 @@ static long long parse_const_expr_unary(Compiler *cc) {
     }
     return parse_const_expr_primary(cc);
 }
+static int g_const_expr_nonconst = 0;
+
 static long long parse_const_expr_primary(Compiler *cc) {
     if (cc->tk == TK_LPAREN) {
         long long val;
@@ -389,14 +391,20 @@ static long long parse_const_expr_primary(Compiler *cc) {
                     next_token(cc);
                     a1 = parse_const_expr(cc);
                     expect(cc, TK_RPAREN);
-                    return zcc_eval_const_bit_builtin2(bname, a0, a1, &out_v) ? out_v : 0;
+                    if (zcc_eval_const_bit_builtin2(bname, a0, a1, &out_v)) return out_v;
+                    g_const_expr_nonconst = 1;
+                    return 0;
                 }
             }
             expect(cc, TK_RPAREN);
-            return zcc_eval_const_bit_builtin(bname, a0, &out_v) ? out_v : 0;
+            if (zcc_eval_const_bit_builtin(bname, a0, &out_v)) return out_v;
+            g_const_expr_nonconst = 1;
+            return 0;
         }
+        g_const_expr_nonconst = 1;
         return 0;
     }
+    g_const_expr_nonconst = 1;
     next_token(cc);
     return 0;
 }
@@ -1024,8 +1032,11 @@ Type *parse_type(Compiler *cc) {
                 at = parse_declarator(cc, at, dummy);
                 if (at) req_align = at->align;
             } else {
+                g_const_expr_nonconst = 0;
                 long long val = parse_const_expr(cc);
-                if (val < 0) {
+                if (g_const_expr_nonconst) {
+                    error(cc, "_Alignas requires an integer constant expression");
+                } else if (val < 0) {
                     error(cc, "_Alignas value must not be negative");
                 } else if (val > 0 && (val & (val - 1)) != 0) {
                     error(cc, "_Alignas value is not a supported power-of-two alignment");
@@ -4320,6 +4331,7 @@ Node *parse_stmt_internal(Compiler *cc) {
         if (cc->tk == TK_TYPEDEF) is_typedef = 1;
         base = parse_type(cc);
         int is_static_local = cc->current_is_static;
+        int decl_requested_align = cc->current_requested_align;
 
         /* handle multiple declarators: int a, b, c; */
         {
@@ -4348,11 +4360,13 @@ Node *parse_stmt_internal(Compiler *cc) {
                         sym = scope_add_local(cc, vname, vtype);
                         sym->is_local = 0;
                         sym->is_global = 1;
+                        sym->requested_align = decl_requested_align;
                         strncpy(sym->asm_name, mangled, MAX_IDENT - 1);
 
                         Node *gvar = node_new(cc, ND_GLOBAL_VAR, line);
                         strncpy(gvar->name, mangled, MAX_IDENT - 1);
                         gvar->type = vtype;
+                        gvar->sym = sym;
                         gvar->is_static = 1;
                         gvar->is_extern = 0;
 
@@ -4387,6 +4401,8 @@ Node *parse_stmt_internal(Compiler *cc) {
                         if (cc->num_globals < MAX_GLOBALS) cc->globals[cc->num_globals++] = gvar;
                     } else {
                         sym = scope_add_local(cc, vname, vtype);
+                        if (decl_requested_align > sym->requested_align)
+                            sym->requested_align = decl_requested_align;
 
                         /* initializer? */
                         if (cc->tk == TK_ASSIGN) {
@@ -5490,6 +5506,7 @@ Node *parse_program(Compiler *cc) {
         /* global variable */
         {
             Node *gvar;
+            int decl_requested_align = cc->current_requested_align;
             if (cc->pending_weak) { is_weak = 1; cc->pending_weak = 0; }
             gvar = node_new(cc, ND_GLOBAL_VAR, line);
             strncpy(gvar->name, name, MAX_IDENT - 1);
@@ -5504,6 +5521,8 @@ Node *parse_program(Compiler *cc) {
                 Symbol *sym;
                 sym = scope_add(cc, name, dtype);
                 sym->is_global = 1;
+                sym->requested_align = decl_requested_align;
+                gvar->sym = sym;
             }
 
             /* initializer */
@@ -5561,6 +5580,8 @@ Node *parse_program(Compiler *cc) {
 
                 sym2 = scope_add(cc, name2, dtype2);
                 sym2->is_global = 1;
+                sym2->requested_align = decl_requested_align;
+                gvar2->sym = sym2;
 
                 if (cc->tk == TK_ASSIGN) {
                     next_token(cc);

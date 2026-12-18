@@ -319,6 +319,15 @@ static void emit_sysv_ld_nz_flags(Compiler *cc) {
   fprintf(cc->out, "    testl %%eax, %%eax\n");
 }
 
+static void emit_sse_fp_nz_flags(Compiler *cc, int is_f32) {
+  if (is_f32) {
+    fprintf(cc->out, "    movd %%eax, %%xmm0\n    pxor %%xmm1, %%xmm1\n    ucomiss %%xmm1, %%xmm0\n");
+  } else {
+    fprintf(cc->out, "    movq %%rax, %%xmm0\n    pxor %%xmm1, %%xmm1\n    ucomisd %%xmm1, %%xmm0\n");
+  }
+  fprintf(cc->out, "    setne %%al\n    setp %%r11b\n    orb %%r11b, %%al\n    movzbl %%al, %%eax\n    testl %%eax, %%eax\n");
+}
+
 static void emit_sysv_ld_bytes(Compiler *cc, const unsigned char ld10[10]) {
   unsigned int w0 = 0, w1 = 0;
   unsigned short w2 = 0;
@@ -1831,10 +1840,10 @@ static void emit_cond_jump(Compiler *cc, Node *cond, int target_lbl, int branch_
   if (codegen_cond_branch(cc, cond, target_lbl, branch_on_true)) return;
   codegen_expr_checked(cc, cond);
   if (cond && cond->type && is_float_type(cond->type)) {
-    if (cond->type->kind == TY_FLOAT) {
-      fprintf(cc->out, "    movd %%eax, %%xmm0\n    pxor %%xmm1, %%xmm1\n    ucomiss %%xmm1, %%xmm0\n");
+    if (is_sysv_ld(cond->type)) {
+      emit_sysv_ld_nz_flags(cc);
     } else {
-      fprintf(cc->out, "    movq %%rax, %%xmm0\n    pxor %%xmm1, %%xmm1\n    ucomisd %%xmm1, %%xmm0\n");
+      emit_sse_fp_nz_flags(cc, cond->type->kind == TY_FLOAT);
     }
   } else if (cond && cond->type && type_size(cond->type) <= 4) {
     fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -4442,6 +4451,7 @@ sub_common_emit:
       fprintf(cc->out, "    sete %%al\n");
       fprintf(cc->out, "    setnp %%r11b\n");
       fprintf(cc->out, "    andb %%r11b, %%al\n");
+      fprintf(cc->out, "    movzbl %%al, %%eax\n");
       }
     } else {
       if (backend_ops) {
@@ -4769,18 +4779,8 @@ sub_common_emit:
         emit_sysv_ld_nz_flags(cc);
         fprintf(cc->out, "    je .L%d\n", lbl1);
       } else {
-      if (land_lhs_f32) {
-        fprintf(cc->out, "    movd %%eax, %%xmm0\n");
-        fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-        fprintf(cc->out, "    ucomiss %%xmm1, %%xmm0\n");
-      } else {
-        fprintf(cc->out, "    movq %%rax, %%xmm0\n");
-        fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-        fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
-      }
-      /* Jump to false-label if LHS is zero (ZF=1) or NaN (PF=1) */
-      fprintf(cc->out, "    jp .L%d\n", lbl1);
-      fprintf(cc->out, "    je .L%d\n", lbl1);
+        emit_sse_fp_nz_flags(cc, land_lhs_f32);
+        fprintf(cc->out, "    je .L%d\n", lbl1);
       }
     } else {
       if (backend_ops) {
@@ -4807,17 +4807,7 @@ sub_common_emit:
         emit_sysv_ld_nz_flags(cc);
         fprintf(cc->out, "    movzbl %%al, %%eax\n");
       } else {
-      if (land_rhs_f32) {
-        fprintf(cc->out, "    movd %%eax, %%xmm0\n");
-        fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-        fprintf(cc->out, "    ucomiss %%xmm1, %%xmm0\n");
-      } else {
-        fprintf(cc->out, "    movq %%rax, %%xmm0\n");
-        fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-        fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
-      }
-      fprintf(cc->out, "    setne %%al\n");
-      fprintf(cc->out, "    movzbl %%al, %%eax\n");
+        emit_sse_fp_nz_flags(cc, land_rhs_f32);
       }
     } else {
       if (backend_ops) {
@@ -5487,16 +5477,7 @@ sub_common_emit:
       if (tern_is_float && is_sysv_ld(node->cond->type)) {
         emit_sysv_ld_nz_flags(cc);
       } else if (tern_is_float) {
-        int tern_f32 = node->cond->type->kind == TY_FLOAT;
-        if (tern_f32) {
-          fprintf(cc->out, "    movd %%eax, %%xmm0\n");
-          fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-          fprintf(cc->out, "    ucomiss %%xmm1, %%xmm0\n");
-        } else {
-          fprintf(cc->out, "    movq %%rax, %%xmm0\n");
-          fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-          fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
-        }
+        emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
       } else {
         if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
           fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -7600,17 +7581,7 @@ void codegen_stmt(Compiler *cc, Node *node) {
         if (cond_is_float && is_sysv_ld(node->cond->type)) {
           emit_sysv_ld_nz_flags(cc);
         } else if (cond_is_float) {
-          int cond_f32 = node->cond->type->kind == TY_FLOAT;
-          if (cond_f32) {
-            fprintf(cc->out, "    movd %%eax, %%xmm0\n");
-            fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-            fprintf(cc->out, "    ucomiss %%xmm1, %%xmm0\n");
-          } else {
-            fprintf(cc->out, "    movq %%rax, %%xmm0\n");
-            fprintf(cc->out, "    pxor %%xmm1, %%xmm1\n");
-            fprintf(cc->out, "    ucomisd %%xmm1, %%xmm0\n");
-          }
-          /* je = zero (false); also jump if ZF via je after ucomiss */
+          emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
         } else {
           if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
             fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -7687,6 +7658,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
       if (!codegen_cond_branch(cc, node->cond, lbl1, 1)) {
         codegen_expr_checked(cc, node->cond);
         if (node->cond && is_sysv_ld(node->cond->type)) emit_sysv_ld_nz_flags(cc);
+        else if (node->cond && node->cond->type && is_float_type(node->cond->type))
+          emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
         else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4)
           fprintf(cc->out, "    cmpl $0, %%eax\n");
         else
@@ -7714,6 +7687,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
         fprintf(cc->out, "    cmp r0, #0\n");
       } else if (node->cond && is_sysv_ld(node->cond->type)) {
         emit_sysv_ld_nz_flags(cc);
+      } else if (node->cond && node->cond->type && is_float_type(node->cond->type)) {
+        emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
       } else {
         if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
           fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -7799,6 +7774,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
               fprintf(cc->out, (backend_ops->ptr_size == 8) ? "    cmp x0, #0\n" : "    cmp r0, #0\n");
           } else if (is_sysv_ld(node->cond->type)) {
             emit_sysv_ld_nz_flags(cc);
+          } else if (node->cond && node->cond->type && is_float_type(node->cond->type)) {
+            emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
           } else {
             if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
               fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -7849,6 +7826,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
       if (!codegen_cond_branch(cc, node->cond, lbl1, 1)) {
         codegen_expr_checked(cc, node->cond);
         if (is_sysv_ld(node->cond->type)) emit_sysv_ld_nz_flags(cc);
+        else if (node->cond && node->cond->type && is_float_type(node->cond->type))
+          emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
         else if (node->cond && node->cond->type && type_size(node->cond->type) <= 4)
           fprintf(cc->out, "    cmpl $0, %%eax\n");
         else
@@ -7906,6 +7885,8 @@ void codegen_stmt(Compiler *cc, Node *node) {
         fprintf(cc->out, "    cmp r0, #0\n");
       } else if (node->cond && is_sysv_ld(node->cond->type)) {
         emit_sysv_ld_nz_flags(cc);
+      } else if (node->cond && node->cond->type && is_float_type(node->cond->type)) {
+        emit_sse_fp_nz_flags(cc, node->cond->type->kind == TY_FLOAT);
       } else {
         if (node->cond && node->cond->type && type_size(node->cond->type) <= 4) {
           fprintf(cc->out, "    cmpl $0, %%eax\n");
@@ -9726,7 +9707,10 @@ static int eval_const_call_math(Node *elem, long long *out_bits) {
             memcpy(&arg0, &arg0_bits, sizeof(double));
         }
 
-        if (strcmp(elem->func_name, "sqrt") == 0 || strcmp(elem->func_name, "sqrtf") == 0) out = det_sqrt_d(arg0);
+        if (strcmp(elem->func_name, "sqrt") == 0 || strcmp(elem->func_name, "sqrtf") == 0) {
+            if (arg0 < 0.0 || arg0 != arg0) return 0;
+            out = det_sqrt_d(arg0);
+        }
         else if (strcmp(elem->func_name, "sin") == 0 || strcmp(elem->func_name, "sinf") == 0) out = det_sin_d(arg0);
         else if (strcmp(elem->func_name, "cos") == 0 || strcmp(elem->func_name, "cosf") == 0) out = det_cos_d(arg0);
         else out = det_fabs_d(arg0);
@@ -10053,11 +10037,19 @@ static long long eval_const_expr_p4_raw(Node *elem, int *ok) {
         }
         return bnot_v;
     }
-    if (elem->kind == ND_LNOT) return !eval_const_expr_p4(elem->lhs, ok);
+    if (elem->kind == ND_LNOT) {
+        if (elem->lhs && elem->lhs->type && is_float_type(elem->lhs->type)) { *ok = 0; return 0; }
+        return !eval_const_expr_p4(elem->lhs, ok);
+    }
     /* Relational + logical ops — needed for ternary denominator patterns */
     if (elem->kind == ND_EQ || elem->kind == ND_NE || elem->kind == ND_LT ||
         elem->kind == ND_LE || elem->kind == ND_GT || elem->kind == ND_GE ||
         elem->kind == ND_LAND || elem->kind == ND_LOR) {
+        if ((elem->lhs && elem->lhs->type && is_float_type(elem->lhs->type)) ||
+            (elem->rhs && elem->rhs->type && is_float_type(elem->rhs->type))) {
+            *ok = 0;
+            return 0;
+        }
         int lok = 1, rok = 1;
         long long lv = eval_const_expr_p4(elem->lhs, &lok);
         long long rv = eval_const_expr_p4(elem->rhs, &rok);
@@ -10091,6 +10083,7 @@ static long long eval_const_expr_p4_raw(Node *elem, int *ok) {
     }
     /* Ternary constant folding — closes seed498: INT_MIN / (cond==0 ? 1 : cond) */
     if (elem->kind == ND_TERNARY && elem->cond && elem->then_body && elem->else_body) {
+        if (elem->cond->type && is_float_type(elem->cond->type)) { *ok = 0; return 0; }
         int cok = 1;
         long long cv = eval_const_expr_p4(elem->cond, &cok);
         if (!cok) { *ok = 0; return 0; }
