@@ -258,8 +258,13 @@ def seal_capsule() -> int:
     print("[G49] Double-building deterministic PAX capsule...", flush=True)
     tgz1 = CAP_DIR / "zkaedi_bebaiosis_omega_capsule.tar.gz"
     tgz2 = Path("/tmp/beb_repro_check.tar.gz")
-    h1 = write_deterministic_tar_gz(CAP_DIR, tgz1, EXCLUDES)
-    h2 = write_deterministic_tar_gz(CAP_DIR, tgz2, EXCLUDES)
+    skip_tgz = frozenset({
+        "zkaedi_bebaiosis_omega_capsule.tar.gz",
+        "manifest/G49_OUTER_BINDING_ATTESTATION.json",
+        "manifest/G49_OUTER_BINDING_SIGNATURE.json",
+    })
+    h1 = write_deterministic_tar_gz(CAP_DIR, tgz1, skip_tgz)
+    h2 = write_deterministic_tar_gz(CAP_DIR, tgz2, skip_tgz)
     tgz2.unlink(missing_ok=True)
     tgz_repro_ok = (h1 == h2)
 
