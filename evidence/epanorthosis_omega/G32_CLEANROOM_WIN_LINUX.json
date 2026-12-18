@@ -1,0 +1,46 @@
+{
+  "gate": "G32_CLEANROOM_WIN_LINUX",
+  "generated_utc": "2026-12-18T02:06:06.613505+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "source_commit": "27e5b338ef9bb83b4cf31a779a52902f11d3be51",
+  "native_windows_compiler_execution": "EXECUTED_NATIVE",
+  "native_windows_pe32plus_execution": "BLOCKED_BY_OS_POLICY",
+  "linux_cleanroom": {
+    "source_commit": "27e5b338ef9bb83b4cf31a779a52902f11d3be51",
+    "build_rc": 0,
+    "warnings": 0,
+    "rebuilt_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+    "matches_wt_zcc": true,
+    "stage2_eq_stage3_s": true,
+    "stage2_eq_stage3_o": true,
+    "probe_stdout": "G32_LIN=1:0",
+    "rust_verifier_compile_rc": 0,
+    "pass": true
+  },
+  "windows11_cleanroom": {
+    "rustc_compile_rc": 0,
+    "rustc_stderr": "",
+    "rust_verifier_win_ran": true,
+    "win64_zcc_asm_rc": 0,
+    "win64_zcc_exe_rc": 0,
+    "win64_zcc_emitted_pe_valid": true,
+    "native_windows_compiler_execution": "EXECUTED_NATIVE",
+    "native_windows_pe32plus_execution": "BLOCKED_BY_OS_POLICY",
+    "win64_zcc_pe_exec_os_error": "OSError: [WinError 4551] An Application Control policy has blocked this file",
+    "pe_header_valid": true,
+    "g20_g29_prior_native_win11_pe32plus_verified": true,
+    "mingw_cross_build": {
+      "ok": true,
+      "sha256": "8bef7d16796742d0d5e211b9e5f771f441137d2d0aafc486aa3cd00cdf6b02b7",
+      "stderr": ""
+    },
+    "pass": true
+  },
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 84.74,
+  "verdict": "PASS"
+}

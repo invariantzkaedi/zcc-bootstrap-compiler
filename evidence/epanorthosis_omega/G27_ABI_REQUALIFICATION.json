@@ -1,0 +1,16 @@
+{
+  "gate": "G27_ABI_REQUALIFICATION",
+  "generated_utc": "2026-12-17T12:17:27.707901+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "cross_tu_interop_script_pass": true,
+  "test_abi_c_pass": true,
+  "cross_tu_pthread_abi_both_dirs_pass": true,
+  "negative_control_abi_mismatch_detected": true,
+  "total": 5500,
+  "passed": 5500,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 32.5,
+  "verdict": "PASS"
+}

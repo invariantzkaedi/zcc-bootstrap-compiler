@@ -1,0 +1,95 @@
+{
+  "gate": "G30_BOOTSTRAP_CONVERGENCE_DDC",
+  "generated_utc": "2026-12-18T01:38:11.074616+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "strict_warnings_0": {
+    "gcc15_warning_count": 0,
+    "clang21_warning_count": 0,
+    "pass": true
+  },
+  "modes_234": [
+    {
+      "mode": "O0",
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "stage2": {
+        "s_sha256": "8a84cf8b1bd983cd11d03584866d78b50468ccce7931d8610571f4436c11657e",
+        "o_sha256": "8bc55bb59f8f0795dcef455e2ef6a98934a492f61bb6aa22813f5c6425d37da0",
+        "stripped_sha256": "8e3bc8ff2c5ff6bd2f6bd1ad88aa1ceb6552064cede98c7ee5d399c4d579de14"
+      },
+      "elapsed_s": 228.35,
+      "pass": true
+    },
+    {
+      "mode": "O1",
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "stage2": {
+        "s_sha256": "7099ec1a2a75aac9d88b3fb1ecfb6f659c635554a91ac508a51afaabd42ac722",
+        "o_sha256": "d40d6d3af649625d6788c7d0ba7011f0f81a0f1b860378b7b84677793eb7b7db",
+        "stripped_sha256": "656172113d15144c5819c608fbfa9818fad05f2ce14edeb99ae2f02dde9b103a"
+      },
+      "elapsed_s": 148.41,
+      "pass": true
+    },
+    {
+      "mode": "O2",
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "stage2": {
+        "s_sha256": "4a102f6fc363d5d3baa8e71c7369240aaf4d97cf60fb6df154ce09418ce926d7",
+        "o_sha256": "54303261c41bcf06a7df5a937743c554eb10a0b70f35a61db70e389817c924c9",
+        "stripped_sha256": "77a8716dee74c516bda0c96d87c70f9db2ca6bc6eb4b8e23ff79b6fb8df428cd"
+      },
+      "elapsed_s": 94.39,
+      "pass": true
+    },
+    {
+      "mode": "Os",
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "stage2": {
+        "s_sha256": "e84a4cd394fc5952aa1004320b7278ea3e95cc259612ce4dddead431232b748c",
+        "o_sha256": "4f5cbcb91ba803e6a5b7190c0d7ba2614849e790b1b7b5fb79a5038dfaa65669",
+        "stripped_sha256": "f7a725f33096657c9dd70126e80ac2f77fe57862f3ce74f3577956037ba8ad92"
+      },
+      "elapsed_s": 75.87,
+      "pass": true
+    },
+    {
+      "mode": "O2_verify_fatal",
+      "s_match_234": true,
+      "o_match_234": true,
+      "stripped_elf_match_234": true,
+      "stage2": {
+        "s_sha256": "4a102f6fc363d5d3baa8e71c7369240aaf4d97cf60fb6df154ce09418ce926d7",
+        "o_sha256": "54303261c41bcf06a7df5a937743c554eb10a0b70f35a61db70e389817c924c9",
+        "stripped_sha256": "77a8716dee74c516bda0c96d87c70f9db2ca6bc6eb4b8e23ff79b6fb8df428cd"
+      },
+      "elapsed_s": 72.97,
+      "pass": true
+    }
+  ],
+  "wheeler_ddc_gcc15_vs_clang21": {
+    "gcc_stage1_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+    "clang_stage1_sha256": "0811728e227a4d3d2cd81dd88791967a7cc5a3f34c9c6715682be120da0569a0",
+    "stage2_s_sha256": "4a102f6fc363d5d3baa8e71c7369240aaf4d97cf60fb6df154ce09418ce926d7",
+    "stage2_stripped_sha256": "77a8716dee74c516bda0c96d87c70f9db2ca6bc6eb4b8e23ff79b6fb8df428cd",
+    "matches_o2_fixed_point": true,
+    "pass": true
+  },
+  "gate_sh_rc": 0,
+  "gate_sh_self_test_rc": 0,
+  "selfhost_sovereign_rc": 0,
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 902.27,
+  "verdict": "PASS"
+}

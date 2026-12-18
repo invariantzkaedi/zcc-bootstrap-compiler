@@ -1,0 +1,68 @@
+{
+  "gate": "G18_REPRODUCE_9_FAILURES",
+  "generated_utc": "2026-12-17T11:31:30.575441+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "cases": [
+    {
+      "id": "test_float:probe_neg_zero_truth",
+      "reproduced": true,
+      "exec_rc": 1,
+      "stdout_tail": "== 0\n[PASS] (-0.0f) || 0.0f == 0\n[PASS] (-0.0f) || 1.0f == 1\n[PASS] if(-0.0f) not taken\n\n=== Positive control: these must all pass regardless ===\n[PASS] !(0.0f) == 1\n[FAIL] !(1.0f) == 0  0=0 f_not(pos_one)=1065353216\n[PASS] 1.0f && 1.0f == 1\n[PASS] 0.0f || 0.0f == 0\n[PASS] if(1.0f) taken\n[PASS] if(0.0f) not taken\n\n=== FINAL: 9 passed, 2 failed ===\n",
+      "pass": true
+    },
+    {
+      "id": "tests_regressions:ieee754_torture.c",
+      "reproduced": true,
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "tests_regressions:test_alignas_negative.c",
+      "reproduced": true,
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "limit_001_007:limit002:threads_create_join",
+      "reproduced": true,
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "limit_001_007:limit002:threads_mutex",
+      "reproduced": true,
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "limit_001_007:limit002:threads_condvar",
+      "reproduced": true,
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "limit_001_007:limit002:threads_tss",
+      "reproduced": true,
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "limit_001_007:limit002:threads_once",
+      "reproduced": true,
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "test_corpus",
+      "reproduced": true,
+      "stdout_tail": "CORPUS_TOTAL=420\nCORPUS_PASS=396\nCORPUS_FAIL=24\nCORPUS_PCT=94.3%\nFAIL_LIST=[ test_bind.c test_c_inference.c test_float.c test_harness3.c test_harness4.c test_harness5.c test_kraken_weights.c test_mem.c test_pointer_ssa_intervals.c test_posix_bridge_native.c ]\nSTATUS=DEGRADED (24 failures)\n",
+      "pass": true
+    }
+  ],
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

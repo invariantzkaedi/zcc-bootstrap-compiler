@@ -1,0 +1,246 @@
+{
+  "gate": "G24_FULL_HISTORICAL_REPLAY",
+  "generated_utc": "2026-12-17T11:55:37.855542+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "checks": [
+    {
+      "id": "tests_regressions",
+      "total": 37,
+      "passed": 37,
+      "failed": 0,
+      "cases": [
+        {
+          "file": "ieee754_torture.c",
+          "pass": true
+        },
+        {
+          "file": "repro_callee_saved_pressure.c",
+          "pass": true
+        },
+        {
+          "file": "repro_chain_min.c",
+          "pass": true
+        },
+        {
+          "file": "repro_mixed_abi_classification.c",
+          "pass": true
+        },
+        {
+          "file": "repro_struct_progression.c",
+          "pass": true
+        },
+        {
+          "file": "t_cast_signext_width.c",
+          "pass": true
+        },
+        {
+          "file": "t_div_signedness.c",
+          "pass": true
+        },
+        {
+          "file": "t_phi_width.c",
+          "pass": true
+        },
+        {
+          "file": "t_pragma_pack_nesting.c",
+          "pass": true
+        },
+        {
+          "file": "t_shift_mask.c",
+          "pass": true
+        },
+        {
+          "file": "t_short_circuit.c",
+          "pass": true
+        },
+        {
+          "file": "t_sret_large.c",
+          "pass": true
+        },
+        {
+          "file": "t_variadic_sum.c",
+          "pass": true
+        },
+        {
+          "file": "t_volatile_barrier.c",
+          "pass": true
+        },
+        {
+          "file": "t_zkaedi_rigging_regressions.c",
+          "pass": true
+        },
+        {
+          "file": "test_abi_complex.c",
+          "pass": true
+        },
+        {
+          "file": "test_aggregate_stack.c",
+          "pass": true
+        },
+        {
+          "file": "test_alignas.c",
+          "pass": true
+        },
+        {
+          "file": "test_alignas_negative.c",
+          "pass": true
+        },
+        {
+          "file": "test_bitfields.c",
+          "pass": true
+        },
+        {
+          "file": "test_broken_packed_abi.c",
+          "pass": true
+        },
+        {
+          "file": "test_cg_sigfpe_003_diff.c",
+          "pass": true
+        },
+        {
+          "file": "test_complex.c",
+          "pass": true
+        },
+        {
+          "file": "test_complex_negative.c",
+          "pass": true
+        },
+        {
+          "file": "test_fp_casts.c",
+          "pass": true
+        },
+        {
+          "file": "test_g23_typedef_compat.c",
+          "pass": true
+        },
+        {
+          "file": "test_g23_typedef_conflict_neg.c",
+          "pass": true
+        },
+        {
+          "file": "test_g41_pthread_conformance.c",
+          "pass": true
+        },
+        {
+          "file": "test_g48_sqlite_official.c",
+          "pass": true
+        },
+        {
+          "file": "test_g51_concurrency.c",
+          "pass": true
+        },
+        {
+          "file": "test_generic.c",
+          "pass": true
+        },
+        {
+          "file": "test_generic_negative.c",
+          "pass": true
+        },
+        {
+          "file": "test_packed_boundary_diff.c",
+          "pass": true
+        },
+        {
+          "file": "test_safe_div.c",
+          "pass": true
+        },
+        {
+          "file": "test_string_ir.c",
+          "pass": true
+        },
+        {
+          "file": "test_tls.c",
+          "pass": true
+        },
+        {
+          "file": "test_tm_conflict.c",
+          "pass": true
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "compat_smoke",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "test_ir",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "check_rust_c_ffi",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "test_xmm",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "test_float",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "test_ir_bridge_guard_neg",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "dynamis_z3_smt2_direct",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "limit_001_007_probes",
+      "total": 19,
+      "passed": 19,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "upstream_projects",
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "pass": true
+    },
+    {
+      "id": "corpus_reconciled",
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "corpus_total": 420,
+      "corpus_passed": 401,
+      "corpus_failed_non_compiler": 19,
+      "corpus_compiler_defects_remaining": 0,
+      "unexpected_failures": [],
+      "pass": true
+    }
+  ],
+  "total": 11,
+  "passed": 11,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "corpus_compiler_defects_remaining": 0
+}

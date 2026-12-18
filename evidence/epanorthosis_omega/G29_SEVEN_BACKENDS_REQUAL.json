@@ -1,0 +1,85 @@
+{
+  "gate": "G29_SEVEN_BACKENDS_REQUAL",
+  "generated_utc": "2026-12-17T12:20:27.998135+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "oracle_stdout": "ZCC_B7=14067784297808",
+  "backends": {
+    "x86_64_sysv": {
+      "execution_environment": "native_linux_x86_64",
+      "modes": {
+        "-O0": {
+          "rc": 0,
+          "pass": true
+        },
+        "-O2": {
+          "rc": 0,
+          "pass": true
+        },
+        "-Os": {
+          "rc": 0,
+          "pass": true
+        }
+      },
+      "zld_direct_pass": true,
+      "pass": true
+    },
+    "win64_pe32plus": {
+      "execution_environment": "native_windows11_x86_64",
+      "pe_magic_ok": true,
+      "win_exec_rc": 0,
+      "oracle_match": true,
+      "pass": true
+    },
+    "wasm32_wasi": {
+      "execution_environments": [
+        "node_wasi",
+        "wasmtime_wasi"
+      ],
+      "wasm_validate_ok": true,
+      "measured_zcc_wasm_bytes": 1465530,
+      "measured_zcc_wasm_sha256": "daeae3107dc42f7f37bd46694c04afe2b43a7a380b5380dc05c7436a506c9569",
+      "wasi_selfhost_rc": 0,
+      "pass": true
+    },
+    "aarch64": {
+      "execution_environment": "qemu_aarch64_emulated",
+      "direct_elf_pass": false,
+      "gnu_cross_pass": true,
+      "pass": true
+    },
+    "riscv64": {
+      "execution_environment": "qemu_riscv64_emulated",
+      "oracle_exit_code": 72,
+      "qemu_exit_code": 72,
+      "quad_suite_rc": 0,
+      "pass": true
+    },
+    "ptx_sm120": {
+      "execution_environment": "nvidia_wsl2_libcuda (NVIDIA GeForce RTX 5070 Laptop GPU, 576.76)",
+      "ptx_header_ok": true,
+      "track21a_run_rc": 0,
+      "pass": true
+    },
+    "vulkan_spirv_1_0": {
+      "execution_environments": [
+        "vulkan_wsl2_llvmpipe",
+        "native_win64_vulkan_if_present"
+      ],
+      "spirv_kernels_validated": 13,
+      "spirv_val_1_0_ok": true,
+      "track21b_llvmpipe_rc": 0,
+      "hw_vulkan_verdict": null,
+      "pass": true
+    }
+  },
+  "excluded_backend_limitations": {
+    "aarch64": "Integer/struct/loop ABI qualified; IEEE-754 float logical ops remain excluded per G20."
+  },
+  "total": 7,
+  "passed": 7,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 122.93,
+  "verdict": "PASS"
+}

@@ -1,0 +1,69 @@
+{
+  "gate": "G17_HENOSIS_AUTHENTICATION",
+  "generated_utc": "2026-12-17T11:30:39.836489+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "frozen_henosis_commit": "502048b118c695b08cf1753eca5fac429293c553",
+  "frozen_henosis_capsule_sha256": "4a2aa78bb4994928a11fc2f50d055d6006b369b3e25d009e75c50efad7754920",
+  "checks": [
+    {
+      "id": "REF_henosis-omega-v1-frozen^{commit}",
+      "pass": true,
+      "expected": "502048b118c695b08cf1753eca5fac429293c553",
+      "got": "502048b118c695b08cf1753eca5fac429293c553",
+      "match": true
+    },
+    {
+      "id": "REF_zkaedi/henosis-omega",
+      "pass": true,
+      "expected": "502048b118c695b08cf1753eca5fac429293c553",
+      "got": "502048b118c695b08cf1753eca5fac429293c553",
+      "match": true
+    },
+    {
+      "id": "REF_main",
+      "pass": true,
+      "expected": "775f5dadba9368d3ec293d732738311666b96792",
+      "got": "775f5dadba9368d3ec293d732738311666b96792",
+      "match": true
+    },
+    {
+      "id": "REF_zkaedi/dynamis-omega",
+      "pass": true,
+      "expected": "79f5af2092471b69186bea418209dae84dfa5c80",
+      "got": "79f5af2092471b69186bea418209dae84dfa5c80",
+      "match": true
+    },
+    {
+      "id": "REF_aether/v6.3.0-anexelegktos",
+      "pass": true,
+      "expected": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+      "got": "3a98693d306f6e83eb480f58ce8f6894ac470c67",
+      "match": true
+    },
+    {
+      "id": "HEN_ZCC_SHA",
+      "expected": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+      "got": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+      "pass": true
+    },
+    {
+      "id": "HEN_CAPSULE_SHA",
+      "expected": "4a2aa78bb4994928a11fc2f50d055d6006b369b3e25d009e75c50efad7754920",
+      "got": "4a2aa78bb4994928a11fc2f50d055d6006b369b3e25d009e75c50efad7754920",
+      "pass": true
+    },
+    {
+      "id": "UNMODIFIED_BUILD_STRICT",
+      "rc": 0,
+      "epan_zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+      "matches_henosis": true,
+      "pass": true
+    }
+  ],
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

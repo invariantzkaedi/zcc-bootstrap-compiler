@@ -1,0 +1,112 @@
+{
+  "gate": "G23_THREADING_ABI_CONFORMANCE",
+  "generated_utc": "2026-12-17T11:50:31.671905+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "checks": [
+    {
+      "id": "SIZEOF_ALIGNOF_GLIBC_PARITY",
+      "gcc": "40,8,4,4,48,8,4,4,4,4",
+      "zcc": "40,8,4,4,48,8,4,4,4,4",
+      "pass": true
+    },
+    {
+      "id": "HDR_THREADS_ONLY",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "HDR_PTHREAD_ONLY",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "HDR_PTHREAD_THEN_THREADS",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "HDR_THREADS_THEN_PTHREAD",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_atomic_parse_positive",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_atomic_parse_negative",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_atomic_type_contexts",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_atomic_semantics",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_attributes_positive",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_attributes_malformed",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_attributes_placement",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_generic_regression",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_threads_create_join",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_threads_mutex",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_threads_condvar",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_threads_tss",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_threads_once",
+      "pass": true
+    },
+    {
+      "id": "LIMIT002_FULL_GAUNTLET_MUTATION",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "CROSS_TU_ZCC_CALLER_GCC_CALLEE",
+      "pass": true
+    },
+    {
+      "id": "CROSS_TU_GCC_CALLER_ZCC_CALLEE",
+      "pass": true
+    },
+    {
+      "id": "ROOT_CWD_TEST_G41_PTHREAD",
+      "pass": true
+    },
+    {
+      "id": "ROOT_CWD_TEST_G51_CONCURRENCY",
+      "pass": true
+    }
+  ],
+  "total": 23,
+  "passed": 23,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

@@ -1,0 +1,29 @@
+{
+  "gate": "G26_FRESH_BLIND_DIFFERENTIAL",
+  "generated_utc": "2026-12-17T12:16:42.955002+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "holdout_seed": 2026121799,
+  "families": [
+    "float_double_logicals",
+    "bitfields",
+    "structs",
+    "arrays_loops",
+    "switches",
+    "safe_signed_neg_zero"
+  ],
+  "oracles": [
+    "gcc -O2",
+    "clang -O2"
+  ],
+  "total": 50000,
+  "passed": 50000,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "ubsan_batches_checked": 25,
+  "ubsan_functions_checked": 5000,
+  "ubsan_clean_batches": 25,
+  "negative_control_divergence_detected": true,
+  "elapsed_s": 302.2,
+  "verdict": "PASS"
+}

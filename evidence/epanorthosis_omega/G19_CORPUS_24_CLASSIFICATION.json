@@ -1,0 +1,325 @@
+{
+  "gate": "G19_CORPUS_24_CLASSIFICATION",
+  "generated_utc": "2026-12-17T11:32:16.926928+00:00",
+  "zcc_sha256": "5256712ddde2b95f32a7b0fa9674f978e9b15e055cad56ca927c0fa8dba4e5cb",
+  "corpus_total": 420,
+  "corpus_passed": 396,
+  "corpus_failed": 24,
+  "category_counts": {
+    "missing_external_dependency": 14,
+    "stale_internal_fixture": 1,
+    "compiler_header_defect": 5,
+    "unsupported_feature": 1,
+    "invalid_fixture": 2,
+    "duplicate_failure": 1
+  },
+  "unclassified_files": [],
+  "failures": [
+    {
+      "file": "tests/test_bind.c",
+      "file_sha256": "6030439de4a9463c86441d4925550d478be460ceefbea66e0a07150e4e20221c",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_bind.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_bind.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_c_inference.c",
+      "file_sha256": "6d986a4681a651f4f563688ffb249bc71cabbfcfd17fe8ba596dec108e9c2d40",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires missing legacy file zkaedi_core_fixed.c",
+      "errors": [
+        "zcc: error: include file not found: zkaedi_core_fixed.c",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_c_inference.c:904: error: use of undeclared identifier 'evm_classifier_infer'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "tests/test_float.c",
+      "file_sha256": "0684235ca3946f488bdb21b76a0ed63e76c730b30efd9eeff1cd060f44aa9bfd",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_float.c:884: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_float.c:884: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_harness3.c",
+      "file_sha256": "cadfe985fffe5821cb22a9491f62a86778a816c35820038b1418f2c0c8b62f1c",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_harness3.c:1766: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_harness3.c:1766: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_harness4.c",
+      "file_sha256": "9cacabba063d0329cf67f6206ec0f9db8465c29cf8094bdcad80c684a12b7163",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_harness4.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_harness4.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_harness5.c",
+      "file_sha256": "4d8b6240eff26b63749b25bf5dda12797856abc8dc9a4baf0c5fecbd38eb3836",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_harness5.c:884: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_harness5.c:884: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_kraken_weights.c",
+      "file_sha256": "4455dc024b477a717b6b28351cbd56c7d810e1ff6d9bafd72b31cb6da1442956",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires missing legacy header kraken_v2_2_weights_double.h",
+      "errors": [
+        "zcc: error: include file not found: kraken_v2_2_weights_double.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_kraken_weights.c:887: error: use of undeclared identifier 'reentrancy_w1'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_kraken_weights.c:890: error: use of undeclared identifier 'reentrancy_b2'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "tests/test_mem.c",
+      "file_sha256": "64354503170dfc647524cef0623ede6c8b10cc5606a25b78bb3b7fdc3bac9f18",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_mem.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_mem.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_pointer_ssa_intervals.c",
+      "file_sha256": "13abaad208be46cb1b709678297e3927ee7d46709dc0b79a6b31ea65b4203755",
+      "rc": 1,
+      "category": "stale_internal_fixture",
+      "reason": "References removed internal compiler symbol get_or_create_mem_location",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_pointer_ssa_intervals.c:13920: error: use of undeclared identifier 'get_or_create_mem_location'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_pointer_ssa_intervals.c:13925: error: use of undeclared identifier 'get_or_create_mem_location'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_pointer_ssa_intervals.c:13936: error: use of undeclared identifier 'get_or_create_mem_location'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "tests/test_posix_bridge_native.c",
+      "file_sha256": "f1b6038a8d72eaf9ed7f428ec62e0b5bc7f75e59271b0b8aeebb153610f724d8",
+      "rc": 1,
+      "category": "compiler_header_defect",
+      "reason": "DEF-005: S_IRUSR/S_IWUSR missing in synthesized sys/stat.h stub",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_posix_bridge_native.c:4421: error: use of undeclared identifier 'S_IRUSR'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_posix_bridge_native.c:4421: error: use of undeclared identifier 'S_IWUSR'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "tests/test_posix_socket_native.c",
+      "file_sha256": "15e1c00466e7c1e6c9d27cfa55db580189a62644e05939ae1e9da316cf8846aa",
+      "rc": 1,
+      "category": "compiler_header_defect",
+      "reason": "DEF-005: socketpair() missing in synthesized sys/socket.h stub",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_posix_socket_native.c:4414: error: use of undeclared identifier 'socketpair'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "tests/test_select_float.c",
+      "file_sha256": "b8e25599b0cee6e60aa6d19ddd4eeb5e1b00062a91f11b298cdd42c1b3f0e07a",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_select_float.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_select_float.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_serial.c",
+      "file_sha256": "808e3244f1c5628760e2aeaeb77e5e23cc7d97328b4b4c841076257c046aee48",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_serial.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_serial.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_tokenizer2.c",
+      "file_sha256": "2329333a4cb3b43cfa50cfc5b539fe42f46a8e4689e121d4922935086509d570",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_tokenizer2.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_tokenizer2.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_va4.c",
+      "file_sha256": "e002a6dd4bfd8b16039a1205ad8829d4494465ccc7e65562bf57b025b1a028fe",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_va4.c:1766: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_va4.c:1766: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_vdbe.c",
+      "file_sha256": "5ca97b879651ada0af346cb37883bd8d96ea90ed7d874b8b6c495585f34a5aea",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires external sqlite3.h header",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_vdbe.c:885: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_vdbe.c:885: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "tests/test_zcc_parallel_dispatcher.c",
+      "file_sha256": "dcb629d1903cc398d13b70a2d2df3e4eeb07f561f652ac7b8bc826c720017c57",
+      "rc": 1,
+      "category": "compiler_header_defect",
+      "reason": "DEF-004/DEF-005: pthread_mutex_t struct/union conflict across root/pp/threads",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_zcc_parallel_dispatcher.c:2655: error: conflicting types for typedef 'pthread_mutex_t'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "tests/test_zcc_simd_subnormal.c",
+      "file_sha256": "8c00ee00df035dae4adb3ca9cf0a3f3a565794b126b1f3e01e520adb87b3f206",
+      "rc": 1,
+      "category": "unsupported_feature",
+      "reason": "Requires AVX2/AVX-512 <immintrin.h> intrinsics (_mm256_fmadd_pd, _mm512_loadu_pd)",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/tests/test_zcc_simd_subnormal.c:2712: error: use of undeclared identifier '_mm256_fmadd_pd'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_zcc_simd_subnormal.c:2731: error: use of undeclared identifier '_mm512_loadu_pd'",
+        "/mnt/d/zcc-epanorthosis-wt/tests/test_zcc_simd_subnormal.c:2732: error: use of undeclared identifier '_mm512_set1_pd'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "test_bug.c",
+      "file_sha256": "1e87393e3d7a76c4addd0e0e39b0e4d0a17a568107d95e312a13d6bf802f21ce",
+      "rc": 1,
+      "category": "invalid_fixture",
+      "reason": "Intentional 2-line macro scratch snippet without C statements",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/test_bug.c:3: error: unexpected token 0 (EOF) in expression (text='' line=3 col=1)",
+        "/mnt/d/zcc-epanorthosis-wt/test_bug.c:3: error: expected SEMI (96), got EOF (0)"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "test_harness3.c",
+      "file_sha256": "cadfe985fffe5821cb22a9491f62a86778a816c35820038b1418f2c0c8b62f1c",
+      "rc": 1,
+      "category": "duplicate_failure",
+      "reason": "Root duplicate of tests/test_harness3.c (both require external sqlite3.h)",
+      "errors": [
+        "zcc: error: include file not found: sqlite3.h",
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/test_harness3.c:1766: error: use of undeclared identifier 'sqlite3'",
+        "/mnt/d/zcc-epanorthosis-wt/test_harness3.c:1766: error: use of undeclared identifier 'db'"
+      ],
+      "compiles_with_external_sqlite_header": true
+    },
+    {
+      "file": "test_ieee_frontier.c",
+      "file_sha256": "8d3593662954c15f0ada1a52550914f405d4e5b2ed6ebca0599ebbcf142df596",
+      "rc": 1,
+      "category": "missing_external_dependency",
+      "reason": "Requires missing legacy headers include/zcc_cordic.h, zcc_snan_poison.h, zcc_dd_real.h",
+      "errors": [
+        "zcc: error: include file not found: include/zcc_cordic.h",
+        "zcc: error: include file not found: include/zcc_snan_poison.h",
+        "zcc: error: include file not found: include/zcc_dd_real.h"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "test_main.c",
+      "file_sha256": "1b3b17f370582fb1b09fb98e29bbef7dda46f2154ead5f8d51732f95ad047ff8",
+      "rc": 1,
+      "category": "invalid_fixture",
+      "reason": "UTF-16LE encoded scratch file rejected by UTF-8 C99 lexer",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/test_main.c:1: error: expected SEMI (96), got EOF (0)"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "test_sqlite_container_abi.c",
+      "file_sha256": "27ca66009b8b0d34135f3170cd41707fc39243f54a3ea359362a9dbd88243274",
+      "rc": 1,
+      "category": "compiler_header_defect",
+      "reason": "DEF-005: zcc_sqlite_compat.h typedef int uid_t conflicts with part0_pp.c unsigned int uid_t",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/test_sqlite_container_abi.c:4421: error: conflicting types for typedef 'uid_t'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    },
+    {
+      "file": "test_sqlite_container_fortified.c",
+      "file_sha256": "d438b47b4b486f6b41058cc5046b55f12aa820628825df726a68207e309eeca7",
+      "rc": 1,
+      "category": "compiler_header_defect",
+      "reason": "DEF-005: zcc_sqlite_compat.h typedef int uid_t conflicts with part0_pp.c unsigned int uid_t",
+      "errors": [
+        "[Phase 2] AST Topological Generation... /mnt/d/zcc-epanorthosis-wt/test_sqlite_container_fortified.c:7063: error: conflicting types for typedef 'uid_t'"
+      ],
+      "compiles_with_external_sqlite_header": null
+    }
+  ],
+  "total": 24,
+  "passed": 24,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "elapsed_s": 126.25,
+  "verdict": "PASS"
+}

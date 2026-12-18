@@ -1,0 +1,34 @@
+{
+  "gate": "G21_MATH_RUNTIME_CONFORMANCE",
+  "generated_utc": "2026-12-17T11:50:12.632225+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "checks": [
+    {
+      "id": "IEEE754_TORTURE_DIFF_GCC",
+      "compile_rc": 0,
+      "exec_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "NEXTAFTER_ALL_PRECISION_O0",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "NEXTAFTER_ALL_PRECISION_O2",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "NEXTAFTER_ALL_PRECISION_Os",
+      "compile_rc": 0,
+      "pass": true
+    }
+  ],
+  "total": 4,
+  "passed": 4,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

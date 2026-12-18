@@ -1,0 +1,73 @@
+{
+  "gate": "G33_FINAL_INDEPENDENT_RECONCILIATION",
+  "generated_utc": "2026-12-18T02:06:12.799039+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "reconciliation": {
+    "henosis_gates_checked": 16,
+    "henosis_failed_gates": [
+      "G09"
+    ],
+    "epanorthosis_gates_checked": 16,
+    "epanorthosis_failed_gates": [],
+    "epanorthosis_zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+    "disposition": "READY_FOR_MAIN_MERGE_REVIEW"
+  },
+  "rust_verifier_sha256": "885434eb3a8b3e1972922ed19ba672b838f0799d9fe031fc1de89864cc0c2eb8",
+  "rust_verifier_stdout": "EPANORTHOSIS_RUST_VERIFY PASS henosis_gates=16 henosis_fails=[G09] epan_gates=16 zcc_sha256=f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d disposition=[READY_FOR_MAIN_MERGE_REVIEW] failed=[]",
+  "adversarial_negative_controls": [
+    {
+      "id": "NC1_MISSING_RECEIPT",
+      "rejected": true,
+      "detail": "G20: missing /tmp/epan_g33_nc_zyc93sr5/epan_ev/G20_FP_LOGICAL_CONFORMANCE.json",
+      "pass": true
+    },
+    {
+      "id": "NC2_MALFORMED_JSON",
+      "rejected": true,
+      "detail": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "pass": true
+    },
+    {
+      "id": "NC3_VERDICT_CONCEALMENT",
+      "rejected": true,
+      "detail": "G22: verdict concealment (PASS with failed=1)",
+      "pass": true
+    },
+    {
+      "id": "NC4_ZCC_SHA_DRIFT",
+      "rejected": true,
+      "detail": "Inconsistent EPANORTHOSIS zcc_sha256 set: {'f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d', '0000000000000000000000000000000000000000000000000000000000000000'}",
+      "pass": true
+    },
+    {
+      "id": "NC5_TAMPERED_G31_RAW",
+      "rejected": true,
+      "detail": "G31: raw_samples_sha256 mismatch (35cc83ba85dc6adf803fe85552a446c076fc11e8c6dc717608fa99045ac266a1 != 1f91dddf2050005e0dc242d61760bfb1d83e0aae31d9e224c825e6fc816e5964)",
+      "pass": true
+    },
+    {
+      "id": "NC6_TIER_ASSIGNED_AFTER_EXEC",
+      "rejected": true,
+      "detail": "G25: assigned_at 2026-12-17T11:45:00Z postdates execution 2020-01-01T00:00:00+00:00",
+      "pass": true
+    },
+    {
+      "id": "NC7_RUST_REQUIRE_ALL_PASS_FAILS",
+      "rejected": true,
+      "rc": 3,
+      "pass": true
+    },
+    {
+      "id": "NC8_CORPUS_DEFECT_CONCEALMENT",
+      "rejected": true,
+      "detail": "G24 PASS with remaining corpus compiler defects != 0",
+      "pass": true
+    }
+  ],
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

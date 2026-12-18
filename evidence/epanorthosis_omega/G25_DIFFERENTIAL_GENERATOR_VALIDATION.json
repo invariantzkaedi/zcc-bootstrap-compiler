@@ -1,0 +1,102 @@
+{
+  "gate": "G25_DIFFERENTIAL_GENERATOR_VALIDATION",
+  "generated_utc": "2026-12-17T12:07:12.546143+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "original_g10_attribution": {
+    "batches": {
+      "batch_1": {
+        "functions": 200,
+        "ubsan_error_functions": 11,
+        "differential_mismatch_functions": 2,
+        "mismatches_without_ub": 0,
+        "examples": [
+          {
+            "fn": 221,
+            "has_ubsan_error": true,
+            "gcc": "00000001c0634852",
+            "clang": "00000001c063484b",
+            "zcc": "00000001c0634852",
+            "ubsan_msg": [
+              "/tmp/epan_g25_g26_dll65riq/af1.c:22:113: runtime error: signed integer overflow: -90638 * -90638 cannot be represented in type 'int'"
+            ]
+          },
+          {
+            "fn": 329,
+            "has_ubsan_error": true,
+            "gcc": "0000000001482bf2",
+            "clang": "0000000001482bf2",
+            "zcc": "0000000001482bf9",
+            "ubsan_msg": [
+              "/tmp/epan_g25_g26_dll65riq/af1.c:22:51: runtime error: signed integer overflow: -62979 * -62979 cannot be represented in type 'int'"
+            ]
+          }
+        ]
+      },
+      "batch_2": {
+        "functions": 200,
+        "ubsan_error_functions": 16,
+        "differential_mismatch_functions": 1,
+        "mismatches_without_ub": 0,
+        "examples": [
+          {
+            "fn": 581,
+            "has_ubsan_error": true,
+            "gcc": "00000001f76e3f22",
+            "clang": "00000001f76e3f1b",
+            "zcc": "00000001f76e3f22",
+            "ubsan_msg": [
+              "/tmp/epan_g25_g26_dll65riq/af1.c:22:66: runtime error: signed integer overflow: 83923 * 83923 cannot be represented in type 'int'"
+            ]
+          }
+        ]
+      },
+      "batch_5": {
+        "functions": 200,
+        "ubsan_error_functions": 14,
+        "differential_mismatch_functions": 1,
+        "mismatches_without_ub": 0,
+        "examples": [
+          {
+            "fn": 1053,
+            "has_ubsan_error": true,
+            "gcc": "fffffffc2b80ad36",
+            "clang": "fffffffc2b80ad36",
+            "zcc": "fffffffc2b80ad21",
+            "ubsan_msg": [
+              "/tmp/epan_g25_g26_dll65riq/af1.c:22:195: runtime error: signed integer overflow: 91553 * 91553 cannot be represented in type 'int'"
+            ]
+          }
+        ]
+      }
+    },
+    "all_mismatches_explained_by_ub": true
+  },
+  "safe_signed_differential_suite": {
+    "seed": 2026121701,
+    "total": 10000,
+    "passed": 10000,
+    "failed": 0,
+    "ubsan_batches_checked": 50,
+    "ubsan_clean_batches": 50,
+    "ubsan_100pct_coverage": true
+  },
+  "g10_modular_expanded_ubsan_audit": {
+    "batches_checked": 50,
+    "functions_checked": 10000,
+    "ubsan_and_zcc_clean_batches": 50,
+    "coverage_histogram": {
+      "arith_bit_cmp": 10000,
+      "ptr_deref": 1250,
+      "struct_copy": 1250,
+      "alloca_call": 1250,
+      "switch": 1250,
+      "goto_loop": 1250,
+      "rotate": 1250,
+      "fp_cvt": 1250,
+      "volatile_branch": 1250
+    },
+    "pass": true
+  },
+  "negative_control_divergence_detected": true,
+  "verdict": "PASS"
+}

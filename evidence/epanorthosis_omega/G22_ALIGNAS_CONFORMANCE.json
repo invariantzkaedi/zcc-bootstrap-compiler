@@ -1,0 +1,72 @@
+{
+  "gate": "G22_ALIGNAS_CONFORMANCE",
+  "generated_utc": "2026-12-17T11:50:13.101812+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "checks": [
+    {
+      "id": "REGRESSION_TEST_ALIGNAS_POS",
+      "pass": true
+    },
+    {
+      "id": "REGRESSION_NEG_TEST_NEGATIVE_VAL",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "REGRESSION_NEG_TEST_NON_CONSTANT",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "REGRESSION_NEG_TEST_NON_POWER_OF_TWO",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "REGRESSION_NEG_TEST_WEAKENED_ALIGN",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "EXTENDED_POSITIVE_RUNTIME_MODULO",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "EXT_NEG_RUNTIME_VAR",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "EXT_NEG_RUNTIME_EXPR",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "EXT_NEG_FN_CALL",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "EXT_NEG_NEGATIVE",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "EXT_NEG_NON_POW2_6",
+      "rc": 1,
+      "pass": true
+    },
+    {
+      "id": "EXT_NEG_WEAKENED_LL",
+      "rc": 1,
+      "pass": true
+    }
+  ],
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS"
+}

@@ -1,0 +1,85 @@
+{
+  "gate": "G35_FINAL_RELEASE_ADJUDICATION",
+  "generated_utc": "2026-12-18T02:09:16.886157+00:00",
+  "governing_rule_version": "ZCC-EF-7 v1.0.0",
+  "zcc_ef_0_enforced": true,
+  "source_commit": "27e5b338ef9bb83b4cf31a779a52902f11d3be51",
+  "compiler_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "capsule_tar_gz": "/mnt/d/zcc-epanorthosis-capsule/zkaedi_epanorthosis_omega_capsule.tar.gz",
+  "capsule_sha256": "6b2b686ad4dd1bd825b94da660abaec8a66ba2823e2d69bf17627befaff840d4",
+  "capsule_manifest_sha256": "ee68f2cca074ba49f43d786f59efd3e8207bb7d5849233207c72c1acfb08b2c2",
+  "sha256sums_sha256": "dcef8eb3a2c138e57a4ad91e723506b302ef158cd9ca133acd792059d3dd05cf",
+  "payload_merkle_root": "f87e39b5e0d100316884c77c81196ffc3fa04b0ec950d93fa0beb0927aa84497",
+  "public_key_sha256": "930b453d093c022700237f97472e72c1b7f00361b4f2bec4daeb6e8ee556d084",
+  "signer_trust_status": "LOCAL_NONPROD_UNANCHORED",
+  "linux_rust_verifier_sha256": "885434eb3a8b3e1972922ed19ba672b838f0799d9fe031fc1de89864cc0c2eb8",
+  "win11_rust_verifier_sha256": "276e4c88edbbafd0c6c9efed8f6cbc72f543ac5100dc42a2970bd17fb888d856",
+  "henosis_frozen_commit": "502048b118c695b08cf1753eca5fac429293c553",
+  "henosis_capsule_sha256": "4a2aa78bb4994928a11fc2f50d055d6006b369b3e25d009e75c50efad7754920",
+  "native_windows_compiler_execution": "EXECUTED_NATIVE",
+  "native_windows_pe32plus_execution": "BLOCKED_BY_OS_POLICY",
+  "prior_same_session_native_win11_pe32plus_verified": true,
+  "resolved_blockers": {
+    "DEF-001": {
+      "gate": "G20",
+      "verdict": "PASS",
+      "scope": "x86_64 (5 modes) + Win64 PE32+ + WASM32-WASI (Node+Wasmtime); aarch64 FP logical limitation explicitly excluded."
+    },
+    "DEF-002": {
+      "gate": "G21",
+      "verdict": "PASS",
+      "scope": "ieee754_torture.c (0 diff vs GCC) + nextafterf/nextafter/nextafterl (-O0/-O2/-Os)."
+    },
+    "DEF-003": {
+      "gate": "G22",
+      "verdict": "PASS",
+      "scope": "Non-constant _Alignas rejected cleanly + initialized/uninitialized/static-local global requested_align wired (12/12)."
+    },
+    "DEF-004": {
+      "gate": "G23",
+      "verdict": "PASS",
+      "scope": "glibc-parity pthread_mutexattr_t union + guards, obsolete root pthread.h removed, 4 header orders + 13 limit002 + cross-TU threading (23/23)."
+    },
+    "DEF-005": {
+      "gate": "G19+G24",
+      "verdict": "PASS",
+      "scope": "All 24 legacy failures classified (0 unclassified), all 5 compiler/header defects resolved (401/420 passing, corpus_compiler_defects_remaining=0)."
+    }
+  },
+  "audit_findings_disposition": {
+    "AF-001": "RESOLVED_E2: Cross-built zcc_epanorthosis_win64.exe executed natively on Windows 11 (EXECUTED_NATIVE) emitting valid PE32+; native Rust verifier compiled & executed on Win11; G20 & G29 PE32+ executed natively on Win11; later WinError 4551 Device Guard block on fresh unsigned PE32+ documented explicitly as BLOCKED_BY_OS_POLICY without bypass.",
+    "AF-002": "RESOLVED_E3: Function-level UBSan attribution on original G10 batches {1,2,5} showed 0 mismatches without UBSan error; dedicated 10,000-fn UB-free signed suite with 100% UBSan (50/50 batches) passed 10,000/10,000; expanded 10k modular UBSan audit passed 50/50; 50,000-fn blind holdout passed 50,000/50,000.",
+    "AF-003": "RESOLVED_E3: G31 TOST +-5% ([0.95, 1.05]) across 40 interleaved trials per 16 DYNAMIS workloads passed all 4 geomean tests (main11_vs_henosis 1.02105 [0.99419, 1.04075], main11_vs_dynamis 1.00787 [0.98445, 1.03030], all16_vs_henosis 1.01636 [0.99621, 1.03069], all16_vs_dynamis 1.00632 [0.98671, 1.02190]) with 16/16 .text SHA-256 parity vs HENOSIS.",
+    "AF-004": "RESOLVED_E3: G33 & G35 run Rust + Python verifiers across ALL G01..G16 + G17..G34 + raw G13/G31 + 8/8 negative controls.",
+    "AF-005": "RESOLVED_E3: Capsule records signer_trust_status=LOCAL_NONPROD_UNANCHORED and out-of-band public_key_sha256.",
+    "AF-006": "RESOLVED_E3: Acyclic binding SHA256SUMS -> CAPSULE_MANIFEST.json -> CAPSULE_SIGNATURE.json -> G34/G35 receipts.",
+    "AF-007": "RESOLVED_E3: Normative ZCC-EF-0 & ZCC-EF-7 v1.0.0 rules embedded in evidence/epanorthosis_omega/ZCC_EF_GOVERNANCE_EXTRACT.md."
+  },
+  "gate_verdicts": {
+    "G17_HENOSIS_AUTHENTICATION": "PASS",
+    "G18_REPRODUCE_9_FAILURES": "PASS",
+    "G19_CORPUS_24_CLASSIFICATION": "PASS",
+    "G20_FP_LOGICAL_CONFORMANCE": "PASS",
+    "G21_MATH_RUNTIME_CONFORMANCE": "PASS",
+    "G22_ALIGNAS_CONFORMANCE": "PASS",
+    "G23_THREADING_ABI_CONFORMANCE": "PASS",
+    "G24_FULL_HISTORICAL_REPLAY": "PASS",
+    "G25_DIFFERENTIAL_GENERATOR_VALIDATION": "PASS",
+    "G26_FRESH_BLIND_DIFFERENTIAL": "PASS",
+    "G27_ABI_REQUALIFICATION": "PASS",
+    "G28_METAMORPHIC_MUTATION": "PASS",
+    "G29_SEVEN_BACKENDS_REQUAL": "PASS",
+    "G30_BOOTSTRAP_CONVERGENCE_DDC": "PASS",
+    "G31_STATISTICAL_PERF_EQUIVALENCE": "PASS",
+    "G32_CLEANROOM_WIN_LINUX": "PASS",
+    "G33_FINAL_INDEPENDENT_RECONCILIATION": "PASS",
+    "G34_AUTHENTICATED_CAPSULE": "PASS"
+  },
+  "total": 18,
+  "passed": 18,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "release_disposition": "READY_FOR_MAIN_MERGE_REVIEW",
+  "verdict": "PASS"
+}

@@ -1,0 +1,72 @@
+{
+  "gate": "G20_FP_LOGICAL_CONFORMANCE",
+  "generated_utc": "2026-12-17T11:50:11.192926+00:00",
+  "zcc_sha256": "f9d1a373c7bd2119c13e0fd288ee6ddabaff4605dabb4745d39ff560c45f8e5d",
+  "checks": [
+    {
+      "id": "MAKE_TEST_FLOAT",
+      "rc": 0,
+      "pass": true
+    },
+    {
+      "id": "GCC_CLANG_ORACLE_AGREE_LDBL",
+      "pass": true
+    },
+    {
+      "id": "X86_64_O0",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "X86_64_O1",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "X86_64_O2",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "X86_64_Os",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "X86_64_O2_verify",
+      "compile_rc": 0,
+      "pass": true
+    },
+    {
+      "id": "WASM32_WASI_FLOAT_DOUBLE",
+      "compile_rc": 0,
+      "wasm_validate_ok": true,
+      "node_ok": true,
+      "wasmtime_ok": true,
+      "pass": true
+    },
+    {
+      "id": "WIN64_PE32PLUS_FLOAT_DOUBLE",
+      "compile_rc": 0,
+      "pass": true
+    }
+  ],
+  "total": 9,
+  "passed": 9,
+  "failed": 0,
+  "timed_out": 0,
+  "skipped": 0,
+  "verdict": "PASS",
+  "qualified_backends": [
+    "x86_64_O0",
+    "x86_64_O1",
+    "x86_64_O2",
+    "x86_64_Os",
+    "x86_64_O2_verify",
+    "win64_pe32plus",
+    "wasm32_wasi"
+  ],
+  "excluded_backend_limitations": {
+    "aarch64": "AArch64 backend (part4.c double ND_NEG stub and integer-only ND_LNOT) does not claim IEEE-754 float logical support; qualified for integer/struct/loop ABI in G29."
+  }
+}
