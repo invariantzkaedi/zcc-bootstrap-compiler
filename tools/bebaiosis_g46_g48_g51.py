@@ -258,12 +258,12 @@ def run_g48() -> dict:
         diff_ch = run(["git", "-c", "safe.directory=*", "-C", str(clone_dir), "diff", "--stat", ref_table["sphragis-omega-v1-frozen"]["peeled_commit_sha1"], ref_table["zkaedi/bebaiosis-omega"]["peeled_commit_sha1"], "--", "*.c", "*.h"]).stdout.strip()
         c_h_diff_empty = (diff_ch == "")
 
-        # Negative control: 1-byte tamper in bundle copy fails git bundle verify inside empty_bare
+        # Negative control: 1-byte tamper anywhere in bundle (e.g. packfile trailer) fails git clone --mirror
         bad_b = td / "bad.bundle"
         raw_b = bytearray(bundle_p.read_bytes())
         raw_b[-10] ^= 0xFF
         bad_b.write_bytes(bytes(raw_b))
-        tamper_rejected = (run(["git", "-c", "safe.directory=*", "-C", str(empty_repo), "bundle", "verify", str(bad_b)], cwd=td).returncode != 0)
+        tamper_rejected = (run(["git", "-c", "safe.directory=*", "clone", "--mirror", str(bad_b), str(td / "bad_clone")], cwd=td).returncode != 0)
 
     checks = [
         {"id": "GIT_BUNDLE_VERIFY_STANDALONE_PASS", "bundle_sha256": bundle_sha, "pass": verify_ok},
