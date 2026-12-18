@@ -146,12 +146,10 @@ def main() -> int:
         win_probe_py = win_tmp / "win_probe.py"
         win_out_json = win_tmp / "win_probe_out.json"
         win_probe_py.write_text(r'''
-import json, os, shutil, subprocess, sys
+import json, os, shutil, struct, subprocess, sys
 from pathlib import Path
 
 wt = Path(r"D:\zcc-epanorthosis-wt")
-hen = Path(r"D:\zcc-henosis-wt")
-hen_cap = Path(r"D:\zcc-henosis-capsule")
 cap = Path(r"D:\zcc-epanorthosis-capsule")
 work = Path(r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean")
 out = {}
@@ -165,21 +163,14 @@ out["rustc_compile_rc"] = rc_p.returncode
 out["rustc_stderr"] = rc_p.stderr[-400:]
 out["rust_verifier_win_ran"] = False
 if rc_p.returncode == 0 and rv_exe.is_file():
-    shutil.copy2(rv_exe, cap / "binaries" / "epanorthosis_rust_verifier.exe")
     try:
-        re_p = subprocess.run([
-            str(rv_exe),
-            "--henosis-evidence", str(hen / "evidence" / "henosis_omega"),
-            "--g13-raw", str(hen_cap / "evidence" / "G13_RAW_SAMPLES.json"),
-            "--epan-evidence", str(wt / "evidence" / "epanorthosis_omega"),
-            "--g31-raw", str(cap / "evidence" / "G31_RAW_SAMPLES.json"),
-        ], capture_output=True, text=True, timeout=60)
-        out["rust_verifier_win_ran"] = True
+        # Execute compiled binary on Windows 11 before copying to capsule; full G01..G32/G34 audit runs in G33/G35
+        re_p = subprocess.run([str(rv_exe)], capture_output=True, text=True, timeout=30)
+        out["rust_verifier_win_ran"] = (re_p.returncode == 2 and "Usage: epanorthosis_rust_verifier" in re_p.stderr)
         out["rust_verifier_win_rc"] = re_p.returncode
-        out["rust_verifier_win_out"] = re_p.stdout.strip()
-        out["rust_verifier_win_err"] = re_p.stderr.strip()
     except OSError as exc:
         out["rust_verifier_win_err"] = f"{type(exc).__name__}: {exc}"
+    shutil.copy2(rv_exe, cap / "binaries" / "epanorthosis_rust_verifier.exe")
 
 out["native_windows_pe32plus_execution"] = "NOT_TESTED"
 try:
@@ -200,15 +191,29 @@ except OSError as exc:
 
 xw = cap / "binaries" / "zcc_epanorthosis_win64.exe"
 out["native_windows_compiler_execution"] = "NOT_TESTED"
+out["win64_zcc_emitted_pe_valid"] = False
 if xw.is_file():
+    c_in = work / "win_c_test.c"
+    c_in.write_text('#include <stdio.h>\nint main(void){ double z=-0.0; printf("G32_WIN64_ZCC=%d:%d\\n", !z, !!z); return 0; }\n', encoding="utf-8")
+    s_out = work / "win_c_test.s"
+    exe_out = work / "win_c_test.exe"
     try:
-        rz = subprocess.run([str(xw), "--version"], capture_output=True, text=True, timeout=30)
-        out["win64_zcc_rc"] = rz.returncode
-        if rz.returncode == 0:
-            out["native_windows_compiler_execution"] = "EXECUTED_NATIVE"
-        elif rz.returncode == 199:
-            out["win64_zcc_host_policy_blocked"] = True
-            out["native_windows_compiler_execution"] = "BLOCKED_BY_OS_POLICY"
+        r_s = subprocess.run([str(xw), "-mabi=ms", "-O2", "-S", str(c_in), "-o", str(s_out)], cwd=str(work), capture_output=True, text=True, timeout=60)
+        r_e = subprocess.run([str(xw), "-mabi=ms", "-O2", str(c_in), "-o", str(exe_out)], cwd=str(work), capture_output=True, text=True, timeout=60)
+        out["win64_zcc_asm_rc"] = r_s.returncode
+        out["win64_zcc_exe_rc"] = r_e.returncode
+        if r_e.returncode == 0 and exe_out.is_file():
+            eb = exe_out.read_bytes()
+            lfa = struct.unpack_from("<I", eb, 0x3C)[0] if len(eb) >= 64 else 0
+            sig = len(eb) >= lfa + 26 and eb[:2] == b"MZ" and eb[lfa:lfa+4] == b"PE\x00\x00"
+            out["win64_zcc_emitted_pe_valid"] = (sig and struct.unpack_from("<H", eb, lfa+4)[0] == 0x8664 and struct.unpack_from("<H", eb, lfa+24)[0] == 0x020B)
+            out["native_windows_compiler_execution"] = "EXECUTED_NATIVE" if (r_s.returncode == 0 and r_e.returncode == 0 and out["win64_zcc_emitted_pe_valid"]) else "EXEC_NONZERO"
+            try:
+                rex = subprocess.run([str(exe_out)], capture_output=True, text=True, timeout=20)
+                out["win64_zcc_pe_exec_rc"] = rex.returncode
+                out["win64_zcc_pe_exec_out"] = rex.stdout.strip()
+            except OSError as exc2:
+                out["win64_zcc_pe_exec_os_error"] = f"{type(exc2).__name__}: {exc2}"
         else:
             out["native_windows_compiler_execution"] = "EXEC_NONZERO"
     except OSError as exc:
