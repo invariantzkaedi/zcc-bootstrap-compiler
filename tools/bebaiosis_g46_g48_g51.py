@@ -231,7 +231,9 @@ def run_g48() -> dict:
     tamper_rejected = False
     with tempfile.TemporaryDirectory(prefix="beb_git_cr_") as td_s:
         td = Path(td_s)
-        rv = run(["git", "-c", "safe.directory=*", "bundle", "verify", str(bundle_p)], cwd=td)
+        empty_repo = td / "empty_bare"
+        run(["git", "-c", "safe.directory=*", "init", "--bare", str(empty_repo)], cwd=td).check_returncode()
+        rv = run(["git", "-c", "safe.directory=*", "-C", str(empty_repo), "bundle", "verify", str(bundle_p)], cwd=td)
         verify_ok = (rv.returncode == 0)
 
         clone_dir = td / "cloned_repo"
@@ -256,12 +258,12 @@ def run_g48() -> dict:
         diff_ch = run(["git", "-c", "safe.directory=*", "-C", str(clone_dir), "diff", "--stat", ref_table["sphragis-omega-v1-frozen"]["peeled_commit_sha1"], ref_table["zkaedi/bebaiosis-omega"]["peeled_commit_sha1"], "--", "*.c", "*.h"]).stdout.strip()
         c_h_diff_empty = (diff_ch == "")
 
-        # Negative control: 1-byte tamper in bundle copy fails git bundle verify
+        # Negative control: 1-byte tamper in bundle copy fails git bundle verify inside empty_bare
         bad_b = td / "bad.bundle"
         raw_b = bytearray(bundle_p.read_bytes())
         raw_b[-10] ^= 0xFF
         bad_b.write_bytes(bytes(raw_b))
-        tamper_rejected = (run(["git", "-c", "safe.directory=*", "bundle", "verify", str(bad_b)], cwd=td).returncode != 0)
+        tamper_rejected = (run(["git", "-c", "safe.directory=*", "-C", str(empty_repo), "bundle", "verify", str(bad_b)], cwd=td).returncode != 0)
 
     checks = [
         {"id": "GIT_BUNDLE_VERIFY_STANDALONE_PASS", "bundle_sha256": bundle_sha, "pass": verify_ok},

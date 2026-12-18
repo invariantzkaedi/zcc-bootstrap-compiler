@@ -311,13 +311,16 @@ def run_12_negative_controls(
         rp11 = subprocess.run([str(rust_bin), "--verify-outer-attestation", str(fake_att), "--outer-sig", str(fake_sig), "--pubkey", str(SPH_CAP / "manifest" / "SPHRAGIS_PUBLIC_KEY.pem"), "--artifact-root", str(BEB_CAP)], capture_output=True, text=True)
         ncs.append({"id": "NC11_RUST_OUTER_BINDING_TAMPER_REJECTED", "rejected": (rp11.returncode != 0), "rc": rp11.returncode, "pass": (rp11.returncode != 0)})
 
-        # NC12: 1-byte tampered Git bundle fails git bundle verify
+        # NC12: 1-byte tampered Git bundle fails git bundle verify inside fresh empty repo
+        eb_nc = td / "nc12_bare"
+        subprocess.run(["git", "-c", "safe.directory=*", "init", "--bare", str(eb_nc)], cwd=str(td), check=True, capture_output=True)
         bad_b = td / "bad.bundle"
         raw_b = bytearray((BEB_CAP / "git" / "zcc_bebaiosis_complete.bundle").read_bytes())
         raw_b[-8] ^= 0xFF
         bad_b.write_bytes(bytes(raw_b))
-        rc12 = subprocess.run(["git", "-c", "safe.directory=*", "bundle", "verify", str(bad_b)], cwd=str(td), capture_output=True, text=True).returncode
-        ncs.append({"id": "NC12_GIT_BUNDLE_1_BYTE_TAMPER_REJECTED", "rejected": (rc12 != 0), "rc": rc12, "pass": (rc12 != 0)})
+        rc12_good = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(eb_nc), "bundle", "verify", str(BEB_CAP / "git" / "zcc_bebaiosis_complete.bundle")], cwd=str(td), capture_output=True, text=True).returncode
+        rc12 = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(eb_nc), "bundle", "verify", str(bad_b)], cwd=str(td), capture_output=True, text=True).returncode
+        ncs.append({"id": "NC12_GIT_BUNDLE_1_BYTE_TAMPER_REJECTED", "rejected": (rc12_good == 0 and rc12 != 0), "rc_good": rc12_good, "rc_bad": rc12, "pass": (rc12_good == 0 and rc12 != 0)})
 
     return ncs
 
