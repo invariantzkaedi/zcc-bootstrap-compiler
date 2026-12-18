@@ -5,10 +5,12 @@ Zero Python assert statements (-O -B safe).
 """
 from __future__ import annotations
 
+import argparse
 import datetime
 import hashlib
 import json
 import shutil
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -45,6 +47,9 @@ def export_clean_head(dst: Path) -> None:
 
 def main() -> int:
     t0 = time.monotonic()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--win-result-json", default="")
+    args = ap.parse_args()
     EV_DIR.mkdir(parents=True, exist_ok=True)
     CAP_BIN.mkdir(parents=True, exist_ok=True)
 
@@ -130,7 +135,6 @@ def main() -> int:
         )
         subprocess.run([str(WT / "zcc"), "-mabi=ms", "-O2", str(pe_src), "-o", str(win_tmp / "pe_probe.exe")], check=True, capture_output=True, timeout=60)
         pe_bytes = (win_tmp / "pe_probe.exe").read_bytes()
-        import struct
         pe_lfanew = struct.unpack_from("<I", pe_bytes, 0x3C)[0] if len(pe_bytes) >= 64 else 0
         pe_sig_ok = (len(pe_bytes) >= pe_lfanew + 26 and pe_bytes[:2] == b"MZ" and pe_bytes[pe_lfanew:pe_lfanew+4] == b"PE\x00\x00")
         coff_machine = struct.unpack_from("<H", pe_bytes, pe_lfanew + 4)[0] if pe_sig_ok else 0
@@ -143,9 +147,15 @@ def main() -> int:
         g29_w64 = bool(g29_doc.get("backends", {}).get("win64_pe32plus", {}).get("pass"))
         prior_win_pe_verified = (g20_doc.get("zcc_sha256") == wt_zcc_sha and g29_doc.get("zcc_sha256") == wt_zcc_sha and g20_w64 and g29_w64)
 
-        win_probe_py = win_tmp / "win_probe.py"
-        win_out_json = win_tmp / "win_probe_out.json"
-        win_probe_py.write_text(r'''
+        if args.win_result_json:
+            win_res = json.loads(Path(args.win_result_json).read_text(encoding="utf-8"))
+        else:
+            win_probe_py = win_tmp / "win_probe.py"
+            win_out_json = win_tmp / "win_probe_out.json"
+            win_probe_py.write_text("# inline disabled when --win-result-json is supplied\n", encoding="utf-8")
+            win_res = {}
+        if not args.win_result_json:
+            win_probe_py.write_text(r'''
 import json, os, shutil, struct, subprocess, sys
 from pathlib import Path
 
@@ -223,10 +233,10 @@ if xw.is_file():
 
 Path(sys.argv[1]).write_text(json.dumps(out, indent=2), encoding="utf-8")
 ''', encoding="utf-8")
-        r_win = subprocess.run([CMD_EXE, "/c", WIN_PY312_WIN, "-O", "-B", r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean\win_probe.py", r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean\win_probe_out.json"], capture_output=True, text=True, timeout=180)
-        if not win_out_json.is_file():
-            raise RuntimeError(f"Win11 probe missing json: {r_win.stderr}")
-        win_res = json.loads(win_out_json.read_text(encoding="utf-8"))
+            r_win = subprocess.run([CMD_EXE, "/c", WIN_PY312_WIN, "-O", "-B", r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean\win_probe.py", r"D:\zcc-epanorthosis-wt\.zcc_tmp\g32_win_clean\win_probe_out.json"], capture_output=True, text=True, timeout=180)
+            if not win_out_json.is_file():
+                raise RuntimeError(f"Win11 probe missing json: {r_win.stderr}")
+            win_res = json.loads(win_out_json.read_text(encoding="utf-8"))
         win_res["pe_header_valid"] = pe_header_valid
         win_res["g20_g29_prior_native_win11_pe32plus_verified"] = prior_win_pe_verified
         win_res["mingw_cross_build"] = {"ok": mw_ok, "sha256": mw_sha, "stderr": mw_err}
