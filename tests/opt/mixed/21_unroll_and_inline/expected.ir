@@ -1,4 +1,4 @@
-func @callee() -> i32 {
+func @callee(i32 %r1) -> i32 {
 bb0:
   %r2 = const i32 1
   %r3 = add i32 %r1, %r2

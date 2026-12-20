@@ -36,6 +36,13 @@ static FuncRegInfo g_func_reg_info[MAX_FUNCS_PER_MOD];
 static int g_n_func_reg_info = 0;
 
 void save_func_reg_info(Function *fn) {
+    for (int i = 0; i < g_n_func_reg_info; i++) {
+        if (g_func_reg_info[i].fn == fn) {
+            memcpy(g_func_reg_info[i].reg_types, g_reg_types, sizeof(g_reg_types));
+            memcpy(g_func_reg_info[i].reg_is_param, g_reg_is_param, sizeof(g_reg_is_param));
+            return;
+        }
+    }
     if (g_n_func_reg_info >= MAX_FUNCS_PER_MOD) return;
     g_func_reg_info[g_n_func_reg_info].fn = fn;
     memcpy(g_func_reg_info[g_n_func_reg_info].reg_types, g_reg_types, sizeof(g_reg_types));
@@ -48,6 +55,8 @@ void load_func_reg_info(Function *fn) {
         if (g_func_reg_info[i].fn == fn) {
             memcpy(g_reg_types, g_func_reg_info[i].reg_types, sizeof(g_reg_types));
             memcpy(g_reg_is_param, g_func_reg_info[i].reg_is_param, sizeof(g_reg_is_param));
+            strncpy(g_fn_ret_type, fn->ret_type, sizeof(g_fn_ret_type) - 1);
+            g_fn_ret_type[sizeof(g_fn_ret_type) - 1] = '\0';
             return;
         }
     }
@@ -656,6 +665,39 @@ Module *parse_ir_module(const char *filename) {
             }
         }
 
+        // Mark emptied unreachable tombstone blocks as unreachable so zcc-verify
+        // accepts pruned CFG tombstones (e.g. bb2:) while keeping non-empty and
+        // reachable blocks fail-closed.
+        if (fn->n_blocks > 0 && fn->blocks[fn->entry]) {
+            bool *visited = calloc(fn->n_blocks, sizeof(bool));
+            BlockID *queue = malloc(fn->n_blocks * sizeof(BlockID));
+            if (visited && queue) {
+                uint32_t qh = 0, qt = 0;
+                visited[fn->entry] = true;
+                queue[qt++] = fn->entry;
+                while (qh < qt) {
+                    BlockID cur = queue[qh++];
+                    Block *cbb = fn->blocks[cur];
+                    if (!cbb) continue;
+                    for (uint32_t si = 0; si < cbb->n_succs; si++) {
+                        BlockID succ = cbb->succs[si];
+                        if (succ < fn->n_blocks && fn->blocks[succ] && !visited[succ]) {
+                            visited[succ] = true;
+                            queue[qt++] = succ;
+                        }
+                    }
+                }
+                for (uint32_t bi = 0; bi < fn->n_blocks; bi++) {
+                    Block *bb = fn->blocks[bi];
+                    if (bb && bb->n_instrs == 0 && !visited[bi]) {
+                        bb->reachable = false;
+                    }
+                }
+            }
+            free(visited);
+            free(queue);
+        }
+
         next_token(&p, &tok, &line);
     }
 
@@ -786,6 +828,7 @@ void print_ir_instr(FILE *out, Instr *it) {
 }
 
 void print_ir_function(FILE *out, Function *fn) {
+    load_func_reg_info(fn);
     fprintf(out, "func @%s(", fn->name[0] ? fn->name : "func");
     int param_count = 0;
     for (int i = 1; i <= fn->n_regs; i++) {

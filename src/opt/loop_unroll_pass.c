@@ -136,6 +136,7 @@ bool opt_loop_unroll_mvp_pass(Function *fn, OptMetricsSink *metrics) {
                             // Replace PHI with a copy of loop-carried value
                             Instr *copy = calloc(1, sizeof(Instr));
                             copy->op = OP_COPY;
+                            copy->ir_type = inst->ir_type;
                             copy->dst = ++fn->n_regs;
                             copy->id = copy->dst;
                             copy->n_src = 1;
@@ -191,6 +192,7 @@ bool opt_loop_unroll_mvp_pass(Function *fn, OptMetricsSink *metrics) {
                     if (inst->op == OP_PHI) {
                         Instr *copy = calloc(1, sizeof(Instr));
                         copy->op = OP_COPY;
+                        copy->ir_type = inst->ir_type;
                         copy->dst = ++fn->n_regs;
                         copy->id = copy->dst;
                         copy->n_src = 1;

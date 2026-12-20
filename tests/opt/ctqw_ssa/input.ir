@@ -1,0 +1,31 @@
+func @ctqw_schedule_demo(i32 %a, i32 %b, i32 %c) -> i32 {
+bb0:
+  %k1 = const i32 3
+  %k2 = const i32 7
+  %cheap1 = add i32 %a, %k1
+  %cheap2 = sub i32 %cheap1, %k2
+  %m1 = mul i32 %a, %b
+  %m2 = mul i32 %m1, %c
+  %out = add i32 %cheap2, %m2
+  ret i32 %out
+}
+
+func @ctqw_barrier_demo(i32 %a, i32 %b, i32 %ptr) -> i32 {
+bb0:
+  %z = const i32 0
+  %cond = icmp ne i32 %b, %z
+  br i1 %cond, bb1, bb2
+bb1:
+  %q = sdiv i32 %a, %b
+  %t1 = add i32 %a, %b
+  store i32 %q, i32 %ptr
+  %t2 = add i32 %q, %t1
+  jmp bb3
+bb2:
+  %f1 = add i32 %a, %z
+  jmp bb3
+bb3:
+  %res = phi i32 [bb1: %t2], [bb2: %f1]
+  %final = add i32 %res, %a
+  ret i32 %final
+}

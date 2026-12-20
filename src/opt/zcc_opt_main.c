@@ -18,6 +18,8 @@ bool opt_loop_unroll_mvp_pass(Function *fn, OptMetricsSink *metrics);
 bool opt_inline_mvp_pass(Module *m, Function *fn, OptMetricsSink *metrics);
 bool opt_q_licm_pass(Function *fn, OptMetricsSink *metrics);
 bool opt_cap_tripwire_pass(Function *fn, OptMetricsSink *metrics);
+bool opt_ctqw_ssa_pass(Function *fn, OptMetricsSink *metrics);
+bool opt_list_sched_ssa_pass(Function *fn, OptMetricsSink *metrics);
 
 enum PassKind {
     PASS_INSTCOMBINE,
@@ -25,7 +27,9 @@ enum PassKind {
     PASS_CFG_SIMPLIFY,
     PASS_LOOP,
     PASS_Q_LICM,
-    PASS_CAP_TRIPWIRE
+    PASS_CAP_TRIPWIRE,
+    PASS_CTQW_SSA,
+    PASS_LIST_SCHED
 };
 
 int main(int argc, char **argv) {
@@ -53,6 +57,10 @@ int main(int argc, char **argv) {
                 passes[n_passes++] = PASS_Q_LICM;
             } else if (strcmp(pname, "cap_tripwire") == 0) {
                 passes[n_passes++] = PASS_CAP_TRIPWIRE;
+            } else if (strcmp(pname, "ctqw_ssa") == 0) {
+                passes[n_passes++] = PASS_CTQW_SSA;
+            } else if (strcmp(pname, "list_sched") == 0) {
+                passes[n_passes++] = PASS_LIST_SCHED;
             }
         }
  else if (strcmp(argv[i], "--enable-unroll-mvp") == 0) {
@@ -125,6 +133,12 @@ int main(int argc, char **argv) {
                 case PASS_CAP_TRIPWIRE:
                     opt_cap_tripwire_pass(fn, &metrics_sink);
                     break;
+                case PASS_CTQW_SSA:
+                    opt_ctqw_ssa_pass(fn, &metrics_sink);
+                    break;
+                case PASS_LIST_SCHED:
+                    opt_list_sched_ssa_pass(fn, &metrics_sink);
+                    break;
                 case PASS_LOOP: {
                     bool changed = true;
                     int loop_iter = 0;
@@ -145,6 +159,8 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        extern void save_func_reg_info(Function *fn);
+        save_func_reg_info(fn);
     }
 
     // Verify output IR

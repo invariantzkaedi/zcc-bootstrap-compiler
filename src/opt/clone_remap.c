@@ -337,6 +337,8 @@ void run_ssa_verifier_assert(Function *fn, const char *pass_name) {
         .n_errors = 0,
         .cap_errors = 256
     };
+    extern void save_func_reg_info(Function *fn);
+    save_func_reg_info(fn);
     if (!verify_function_ir(fn, &report)) {
         fprintf(stderr, "CRITICAL ERROR: SSA/IR Verification failed after pass '%s'!\n", pass_name);
         for (int i = 0; i < report.n_errors; i++) {

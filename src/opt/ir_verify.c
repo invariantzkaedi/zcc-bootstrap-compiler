@@ -17,6 +17,9 @@ __attribute__((weak)) int fn_max_register(const Function *fn) {
 __attribute__((weak)) void load_func_reg_info(Function *fn) {
     (void)fn;
 }
+__attribute__((weak)) void save_func_reg_info(Function *fn) {
+    (void)fn;
+}
 
 static void report_error(VerifyReport *out, const char *kind, int bb_id, int inst_id, int reg_id, const char *msg) {
     out->ok = false;
