@@ -20,6 +20,7 @@ bool opt_q_licm_pass(Function *fn, OptMetricsSink *metrics);
 bool opt_cap_tripwire_pass(Function *fn, OptMetricsSink *metrics);
 bool opt_ctqw_ssa_pass(Function *fn, OptMetricsSink *metrics);
 bool opt_list_sched_ssa_pass(Function *fn, OptMetricsSink *metrics);
+bool opt_dce_pass(Function *fn, OptMetricsSink *metrics);
 
 enum PassKind {
     PASS_INSTCOMBINE,
@@ -29,7 +30,8 @@ enum PassKind {
     PASS_Q_LICM,
     PASS_CAP_TRIPWIRE,
     PASS_CTQW_SSA,
-    PASS_LIST_SCHED
+    PASS_LIST_SCHED,
+    PASS_DCE
 };
 
 int main(int argc, char **argv) {
@@ -61,6 +63,8 @@ int main(int argc, char **argv) {
                 passes[n_passes++] = PASS_CTQW_SSA;
             } else if (strcmp(pname, "list_sched") == 0) {
                 passes[n_passes++] = PASS_LIST_SCHED;
+            } else if (strcmp(pname, "dce") == 0) {
+                passes[n_passes++] = PASS_DCE;
             }
         }
  else if (strcmp(argv[i], "--enable-unroll-mvp") == 0) {
@@ -138,6 +142,9 @@ int main(int argc, char **argv) {
                     break;
                 case PASS_LIST_SCHED:
                     opt_list_sched_ssa_pass(fn, &metrics_sink);
+                    break;
+                case PASS_DCE:
+                    opt_dce_pass(fn, &metrics_sink);
                     break;
                 case PASS_LOOP: {
                     bool changed = true;

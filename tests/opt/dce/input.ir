@@ -1,0 +1,62 @@
+func @helper(i32 %v) -> i32 {
+bb0:
+  %one = const i32 1
+  %res = add i32 %v, %one
+  ret i32 %res
+}
+
+func @dce_reassoc_mul(i32 %x) -> i32 {
+bb0:
+  %c2 = const i32 2
+  %c4 = const i32 4
+  %c1 = const i32 1
+  %dead_shl = shl i32 %x, %c1
+  %c8 = const i32 8
+  %out = mul i32 %x, %c8
+  ret i32 %out
+}
+
+func @dce_trap_shift_var(i32 %x, i32 %s) -> i32 {
+bb0:
+  %dead_shl = shl i32 %x, %s
+  ret i32 %x
+}
+
+func @dce_trap_shift_oob(i32 %x) -> i32 {
+bb0:
+  %c32 = const i32 32
+  %dead_shl = shl i32 %x, %c32
+  ret i32 %x
+}
+
+func @dce_trap_div_zero(i32 %x) -> i32 {
+bb0:
+  %c0 = const i32 0
+  %dead_div = sdiv i32 %x, %c0
+  ret i32 %x
+}
+
+func @dce_trap_div_neg1(i32 %x) -> i32 {
+bb0:
+  %cn1 = const i32 -1
+  %dead_div = sdiv i32 %x, %cn1
+  ret i32 %x
+}
+
+func @dce_safe_div_const(i32 %x) -> i32 {
+bb0:
+  %c3 = const i32 3
+  %dead_div = sdiv i32 %x, %c3
+  ret i32 %x
+}
+
+func @dce_keep_store_and_call(i32 %x, i32 %ptr) -> i32 {
+bb0:
+  %c9 = const i32 9
+  %arg = add i32 %x, %c9
+  %y = call i32 @helper(i32 %arg)
+  store i32 %y, ptr %ptr
+  %dead_c = const i32 77
+  %dead_a = add i32 %dead_c, %dead_c
+  ret i32 %x
+}
