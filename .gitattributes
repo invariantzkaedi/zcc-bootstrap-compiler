@@ -21,6 +21,8 @@ Makefile  text eol=lf
 *.s       text eol=lf
 *.sha256  text eol=lf
 *.txt     text eol=lf
+.githooks/* text eol=lf
+*.ir      text eol=lf
 
 # Binary file types — never normalize
 *.ppm     binary

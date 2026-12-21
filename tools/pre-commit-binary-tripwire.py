@@ -32,17 +32,45 @@ def is_binary(filepath):
     except Exception:
         return False
 
+def _to_wsl_path(raw_path):
+    """Translate a Windows drive path (H:/... or H:\\...) to WSL /mnt/h/... when on Linux."""
+    s = raw_path.replace("\\", "/")
+    if sys.platform.startswith("linux") and len(s) >= 2 and s[1] == ":" and s[0].isalpha():
+        return f"/mnt/{s[0].lower()}{s[2:]}"
+    return s
+
+
+def _resolve_git_env():
+    """Return a worktree-aware env dict for git subprocess calls."""
+    env = os.environ.copy()
+    if env.get("GIT_DIR"):
+        return env
+    dot_git = os.path.join(os.getcwd(), ".git")
+    if os.path.isfile(dot_git):
+        try:
+            with open(dot_git, "r", encoding="utf-8", errors="replace") as fh:
+                line = fh.read().strip()
+            if line.startswith("gitdir:"):
+                raw_gd = line.split(":", 1)[1].strip()
+                env["GIT_DIR"] = _to_wsl_path(raw_gd)
+                env["GIT_WORK_TREE"] = os.getcwd()
+        except Exception as e:
+            print(f"Error reading worktree .git pointer: {e}", file=sys.stderr)
+            sys.exit(2)
+    return env
+
+
 def get_staged_files():
-    """Get list of staged files from git diff --cached --diff-filter=d --name-only."""
+    """Get list of staged files from git diff --cached --diff-filter=d --name-only (fail-closed)."""
     try:
         res = subprocess.run(
             ["git", "diff", "--cached", "--diff-filter=d", "--name-only"],
-            capture_output=True, text=True, check=True
+            capture_output=True, text=True, check=True, env=_resolve_git_env()
         )
         return [f.strip() for f in res.stdout.splitlines() if f.strip()]
     except Exception as e:
         print(f"Error fetching staged files: {e}", file=sys.stderr)
-        return []
+        sys.exit(2)
 
 def main():
     staged_files = get_staged_files()

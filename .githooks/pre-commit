@@ -6,8 +6,8 @@ if command -v python3 >/dev/null 2>&1 && python3 --version >/dev/null 2>&1; then
 elif command -v python >/dev/null 2>&1 && python --version >/dev/null 2>&1; then
     PYTHON=python
 else
-    echo "Warning: No working Python interpreter found. Skipping pre-commit checks."
-    exit 0
+    echo "ERROR: No working Python interpreter found; failing closed." >&2
+    exit 1
 fi
 
-$PYTHON tools/pre-commit-binary-tripwire.py
+exec "$PYTHON" tools/pre-commit-binary-tripwire.py

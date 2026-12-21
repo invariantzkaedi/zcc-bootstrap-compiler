@@ -601,6 +601,8 @@ zcc_pp.c
 *.glb
 *.ppm
 *.ir
+!tests/opt/**/*.ir
+!tests/verify/**/*.ir
 *.obj
 node_modules/
 *.gguf
