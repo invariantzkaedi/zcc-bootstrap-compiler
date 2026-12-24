@@ -1,0 +1,67 @@
+name: SYNKRISIS III Katholikos Qualification
+
+on:
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: katholikos-${{ github.ref }}-${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  measure-and-verify:
+    name: "Katholikos (${{ matrix.os }}, slot ${{ matrix.slot }})"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, ubuntu-latest ]
+        slot: [ 1, 2, 3, 4, 5, 6 ]
+    steps:
+      - name: Checkout qualification target
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify checkout provenance and immutable source barrier
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL="$(git rev-parse HEAD)"
+          TREE_SHA="$(git rev-parse 'HEAD^{tree}')"
+          printf 'EVENT=%s\nEXPECTED_SHA=%s\nACTUAL_SHA=%s\nTREE_SHA=%s\n' \
+            "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$ACTUAL" "$TREE_SHA"
+          test "$ACTUAL" = "$GITHUB_SHA"
+          git show -s --format='COMMIT=%H%nPARENTS=%P%nTREE=%T' HEAD
+          FROZEN_SY00="19d3ab4b1255e842b451c1e758f2b5227fd63a02"
+          git cat-file -e "${FROZEN_SY00}^{commit}"
+          git diff --exit-code "$FROZEN_SY00" HEAD -- '*.c' '*.h' BOOTSTRAP_BASELINES.tsv
+          echo "PROVENANCE_AND_IMMUTABLE_SOURCE_PASS"
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update -qq || true
+          sudo apt-get install -y --no-install-recommends build-essential gcc make binutils python3
+
+      - name: Verify active bootstrap baseline & capture normalized assembly
+        id: verify_bootstrap
+        run: |
+          set -euo pipefail
+          bash scripts/log_bootstrap_hash.sh --check \
+            --receipt-out /tmp/katholikos_receipt.json \
+            --normalized-out /tmp/zcc2.normalized.s
+
+      - name: Upload Katholikos receipt and normalized assembly
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: katholikos-${{ matrix.os }}-slot-${{ matrix.slot }}
+          if-no-files-found: warn
+          path: |
+            /tmp/katholikos_receipt.json
+            /tmp/zcc2.normalized.s

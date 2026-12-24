@@ -1,0 +1,77 @@
+{
+  "schema_version": "synkrisis.bootstrap_baselines.v1",
+  "policy": {
+    "fail_closed_unknown_env": true,
+    "pin_single_active_baseline": true,
+    "require_sha256": true,
+    "require_normalized_sha256": true,
+    "require_md5_legacy_parity": true,
+    "separate_enrollment_from_verification": true
+  },
+  "normalization": {
+    "id": "normalize_dwarf_file_zcc_c_v1",
+    "description": "Rewrite solely the DWARF directive embedding the checkout root for zcc.c (`^[ \\t]*\\.file[ \\t]+\\d+[ \\t]+\"<checkout_root>/zcc\\.c\"$`) to `<REPO_ROOT>/zcc.c`.",
+    "expected_replacements": 1
+  },
+  "legacy_tsv": {
+    "path": "BOOTSTRAP_BASELINES.tsv",
+    "frozen_commit": "19d3ab4b1255e842b451c1e758f2b5227fd63a02",
+    "frozen_sha256": "ba5d86334be4d67a550f151de29c08b0dc765ad5d09cfd2afcfb4a2a22df2fd5"
+  },
+  "environments": {
+    "wsl2_x86_64_gcc15_2": {
+      "env_kind": "wsl2",
+      "arch": "x86_64",
+      "compiler_family": "gcc",
+      "compiler_major_minor": "15.2",
+      "compiler_patch": "0",
+      "compiler_version": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "legacy_tsv_policy": "match_toolchain_latest",
+      "uname_sample": "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+      "checkout_root": "/mnt/c/Users/zkaed/.gemini/antigravity/worktrees/zcc_github_upload/radiant_flare_hovers_20h09",
+      "raw_md5": "a5d80abbc47b0e4444ec285b583c6da3",
+      "raw_sha256": "4090d329b188c2de3081f192adc2d558b7800372fa96512497ebd6c1fecfc2cf",
+      "normalized_sha256": "59af5fc322b671e73d6206c8211a84e59dafdbf1291ca8a18cfc13ab1830bb22",
+      "elisions": 2213,
+      "enrolled_commit": "19d3ab4b1255e842b451c1e758f2b5227fd63a02",
+      "enrolled_at": "2026-12-24T01:24:50Z",
+      "provenance": "OBSERVED local WSL2 make selfhost (task-1760/1771/1880)"
+    },
+    "azure_x86_64_gcc15_2": {
+      "env_kind": "azure",
+      "arch": "x86_64",
+      "compiler_family": "gcc",
+      "compiler_major_minor": "15.2",
+      "compiler_patch": "0",
+      "compiler_version": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+      "legacy_tsv_policy": "match_toolchain_latest",
+      "uname_sample": "Linux 7.0.0-1024-azure x86_64",
+      "checkout_root": "/home/runner/work/zcc-bootstrap-compiler/zcc-bootstrap-compiler",
+      "raw_md5": "3ccecbc02165f4a7d00cbaa11f1abd3a",
+      "raw_sha256": "1544156857931f444507cd14c0956d41d7996f6d93d1ec397147ce308c3082b6",
+      "normalized_sha256": "59af5fc322b671e73d6206c8211a84e59dafdbf1291ca8a18cfc13ab1830bb22",
+      "elisions": 2213,
+      "enrolled_commit": "19d3ab4b1255e842b451c1e758f2b5227fd63a02",
+      "enrolled_at": "2026-12-24T04:11:23Z",
+      "provenance": "CI runs 51485217942/51506513594 (MD5 3ccecbc02165f4a7d00cbaa11f1abd3a + SHA256 prefix 1544156857931f44), pending full CI re-run confirmation"
+    },
+    "azure_x86_64_gcc13_3": {
+      "env_kind": "azure",
+      "arch": "x86_64",
+      "compiler_family": "gcc",
+      "compiler_major_minor": "13.3",
+      "compiler_patch": "0",
+      "compiler_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "legacy_tsv_policy": "frozen_ledger_integrity_only",
+      "uname_sample": "Linux 7.0.0-1020-azure x86_64",
+      "checkout_root": "/home/runner/work/zcc-bootstrap-compiler/zcc-bootstrap-compiler",
+      "raw_md5": "3ccecbc02165f4a7d00cbaa11f1abd3a",
+      "raw_sha256": "1544156857931f444507cd14c0956d41d7996f6d93d1ec397147ce308c3082b6",
+      "normalized_sha256": "59af5fc322b671e73d6206c8211a84e59dafdbf1291ca8a18cfc13ab1830bb22",
+      "elisions": 2213,
+      "enrolled_commit": "9debfb6a6caf9b2798f141f6d20b02afcc0ac578",
+      "enrolled_at": "2026-12-24T05:50:00Z",
+      "provenance": "Independently measured across Track 21B CI runs 51520374448 (jobs 159222531005, 159222531411) and 51520420726 (job 159222681660) on ubuntu-24.04"
+    }
+  }
+}

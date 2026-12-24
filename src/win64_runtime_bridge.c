@@ -163,6 +163,12 @@ void zcc_oracle_log_sentinel(size_t a, size_t b, size_t c, size_t d, size_t e, s
 }
 int zcc_emit_gguf(void *cc, const char *o, int q) { (void)cc; (void)o; (void)q; return -1; }
 void ir_pm_run_default(void *mod_ptr, int verbose) { (void)mod_ptr; (void)verbose; }
+int ir_module_lower_wasm(void *cc, void *prog, const void *mod, const char *output_file) {
+    (void)cc; (void)prog; (void)mod; (void)output_file; return -1;
+}
+int ir_module_lower_spirv(const void *mod, const char *output_file) {
+    (void)mod; (void)output_file; return -1;
+}
 
 /* EVM Yul weaver and STARK prover stubs */
 void evm_yul_weaver(void *fn, void *out) { (void)fn; (void)out; }

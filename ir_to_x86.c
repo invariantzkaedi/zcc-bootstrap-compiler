@@ -686,9 +686,9 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
                     }
                     int is_f32 = (op_ty == IR_TY_F32);
                     const char *op_ucomi = is_f32 ? "ucomiss" : "ucomisd";
-                    load_operand_xmm(out, n->src1, "%xmm1", op_ty, ra);
-                    load_operand_xmm(out, n->src2, "%xmm0", op_ty, ra);
-                    fprintf(out, "    %s %%xmm0, %%xmm1\n", op_ucomi);
+                    load_operand_xmm(out, n->src1, "%xmm8", op_ty, ra);
+                    load_operand_xmm(out, n->src2, "%xmm9", op_ty, ra);
+                    fprintf(out, "    %s %%xmm9, %%xmm8\n", op_ucomi);
                     switch (n->op) {
                     case IR_FCMP_OEQ: fprintf(out, "    sete %%al\n    setnp %%r11b\n    andb %%r11b, %%al\n"); break;
                     case IR_FCMP_UNE: fprintf(out, "    setne %%al\n    setp %%r11b\n    orb %%r11b, %%al\n"); break;
@@ -926,13 +926,13 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
                         load_operand_zmm(out, n->src1, "zmm0");
                         load_operand_zmm(out, n->src2, "zmm1");
                         load_operand_zmm(out, n->label, "zmm2");
-                        fprintf(out, "    vfmadd213pd %%zmm1, %%zmm2, %%zmm0\n");
+                        fprintf(out, "    vfmadd213pd %%zmm2, %%zmm1, %%zmm0\n");
                         store_result_zmm(out, n->dst, "zmm0");
                     } else {
                         load_operand_ymm(out, n->src1, "ymm0");
                         load_operand_ymm(out, n->src2, "ymm1");
                         load_operand_ymm(out, n->label, "ymm2");
-                        fprintf(out, "    vfmadd213pd %%ymm1, %%ymm2, %%ymm0\n");
+                        fprintf(out, "    vfmadd213pd %%ymm2, %%ymm1, %%ymm0\n");
                         store_result_ymm(out, n->dst, "ymm0");
                     }
                     break;
@@ -1211,19 +1211,20 @@ void ir_module_lower_x86(const ir_module_t *mod, FILE *out, int safe_div) {
                 case IR_FNMA: {
                     int is_f32 = (n->type == IR_TY_F32);
                     const char *op_suffix = is_f32 ? "ss" : "sd";
-                    load_operand_xmm(out, n->src1, "%xmm0", n->type, ra);
-                    load_operand_xmm(out, n->src2, "%xmm1", n->type, ra);
+                    /* Use xmm8..xmm10 so regalloc's xmm1..xmm7 operands cannot clobber each other. */
+                    load_operand_xmm(out, n->src1, "%xmm8", n->type, ra);
+                    load_operand_xmm(out, n->src2, "%xmm9", n->type, ra);
                     if (n->label[0] != '\0') {
-                        load_operand_xmm(out, n->label, "%xmm2", n->type, ra);
+                        load_operand_xmm(out, n->label, "%xmm10", n->type, ra);
                     } else {
-                        fprintf(out, "    xorps %%xmm2, %%xmm2\n");
+                        fprintf(out, "    xorps %%xmm10, %%xmm10\n");
                     }
                     if (n->op == IR_FMA) {
-                        fprintf(out, "    vfmadd213%s %%xmm2, %%xmm1, %%xmm0\n", op_suffix);
+                        fprintf(out, "    vfmadd213%s %%xmm10, %%xmm9, %%xmm8\n", op_suffix);
                     } else {
-                        fprintf(out, "    vfnmadd213%s %%xmm2, %%xmm1, %%xmm0\n", op_suffix);
+                        fprintf(out, "    vfnmadd213%s %%xmm10, %%xmm9, %%xmm8\n", op_suffix);
                     }
-                    store_result_xmm(out, n->dst, "%xmm0", n->type, ra);
+                    store_result_xmm(out, n->dst, "%xmm8", n->type, ra);
                     break;
                 }
                 case IR_ITOF: {

@@ -11,249 +11,55 @@
 #include "ir_serialization.h"
 #include "../ir_dominance.h"
 #include "../ir.h"
+#include "../zcc_ast_types.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* Forward declarations of ZCC internal AST structures so ir_serialization is self-contained */
-typedef struct Type Type;
-typedef struct Node Node;
-typedef struct Symbol Symbol;
-typedef struct Scope Scope;
-typedef struct Compiler Compiler;
-typedef struct ArenaBlock ArenaBlock;
-typedef struct StringEntry StringEntry;
-typedef struct StructField StructField;
-typedef struct FuncParams FuncParams;
+static int ir_ser_ctype_kind_from_ir(ir_type_t it) {
+    switch (it) {
+    case IR_TY_VOID: return TY_VOID;
+    case IR_TY_I8:   return TY_CHAR;
+    case IR_TY_U8:   return TY_UCHAR;
+    case IR_TY_I16:  return TY_SHORT;
+    case IR_TY_U16:  return TY_USHORT;
+    case IR_TY_I32:  return TY_INT;
+    case IR_TY_U32:  return TY_UINT;
+    case IR_TY_I64:  return TY_LONGLONG;
+    case IR_TY_U64:  return TY_ULONGLONG;
+    case IR_TY_PTR:  return TY_PTR;
+    case IR_TY_F32:  return TY_FLOAT;
+    case IR_TY_F64:  return TY_DOUBLE;
+    default:         return TY_LONGLONG;
+    }
+}
 
-enum {
-    MAX_IDENT   = 128,
-    MAX_STR     = 16384,
-    MAX_STRINGS = 262144,
-    MAX_GLOBALS = 262144,
-    MAX_STRUCTS = 65536,
-    MAX_PARAMS  = 128,
-    MAX_CALL_ARGS = 256,
-    MAX_CASES   = 4096,
-    MAX_INIT    = 1048576
-};
+static int ir_ser_ctype_size_from_ir(ir_type_t it) {
+    switch (it) {
+    case IR_TY_VOID: return 0;
+    case IR_TY_I8: case IR_TY_U8: return 1;
+    case IR_TY_I16: case IR_TY_U16: return 2;
+    case IR_TY_I32: case IR_TY_U32: case IR_TY_F32: return 4;
+    default: return 8;
+    }
+}
 
-struct ArenaBlock {
-    char *data;
-    int pos;
-    int cap;
-    ArenaBlock *next;
-};
-
-struct StructField {
-    Type *type;
-    StructField *next;
-    int offset;
-    int requested_align;
-    int is_bitfield;
-    int bit_offset;
-    int bit_size;
-    int _pad;
-    char name[MAX_IDENT];
-};
-
-struct Type {
-    unsigned long long magic;
-    unsigned long long alloc_id;
-    Type *base;
-    Type *ret;
-    Type **params;
-    StructField *fields;
-    int kind;
-    int size;
-    int align;
-    int array_len;
-    int num_params;
-    int is_variadic;
-    int is_complete;
-    int is_packed;
-    int explicit_align;
-    int pragma_pack;
-    int is_tbfp;
-    int is_volatile;
-    char tag[MAX_IDENT];
-};
-
-struct StringEntry {
-    char *data;
-    int len;
-    int label_id;
-};
-
-struct Symbol {
-    long long enum_val;
-    Type *type;
-    char *assigned_reg;
-    Symbol *next;
-    int sym_id;
-    int is_local;
-    int is_global;
-    int is_typedef;
-    int is_enum_const;
-    int is_param;
-    int is_tls;
-    int storage_class;
-    int stack_offset;
-    int requested_align;
-    int live_start;
-    int live_end;
-    char name[MAX_IDENT];
-    char asm_name[MAX_IDENT];
-};
-
-struct Scope {
-    Symbol *symbols;
-    Scope *parent;
-};
-
-struct FuncParams {
-    char names[MAX_PARAMS][MAX_IDENT];
-    Type *types[MAX_PARAMS];
-    Symbol *syms[MAX_PARAMS];
-};
-
-struct Node {
-    unsigned long long magic;
-    unsigned long long alloc_id;
-    int kind;
-    int line;
-    Type *type;
-    long long int_val;
-    double f_val;
-    Symbol *sym;
-    Node *lhs;
-    Node *rhs;
-    Node **args;
-    Node *cond;
-    Node *then_body;
-    Node *else_body;
-    Node *init;
-    Node *inc;
-    Node **stmts;
-    Type *func_type;
-    struct FuncParams *func_params;
-    Node *body;
-    Node **cases;
-    Node *default_case;
-    long long case_val;
-    Node *case_body;
-    Type *cast_type;
-    Node *initializer;
-    char *asm_string;
-    Node *next;
-    int str_id;
-    int num_args;
-    int num_stmts;
-    int num_params;
-    int stack_size;
-    int member_offset;
-    int member_size;
-    int num_cases;
-    int compound_op;
-    int is_static;
-    int is_extern;
-    int is_tls;
-    int is_bitfield;
-    int bit_offset;
-    int bit_size;
-    int asm_tier;
-    char name[MAX_IDENT];
-    char func_name[MAX_IDENT];
-    char func_def_name[MAX_IDENT];
-    char member_name[MAX_IDENT];
-    char label_name[MAX_IDENT];
-};
-
-struct Compiler {
-    ArenaBlock arena;
-    int verbose;
-    int next_sym_id;
-    char *source;
-    int source_len;
-    int pos;
-    char *filename;
-    int tk;
-    long long tk_val;
-    double tk_fval;
-    char tk_text[MAX_IDENT];
-    char tk_str[MAX_STR];
-    int tk_str_len;
-    int tk_line;
-    int tk_col;
-    int has_peek;
-    int peek_tk;
-    long long peek_val;
-    double peek_fval;
-    char peek_text[MAX_IDENT];
-    char peek_str[MAX_STR];
-    int peek_str_len;
-    int peek_line;
-    int peek_col;
-    int line;
-    int col;
-    Type *ty_void;
-    Type *ty_char;
-    Type *ty_uchar;
-    Type *ty_short;
-    Type *ty_ushort;
-    Type *ty_int;
-    Type *ty_uint;
-    Type *ty_long;
-    Type *ty_ulong;
-    Type *ty_longlong;
-    Type *ty_ulonglong;
-    Type *ty_float;
-    Type *ty_double;
-    Type *ty_longdouble;
-    Scope *current_scope;
-    StringEntry strings[MAX_STRINGS];
-    int num_strings;
-    Type *structs[MAX_STRUCTS];
-    int num_structs;
-    Node *globals[MAX_GLOBALS];
-    int num_globals;
-    FILE *out;
-    int label_count;
-    int str_label_count;
-    int stack_depth;
-    int break_label;
-    int continue_label;
-    int switch_end_label;
-    char current_func[MAX_IDENT];
-    int func_end_label;
-    int errors;
-    int local_offset;
-    int current_is_static;
-    int current_is_tls;
-    int current_requested_align;
-    int pending_packed;
-    int pending_aligned_n;
-    int pending_tbfp;
-    int pragma_pack_stack[64];
-    int pragma_pack_stack_ptr;
-    int current_pragma_pack;
-    int debug_abi_classes;
-    int abi_scratch_offset;
-    int sret_offset;
-    int used_regs_mask;
-    int is_forced_mask;
-    int telemetry_depth;
-    int error_unsupported_asm;
-    int asm_report;
-    int asm_report_passthrough;
-    int asm_report_warn;
-    int asm_report_unsupported;
-    int safe_div;
-};
+static Type *ir_ser_alloc_ctype(struct Compiler *cc, ir_type_t it) {
+    extern void *cc_alloc(struct Compiler *cc, int size);
+    Type *t = (Type *)cc_alloc(cc, sizeof(Type));
+    t->magic = 0x8877665544332211ULL;
+    t->kind = ir_ser_ctype_kind_from_ir(it);
+    t->size = ir_ser_ctype_size_from_ir(it);
+    t->align = (t->size > 0 && t->size <= 64) ? (int)t->size : 1;
+    t->is_complete = (it != IR_TY_VOID) ? 1 : 0;
+    return t;
+}
 
 /* ========================================================================= */
 /* HELPERS                                                                   */
 /* ========================================================================= */
+
+static Symbol *local_scope_find(Compiler *cc, const char *name);
 
 static void escape_string(char *dst, const char *src) {
     int i = 0, j = 0;
@@ -269,25 +75,6 @@ static void escape_string(char *dst, const char *src) {
         else if (c == '\\') { dst[j++] = '\\'; dst[j++] = '\\'; }
         else if (c == '"') { dst[j++] = '\\'; dst[j++] = '"'; }
         else dst[j++] = c;
-    }
-    dst[j] = '\0';
-}
-
-static void unescape_string(char *dst, const char *src) {
-    int i = 0, j = 0;
-    while (src[i] != '\0') {
-        if (src[i] == '\\') {
-            i++;
-            if (src[i] == 'n') dst[j++] = '\n';
-            else if (src[i] == 't') dst[j++] = '\t';
-            else if (src[i] == 'r') dst[j++] = '\r';
-            else if (src[i] == '\\') dst[j++] = '\\';
-            else if (src[i] == '"') dst[j++] = '"';
-            else dst[j++] = src[i];
-        } else {
-            dst[j++] = src[i];
-        }
-        i++;
     }
     dst[j] = '\0';
 }
@@ -392,12 +179,6 @@ static int parse_phi_list(const char *str, ir_phi_operand_t *ops, int max_ops) {
     return count;
 }
 
-static int get_gvar_size(const struct Node *gvar) {
-    if (!gvar || !gvar->type) return 8;
-    extern int type_size(Type *t);
-    return type_size(gvar->type);
-}
-
 /* ========================================================================= */
 /* TYPE & NODE GRAPH TRAVERSAL                                              */
 /* ========================================================================= */
@@ -490,7 +271,7 @@ int ir_serialize_json(const ir_module_t *mod, const char *out_filename, const ch
     if (cc) {
         for (i = 0; i < cc->num_globals; i++) {
             Node *gvar = cc->globals[i];
-            if (gvar && gvar->kind == 61 /* ND_GLOBAL_VAR */) {
+            if (gvar && gvar->kind == ZCC_ND_GLOBAL_VAR) {
                 if (gvar->is_extern) continue;
                 collect_type(gvar->type);
                 if (gvar->initializer) {
@@ -507,8 +288,8 @@ int ir_serialize_json(const ir_module_t *mod, const char *out_filename, const ch
     /* 2. Type Table declarations */
     for (i = 0; i < num_types_ser; i++) {
         Type *t = types_list_ser[i];
-        fprintf(fp, "type %d kind=%d size=%d align=%d is_complete=%d is_packed=%d explicit_align=%d is_tbfp=%d array_len=%d",
-                i, t->kind, t->size, t->align, t->is_complete, t->is_packed, t->explicit_align, t->is_tbfp, t->array_len);
+        fprintf(fp, "type %d kind=%d size=%lld align=%d is_complete=%d is_packed=%d explicit_align=%d is_tbfp=%d array_len=%d is_variadic=%d",
+                i, t->kind, (long long)t->size, t->align, t->is_complete, t->is_packed, t->explicit_align, t->is_tbfp, t->array_len, t->is_variadic);
         if (t->tag[0]) {
             char esc[256];
             escape_string(esc, t->tag);
@@ -539,8 +320,8 @@ int ir_serialize_json(const ir_module_t *mod, const char *out_filename, const ch
         while (f) {
             char esc[256];
             escape_string(esc, f->name);
-            fprintf(fp, "type_field %d name=\"%s\" type=%d offset=%d is_bitfield=%d bit_offset=%d bit_size=%d\n",
-                    i, esc, collect_type(f->type), f->offset, f->is_bitfield, f->bit_offset, f->bit_size);
+            fprintf(fp, "type_field %d name=\"%s\" type=%d offset=%lld is_bitfield=%d bit_offset=%d bit_size=%d\n",
+                    i, esc, collect_type(f->type), (long long)f->offset, f->is_bitfield, f->bit_offset, f->bit_size);
             f = f->next;
         }
     }
@@ -579,7 +360,7 @@ int ir_serialize_json(const ir_module_t *mod, const char *out_filename, const ch
     if (cc) {
         for (i = 0; i < cc->num_globals; i++) {
             Node *gvar = cc->globals[i];
-            if (gvar && gvar->kind == 61 /* ND_GLOBAL_VAR */) {
+            if (gvar && gvar->kind == ZCC_ND_GLOBAL_VAR) {
                 if (gvar->is_extern) continue;
                 char esc[256];
                 escape_string(esc, gvar->name);
@@ -595,13 +376,20 @@ int ir_serialize_json(const ir_module_t *mod, const char *out_filename, const ch
         ir_func_t *fn = mod->funcs[f_idx];
         char esc[256];
         escape_string(esc, fn->name);
-        fprintf(fp, "func name=\"%s\" ret=%s num_params=%d id=%d stack_size=%d", esc, ir_type_name(fn->ret_type), fn->num_params, fn->id, fn->stack_size);
+        Symbol *fsym = local_scope_find((Compiler *)cc, fn->name);
+        int is_var = (fsym && fsym->type && fsym->type->kind == TY_FUNC && fsym->type->is_variadic) ? 1 : 0;
+        fprintf(fp, "func name=\"%s\" ret=%s num_params=%d id=%d stack_size=%d variadic=%d", esc, ir_type_name(fn->ret_type), fn->num_params, fn->id, fn->stack_size, is_var);
         if (fn->num_params > 0) {
             fprintf(fp, " params=");
             for (j = 0; j < fn->num_params; j++) {
                 char esc_p[256];
                 escape_string(esc_p, fn->param_names[j]);
                 fprintf(fp, "\"%s\"%s", esc_p, (j + 1 < fn->num_params) ? "," : "");
+            }
+            fprintf(fp, " param_types=");
+            for (j = 0; j < fn->num_params; j++) {
+                ir_type_t pt = (j < 8 && fn->param_types[j] != IR_TY_VOID) ? fn->param_types[j] : IR_TY_I64;
+                fprintf(fp, "%s%s", ir_type_name(pt), (j + 1 < fn->num_params) ? "," : "");
             }
         }
         fprintf(fp, "\n");
@@ -753,19 +541,36 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
 
     types_list = (Type **)calloc(65536, sizeof(Type *));
     nodes_list = (Node **)calloc(1048576, sizeof(Node *));
+    if (!types_list || !nodes_list) {
+        free(types_list);
+        free(nodes_list);
+        fclose(fp);
+        return -1;
+    }
+
+    int saw_valid = 0;
 
     /* PASS 1: Allocate Types, Nodes, Strings, and Globals skeleton */
     while (fgets(line, sizeof(line), fp)) {
         /* strip comment/whitespace */
         char *p = line;
         while (*p == ' ' || *p == '\t') p++;
-        if (*p == ';' || *p == '\n' || *p == '\r' || *p == '\0') continue;
+        if (*p == ';') {
+            if (strstr(p, "ZCC IR Graph")) saw_valid = 1;
+            continue;
+        }
+        if (*p == '\n' || *p == '\r' || *p == '\0') continue;
 
         if (strncmp(p, "string", 6) == 0) {
+            saw_valid = 1;
             int s_lbl = (int)find_arg_int(p, "label_id=", -1);
             int s_len = (int)find_arg_int(p, "len=", 0);
             char s_data[MAX_STR] = "";
             find_arg(p, "data=", s_data);
+            if (s_len < 0) s_len = 0;
+            if (s_len >= MAX_STR) s_len = MAX_STR - 1;
+            int actual_len = (int)strlen(s_data);
+            if (actual_len > s_len) s_len = actual_len;
 
             if (cc && cc->num_strings < MAX_STRINGS) {
                 struct StringEntry *se = &cc->strings[cc->num_strings++];
@@ -773,31 +578,35 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 se->len = s_len;
                 extern void *cc_alloc(struct Compiler *cc, int size);
                 se->data = (char *)cc_alloc(cc, s_len + 1);
-                memcpy(se->data, s_data, s_len);
+                if (actual_len > 0) memcpy(se->data, s_data, (size_t)(actual_len < s_len ? actual_len : s_len));
                 se->data[s_len] = '\0';
             }
         } else if (strncmp(p, "type ", 5) == 0) {
+            saw_valid = 1;
             int id = -1;
             if (sscanf(p, "type %d", &id) == 1 && id >= 0 && id < 65536) {
                 extern void *cc_alloc(struct Compiler *cc, int size);
                 Type *t = (Type *)cc_alloc(cc, sizeof(Type));
                 t->magic = 0x8877665544332211ULL;
                 t->kind = (int)find_arg_int(p, "kind=", 0);
-                t->size = (int)find_arg_int(p, "size=", 0);
+                t->size = find_arg_int(p, "size=", 0);
                 t->align = (int)find_arg_int(p, "align=", 1);
                 t->is_complete = (int)find_arg_int(p, "is_complete=", 0);
                 t->is_packed = (int)find_arg_int(p, "is_packed=", 0);
                 t->explicit_align = (int)find_arg_int(p, "explicit_align=", 0);
                 t->is_tbfp = (int)find_arg_int(p, "is_tbfp=", 0);
                 t->array_len = (int)find_arg_int(p, "array_len=", 0);
+                t->is_variadic = (int)find_arg_int(p, "is_variadic=", 0);
                 
                 char tag[256];
                 if (find_arg(p, "tag=", tag)) {
-                    strcpy(t->tag, tag);
+                    strncpy(t->tag, tag, MAX_IDENT - 1);
+                    t->tag[MAX_IDENT - 1] = '\0';
                 }
                 types_list[id] = t;
             }
         } else if (strncmp(p, "init_node", 9) == 0) {
+            saw_valid = 1;
             int id = -1;
             if (sscanf(p, "init_node %d", &id) == 1 && id >= 0 && id < 1048576) {
                 extern void *cc_alloc(struct Compiler *cc, int size);
@@ -814,11 +623,27 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 
                 char name[256];
                 if (find_arg(p, "name=", name)) {
-                    strcpy(n->name, name);
+                    strncpy(n->name, name, MAX_IDENT - 1);
+                    n->name[MAX_IDENT - 1] = '\0';
                 }
                 nodes_list[id] = n;
             }
+        } else if (strncmp(p, "type_link", 9) != 0 && strncmp(p, "type_field", 10) != 0 &&
+                   strncmp(p, "init_link", 9) != 0 && strncmp(p, "global", 6) != 0 &&
+                   strncmp(p, "func", 4) != 0 && strncmp(p, "block", 5) != 0 &&
+                   strncmp(p, "inst", 4) != 0 && strncmp(p, "end func", 8) != 0) {
+            free(types_list);
+            free(nodes_list);
+            fclose(fp);
+            return -1;
         }
+    }
+
+    if (!saw_valid) {
+        free(types_list);
+        free(nodes_list);
+        fclose(fp);
+        return -1;
     }
 
     /* PASS 2: Link Types, Nodes, parse Globals, Functions and Instructions */
@@ -834,8 +659,8 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 Type *t = types_list[id];
                 int base_id = (int)find_arg_int(p, "base=", -1);
                 int ret_id = (int)find_arg_int(p, "ret=", -1);
-                if (base_id != -1) t->base = types_list[base_id];
-                if (ret_id != -1) t->ret = types_list[ret_id];
+                if (base_id >= 0 && base_id < 65536) t->base = types_list[base_id];
+                if (ret_id >= 0 && ret_id < 65536) t->ret = types_list[ret_id];
 
                 char params_str[4096];
                 if (find_arg(p, "params=", params_str)) {
@@ -845,7 +670,8 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                     extern void *cc_alloc(struct Compiler *cc, int size);
                     t->params = (Type **)cc_alloc(cc, n_params * sizeof(Type *));
                     for (int k = 0; k < n_params; k++) {
-                        t->params[k] = types_list[param_ids[k]];
+                        int pid = param_ids[k];
+                        t->params[k] = (pid >= 0 && pid < 65536) ? types_list[pid] : NULL;
                     }
                 }
             }
@@ -856,15 +682,16 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 char f_name[256];
                 find_arg(p, "name=", f_name);
                 int f_type_id = (int)find_arg_int(p, "type=", -1);
-                int f_offset = (int)find_arg_int(p, "offset=", 0);
+                long long f_offset = find_arg_int(p, "offset=", 0);
                 int f_is_bf = (int)find_arg_int(p, "is_bitfield=", 0);
                 int f_bit_off = (int)find_arg_int(p, "bit_offset=", 0);
                 int f_bit_sz = (int)find_arg_int(p, "bit_size=", 0);
 
                 extern void *cc_alloc(struct Compiler *cc, int size);
                 StructField *f = (StructField *)cc_alloc(cc, sizeof(StructField));
-                strcpy(f->name, f_name);
-                f->type = types_list[f_type_id];
+                strncpy(f->name, f_name, MAX_IDENT - 1);
+                f->name[MAX_IDENT - 1] = '\0';
+                f->type = (f_type_id >= 0 && f_type_id < 65536) ? types_list[f_type_id] : NULL;
                 f->offset = f_offset;
                 f->is_bitfield = f_is_bf;
                 f->bit_offset = f_bit_off;
@@ -883,7 +710,7 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
             int id = -1;
             if (sscanf(p, "init_node %d", &id) == 1 && id >= 0 && id < 1048576 && nodes_list[id]) {
                 int type_id = (int)find_arg_int(p, "type=", -1);
-                if (type_id != -1) nodes_list[id]->type = types_list[type_id];
+                if (type_id >= 0 && type_id < 65536) nodes_list[id]->type = types_list[type_id];
             }
         } else if (strncmp(p, "init_link", 9) == 0) {
             int id = -1;
@@ -891,8 +718,8 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 Node *n = nodes_list[id];
                 int lhs_id = (int)find_arg_int(p, "lhs=", -1);
                 int rhs_id = (int)find_arg_int(p, "rhs=", -1);
-                if (lhs_id != -1) n->lhs = nodes_list[lhs_id];
-                if (rhs_id != -1) n->rhs = nodes_list[rhs_id];
+                if (lhs_id >= 0 && lhs_id < 1048576) n->lhs = nodes_list[lhs_id];
+                if (rhs_id >= 0 && rhs_id < 1048576) n->rhs = nodes_list[rhs_id];
 
                 char args_str[4096];
                 if (find_arg(p, "args=", args_str)) {
@@ -902,7 +729,8 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                     extern void *cc_alloc(struct Compiler *cc, int size);
                     n->args = (Node **)cc_alloc(cc, n_args * sizeof(Node *));
                     for (int k = 0; k < n_args; k++) {
-                        n->args[k] = nodes_list[arg_ids[k]];
+                        int aid = arg_ids[k];
+                        n->args[k] = (aid >= 0 && aid < 1048576) ? nodes_list[aid] : NULL;
                     }
                 }
             }
@@ -919,18 +747,20 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 Node *gvar = (Node *)cc_alloc(cc, sizeof(Node));
                 Symbol *sym = NULL;
                 gvar->magic = 0xC0FFEEBAD1234567ULL;
-                gvar->kind = 61; /* ND_GLOBAL_VAR */
-                strcpy(gvar->name, g_name);
-                gvar->type = types_list[g_type_id];
+                gvar->kind = ZCC_ND_GLOBAL_VAR;
+                strncpy(gvar->name, g_name, MAX_IDENT - 1);
+                gvar->name[MAX_IDENT - 1] = '\0';
+                gvar->type = (g_type_id >= 0 && g_type_id < 65536) ? types_list[g_type_id] : NULL;
                 gvar->is_static = g_static;
                 gvar->is_extern = g_extern;
-                if (g_init_id != -1) gvar->initializer = nodes_list[g_init_id];
+                if (g_init_id >= 0 && g_init_id < 1048576) gvar->initializer = nodes_list[g_init_id];
 
                 cc->globals[cc->num_globals++] = gvar;
 
                 if (cc->current_scope) {
                     sym = (Symbol *)cc_alloc(cc, sizeof(Symbol));
-                    strcpy(sym->name, g_name);
+                    strncpy(sym->name, g_name, MAX_IDENT - 1);
+                    sym->name[MAX_IDENT - 1] = '\0';
                     sym->type = gvar->type;
                     sym->is_global = 1;
                     sym->is_local = 0;
@@ -946,9 +776,10 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
             int fn_num_params = (int)find_arg_int(p, "num_params=", 0);
             int fn_id = (int)find_arg_int(p, "id=", 0);
             int fn_stack_size = (int)find_arg_int(p, "stack_size=", 0);
+            int fn_variadic = (int)find_arg_int(p, "variadic=", 0);
 
             ir_type_t fn_ret = IR_TY_VOID;
-            for (int t = 0; t < 12; t++) {
+            for (int t = 0; t < IR_TY_COUNT; t++) {
                 if (strcmp(ir_type_name(t), fn_ret_str) == 0) {
                     fn_ret = (ir_type_t)t;
                     break;
@@ -969,15 +800,48 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
                 }
             }
 
+            char ptypes_str[4096];
+            if (find_arg(p, "param_types=", ptypes_str)) {
+                char pt_names[8][IR_NAME_MAX];
+                int pt_count = 0;
+                const char *q = ptypes_str;
+                while (*q && pt_count < 8) {
+                    int k = 0;
+                    while (*q && *q != ',' && k < IR_NAME_MAX - 1) pt_names[pt_count][k++] = *q++;
+                    pt_names[pt_count][k] = '\0';
+                    ir_type_t pt = IR_TY_I64;
+                    for (int t = 0; t < IR_TY_COUNT; t++) {
+                        if (strcmp(ir_type_name(t), pt_names[pt_count]) == 0) {
+                            pt = (ir_type_t)t;
+                            break;
+                        }
+                    }
+                    curr_fn->param_types[pt_count++] = pt;
+                    if (*q == ',') q++;
+                }
+            }
+
             if (cc && cc->current_scope) {
                 extern void *cc_alloc(struct Compiler *cc, int size);
                 Symbol *sym = (Symbol *)cc_alloc(cc, sizeof(Symbol));
                 Type *ft = (Type *)cc_alloc(cc, sizeof(Type));
-                strcpy(sym->name, fn_name);
+                strncpy(sym->name, fn_name, MAX_IDENT - 1);
+                sym->name[MAX_IDENT - 1] = '\0';
                 ft->magic = 0x8877665544332211ULL;
-                ft->kind = 10; /* TY_FUNC */
+                ft->kind = TY_FUNC;
                 ft->size = 8;
                 ft->align = 8;
+                ft->ret = ir_ser_alloc_ctype(cc, fn_ret);
+                ft->num_params = fn_num_params;
+                ft->is_variadic = fn_variadic;
+                if (fn_num_params > 0) {
+                    int cap_p = fn_num_params < MAX_PARAMS ? fn_num_params : MAX_PARAMS;
+                    ft->params = (Type **)cc_alloc(cc, cap_p * (int)sizeof(Type *));
+                    for (int k = 0; k < cap_p; k++) {
+                        ir_type_t pt = (k < 8 && curr_fn->param_types[k] != IR_TY_VOID) ? curr_fn->param_types[k] : IR_TY_I64;
+                        ft->params[k] = ir_ser_alloc_ctype(cc, pt);
+                    }
+                }
                 sym->type = ft;
                 sym->is_global = 1;
                 sym->is_local = 0;
@@ -986,19 +850,31 @@ int ir_deserialize_json(ir_module_t *mod, const char *in_filename, struct Compil
             }
         } else if (strncmp(p, "inst", 4) == 0 && curr_fn) {
             char op_str[256], type_str[256];
-            find_arg(p, "op=", op_str);
-            find_arg(p, "type=", type_str);
+            if (!find_arg(p, "op=", op_str) || !find_arg(p, "type=", type_str)) {
+                free(types_list);
+                free(nodes_list);
+                fclose(fp);
+                return -1;
+            }
 
             ir_op_t op = IR_NOP;
+            int found_op = 0;
             for (int o = 0; o < IR_OP_COUNT; o++) {
                 if (strcmp(ir_op_name(o), op_str) == 0) {
                     op = (ir_op_t)o;
+                    found_op = 1;
                     break;
                 }
             }
+            if (!found_op) {
+                free(types_list);
+                free(nodes_list);
+                fclose(fp);
+                return -1;
+            }
 
             ir_type_t ty = IR_TY_VOID;
-            for (int t = 0; t < 12; t++) {
+            for (int t = 0; t < IR_TY_COUNT; t++) {
                 if (strcmp(ir_type_name(t), type_str) == 0) {
                     ty = (ir_type_t)t;
                     break;

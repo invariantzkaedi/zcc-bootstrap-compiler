@@ -423,10 +423,12 @@ src/fake_csmith.h
 
 # IR target tmps (if in src/)
 src/ir_*.c
-# Exception: ir_serialization.c is source, not a tmp
+# Exception: ir_serialization.c and ir_to_wasm.c are sources, not tmps
 !src/ir_serialization.c
 src/ir_*.h
 src/ir_to_*.c
+!src/ir_to_wasm.c
+!src/ir_to_spirv.c
 
 # Makefile in src/ (root Makefile should be tracked; src/ Makefile is scratch)
 src/Makefile
@@ -840,6 +842,7 @@ config/.isolated_vault/
 *.tx_tmp
 build/
 build_win64/
+build_wasm/
 !src/win64_setjmp.s
 releases/
 tests/embedded_quickjs/

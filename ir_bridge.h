@@ -140,6 +140,14 @@ static void ir_bridge_func_begin(Node *func) {
     ir_last_result[0] = 0;
     if (func && func->func_type && func->func_type->ret) {
         ZCC_IR_FUNC_BEGIN(func->func_def_name, ir_map_type(func->func_type->ret), func->num_params, func->stack_size);
+        if (g_ir_cur_func && func->func_params) {
+            int p;
+            for (p = 0; p < func->num_params && p < 8; p++) {
+                if (func->func_params->types[p]) {
+                    g_ir_cur_func->param_types[p] = ir_map_type(func->func_params->types[p]);
+                }
+            }
+        }
     }
 }
 
@@ -315,6 +323,155 @@ static void ir_emit_bitfield_store(Node *lhs, const char *addr_ir, const char *v
     } else {
         strcpy(ir_last_result, val_m);
     }
+}
+
+/* Emit IR converting scalar/float/ptr expression `src_ir` of AST type `ty`
+ * into an I32 boolean (0 or 1):
+ *   invert == 0 -> truthy (val != 0; IEEE-754 UNE for float, NaN is 1, +-0.0 is 0)
+ *   invert == 1 -> falsy  (val == 0; IEEE-754 OEQ for float)
+ * Updates ir_last_result when set_last != 0. */
+static void ir_emit_cond_bool(const char *src_ir, Type *ty, int invert,
+                              int set_last, int line, char *out_ir) {
+    char zero_ir[32];
+    char *zt;
+    char *dt;
+    out_ir[0] = 0;
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    zt = ir_bridge_fresh_tmp();
+    strcpy(zero_ir, zt);
+    if (ty && is_float_type(ty)) {
+        ir_type_t fty = (ty->kind == TY_FLOAT) ? IR_TY_F32 : IR_TY_F64;
+        ZCC_EMIT_FCONST(fty, zero_ir, 0, line);
+        dt = ir_bridge_fresh_tmp();
+        strcpy(out_ir, dt);
+        ZCC_EMIT_BINARY(invert ? IR_FCMP_OEQ : IR_FCMP_UNE, fty,
+                        out_ir, src_ir, zero_ir, line);
+    } else {
+        ir_type_t ity = (ty && ty->kind != TY_VOID) ? ir_map_type(ty) : IR_TY_I64;
+        ZCC_EMIT_CONST(ity, zero_ir, 0, line);
+        dt = ir_bridge_fresh_tmp();
+        strcpy(out_ir, dt);
+        ZCC_EMIT_BINARY(invert ? IR_EQ : IR_NE, ity,
+                        out_ir, src_ir, zero_ir, line);
+    }
+    if (set_last) strcpy(ir_last_result, out_ir);
+}
+
+/* Assign an I32 constant into `dst_ir` via IR_CONST + IR_COPY so diamond
+ * join temps never cross basic blocks with a bare IR_CONST tracked in cmap. */
+static void ir_emit_copy_const_i32(const char *dst_ir, long val, int line) {
+    char tmp_ir[32];
+    char *t;
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    t = ir_bridge_fresh_tmp();
+    strcpy(tmp_ir, t);
+    ZCC_EMIT_CONST(IR_TY_I32, tmp_ir, val, line);
+    ZCC_EMIT_UNARY(IR_COPY, IR_TY_I32, dst_ir, tmp_ir, line);
+}
+
+static void ir_emit_logic_cond_br(const char *src_ir, Type *ty, int invert,
+                                  int lbl, int line) {
+    char lb[32], cond_ir[32];
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    sprintf(lb, ".L%d", lbl);
+    if (invert || (ty && is_float_type(ty))) {
+        ir_emit_cond_bool(src_ir, ty, invert, 0, line, cond_ir);
+        ZCC_EMIT_BR_IF(cond_ir, lb, line);
+    } else {
+        ZCC_EMIT_BR_IF(src_ir, lb, line);
+    }
+}
+
+static void ir_emit_logic_rhs_copy(Type *ty, const char *dst_res, int line) {
+    char rhs_ir[32], rhs_bool[32];
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    ir_save_result(rhs_ir);
+    ir_emit_cond_bool(rhs_ir, ty, 0, 0, line, rhs_bool);
+    ZCC_EMIT_UNARY(IR_COPY, IR_TY_I32, dst_res, rhs_bool, line);
+}
+
+static void ir_emit_do_while_cond(const char *cond_ir, Type *ty,
+                                  int lbl1, int lbl2, int line) {
+    char lb[32];
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    ir_emit_logic_cond_br(cond_ir, ty, 0, lbl2, line);
+    sprintf(lb, ".L%d", lbl1);
+    ZCC_EMIT_BR(lb, line);
+}
+
+static void ir_emit_single_arg_call(Type *arg_ty, Type *ret_ty,
+                                    const char *fname, int line) {
+    char arg_ir[32];
+    char *dst;
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    ir_save_result(arg_ir);
+    ZCC_EMIT_ARG(ir_map_type(arg_ty), arg_ir, line);
+    dst = ir_bridge_fresh_tmp();
+    ZCC_EMIT_CALL(ir_map_type(ret_ty), dst, fname, line);
+}
+
+static void ir_emit_va_arg(const char *ap_ir, Type *ret_ty, int line) {
+    char *dst;
+    ir_type_t rty;
+    if (!g_emit_ir || !g_ir_cur_func) return;
+    rty = (ret_ty && (ret_ty->kind == TY_STRUCT || ret_ty->kind == TY_UNION))
+          ? IR_TY_PTR : ir_map_type(ret_ty);
+    ZCC_EMIT_ARG(IR_TY_PTR, ap_ir, line);
+    dst = ir_bridge_fresh_tmp();
+    ZCC_EMIT_CALL(rty, dst, "__builtin_va_arg", line);
+}
+
+void codegen_program(Compiler *cc, Node *prog);
+
+static int ir_bridge_replay_target(Compiler *cc, const char *replay_path,
+                                   const char *output_file, int emit_spirv,
+                                   int quiet) {
+    extern int ir_module_lower_spirv(const ir_module_t *mod, const char *output_file);
+    extern int ir_module_lower_wasm(Compiler *cc, Node *prog, const ir_module_t *mod, const char *output_file);
+    const char *outp = output_file ? output_file : (emit_spirv ? "a.spv" : "a.wasm");
+    int rc = emit_spirv
+             ? ir_module_lower_spirv(g_ir_module, outp)
+             : ir_module_lower_wasm(cc, NULL, g_ir_module, outp);
+    if (rc == 0) {
+        if (!quiet) {
+            printf("[OK] %s module replayed to %s\n",
+                   emit_spirv ? "SPIR-V 1.0" : "WebAssembly", outp);
+        }
+        return 0;
+    }
+    fprintf(stderr, "zcc: failed to replay IR graph '%s' to %s '%s'\n",
+            replay_path, emit_spirv ? "SPIR-V" : "WebAssembly", outp);
+    return 1;
+}
+
+static int ir_bridge_lower_ir_target(Compiler *cc, Node *prog, const char *input_file,
+                                     const char *output_file, const char *pre_path,
+                                     const char *graph_path, int verbose_passes,
+                                     int emit_spirv) {
+    extern int ir_fold_const_ret_module(ir_module_t *mod);
+    extern void ir_pm_run_default(void *mod_ptr, int verbose);
+    extern int ir_serialize_json(const ir_module_t *mod, const char *out_filename,
+                                 const char *source_file, const Compiler *cc);
+    extern int ir_module_lower_wasm(Compiler *cc, Node *prog, const ir_module_t *mod, const char *output_file);
+    extern int ir_module_lower_spirv(const ir_module_t *mod, const char *output_file);
+    int rc = -1;
+    g_emit_ir = 1;
+    ZCC_IR_INIT();
+    if (!g_ir_module) g_ir_module = ir_module_create();
+    codegen_program(cc, prog);
+    fclose(cc->out);
+    if (g_ir_module) {
+        ir_fold_const_ret_module(g_ir_module);
+        if (pre_path) ir_serialize_json(g_ir_module, pre_path, input_file, cc);
+        if (emit_spirv) g_emit_ir = 2;
+        ir_pm_run_default(g_ir_module, verbose_passes);
+        g_emit_ir = 1;
+        if (graph_path) ir_serialize_json(g_ir_module, graph_path, input_file, cc);
+        rc = emit_spirv
+             ? ir_module_lower_spirv(g_ir_module, output_file)
+             : ir_module_lower_wasm(cc, prog, g_ir_module, output_file);
+    }
+    return rc;
 }
 
 #undef ZCC_IR_BRIDGE_ALLOWED

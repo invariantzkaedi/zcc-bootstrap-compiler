@@ -2979,15 +2979,8 @@ void codegen_expr(Compiler *cc, Node *node) {
       }
     }
     {
-      char zero_ir[32];
-      char *zt = ir_bridge_fresh_tmp();
-      int i;
-      for (i = 0; zt[i]; i++)
-        zero_ir[i] = zt[i];
-      zero_ir[i] = 0;
-      ZCC_EMIT_CONST(IR_TY_I64, zero_ir, 0, node->line);
-      char *dst = ir_bridge_fresh_tmp();
-      ZCC_EMIT_BINARY(IR_EQ, IR_TY_I32, dst, src_ir, zero_ir, node->line);
+      char lnot_dst[32];
+      ir_emit_cond_bool(src_ir, node->lhs->type, 1, 1, node->line, lnot_dst);
     }
     return;
   }
@@ -3179,13 +3172,10 @@ void codegen_expr(Compiler *cc, Node *node) {
   }
 
   case ND_LAND: {
-    char land_lhs_ir[32];
-    char land_lbl[32];
-    char land_lbl2[32];
-    int land_lhs_float;
-    int land_rhs_float;
-    int land_lhs_f32;
-    int land_rhs_f32;
+    char land_lhs_ir[32], land_res[32], land_lbl[32], land_lbl2[32];
+    int land_lhs_float, land_rhs_float, land_lhs_f32, land_rhs_f32;
+    land_res[0] = 0;
+    if (g_emit_ir && g_ir_cur_func) strcpy(land_res, ir_bridge_fresh_tmp());
     lbl1 = new_label(cc);
     lbl2 = new_label(cc);
     codegen_expr_checked(cc, node->lhs);
@@ -3221,9 +3211,10 @@ void codegen_expr(Compiler *cc, Node *node) {
     }
     sprintf(land_lbl, ".L%d", lbl1);
     sprintf(land_lbl2, ".L%d", lbl2);
-    ZCC_EMIT_BR_IF(land_lhs_ir, land_lbl, node->line);
+    ir_emit_logic_cond_br(land_lhs_ir, node->lhs ? node->lhs->type : 0, 0, lbl1, node->line);
     /* LHS was truthy: evaluate RHS and convert to bool */
     codegen_expr_checked(cc, node->rhs);
+    ir_emit_logic_rhs_copy(node->rhs ? node->rhs->type : 0, land_res, node->line);
     land_rhs_float = node->rhs && node->rhs->type && is_float_type(node->rhs->type);
     land_rhs_f32   = land_rhs_float && node->rhs->type->kind == TY_FLOAT;
     if (!backend_ops && land_rhs_float) {
@@ -3266,19 +3257,18 @@ void codegen_expr(Compiler *cc, Node *node) {
     ZCC_EMIT_LABEL(land_lbl, node->line);
     if (backend_ops) backend_ops->emit_num(cc, 0);
     else fprintf(cc->out, "    movq $0, %%rax\n");
+    ir_emit_copy_const_i32(land_res, 0, node->line);
     fprintf(cc->out, ".L%d:\n", lbl2);
     ZCC_EMIT_LABEL(land_lbl2, node->line);
+    if (land_res[0]) strcpy(ir_last_result, land_res);
     return;
   }
 
   case ND_LOR: {
-    char lor_lhs_ir[32];
-    char lor_lbl1[32];
-    char lor_lbl2[32];
-    int lor_lhs_float;
-    int lor_rhs_float;
-    int lor_lhs_f32;
-    int lor_rhs_f32;
+    char lor_lhs_ir[32], lor_rhs_ir[32], lor_res[32], lor_lbl1[32], lor_lbl2[32];
+    int lor_lhs_float, lor_rhs_float, lor_lhs_f32, lor_rhs_f32;
+    lor_res[0] = 0;
+    if (g_emit_ir && g_ir_cur_func) strcpy(lor_res, ir_bridge_fresh_tmp());
     lbl1 = new_label(cc);
     lbl2 = new_label(cc);
     codegen_expr_checked(cc, node->lhs);
@@ -3315,7 +3305,9 @@ void codegen_expr(Compiler *cc, Node *node) {
     }
     sprintf(lor_lbl1, ".L%d", lbl1);
     sprintf(lor_lbl2, ".L%d", lbl2);
+    ir_emit_logic_cond_br(lor_lhs_ir, node->lhs ? node->lhs->type : 0, 1, lbl1, node->line);
     codegen_expr_checked(cc, node->rhs);
+    ir_save_result(lor_rhs_ir);
     lor_rhs_float = node->rhs && node->rhs->type && is_float_type(node->rhs->type);
     lor_rhs_f32   = lor_rhs_float && node->rhs->type->kind == TY_FLOAT;
     if (!backend_ops && lor_rhs_float) {
@@ -3344,16 +3336,20 @@ void codegen_expr(Compiler *cc, Node *node) {
         fprintf(cc->out, "    jne .L%d\n", lbl1);
       }
     }
+    ir_emit_logic_cond_br(lor_rhs_ir, node->rhs ? node->rhs->type : 0, 1, lbl1, node->line);
     if (backend_ops) backend_ops->emit_num(cc, 0);
     else fprintf(cc->out, "    movq $0, %%rax\n");
+    ir_emit_copy_const_i32(lor_res, 0, node->line);
     emit_label_fmt(cc, lbl2, FMT_JMP);
     ZCC_EMIT_BR(lor_lbl2, node->line);
     fprintf(cc->out, ".L%d:\n", lbl1);
     ZCC_EMIT_LABEL(lor_lbl1, node->line);
     if (backend_ops) backend_ops->emit_num(cc, 1);
     else fprintf(cc->out, "    movq $1, %%rax\n");
+    ir_emit_copy_const_i32(lor_res, 1, node->line);
     fprintf(cc->out, ".L%d:\n", lbl2);
     ZCC_EMIT_LABEL(lor_lbl2, node->line);
+    if (lor_res[0]) strcpy(ir_last_result, lor_res);
     return;
   }
 
@@ -3376,6 +3372,7 @@ void codegen_expr(Compiler *cc, Node *node) {
 
     /* Evaluate LHS (ap) -> %rax */
     codegen_expr(cc, node->lhs);
+    char va_ap_ir[32]; ir_save_result(va_ap_ir);
 
     /* Safe-keep ap in %rcx */
     fprintf(cc->out, "    movq %%rax, %%rcx\n");
@@ -3444,6 +3441,7 @@ void codegen_expr(Compiler *cc, Node *node) {
 
     /* End */
     emit_label_fmt(cc, lbl_end, FMT_DEF);
+    ir_emit_va_arg(va_ap_ir, node->type, node->line);
     return;
   }
 
@@ -4277,10 +4275,8 @@ void codegen_expr(Compiler *cc, Node *node) {
         fprintf(cc->out, "    andpd %%xmm1, %%xmm0\n");
         fprintf(cc->out, "    movq %%xmm0, %%rax\n");
       }
-      {
-        char *dst = ir_bridge_fresh_tmp();
-        ZCC_EMIT_CALL(ir_map_type(node->type), dst, node->func_name, node->line);
-      }
+      ir_emit_single_arg_call((node->args[0] && !is_bad_ptr(node->args[0])) ? node->args[0]->type : 0,
+                              node->type, node->func_name, node->line);
       return;
     }
 
@@ -4288,7 +4284,8 @@ void codegen_expr(Compiler *cc, Node *node) {
       int lbl = new_label(cc); codegen_expr_checked(cc, node->args[0]);
       fprintf(cc->out, "    addq $15, %%rax\n    andq $-16, %%rax\n    cmpq $16, %%rax\n    jae .Lalloca_ok_%d\n    movq $16, %%rax\n.Lalloca_ok_%d:\n    movq %%rsp, %%r11\n    subq %%rax, %%r11\n.Lalloca_probe_%d:\n    cmpq %%r11, %%rsp\n    jbe .Lalloca_done_%d\n", lbl, lbl, lbl, lbl);
       fprintf(cc->out, "    subq $4096, %%rsp\n    cmpq %%r11, %%rsp\n    jb .Lalloca_clamp_%d\n    orq $0, (%%rsp)\n    jmp .Lalloca_probe_%d\n.Lalloca_clamp_%d:\n    movq %%r11, %%rsp\n    orq $0, (%%rsp)\n.Lalloca_done_%d:\n    movq %%rsp, %%rax\n", lbl, lbl, lbl, lbl);
-      { char *dst = ir_bridge_fresh_tmp(); ZCC_EMIT_CALL(ir_map_type(node->type), dst, node->func_name, node->line); }
+      ir_emit_single_arg_call((node->args[0] && !is_bad_ptr(node->args[0])) ? node->args[0]->type : 0,
+                              node->type, node->func_name, node->line);
       return;
     }
 
@@ -5582,8 +5579,7 @@ void codegen_stmt(Compiler *cc, Node *node) {
       }
     }
     emit_label_fmt(cc, lbl1, FMT_JNE);
-    sprintf(ir_lbl, ".L%d", lbl1);
-    ZCC_EMIT_BR_IF(cond_ir, ir_lbl, node->line);
+    ir_emit_do_while_cond(cond_ir, node->cond ? node->cond->type : 0, lbl1, lbl2, node->line);
     emit_label_fmt(cc, lbl2, FMT_DEF);
     sprintf(ir_lbl, ".L%d", lbl2);
     ZCC_EMIT_LABEL(ir_lbl, node->line);
@@ -5643,16 +5639,20 @@ void codegen_stmt(Compiler *cc, Node *node) {
         char case_const_ir[32];
         char cmp_ir[32];
         char *ct;
+        long long cval = node->cases[i]->case_val;
+        if (node->cond && node->cond->type && type_size(node->cond->type) == 4 &&
+            is_unsigned_type(node->cond->type))
+          cval = (long long)(unsigned int)cval;
 
         ct = ir_bridge_fresh_tmp();
         sprintf(case_const_ir, "%s", ct);
-        ZCC_EMIT_CONST(IR_TY_I64, case_const_ir, node->cases[i]->case_val,
+        ZCC_EMIT_CONST(IR_TY_I64, case_const_ir, cval,
                        node->line);
 
         ct = ir_bridge_fresh_tmp();
         sprintf(cmp_ir, "%s", ct);
 
-        ZCC_EMIT_BINARY(IR_EQ, IR_TY_I64, cmp_ir, switch_val_ir, case_const_ir,
+        ZCC_EMIT_BINARY(IR_NE, IR_TY_I64, cmp_ir, switch_val_ir, case_const_ir,
                         node->line);
         sprintf(ir_lbl, ".L%d", case_labels[i]);
         ZCC_EMIT_BR_IF(cmp_ir, ir_lbl, node->line);

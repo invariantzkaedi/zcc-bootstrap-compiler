@@ -16,9 +16,23 @@
 *.toml    text eol=lf
 *.ipynb   text eol=lf
 *.jsonl   text eol=lf
+*.mjs     text eol=lf
+*.expected text eol=lf
+*.s       text eol=lf
+*.ir      text eol=lf
+*.tsv     text eol=lf
+*.inc     text eol=lf
+*.txt     text eol=lf
+*.sha256  text eol=lf
+*.yul     text eol=lf
+*.pem     text eol=lf
+.githooks/* text eol=lf
+.gitattributes text eol=lf
 Makefile  text eol=lf
+Makefile.ir text eol=lf
 
 # Binary file types — never normalize
+*.wasm    binary
 *.ppm     binary
 *.png     binary
 *.jpg     binary

@@ -53,6 +53,8 @@ static int count_nodes(ir_func_t *fn) {
 static int is_side_effect(ir_op_t op) {
     switch (op) {
     case IR_STORE:
+    case IR_VSTORE4:
+    case IR_VSTORE8:
     case IR_CALL:
     case IR_RET:
     case IR_RET2:
@@ -67,14 +69,16 @@ static int is_side_effect(ir_op_t op) {
 }
 
 /* Check if a node references 'name' as a source operand.
- * For IR_STORE, dst is actually a USE (the address), not a definition. */
+ * For IR_STORE/IR_VSTORE*, dst is actually a USE (the address), not a definition. */
 static int node_uses(ir_node_t *n, const char *name) {
     if (name[0] == '\0') return 0;
     if (n->src1[0] && strcmp(n->src1, name) == 0) return 1;
     if (n->src2[0] && strcmp(n->src2, name) == 0) return 1;
     /* IR_STORE uses dst as the address operand — it's a USE, not a DEF */
-    if (n->op == IR_STORE && n->dst[0] && strcmp(n->dst, name) == 0) return 1;
+    if ((n->op == IR_STORE || n->op == IR_VSTORE4 || n->op == IR_VSTORE8) &&
+        n->dst[0] && strcmp(n->dst, name) == 0) return 1;
     if ((n->op == IR_FMA || n->op == IR_FNMA || n->op == IR_VFMA) && n->label[0] && strcmp(n->label, name) == 0) return 1;
+    if (n->op == IR_CALL && n->label[0] == '%' && strcmp(n->label, name) == 0) return 1;
     return 0;
 }
 
@@ -1368,9 +1372,11 @@ static int count_temp_uses(ir_func_t *fn, const char *vreg) {
     for (n = fn->head; n; n = n->next) {
         if (n->src1[0] && strcmp(n->src1, vreg) == 0) count++;
         if (n->src2[0] && strcmp(n->src2, vreg) == 0) count++;
-        if (n->op == IR_STORE && n->dst[0] && strcmp(n->dst, vreg) == 0) count++;
+        if ((n->op == IR_STORE || n->op == IR_VSTORE4 || n->op == IR_VSTORE8) &&
+            n->dst[0] && strcmp(n->dst, vreg) == 0) count++;
         if ((n->op == IR_FMA || n->op == IR_FNMA || n->op == IR_VFMA) &&
             n->label[0] && strcmp(n->label, vreg) == 0) count++;
+        if (n->op == IR_CALL && n->label[0] == '%' && strcmp(n->label, vreg) == 0) count++;
     }
     return count;
 }
@@ -1483,6 +1489,735 @@ ir_pass_result_t ir_pass_fma_fusion(void *fn_ptr) {
     r.nodes_modified = modified;
     r.nodes_deleted = deleted;
     r.changed = (modified > 0 || deleted > 0);
+    return r;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+ * PASS: Bounded 4-Trip Vector Loop Unroll & f64x4 SLP SIMD Vectorizer
+ * ════════════════════════════════════════════════════════════════════════ */
+static int slp_sync_tmp_counter(ir_func_t *fn) {
+    int max_id = fn ? fn->tmp_counter : 0;
+    for (ir_node_t *n = fn ? fn->head : NULL; n; n = n->next) {
+        if (n->dst[0] == '%' && n->dst[1] == 't') {
+            int id = atoi(n->dst + 2);
+            if (id >= max_id) max_id = id + 1;
+        }
+    }
+    if (fn && fn->tmp_counter < max_id) fn->tmp_counter = max_id;
+    return max_id;
+}
+
+static void slp_fresh_tmp(ir_func_t *fn, char *out_buf) {
+    int id = slp_sync_tmp_counter(fn);
+    fn->tmp_counter = id + 1;
+    sprintf(out_buf, "%%t%d", id);
+}
+
+static ir_node_t *slp_new_node(ir_op_t op, ir_type_t ty, const char *dst,
+                               const char *s1, const char *s2, const char *lbl,
+                               long imm, int line) {
+    ir_node_t *n = ir_node_alloc();
+    n->op = op;
+    n->type = ty;
+    n->imm = imm;
+    n->lineno = line;
+    if (dst) snprintf(n->dst, IR_NAME_MAX, "%s", dst);
+    if (s1)  snprintf(n->src1, IR_NAME_MAX, "%s", s1);
+    if (s2)  snprintf(n->src2, IR_NAME_MAX, "%s", s2);
+    if (lbl) snprintf(n->label, IR_LABEL_MAX, "%s", lbl);
+    return n;
+}
+
+static void slp_insert_before(ir_func_t *fn, ir_node_t *pos, ir_node_t *n) {
+    if (!fn || !pos || !n) return;
+    if (fn->head == pos) {
+        n->next = pos;
+        fn->head = n;
+        fn->node_count++;
+        return;
+    }
+    ir_node_t *p = fn->head;
+    while (p && p->next != pos) p = p->next;
+    if (p) {
+        n->next = pos;
+        p->next = n;
+        fn->node_count++;
+    }
+}
+
+static int slp_eval_const(ir_func_t *fn, ir_node_t *stop, const char *tok, long long *out, int depth) {
+    if (!tok || !tok[0] || depth > 12) return 0;
+    if (tok[0] != '%') {
+        char *end = NULL;
+        long long v = strtoll(tok, &end, 10);
+        if (end && end != tok && *end == '\0') { *out = v; return 1; }
+        return 0;
+    }
+    ir_node_t *def = ir_find_def(fn, stop, tok);
+    if (!def) return 0;
+    if (def->op == IR_CONST) { *out = (long long)def->imm; return 1; }
+    if (def->op == IR_CAST || def->op == IR_COPY) {
+        return slp_eval_const(fn, def, def->src1, out, depth + 1);
+    }
+    if (def->op == IR_MUL || def->op == IR_ADD || def->op == IR_SUB) {
+        long long a = 0, b = 0;
+        if (!slp_eval_const(fn, def, def->src1, &a, depth + 1)) return 0;
+        if (!slp_eval_const(fn, def, def->src2, &b, depth + 1)) return 0;
+        if (def->op == IR_MUL) *out = a * b;
+        else if (def->op == IR_ADD) *out = a + b;
+        else *out = a - b;
+        return 1;
+    }
+    return 0;
+}
+
+typedef enum {
+    SLP_BASE_NONE = 0,
+    SLP_BASE_STACK_OBJ = 1,  /* &%stack_-K (distinct stack local array) */
+    SLP_BASE_GLOBAL_OBJ = 2, /* &%g_arr (distinct global array) */
+    SLP_BASE_PTR_SLOT = 3    /* *(ptr*)%stack_-K (pointer param / local ptr) */
+} SlpBaseKind;
+
+typedef struct {
+    SlpBaseKind kind;
+    char name[IR_NAME_MAX];
+    long long byte_off;
+} SlpPtrRef;
+
+static int slp_resolve_ptr(ir_func_t *fn, ir_node_t *stop, const char *tok,
+                           SlpPtrRef *out, int depth) {
+    if (!tok || !tok[0] || depth > 12) return 0;
+    if (strncmp(tok, "%stack_", 7) == 0) {
+        out->kind = SLP_BASE_STACK_OBJ;
+        snprintf(out->name, IR_NAME_MAX, "%s", tok);
+        out->byte_off = 0;
+        return 1;
+    }
+    if (tok[0] == '%' && strncmp(tok, "%t", 2) != 0) {
+        out->kind = SLP_BASE_GLOBAL_OBJ;
+        snprintf(out->name, IR_NAME_MAX, "%s", tok);
+        out->byte_off = 0;
+        return 1;
+    }
+    ir_node_t *def = ir_find_def(fn, stop, tok);
+    if (!def) return 0;
+    if (def->op == IR_ADDR) {
+        if (strncmp(def->src1, "%stack_", 7) == 0) {
+            out->kind = SLP_BASE_STACK_OBJ;
+            snprintf(out->name, IR_NAME_MAX, "%s", def->src1);
+            out->byte_off = 0;
+            return 1;
+        }
+        if (def->src1[0]) {
+            out->kind = SLP_BASE_GLOBAL_OBJ;
+            snprintf(out->name, IR_NAME_MAX, "%s", def->src1);
+            out->byte_off = 0;
+            return 1;
+        }
+        return 0;
+    }
+    if (def->op == IR_LOAD && def->type == IR_TY_PTR) {
+        if (strncmp(def->src1, "%stack_", 7) == 0) {
+            out->kind = SLP_BASE_PTR_SLOT;
+            snprintf(out->name, IR_NAME_MAX, "%s", def->src1);
+            out->byte_off = 0;
+            return 1;
+        }
+        if (def->src1[0] == '%' && strncmp(def->src1, "%t", 2) != 0) {
+            out->kind = SLP_BASE_PTR_SLOT;
+            snprintf(out->name, IR_NAME_MAX, "%s", def->src1);
+            out->byte_off = 0;
+            return 1;
+        }
+        return 0;
+    }
+    if (def->op == IR_CAST || def->op == IR_COPY) {
+        return slp_resolve_ptr(fn, def, def->src1, out, depth + 1);
+    }
+    if (def->op == IR_ADD) {
+        long long c = 0;
+        if (slp_eval_const(fn, def, def->src2, &c, 0) &&
+            slp_resolve_ptr(fn, def, def->src1, out, depth + 1)) {
+            out->byte_off += c;
+            return 1;
+        }
+        if (slp_eval_const(fn, def, def->src1, &c, 0) &&
+            slp_resolve_ptr(fn, def, def->src2, out, depth + 1)) {
+            out->byte_off += c;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static ir_pass_result_t ir_pass_unroll_vec4(void *fn_ptr) {
+    ir_func_t *fn = (ir_func_t *)fn_ptr;
+    ir_pass_result_t r;
+    int modified = 0;
+    memset(&r, 0, sizeof(r));
+    r.nodes_before = count_nodes(fn);
+    if (!fn || !fn->head) { r.nodes_after = r.nodes_before; return r; }
+
+    for (ir_node_t *hdr = fn->head; hdr; hdr = hdr->next) {
+        if (hdr->op != IR_LABEL || !hdr->label[0]) continue;
+        /* Expect header: lt idx_val, const(4) -> cond; br_if cond -> exit_lbl */
+        ir_node_t *ld_cmp = hdr->next;
+        if (!ld_cmp || ld_cmp->op != IR_LOAD || ld_cmp->type != IR_TY_I32 ||
+            strncmp(ld_cmp->src1, "%stack_", 7) != 0) continue;
+        const char *idx_slot = ld_cmp->src1;
+
+        /* Find br_if in the same block comparing idx_slot < 4 */
+        ir_node_t *c4 = ld_cmp->next;
+        ir_node_t *cmp = c4 ? c4->next : NULL;
+        ir_node_t *brif = cmp ? cmp->next : NULL;
+        if (!c4 || c4->op != IR_CONST || c4->imm != 4) continue;
+        if (!cmp || cmp->op != IR_LT || strcmp(cmp->src1, ld_cmp->dst) != 0 ||
+            strcmp(cmp->src2, c4->dst) != 0) continue;
+        if (!brif || brif->op != IR_BR_IF || strcmp(brif->src1, cmp->dst) != 0 ||
+            !brif->label[0]) continue;
+        const char *exit_lbl = brif->label;
+
+        /* Preceding init: const(0) -> store idx_slot right before hdr */
+        ir_node_t *pre_init_st = NULL;
+        ir_node_t *pre_init_c0 = NULL;
+        for (ir_node_t *p = fn->head; p && p != hdr; p = p->next) {
+            if (p->next == hdr && p->op == IR_STORE && strcmp(p->dst, idx_slot) == 0) {
+                pre_init_st = p;
+            }
+        }
+        if (!pre_init_st) continue;
+        for (ir_node_t *p = fn->head; p && p != pre_init_st; p = p->next) {
+            if (p->next == pre_init_st && p->op == IR_CONST && p->imm == 0 &&
+                strcmp(p->dst, pre_init_st->src1) == 0) {
+                pre_init_c0 = p;
+            }
+        }
+        if (!pre_init_c0) continue;
+
+        /* Locate body end (latch label), step +1, br hdr, and exit label */
+        ir_node_t *latch_lbl = NULL, *cur = brif->next;
+        int body_cnt = 0, has_f64_store = 0, bad_body = 0;
+        while (cur && cur->op != IR_LABEL && body_cnt < 96) {
+            if (cur->op == IR_BR || cur->op == IR_BR_IF || cur->op == IR_CALL ||
+                cur->op == IR_RET || cur->op == IR_RET2 || cur->op == IR_ASM) {
+                bad_body = 1; break;
+            }
+            if (cur->op == IR_STORE) {
+                if (strcmp(cur->dst, idx_slot) == 0) { bad_body = 1; break; }
+                if (cur->type == IR_TY_F64) has_f64_store = 1;
+            }
+            body_cnt++;
+            cur = cur->next;
+        }
+        if (bad_body || !has_f64_store || !cur || cur->op != IR_LABEL) continue;
+        latch_lbl = cur;
+
+        ir_node_t *ld_inc = latch_lbl->next;
+        ir_node_t *c1 = ld_inc ? ld_inc->next : NULL;
+        ir_node_t *add_inc = c1 ? c1->next : NULL;
+        ir_node_t *st_inc = add_inc ? add_inc->next : NULL;
+        ir_node_t *br_back = st_inc ? st_inc->next : NULL;
+        ir_node_t *exit_node = br_back ? br_back->next : NULL;
+        if (!ld_inc || ld_inc->op != IR_LOAD || strcmp(ld_inc->src1, idx_slot) != 0) continue;
+        if (!c1 || c1->op != IR_CONST || c1->imm != 1) continue;
+        if (!add_inc || add_inc->op != IR_ADD || strcmp(add_inc->src1, ld_inc->dst) != 0 ||
+            strcmp(add_inc->src2, c1->dst) != 0) continue;
+        if (!st_inc || st_inc->op != IR_STORE || strcmp(st_inc->dst, idx_slot) != 0 ||
+            strcmp(st_inc->src1, add_inc->dst) != 0) continue;
+        if (!br_back || br_back->op != IR_BR || strcmp(br_back->label, hdr->label) != 0) continue;
+        if (!exit_node || exit_node->op != IR_LABEL || strcmp(exit_node->label, exit_lbl) != 0) continue;
+
+        /* Ensure idx_slot address never escaped and no external jumps target loop labels */
+        int unsafe = 0;
+        for (ir_node_t *q = fn->head; q; q = q->next) {
+            if (q->op == IR_ADDR && strcmp(q->src1, idx_slot) == 0) { unsafe = 1; break; }
+            if ((q->op == IR_BR || q->op == IR_BR_IF) && q != br_back &&
+                (strcmp(q->label, hdr->label) == 0 || strcmp(q->label, latch_lbl->label) == 0)) {
+                unsafe = 1; break;
+            }
+            if ((q->op == IR_BR || q->op == IR_BR_IF) && q != brif && strcmp(q->label, exit_lbl) == 0) {
+                unsafe = 1; break;
+            }
+        }
+        if (unsafe) continue;
+
+        /* Check loop body temps aren't read outside loop or exceed local clone map capacity */
+        int body_defs = 0;
+        for (ir_node_t *b = brif->next; b != latch_lbl; b = b->next) {
+            if (b->dst[0]) {
+                body_defs++;
+                for (ir_node_t *af = exit_node; af; af = af->next) {
+                    if (af->op != IR_NOP && node_uses(af, b->dst)) { unsafe = 1; break; }
+                }
+                if (unsafe) break;
+            }
+        }
+        if (unsafe || body_defs > 120) continue;
+
+        /* Check if post-loop nodes read idx_slot; update to 4 after unroll */
+        char orig_dsts[128][IR_NAME_MAX];
+        char mapped_dsts[128][IR_NAME_MAX];
+        for (int iter = 0; iter < 4; iter++) {
+            int map_cnt = 0;
+            for (ir_node_t *b = brif->next; b != latch_lbl; b = b->next) {
+                if (b->op == IR_LOAD && b->type == IR_TY_I32 && strcmp(b->src1, idx_slot) == 0 && b->dst[0]) {
+                    char ndst[IR_NAME_MAX];
+                    slp_fresh_tmp(fn, ndst);
+                    snprintf(orig_dsts[map_cnt], IR_NAME_MAX, "%s", b->dst);
+                    snprintf(mapped_dsts[map_cnt], IR_NAME_MAX, "%s", ndst);
+                    if (map_cnt < 127) map_cnt++;
+                    slp_insert_before(fn, pre_init_c0,
+                        slp_new_node(IR_CONST, IR_TY_I32, ndst, NULL, NULL, NULL, iter, b->lineno));
+                    continue;
+                }
+                ir_node_t *clone = slp_new_node(b->op, b->type, NULL, NULL, NULL,
+                                                b->label[0] ? b->label : NULL, b->imm, b->lineno);
+                for (int opk = 0; opk < 3; opk++) {
+                    const char *src = (opk == 0) ? b->src1 : (opk == 1 ? b->src2 : b->label);
+                    char *dstp = (opk == 0) ? clone->src1 : (opk == 1 ? clone->src2 : clone->label);
+                    if (!src[0]) continue;
+                    const char *rep = src;
+                    for (int m = map_cnt - 1; m >= 0; m--) {
+                        if (strcmp(orig_dsts[m], src) == 0) { rep = mapped_dsts[m]; break; }
+                    }
+                    snprintf(dstp, (opk == 2 ? IR_LABEL_MAX : IR_NAME_MAX), "%s", rep);
+                }
+                if (b->dst[0]) {
+                    if (b->op == IR_STORE) {
+                        const char *rep = b->dst;
+                        for (int m = map_cnt - 1; m >= 0; m--) {
+                            if (strcmp(orig_dsts[m], b->dst) == 0) { rep = mapped_dsts[m]; break; }
+                        }
+                        snprintf(clone->dst, IR_NAME_MAX, "%s", rep);
+                    } else {
+                        char ndst[IR_NAME_MAX];
+                        slp_fresh_tmp(fn, ndst);
+                        snprintf(orig_dsts[map_cnt], IR_NAME_MAX, "%s", b->dst);
+                        snprintf(mapped_dsts[map_cnt], IR_NAME_MAX, "%s", ndst);
+                        if (map_cnt < 127) map_cnt++;
+                        snprintf(clone->dst, IR_NAME_MAX, "%s", ndst);
+                    }
+                }
+                slp_insert_before(fn, pre_init_c0, clone);
+            }
+        }
+        /* Final value of idx_slot = 4, then neutral NOPs on old loop */
+        {
+            char c4_dst[IR_NAME_MAX];
+            slp_fresh_tmp(fn, c4_dst);
+            slp_insert_before(fn, pre_init_c0,
+                slp_new_node(IR_CONST, IR_TY_I32, c4_dst, NULL, NULL, NULL, 4, hdr->lineno));
+            slp_insert_before(fn, pre_init_c0,
+                slp_new_node(IR_STORE, IR_TY_I32, idx_slot, c4_dst, NULL, NULL, 0, hdr->lineno));
+        }
+        for (ir_node_t *rm = pre_init_c0; rm && rm != exit_node; rm = rm->next) {
+            rm->op = IR_NOP;
+            rm->dst[0] = '\0'; rm->src1[0] = '\0'; rm->src2[0] = '\0'; rm->label[0] = '\0';
+        }
+        hdr = exit_node;
+        modified++;
+    }
+    r.nodes_after = count_nodes(fn);
+    r.nodes_modified = modified;
+    r.changed = modified > 0;
+    return r;
+}
+
+#define SLP_MAX_PLAN 64
+
+typedef struct {
+    ir_node_t *lanes[4];
+    SlpPtrRef ptrs[4];
+    ir_op_t vec_op;     /* IR_VLOAD4, IR_VFADD, IR_VFSUB, IR_VFMUL, IR_VFMA */
+    char vec_dst[IR_NAME_MAX];
+    int children[3];
+} SlpTreeNode;
+
+typedef struct {
+    ir_func_t *fn;
+    ir_node_t *store0;
+    ir_node_t *earliest;
+    int earliest_pos;
+    int store0_pos;
+    int all_loads_before_store0;
+    SlpPtrRef dst_ref;
+    SlpTreeNode nodes[SLP_MAX_PLAN];
+    int node_cnt;
+    ir_node_t *kills[256];
+    int kill_cnt;
+} SlpPlan;
+
+static int slp_node_pos(ir_func_t *fn, ir_node_t *target) {
+    int p = 0;
+    for (ir_node_t *n = fn->head; n; n = n->next, p++) {
+        if (n == target) return p;
+    }
+    return -1;
+}
+
+static int slp_stack_slot_escaped(ir_func_t *fn, const char *slot_name) {
+    for (ir_node_t *n = fn->head; n; n = n->next) {
+        if (n->op == IR_ARG && strcmp(n->src1, slot_name) == 0) return 1;
+        if (n->op == IR_ADDR && strcmp(n->src1, slot_name) == 0) {
+            for (ir_node_t *u = fn->head; u; u = u->next) {
+                if (u->op == IR_NOP) continue;
+                if (u->op == IR_STORE && strcmp(u->dst, n->dst) == 0 &&
+                    strcmp(u->src1, n->dst) != 0) continue;
+                if (u->op == IR_LOAD && strcmp(u->src1, n->dst) == 0) continue;
+                if (node_uses(u, n->dst)) return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int slp_ptr_disjoint(ir_func_t *fn, const SlpPtrRef *a, const SlpPtrRef *b) {
+    if (a->kind == SLP_BASE_STACK_OBJ && b->kind == SLP_BASE_STACK_OBJ) {
+        if (strcmp(a->name, b->name) != 0) return 1;
+        long long d = a->byte_off - b->byte_off;
+        return (d >= 32 || d <= -32);
+    }
+    if (a->kind == SLP_BASE_GLOBAL_OBJ && b->kind == SLP_BASE_GLOBAL_OBJ) {
+        if (strcmp(a->name, b->name) != 0) return 1;
+        long long d = a->byte_off - b->byte_off;
+        return (d >= 32 || d <= -32);
+    }
+    if ((a->kind == SLP_BASE_STACK_OBJ && b->kind == SLP_BASE_GLOBAL_OBJ) ||
+        (a->kind == SLP_BASE_GLOBAL_OBJ && b->kind == SLP_BASE_STACK_OBJ)) {
+        return 1;
+    }
+    if (a->kind == SLP_BASE_STACK_OBJ && !slp_stack_slot_escaped(fn, a->name)) return 1;
+    if (b->kind == SLP_BASE_STACK_OBJ && !slp_stack_slot_escaped(fn, b->name)) return 1;
+    return 0;
+}
+
+static int slp_has_external_use(SlpPlan *pl, ir_node_t *n) {
+    if (!n || n->op == IR_STORE || n->op == IR_VSTORE4 || n->op == IR_VSTORE8 || !n->dst[0]) return 0;
+    for (ir_node_t *q = pl->fn->head; q; q = q->next) {
+        if (q->op == IR_NOP) continue;
+        if (!node_uses(q, n->dst)) continue;
+        int in_plan = 0;
+        for (int k = 0; k < pl->kill_cnt; k++) {
+            if (pl->kills[k] == q) { in_plan = 1; break; }
+        }
+        if (!in_plan) return 1;
+    }
+    return 0;
+}
+
+static ir_node_t *slp_find_forwarded_def(SlpPlan *pl, ir_node_t *stop, const char *tok,
+                                         int *used_load_node_out, ir_node_t **ld_node_out) {
+    *used_load_node_out = 0;
+    *ld_node_out = NULL;
+    ir_node_t *d = ir_find_def(pl->fn, stop, tok);
+    if (!d) return NULL;
+    if (d->op == IR_LOAD && d->type == IR_TY_F64) {
+        SlpPtrRef ld_ref;
+        if (slp_resolve_ptr(pl->fn, d, d->src1, &ld_ref, 0) &&
+            ld_ref.kind == SLP_BASE_STACK_OBJ && ld_ref.byte_off == 0 &&
+            !slp_stack_slot_escaped(pl->fn, ld_ref.name)) {
+            /* Forward single-use scalar stack local defined right before with no intervening write */
+            ir_node_t *last_st = NULL;
+            int multi = 0;
+            for (ir_node_t *p = pl->fn->head; p && p != d; p = p->next) {
+                if (p->op == IR_LABEL || p->op == IR_BR || p->op == IR_BR_IF || p->op == IR_CALL) {
+                    last_st = NULL; multi = 0; continue;
+                }
+                if (p->op == IR_STORE) {
+                    SlpPtrRef st_ref;
+                    int is_same = (strcmp(p->dst, ld_ref.name) == 0);
+                    if (!is_same && slp_resolve_ptr(pl->fn, p, p->dst, &st_ref, 0) &&
+                        st_ref.kind == SLP_BASE_STACK_OBJ &&
+                        strcmp(st_ref.name, ld_ref.name) == 0 &&
+                        st_ref.byte_off == 0) {
+                        is_same = 1;
+                    }
+                    if (is_same) {
+                        if (last_st) multi = 1;
+                        last_st = p;
+                    }
+                }
+            }
+            int extra_load = 0;
+            if (last_st && !multi) {
+                for (ir_node_t *p = last_st->next; p; p = p->next) {
+                    if (p == d) continue;
+                    if (p->op == IR_LOAD) {
+                        SlpPtrRef r2;
+                        if (strcmp(p->src1, ld_ref.name) == 0 ||
+                            (slp_resolve_ptr(pl->fn, p, p->src1, &r2, 0) &&
+                             r2.kind == SLP_BASE_STACK_OBJ &&
+                             strcmp(r2.name, ld_ref.name) == 0 && r2.byte_off == 0)) {
+                            extra_load = 1; break;
+                        }
+                    }
+                }
+            }
+            if (last_st && !multi && !extra_load) {
+                ir_node_t *inner = ir_find_def(pl->fn, last_st, last_st->src1);
+                if (inner) {
+                    if (pl->kill_cnt + 2 > 256) return NULL;
+                    *used_load_node_out = 1;
+                    *ld_node_out = d;
+                    pl->kills[pl->kill_cnt++] = d;
+                    pl->kills[pl->kill_cnt++] = last_st;
+                    return inner;
+                }
+            }
+        }
+    }
+    return d;
+}
+
+static int slp_build_tree(SlpPlan *pl, const char *toks[4], ir_node_t *stops[4]) {
+    if (pl->node_cnt >= SLP_MAX_PLAN) return -1;
+    ir_node_t *defs[4] = {NULL, NULL, NULL, NULL};
+    for (int k = 0; k < 4; k++) {
+        int fwd = 0; ir_node_t *ld_n = NULL;
+        defs[k] = slp_find_forwarded_def(pl, stops[k], toks[k], &fwd, &ld_n);
+        if (!defs[k] || defs[k]->type != IR_TY_F64) return -1;
+        if (defs[k]->op != defs[0]->op) return -1;
+        for (int j = 0; j < k; j++) {
+            if (defs[k] == defs[j]) return -1; /* disallow duplicate node sharing for now */
+        }
+        int pos = slp_node_pos(pl->fn, defs[k]);
+        if (pos < 0) return -1;
+        if (pos < pl->earliest_pos) { pl->earliest_pos = pos; pl->earliest = defs[k]; }
+    }
+
+    int idx = pl->node_cnt++;
+    SlpTreeNode *tn = &pl->nodes[idx];
+    memset(tn, 0, sizeof(*tn));
+    tn->children[0] = tn->children[1] = tn->children[2] = -1;
+    for (int k = 0; k < 4; k++) {
+        tn->lanes[k] = defs[k];
+        if (pl->kill_cnt >= 256) return -1;
+        pl->kills[pl->kill_cnt++] = defs[k];
+    }
+
+    if (defs[0]->op == IR_LOAD) {
+        SlpPtrRef base0;
+        if (!slp_resolve_ptr(pl->fn, defs[0], defs[0]->src1, &base0, 0)) return -1;
+        tn->ptrs[0] = base0;
+        int lp0 = slp_node_pos(pl->fn, defs[0]);
+        if (lp0 >= pl->store0_pos) pl->all_loads_before_store0 = 0;
+        for (int k = 1; k < 4; k++) {
+            SlpPtrRef rk;
+            if (!slp_resolve_ptr(pl->fn, defs[k], defs[k]->src1, &rk, 0)) return -1;
+            if (rk.kind != base0.kind || strcmp(rk.name, base0.name) != 0 ||
+                rk.byte_off != base0.byte_off + (long long)k * 8LL) return -1;
+            tn->ptrs[k] = rk;
+            int lpk = slp_node_pos(pl->fn, defs[k]);
+            if (lpk >= pl->store0_pos) pl->all_loads_before_store0 = 0;
+        }
+        /* Safety: check aliasing against dst_ref when load happens after store0 */
+        if (!pl->all_loads_before_store0 && !slp_ptr_disjoint(pl->fn, &base0, &pl->dst_ref)) {
+            return -1;
+        }
+        tn->vec_op = IR_VLOAD4;
+        return idx;
+    }
+
+    if (defs[0]->op == IR_FADD || defs[0]->op == IR_FSUB ||
+        defs[0]->op == IR_FMUL || defs[0]->op == IR_FMA) {
+        const char *c1[4], *c2[4], *c3[4];
+        for (int k = 0; k < 4; k++) {
+            c1[k] = defs[k]->src1;
+            c2[k] = defs[k]->src2;
+            c3[k] = defs[k]->label;
+        }
+        int ch0 = slp_build_tree(pl, c1, defs);
+        if (ch0 < 0) return -1;
+        int ch1 = slp_build_tree(pl, c2, defs);
+        if (ch1 < 0) return -1;
+        int ch2 = -1;
+        if (defs[0]->op == IR_FMA) {
+            ch2 = slp_build_tree(pl, c3, defs);
+            if (ch2 < 0) return -1;
+        }
+        tn->children[0] = ch0;
+        tn->children[1] = ch1;
+        tn->children[2] = ch2;
+        tn->vec_op = (defs[0]->op == IR_FADD) ? IR_VFADD
+                   : (defs[0]->op == IR_FSUB) ? IR_VFSUB
+                   : (defs[0]->op == IR_FMUL) ? IR_VFMUL : IR_VFMA;
+        return idx;
+    }
+    return -1;
+}
+
+static void slp_emit_ptr_setup(ir_func_t *fn, ir_node_t *before, const SlpPtrRef *ref,
+                               int line, char *out_ptr_tok) {
+    char base_tok[IR_NAME_MAX];
+    slp_fresh_tmp(fn, base_tok);
+    if (ref->kind == SLP_BASE_PTR_SLOT) {
+        slp_insert_before(fn, before,
+            slp_new_node(IR_LOAD, IR_TY_PTR, base_tok, ref->name, NULL, NULL, 0, line));
+    } else {
+        slp_insert_before(fn, before,
+            slp_new_node(IR_ADDR, IR_TY_PTR, base_tok, ref->name, NULL, NULL, 0, line));
+    }
+    if (ref->byte_off == 0) {
+        snprintf(out_ptr_tok, IR_NAME_MAX, "%s", base_tok);
+        return;
+    }
+    char off_tok[IR_NAME_MAX];
+    slp_fresh_tmp(fn, off_tok);
+    slp_fresh_tmp(fn, out_ptr_tok);
+    slp_insert_before(fn, before,
+        slp_new_node(IR_CONST, IR_TY_I64, off_tok, NULL, NULL, NULL, (long)ref->byte_off, line));
+    slp_insert_before(fn, before,
+        slp_new_node(IR_ADD, IR_TY_PTR, out_ptr_tok, base_tok, off_tok, NULL, 0, line));
+}
+
+static void slp_emit_tree(SlpPlan *pl, int node_idx, ir_node_t *before) {
+    SlpTreeNode *tn = &pl->nodes[node_idx];
+    if (tn->vec_dst[0]) return;
+    if (tn->vec_op == IR_VLOAD4) {
+        char ptr_tok[IR_NAME_MAX];
+        slp_emit_ptr_setup(pl->fn, before, &tn->ptrs[0], tn->lanes[0]->lineno, ptr_tok);
+        slp_fresh_tmp(pl->fn, tn->vec_dst);
+        slp_insert_before(pl->fn, before,
+            slp_new_node(IR_VLOAD4, IR_TY_V4F64, tn->vec_dst, ptr_tok, NULL, NULL, 0, tn->lanes[0]->lineno));
+        return;
+    }
+    slp_emit_tree(pl, tn->children[0], before);
+    slp_emit_tree(pl, tn->children[1], before);
+    if (tn->children[2] >= 0) slp_emit_tree(pl, tn->children[2], before);
+    slp_fresh_tmp(pl->fn, tn->vec_dst);
+    const char *lbl = (tn->children[2] >= 0) ? pl->nodes[tn->children[2]].vec_dst : NULL;
+    slp_insert_before(pl->fn, before,
+        slp_new_node(tn->vec_op, IR_TY_V4F64, tn->vec_dst,
+                     pl->nodes[tn->children[0]].vec_dst,
+                     pl->nodes[tn->children[1]].vec_dst,
+                     lbl, 0, tn->lanes[0]->lineno));
+}
+
+static ir_pass_result_t ir_pass_slp_v4f64(void *fn_ptr) {
+    ir_func_t *fn = (ir_func_t *)fn_ptr;
+    ir_pass_result_t r;
+    int modified = 0;
+    memset(&r, 0, sizeof(r));
+    r.nodes_before = count_nodes(fn);
+    if (!fn || !fn->head) { r.nodes_after = r.nodes_before; return r; }
+
+    for (ir_node_t *n = fn->head; n; n = n->next) {
+        if (n->op != IR_STORE || n->type != IR_TY_F64) continue;
+        SlpPtrRef d0;
+        if (!slp_resolve_ptr(fn, n, n->dst, &d0, 0)) continue;
+
+        /* Scan forward within the same basic block for S[1], S[2], S[3] */
+        ir_node_t *stores[4] = {n, NULL, NULL, NULL};
+        int found = 1;
+        for (ir_node_t *q = n->next; q && found < 4; q = q->next) {
+            if (q->op == IR_LABEL || q->op == IR_BR || q->op == IR_BR_IF ||
+                q->op == IR_CALL || q->op == IR_RET || q->op == IR_RET2) break;
+            if (q->op == IR_STORE && q->type == IR_TY_F64) {
+                SlpPtrRef dk;
+                if (slp_resolve_ptr(fn, q, q->dst, &dk, 0) &&
+                    dk.kind == d0.kind && strcmp(dk.name, d0.name) == 0 &&
+                    dk.byte_off == d0.byte_off + (long long)found * 8LL) {
+                    stores[found++] = q;
+                }
+            }
+        }
+        if (found != 4) continue;
+
+        SlpPlan pl;
+        memset(&pl, 0, sizeof(pl));
+        pl.fn = fn;
+        pl.store0 = stores[0];
+        pl.store0_pos = slp_node_pos(fn, stores[0]);
+        pl.earliest_pos = pl.store0_pos;
+        pl.earliest = stores[0];
+        pl.all_loads_before_store0 = 1;
+        pl.dst_ref = d0;
+        for (int k = 0; k < 4; k++) pl.kills[pl.kill_cnt++] = stores[k];
+
+        const char *st_vals[4] = {stores[0]->src1, stores[1]->src1, stores[2]->src1, stores[3]->src1};
+        int root = slp_build_tree(&pl, st_vals, stores);
+        if (root < 0) continue;
+
+        /* Verify window [earliest .. stores[3]] is clean of barriers, extra stores, and slot clobbers */
+        int win_bad = 0;
+        for (ir_node_t *q = pl.earliest; q; q = q->next) {
+            if (q->op == IR_LABEL || q->op == IR_BR || q->op == IR_BR_IF ||
+                q->op == IR_CALL || q->op == IR_RET || q->op == IR_RET2 || q->op == IR_ASM) {
+                win_bad = 1; break;
+            }
+            if (q->op == IR_STORE || q->op == IR_VSTORE4 || q->op == IR_VSTORE8) {
+                int permitted = 0;
+                for (int k = 0; k < pl.kill_cnt; k++) {
+                    if (pl.kills[k] == q) { permitted = 1; break; }
+                }
+                if (!permitted) { win_bad = 1; break; }
+            }
+            if (q == stores[3]) break;
+        }
+        if (win_bad) continue;
+
+        /* Ensure no PTR_SLOT used for base was modified or escaped */
+        if (d0.kind == SLP_BASE_PTR_SLOT && slp_stack_slot_escaped(fn, d0.name)) win_bad = 1;
+        for (int ti = 0; !win_bad && ti < pl.node_cnt; ti++) {
+            if (pl.nodes[ti].vec_op == IR_VLOAD4 &&
+                pl.nodes[ti].ptrs[0].kind == SLP_BASE_PTR_SLOT &&
+                slp_stack_slot_escaped(fn, pl.nodes[ti].ptrs[0].name)) {
+                win_bad = 1;
+            }
+        }
+        for (ir_node_t *q = pl.earliest; !win_bad && q && q != stores[3]; q = q->next) {
+            if (q->op == IR_STORE) {
+                SlpPtrRef qref;
+                int has_qref = slp_resolve_ptr(fn, q, q->dst, &qref, 0);
+                if (d0.kind == SLP_BASE_PTR_SLOT &&
+                    (strcmp(q->dst, d0.name) == 0 ||
+                     (has_qref && qref.kind == SLP_BASE_STACK_OBJ && strcmp(qref.name, d0.name) == 0))) {
+                    win_bad = 1;
+                }
+                for (int ti = 0; ti < pl.node_cnt; ti++) {
+                    if (pl.nodes[ti].vec_op == IR_VLOAD4 &&
+                        pl.nodes[ti].ptrs[0].kind == SLP_BASE_PTR_SLOT &&
+                        (strcmp(q->dst, pl.nodes[ti].ptrs[0].name) == 0 ||
+                         (has_qref && qref.kind == SLP_BASE_STACK_OBJ &&
+                          strcmp(qref.name, pl.nodes[ti].ptrs[0].name) == 0))) {
+                        win_bad = 1;
+                    }
+                }
+            }
+        }
+        if (win_bad) continue;
+
+        /* Ensure no scalar node in the tree is read outside the matched tree */
+        for (int k = 4; k < pl.kill_cnt; k++) {
+            if (slp_has_external_use(&pl, pl.kills[k])) { win_bad = 1; break; }
+        }
+        if (win_bad) continue;
+
+        /* Safe to vectorize: emit vector chain immediately before stores[3] and retire killed scalar nodes */
+        char dst_ptr_tok[IR_NAME_MAX];
+        slp_emit_tree(&pl, root, stores[3]);
+        slp_emit_ptr_setup(fn, stores[3], &d0, stores[3]->lineno, dst_ptr_tok);
+        for (int k = 0; k < pl.kill_cnt; k++) {
+            if (pl.kills[k] == stores[3]) continue;
+            pl.kills[k]->op = IR_NOP;
+            pl.kills[k]->dst[0] = '\0';
+            pl.kills[k]->src1[0] = '\0';
+            pl.kills[k]->src2[0] = '\0';
+            pl.kills[k]->label[0] = '\0';
+        }
+        stores[3]->op = IR_VSTORE4;
+        stores[3]->type = IR_TY_V4F64;
+        snprintf(stores[3]->dst, IR_NAME_MAX, "%s", dst_ptr_tok);
+        snprintf(stores[3]->src1, IR_NAME_MAX, "%s", pl.nodes[root].vec_dst);
+        stores[3]->src2[0] = '\0';
+        stores[3]->label[0] = '\0';
+        modified++;
+        n = stores[3];
+    }
+
+    r.nodes_after = count_nodes(fn);
+    r.nodes_modified = modified;
+    r.changed = modified > 0;
     return r;
 }
 
@@ -1884,6 +2619,9 @@ void ir_pm_run_default(void *mod_ptr, int verbose) {
     const char *dpo_policy = getenv("ZCC_DPO_PASS_POLICY");
     int enable_ctqw = (getenv("ZCC_CTQW_SUPEROPT") != NULL) || (dpo_policy && strcmp(dpo_policy, "2") == 0);
 
+    int allow_slp = opt_constfold && g_emit_ir != 2 &&
+        !(getenv("ZCC_NO_SLP") && strcmp(getenv("ZCC_NO_SLP"), "1") == 0);
+
     if (dpo_policy && (strcmp(dpo_policy, "1") == 0 || strcmp(dpo_policy, "2") == 0)) {
         /* DPO Policy Profiles 1 & 2 (High-Density Peephole & CTQW Quantum-Annealed) */
         ir_pm_register(pm, "symbolic_cfg", ir_pass_symbolic_cfg);
@@ -1902,6 +2640,7 @@ void ir_pm_run_default(void *mod_ptr, int verbose) {
         ir_pm_register(pm, "transient_lock_audit", zcc_pass_transient_locks);
     } else {
         /* Standard Default Pass Ordering */
+        if (allow_slp) ir_pm_register(pm, "unroll_vec4", ir_pass_unroll_vec4);
         ir_pm_register(pm, "symbolic_cfg", ir_pass_symbolic_cfg);
         if (opt_constfold) ir_pm_register(pm, "const_fold", ir_pass_const_fold);
         if (opt_constfold) ir_pm_register(pm, "strength_reduce", ir_pass_strength_reduce);
@@ -1926,6 +2665,7 @@ void ir_pm_run_default(void *mod_ptr, int verbose) {
         if (opt_constfold) ir_pm_register(pm, "copy_const_prop", ir_pass_copy_const_prop);
         if (opt_constfold) ir_pm_register(pm, "coalesce_vload", ir_pass_coalesce_vload);
         if (opt_fma) ir_pm_register(pm, "fma_fusion", ir_pass_fma_fusion);
+        if (allow_slp) ir_pm_register(pm, "slp_v4f64", ir_pass_slp_v4f64);
 
         ir_pm_register(pm, "lower_float", ir_pass_lower_float);
         ir_pm_register(pm, "warden", ir_pass_warden);
