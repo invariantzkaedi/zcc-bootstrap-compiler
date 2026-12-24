@@ -556,6 +556,23 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return EXIT_OK
 
     except VerificationError as err:
+        if "measured" not in receipt and err.code == EXIT_UNQUALIFIED:
+            try:
+                diag_meas = measure_stage_artifacts(
+                    Path(args.stage2_s),
+                    Path(args.stage3_s),
+                    checkout_root=args.checkout_root,
+                    min_lines=args.min_lines,
+                )
+                if args.stage2_bin and args.stage3_bin:
+                    p2b, p3b = Path(args.stage2_bin), Path(args.stage3_bin)
+                    if p2b.is_file() and p3b.is_file():
+                        bb2, bb3 = p2b.read_bytes(), p3b.read_bytes()
+                        if bb2 == bb3:
+                            diag_meas["stage2_bin_sha256"] = sha256_bytes(bb2)
+                receipt["measured"] = diag_meas
+            except VerificationError:
+                pass
         receipt["status"] = "FAIL"
         receipt["classification"] = err.classification
         receipt["error"] = err.message

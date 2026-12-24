@@ -54,6 +54,24 @@
       "enrolled_commit": "19d3ab4b1255e842b451c1e758f2b5227fd63a02",
       "enrolled_at": "2026-12-24T04:11:23Z",
       "provenance": "CI runs 51485217942/51506513594 (MD5 3ccecbc02165f4a7d00cbaa11f1abd3a + SHA256 prefix 1544156857931f44), pending full CI re-run confirmation"
+    },
+    "azure_x86_64_gcc13_3": {
+      "env_kind": "azure",
+      "arch": "x86_64",
+      "compiler_family": "gcc",
+      "compiler_major_minor": "13.3",
+      "compiler_patch": "0",
+      "compiler_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "legacy_tsv_policy": "frozen_ledger_integrity_only",
+      "uname_sample": "Linux 7.0.0-1020-azure x86_64",
+      "checkout_root": "/home/runner/work/zcc-bootstrap-compiler/zcc-bootstrap-compiler",
+      "raw_md5": "3ccecbc02165f4a7d00cbaa11f1abd3a",
+      "raw_sha256": "1544156857931f444507cd14c0956d41d7996f6d93d1ec397147ce308c3082b6",
+      "normalized_sha256": "59af5fc322b671e73d6206c8211a84e59dafdbf1291ca8a18cfc13ab1830bb22",
+      "elisions": 2213,
+      "enrolled_commit": "9debfb6a6caf9b2798f141f6d20b02afcc0ac578",
+      "enrolled_at": "2026-12-24T05:50:00Z",
+      "provenance": "Independently measured across Track 21B CI runs 51520374448 (jobs 159222531005, 159222531411) and 51520420726 (job 159222681660) on ubuntu-24.04"
     }
   }
 }

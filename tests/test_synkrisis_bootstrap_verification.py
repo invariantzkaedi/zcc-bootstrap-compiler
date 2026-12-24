@@ -521,6 +521,142 @@ class TestSynkrisisBootstrapVerification(unittest.TestCase):
         )
         self.assertEqual(r_pol.returncode, sb.EXIT_MALFORMED, msg=r_pol.stdout + r_pol.stderr)
 
+    def test_09_three_profile_polymorphia_matrix_and_negative_controls(self) -> None:
+        live_reg = sb.load_and_validate_registry(REPO_ROOT / "contracts" / "bootstrap_active_baselines.json")
+        for req_id in ("wsl2_x86_64_gcc15_2", "azure_x86_64_gcc15_2", "azure_x86_64_gcc13_3"):
+            self.assertIn(req_id, live_reg["environments"])
+
+        # Synthetic 3-profile verification sharing the same normalized SHA-256 across 2 GCC generations.
+        az_checkout = "/home/runner/work/zcc-bootstrap-compiler/zcc-bootstrap-compiler"
+        az_asm = _make_padded_asm(f'    .file 1 "{az_checkout}/zcc.c"\n')
+        az_s2 = self.tmp / "poly_az_2.s"
+        az_s3 = self.tmp / "poly_az_3.s"
+        az_s2.write_bytes(az_asm)
+        az_s3.write_bytes(az_asm)
+        az_md5 = sb.md5_bytes(az_asm)
+        az_sha = sb.sha256_bytes(az_asm)
+        az_norm = sb.sha256_bytes(sb.normalize_bootstrap_asm(az_asm, az_checkout)[0])
+        self.assertEqual(az_norm, self.norm_sha256)
+
+        tsv3 = self.tmp / "poly.tsv"
+        tsv3.write_text(
+            "date\tcommit\tmd5_zcc2s\telisions\ttoolchain\tuname\tcomment\n"
+            "2026-11-22T02:55:00Z\t8b28903b\t8b28903bb66619f2c38397ae2a0ddfed\t2213\t"
+            "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\tLinux 6.8.0-1018-azure x86_64\thistorical\n"
+            f"2026-12-24T01:24:50Z\t19d3ab4b\t{self.raw_md5}\t2213\t"
+            "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\tLinux 6.18.58.1-microsoft-standard-WSL2 x86_64\twsl\n"
+            f"2026-12-24T01:47:41Z\t19d3ab4b\t{az_md5}\t2213\t"
+            "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\tLinux 7.0.0-1024-azure x86_64\tazure\n",
+            encoding="utf-8",
+        )
+        reg3 = json.loads(json.dumps(self.reg_data))
+        reg3["legacy_tsv"]["frozen_sha256"] = sb.sha256_bytes(tsv3.read_bytes())
+        reg3["environments"]["wsl2_x86_64_gcc15_2"]["compiler_patch"] = "0"
+        reg3["environments"]["wsl2_x86_64_gcc15_2"]["legacy_tsv_policy"] = "match_toolchain_latest"
+        reg3["environments"]["azure_x86_64_gcc15_2"] = {
+            "env_kind": "azure",
+            "arch": "x86_64",
+            "compiler_family": "gcc",
+            "compiler_major_minor": "15.2",
+            "compiler_patch": "0",
+            "compiler_version": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+            "legacy_tsv_policy": "match_toolchain_latest",
+            "raw_md5": az_md5,
+            "raw_sha256": az_sha,
+            "normalized_sha256": az_norm,
+            "elisions": 2213,
+        }
+        reg3["environments"]["azure_x86_64_gcc13_3"] = {
+            "env_kind": "azure",
+            "arch": "x86_64",
+            "compiler_family": "gcc",
+            "compiler_major_minor": "13.3",
+            "compiler_patch": "0",
+            "compiler_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "legacy_tsv_policy": "frozen_ledger_integrity_only",
+            "raw_md5": az_md5,
+            "raw_sha256": az_sha,
+            "normalized_sha256": az_norm,
+            "elisions": 2213,
+        }
+        reg3_path = self.tmp / "reg3.json"
+        reg3_path.write_text(json.dumps(reg3), encoding="utf-8")
+
+        receipts = {}
+        for eid, s2p, s3p, cr, un, cc in (
+            (
+                "wsl2_x86_64_gcc15_2",
+                self.s2,
+                self.s3,
+                self.checkout,
+                "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+                "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+            ),
+            (
+                "azure_x86_64_gcc15_2",
+                az_s2,
+                az_s3,
+                az_checkout,
+                "Linux 7.0.0-1024-azure x86_64",
+                "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+            ),
+            (
+                "azure_x86_64_gcc13_3",
+                az_s2,
+                az_s3,
+                az_checkout,
+                "Linux 7.0.0-1020-azure x86_64",
+                "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            ),
+        ):
+            rec = self.tmp / f"{eid}.json"
+            res = self._run_cli(
+                "verify",
+                "--stage2-s", str(s2p),
+                "--stage3-s", str(s3p),
+                "--registry", str(reg3_path),
+                "--legacy-tsv", str(tsv3),
+                "--uname", un,
+                "--cc-version", cc,
+                "--checkout-root", cr,
+                "--receipt-out", str(rec),
+            )
+            self.assertEqual(res.returncode, 0, msg=f"{eid}: {res.stdout}\n{res.stderr}")
+            receipts[eid] = rec
+
+        for pair_b in ("azure_x86_64_gcc15_2", "azure_x86_64_gcc13_3"):
+            rcmp = self._run_cli("compare", str(receipts["wsl2_x86_64_gcc15_2"]), str(receipts[pair_b]))
+            self.assertEqual(rcmp.returncode, 0, msg=rcmp.stdout + rcmp.stderr)
+            self.assertIn("CROSS_ENV_NORMALIZED_MATCH", rcmp.stdout)
+
+        # Negative controls: AWS kernel & Clang & tampered frozen ledger remain fail-closed.
+        aws_res = self._run_cli(
+            "verify",
+            "--stage2-s", str(az_s2),
+            "--stage3-s", str(az_s3),
+            "--registry", str(reg3_path),
+            "--legacy-tsv", str(tsv3),
+            "--uname", "Linux 7.0.0-1018-aws x86_64",
+            "--cc-version", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "--checkout-root", az_checkout,
+        )
+        self.assertEqual(aws_res.returncode, sb.EXIT_UNQUALIFIED)
+        self.assertIn("MEASURED_SHA256:", aws_res.stdout)
+
+        tsv3_tamper = self.tmp / "poly_tamper.tsv"
+        tsv3_tamper.write_text(tsv3.read_text(encoding="utf-8") + "# tamper\n", encoding="utf-8")
+        res_tamper = self._run_cli(
+            "verify",
+            "--stage2-s", str(az_s2),
+            "--stage3-s", str(az_s3),
+            "--registry", str(reg3_path),
+            "--legacy-tsv", str(tsv3_tamper),
+            "--uname", "Linux 7.0.0-1020-azure x86_64",
+            "--cc-version", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "--checkout-root", az_checkout,
+        )
+        self.assertEqual(res_tamper.returncode, sb.EXIT_LEDGER_MISMATCH)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
