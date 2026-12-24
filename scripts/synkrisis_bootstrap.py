@@ -40,7 +40,8 @@ MIN_ASM_LINES = 50000
 
 HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
-GCC_VER_RE = re.compile(r"\bgcc\b.*?\b(\d+)\.(\d+)(?:\.\d+)?")
+GCC_VER_RE = re.compile(r"\bgcc\b.*?\b(\d+)\.(\d+)(?:\.(\d+))?")
+VALID_TSV_POLICIES = ("match_toolchain_latest", "frozen_ledger_integrity_only")
 TSV_COMMENT_RE = re.compile(r"^[\t ]*$")
 
 # Strict single-line DWARF directive matcher for `<dir>/zcc.c`.
@@ -107,7 +108,8 @@ def resolve_environment_fingerprint(uname_srm: str, cc_version: str) -> Tuple[st
             "UNQUALIFIED_ENVIRONMENT",
             f"Unsupported compiler toolchain (GCC required): {cc_clean!r}",
         )
-    major, minor = m.group(1), m.group(2)
+    major, minor, patch = m.group(1), m.group(2), (m.group(3) or "")
+    compiler_triple = f"{major}.{minor}.{patch}" if patch else f"{major}.{minor}"
 
     k_low = kernel_rel.lower()
     if "microsoft" in k_low or "wsl" in k_low:
@@ -130,6 +132,8 @@ def resolve_environment_fingerprint(uname_srm: str, cc_version: str) -> Tuple[st
         "arch": arch,
         "compiler_family": "gcc",
         "compiler_major_minor": f"{major}.{minor}",
+        "compiler_patch": patch,
+        "compiler_version_triple": compiler_triple,
         "compiler_version": cc_clean,
         "uname_srm": uname_clean,
     }
@@ -256,6 +260,28 @@ def load_and_validate_registry(registry_path: Path) -> Dict[str, Any]:
             raise VerificationError(EXIT_MALFORMED, "MALFORMED_REGISTRY", f"Entry {eid!r} invalid normalized_sha256.")
         if not isinstance(entry["elisions"], int) or entry["elisions"] < 0:
             raise VerificationError(EXIT_MALFORMED, "MALFORMED_REGISTRY", f"Entry {eid!r} invalid elisions.")
+        tsv_policy = entry.get("legacy_tsv_policy", "match_toolchain_latest")
+        if tsv_policy not in VALID_TSV_POLICIES:
+            raise VerificationError(
+                EXIT_MALFORMED,
+                "MALFORMED_REGISTRY",
+                f"Entry {eid!r} invalid legacy_tsv_policy: {tsv_policy!r}",
+            )
+        if tsv_policy == "frozen_ledger_integrity_only":
+            legacy_cfg = data.get("legacy_tsv")
+            frozen_sha = str(legacy_cfg.get("frozen_sha256", "")) if isinstance(legacy_cfg, dict) else ""
+            if not HEX64_RE.match(frozen_sha):
+                raise VerificationError(
+                    EXIT_MALFORMED,
+                    "MALFORMED_REGISTRY",
+                    f"Entry {eid!r} uses frozen_ledger_integrity_only without valid legacy_tsv.frozen_sha256.",
+                )
+        if "compiler_patch" in entry and not re.match(r"^\d*$", str(entry["compiler_patch"])):
+            raise VerificationError(
+                EXIT_MALFORMED,
+                "MALFORMED_REGISTRY",
+                f"Entry {eid!r} invalid compiler_patch: {entry['compiler_patch']!r}",
+            )
 
     return data
 
@@ -266,14 +292,23 @@ def validate_legacy_tsv(
     env_kind: str,
     expected_md5: str,
     check_frozen_hash: bool,
+    toolchain_major_minor: Optional[str] = None,
+    legacy_tsv_policy: str = "match_toolchain_latest",
 ) -> Dict[str, Any]:
+    if legacy_tsv_policy not in VALID_TSV_POLICIES:
+        raise VerificationError(
+            EXIT_MALFORMED,
+            "MALFORMED_REGISTRY",
+            f"Unsupported legacy_tsv_policy: {legacy_tsv_policy!r}",
+        )
     if not tsv_path.is_file():
         raise VerificationError(EXIT_MALFORMED, "MALFORMED_REGISTRY", f"Missing legacy ledger: {tsv_path}")
 
     tsv_bytes = tsv_path.read_bytes()
     tsv_sha256 = sha256_bytes(tsv_bytes)
     legacy_cfg = registry.get("legacy_tsv")
-    if isinstance(legacy_cfg, dict) and check_frozen_hash:
+    enforce_frozen = check_frozen_hash or (legacy_tsv_policy == "frozen_ledger_integrity_only")
+    if isinstance(legacy_cfg, dict) and enforce_frozen:
         frozen_sha = str(legacy_cfg.get("frozen_sha256", ""))
         if frozen_sha and tsv_sha256 != frozen_sha:
             raise VerificationError(
@@ -290,7 +325,7 @@ def validate_legacy_tsv(
     if not lines or not lines[0].startswith("date\tcommit\tmd5_zcc2s\t"):
         raise VerificationError(EXIT_MALFORMED, "MALFORMED_REGISTRY", f"Malformed header in {tsv_path}")
 
-    latest_matching_row: Optional[Tuple[int, str, str]] = None
+    latest_matching_row: Optional[Tuple[int, str, str, str]] = None
     for idx, line in enumerate(lines[1:], start=2):
         if TSV_COMMENT_RE.match(line):
             continue
@@ -304,6 +339,7 @@ def validate_legacy_tsv(
         if parts[0] == "REWRITE":
             continue
         row_hash = parts[2].strip()
+        row_toolchain = parts[4].strip()
         row_uname = parts[5].strip().lower()
         if not HEX32_RE.match(row_hash):
             raise VerificationError(
@@ -311,31 +347,52 @@ def validate_legacy_tsv(
                 "MALFORMED_REGISTRY",
                 f"Invalid MD5 digest at {tsv_path}:{idx}: {row_hash!r}",
             )
-        if env_kind == "azure" and "azure" in row_uname:
-            latest_matching_row = (idx, row_hash, parts[5].strip())
-        elif env_kind == "wsl2" and ("wsl" in row_uname or "microsoft" in row_uname):
-            latest_matching_row = (idx, row_hash, parts[5].strip())
+        env_match = (
+            (env_kind == "azure" and "azure" in row_uname)
+            or (env_kind == "wsl2" and ("wsl" in row_uname or "microsoft" in row_uname))
+        )
+        if not env_match:
+            continue
+        if toolchain_major_minor is not None:
+            tm = GCC_VER_RE.search(row_toolchain)
+            row_mm = f"{tm.group(1)}.{tm.group(2)}" if tm else ""
+            if row_mm != toolchain_major_minor:
+                continue
+        latest_matching_row = (idx, row_hash, parts[5].strip(), row_toolchain)
+
+    if legacy_tsv_policy == "frozen_ledger_integrity_only":
+        return {
+            "tsv_sha256": tsv_sha256,
+            "policy": legacy_tsv_policy,
+            "historical_row_line": latest_matching_row[0] if latest_matching_row else None,
+            "historical_row_md5": latest_matching_row[1] if latest_matching_row else None,
+            "historical_row_uname": latest_matching_row[2] if latest_matching_row else None,
+            "historical_row_toolchain": latest_matching_row[3] if latest_matching_row else None,
+        }
 
     if latest_matching_row is None:
         raise VerificationError(
             EXIT_UNQUALIFIED,
             "UNQUALIFIED_ENVIRONMENT",
-            f"No legacy TSV baseline row for env_kind={env_kind!r} in {tsv_path}",
+            f"No legacy TSV baseline row for env_kind={env_kind!r} toolchain={toolchain_major_minor!r} in {tsv_path}",
         )
 
     if latest_matching_row[1] != expected_md5:
         raise VerificationError(
             EXIT_LEDGER_MISMATCH,
             "LEDGER_MISMATCH",
-            f"Latest {env_kind} row in {tsv_path} (L{latest_matching_row[0]}={latest_matching_row[1]}) "
+            f"Latest {env_kind} ({toolchain_major_minor or 'any'}) row in {tsv_path} "
+            f"(L{latest_matching_row[0]}={latest_matching_row[1]}) "
             f"disagrees with active pinned MD5 {expected_md5}",
         )
 
     return {
         "tsv_sha256": tsv_sha256,
+        "policy": legacy_tsv_policy,
         "latest_row_line": latest_matching_row[0],
         "latest_row_md5": latest_matching_row[1],
         "latest_row_uname": latest_matching_row[2],
+        "latest_row_toolchain": latest_matching_row[3],
     }
 
 
@@ -437,6 +494,22 @@ def cmd_verify(args: argparse.Namespace) -> int:
                 f"No active pinned baseline registered for environment {env_id!r}",
             )
         expected = envs[env_id]
+        for id_key in ("env_kind", "arch", "compiler_family", "compiler_major_minor"):
+            if expected.get(id_key) != env_meta.get(id_key):
+                raise VerificationError(
+                    EXIT_UNQUALIFIED,
+                    "UNQUALIFIED_ENVIRONMENT",
+                    f"Environment identity mismatch for {env_id!r} on {id_key}: "
+                    f"measured={env_meta.get(id_key)!r} != expected={expected.get(id_key)!r}",
+                )
+        if expected.get("compiler_patch") is not None and str(expected.get("compiler_patch")) != env_meta.get("compiler_patch"):
+            raise VerificationError(
+                EXIT_UNQUALIFIED,
+                "UNQUALIFIED_ENVIRONMENT",
+                f"Compiler patch mismatch for {env_id!r}: "
+                f"measured={env_meta.get('compiler_patch')!r} != expected={expected.get('compiler_patch')!r}",
+            )
+
         receipt["expected"] = {
             "raw_md5": expected["raw_md5"],
             "raw_sha256": expected["raw_sha256"],
@@ -451,6 +524,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
                 env_meta["env_kind"],
                 expected["raw_md5"],
                 check_frozen_hash=not args.allow_custom_tsv_hash,
+                toolchain_major_minor=env_meta["compiler_major_minor"],
+                legacy_tsv_policy=expected.get("legacy_tsv_policy", "match_toolchain_latest"),
             )
             receipt["legacy_tsv"] = tsv_info
 
@@ -485,6 +560,21 @@ def cmd_verify(args: argparse.Namespace) -> int:
         receipt["classification"] = err.classification
         receipt["error"] = err.message
         write_receipt(args.receipt_out, receipt)
+        meas_out = receipt.get("measured")
+        if isinstance(meas_out, dict):
+            env_out = receipt.get("environment")
+            if isinstance(env_out, dict):
+                print(f"MEASURED_ENV_PROFILE: {env_out.get('env_id', '')}")
+                print(f"MEASURED_TOOLCHAIN: {env_out.get('compiler_version', '')} | {env_out.get('uname_srm', '')}")
+            print(f"MEASURED_MD5: {meas_out['raw_md5']}")
+            print(f"MEASURED_SHA256: {meas_out['raw_sha256']}")
+            print(f"MEASURED_NORM_SHA256: {meas_out['normalized_sha256']}")
+            print(
+                f"MEASURED_BYTES: {meas_out['bytes']}  MEASURED_LINES: {meas_out['lines']}  "
+                f"MEASURED_REPLACEMENTS: {meas_out['normalized_replacements']}"
+            )
+            if meas_out.get("stage2_bin_sha256"):
+                print(f"MEASURED_STAGE2_BIN_SHA256: {meas_out['stage2_bin_sha256']}")
         print(f"{err.classification}: {err.message}", file=sys.stderr)
         print(f"{err.classification}: {err.message}")
         print(f"BOOTSTRAP_HASH_EXIT={err.code}")
@@ -525,7 +615,9 @@ def cmd_enroll(args: argparse.Namespace) -> int:
             "arch": env_meta["arch"],
             "compiler_family": env_meta["compiler_family"],
             "compiler_major_minor": env_meta["compiler_major_minor"],
+            "compiler_patch": env_meta["compiler_patch"],
             "compiler_version": env_meta["compiler_version"],
+            "legacy_tsv_policy": getattr(args, "legacy_tsv_policy", "match_toolchain_latest"),
             "uname_sample": env_meta["uname_srm"],
             "checkout_root": args.checkout_root or "",
             "raw_md5": meas["raw_md5"],
@@ -601,6 +693,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             sp.add_argument("--timestamp", required=True)
             sp.add_argument("--comment", default="")
             sp.add_argument("--allow-update", action="store_true")
+            sp.add_argument(
+                "--legacy-tsv-policy",
+                default="match_toolchain_latest",
+                choices=VALID_TSV_POLICIES,
+            )
 
     cp = sub.add_parser("compare")
     cp.add_argument("receipt_a")

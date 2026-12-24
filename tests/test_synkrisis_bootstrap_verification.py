@@ -396,10 +396,130 @@ class TestSynkrisisBootstrapVerification(unittest.TestCase):
         tsv_path = REPO_ROOT / "BOOTSTRAP_BASELINES.tsv"
         reg = sb.load_and_validate_registry(reg_path)
         for eid, entry in reg["environments"].items():
+            policy = entry.get("legacy_tsv_policy", "match_toolchain_latest")
             info = sb.validate_legacy_tsv(
-                reg, tsv_path, entry["env_kind"], entry["raw_md5"], check_frozen_hash=True
+                reg,
+                tsv_path,
+                entry["env_kind"],
+                entry["raw_md5"],
+                check_frozen_hash=True,
+                toolchain_major_minor=entry["compiler_major_minor"],
+                legacy_tsv_policy=policy,
             )
-            self.assertEqual(info["latest_row_md5"], entry["raw_md5"], msg=f"mismatch for {eid}")
+            if policy == "match_toolchain_latest":
+                self.assertEqual(info["latest_row_md5"], entry["raw_md5"], msg=f"mismatch for {eid}")
+            else:
+                self.assertEqual(info["policy"], "frozen_ledger_integrity_only")
+
+    def test_08_multi_toolchain_identity_and_tsv_scoping_controls(self) -> None:
+        # 1. Fail-closed UNQUALIFIED_ENVIRONMENT emits MEASURED_* telemetry and writes FAIL receipt without mutating registry.
+        unqual_rec = self.tmp / "unqual_receipt.json"
+        r_unq = self._run_cli(
+            "verify",
+            "--stage2-s", str(self.s2),
+            "--stage3-s", str(self.s3),
+            "--registry", str(self.registry),
+            "--legacy-tsv", str(self.tsv),
+            "--uname", "Linux 6.8.0-1018-azure x86_64",
+            "--cc-version", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "--checkout-root", self.checkout,
+            "--receipt-out", str(unqual_rec),
+        )
+        self.assertEqual(r_unq.returncode, sb.EXIT_UNQUALIFIED, msg=r_unq.stdout + r_unq.stderr)
+        self.assertIn("UNQUALIFIED_ENVIRONMENT", r_unq.stdout + r_unq.stderr)
+        self.assertIn("MEASURED_SHA256:", r_unq.stdout)
+        self.assertIn("MEASURED_NORM_SHA256:", r_unq.stdout)
+        rec_obj = json.loads(unqual_rec.read_text(encoding="utf-8"))
+        self.assertEqual(rec_obj["status"], "FAIL")
+        self.assertEqual(rec_obj["classification"], "UNQUALIFIED_ENVIRONMENT")
+        self.assertEqual(rec_obj["measured"]["normalized_sha256"], self.norm_sha256)
+
+        # 2. Exact compiler_patch mismatch (e.g. 15.2.1 vs pinned 15.2.0) fails closed cleanly.
+        patched_reg = json.loads(json.dumps(self.reg_data))
+        patched_reg["environments"]["wsl2_x86_64_gcc15_2"]["compiler_patch"] = "0"
+        patched_reg_path = self.tmp / "patched_reg.json"
+        patched_reg_path.write_text(json.dumps(patched_reg), encoding="utf-8")
+        r_patch = self._run_cli(
+            "verify",
+            "--stage2-s", str(self.s2),
+            "--stage3-s", str(self.s3),
+            "--registry", str(patched_reg_path),
+            "--legacy-tsv", str(self.tsv),
+            "--uname", "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+            "--cc-version", "gcc (Ubuntu 15.2.1-1ubuntu1) 15.2.1",
+            "--checkout-root", self.checkout,
+        )
+        self.assertEqual(r_patch.returncode, sb.EXIT_UNQUALIFIED, msg=r_patch.stdout + r_patch.stderr)
+
+        # 3. Toolchain scoping in validate_legacy_tsv isolates gcc 15.2 from appended gcc 13.3 Azure rows,
+        #    and frozen_ledger_integrity_only validates frozen SHA-256 without overwriting history.
+        az_checkout = "/home/runner/work/zcc-bootstrap-compiler/zcc-bootstrap-compiler"
+        az13_asm = _make_padded_asm(f'    .file 1 "{az_checkout}/zcc.c"\n', "    ret\n")
+        az13_s2 = self.tmp / "az13_2.s"
+        az13_s3 = self.tmp / "az13_3.s"
+        az13_s2.write_bytes(az13_asm)
+        az13_s3.write_bytes(az13_asm)
+        az13_md5 = sb.md5_bytes(az13_asm)
+        az13_sha = sb.sha256_bytes(az13_asm)
+        az13_norm = sb.sha256_bytes(sb.normalize_bootstrap_asm(az13_asm, az_checkout)[0])
+
+        multi_tsv = self.tmp / "multi.tsv"
+        multi_tsv.write_text(
+            "date\tcommit\tmd5_zcc2s\telisions\ttoolchain\tuname\tcomment\n"
+            "2026-11-22T02:55:00Z\t8b28903b\t8b28903bb66619f2c38397ae2a0ddfed\t2213\t"
+            "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\tLinux 6.8.0-1018-azure x86_64\thistorical 13.3\n"
+            f"2026-12-24T01:24:50Z\t19d3ab4b\t{self.raw_md5}\t2213\t"
+            "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\tLinux 6.18.58.1-microsoft-standard-WSL2 x86_64\twsl 15.2\n"
+            f"2026-12-24T01:47:41Z\t19d3ab4b\t{self.raw_md5}\t2213\t"
+            "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\tLinux 7.0.0-1024-azure x86_64\tazure 15.2\n",
+            encoding="utf-8",
+        )
+        multi_reg = json.loads(json.dumps(self.reg_data))
+        multi_reg["legacy_tsv"]["frozen_sha256"] = sb.sha256_bytes(multi_tsv.read_bytes())
+        multi_reg["environments"]["azure_x86_64_gcc13_3"] = {
+            "env_kind": "azure",
+            "arch": "x86_64",
+            "compiler_family": "gcc",
+            "compiler_major_minor": "13.3",
+            "compiler_patch": "0",
+            "compiler_version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "legacy_tsv_policy": "frozen_ledger_integrity_only",
+            "raw_md5": az13_md5,
+            "raw_sha256": az13_sha,
+            "normalized_sha256": az13_norm,
+            "elisions": 2213,
+        }
+        multi_reg_path = self.tmp / "multi_reg.json"
+        multi_reg_path.write_text(json.dumps(multi_reg), encoding="utf-8")
+
+        r13 = self._run_cli(
+            "verify",
+            "--stage2-s", str(az13_s2),
+            "--stage3-s", str(az13_s3),
+            "--registry", str(multi_reg_path),
+            "--legacy-tsv", str(multi_tsv),
+            "--uname", "Linux 6.8.0-1018-azure x86_64",
+            "--cc-version", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "--checkout-root", az_checkout,
+        )
+        self.assertEqual(r13.returncode, 0, msg=r13.stdout + r13.stderr)
+
+        # Unknown legacy_tsv_policy must fail closed (EXIT_MALFORMED).
+        bad_pol = json.loads(json.dumps(multi_reg))
+        bad_pol["environments"]["azure_x86_64_gcc13_3"]["legacy_tsv_policy"] = "ignore_everything"
+        bad_pol_path = self.tmp / "bad_pol.json"
+        bad_pol_path.write_text(json.dumps(bad_pol), encoding="utf-8")
+        r_pol = self._run_cli(
+            "verify",
+            "--stage2-s", str(az13_s2),
+            "--stage3-s", str(az13_s3),
+            "--registry", str(bad_pol_path),
+            "--legacy-tsv", str(multi_tsv),
+            "--uname", "Linux 6.8.0-1018-azure x86_64",
+            "--cc-version", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "--checkout-root", az_checkout,
+        )
+        self.assertEqual(r_pol.returncode, sb.EXIT_MALFORMED, msg=r_pol.stdout + r_pol.stderr)
 
 
 if __name__ == "__main__":
