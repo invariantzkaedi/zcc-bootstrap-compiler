@@ -266,7 +266,12 @@ typedef enum {
     WASM_SIMD_F32X4_MUL         = 0xE6,
     WASM_SIMD_F32X4_DIV         = 0xE7,
     WASM_SIMD_F32X4_MIN         = 0xE8,
-    WASM_SIMD_F32X4_MAX         = 0xE9
+    WASM_SIMD_F32X4_MAX         = 0xE9,
+    WASM_SIMD_F64X2_EXTRACT_LANE = 0x21,
+    WASM_SIMD_F64X2_ADD         = 0xF0,
+    WASM_SIMD_F64X2_SUB         = 0xF1,
+    WASM_SIMD_F64X2_MUL         = 0xF2,
+    WASM_SIMD_F64X2_DIV         = 0xF3
 } WASMSimdOpcode;
 
 /* Dynamic Byte Buffer for Section Construction */

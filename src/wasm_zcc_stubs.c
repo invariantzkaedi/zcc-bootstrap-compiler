@@ -238,6 +238,14 @@ int zxr_replay_record(const char *zxr_input_filename) {
     (void)zxr_input_filename; return -1;
 }
 
+int ir_module_lower_wasm(Compiler *cc, Node *prog, const ir_module_t *mod, const char *output_file) {
+    (void)cc; (void)prog; (void)mod; (void)output_file; return -1;
+}
+
+int ir_module_lower_spirv(const ir_module_t *mod, const char *output_file) {
+    (void)mod; (void)output_file; return -1;
+}
+
 extern int zcc_main(int argc, char **argv);
 int main(int argc, char **argv) {
     return zcc_main(argc, argv);

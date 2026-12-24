@@ -8502,6 +8502,7 @@ int main(int argc, char **argv) {
   int has_emit_gguf = 0;
   int has_frontend_dump = 0;
   int has_wasm_target = 0;
+  int has_spirv_target = 0;
   int has_ptx_target = 0;
   int has_yul_target = 0;
   int has_stark_proof_target = 0;
@@ -8555,6 +8556,9 @@ int main(int argc, char **argv) {
       } else if (strcmp(argv[i + 1], "ptx") == 0 ||
                  strcmp(argv[i + 1], "nvptx") == 0) {
         has_ptx_target = 1;
+        i++;
+      } else if (strcmp(argv[i + 1], "spirv") == 0) {
+        has_spirv_target = 1;
         i++;
       } else if (strncmp(argv[i + 1], "arm64", 5) == 0 ||
                  strncmp(argv[i + 1], "aarch64", 7) == 0) {
@@ -8677,6 +8681,9 @@ int main(int argc, char **argv) {
                strcmp(argv[i], "-emit-yul") == 0 ||
                strcmp(argv[i], "--target=yul") == 0) {
       has_yul_target = 1;
+    } else if (strcmp(argv[i], "--target=spirv") == 0 ||
+               strcmp(argv[i], "-target=spirv") == 0) {
+      has_spirv_target = 1;
     } else if (strcmp(argv[i], "--emit-stark-proof") == 0 ||
                strcmp(argv[i], "-emit-stark-proof") == 0 ||
                strcmp(argv[i], "--target=stark-proof") == 0) {
@@ -8774,7 +8781,7 @@ int main(int argc, char **argv) {
    * unless explicit -emit-obj requests native ELF object synthesis */
   int is_zcc_c = 0;
   if (input_c_file && !has_explicit_emit_obj && !has_win64_target &&
-      !has_wasm_target && !has_ptx_target && !has_arm64_target &&
+      !has_wasm_target && !has_spirv_target && !has_ptx_target && !has_arm64_target &&
       !has_riscv_target) {
     const char *p = input_c_file;
     int len = strlen(p);
@@ -9099,7 +9106,7 @@ int main(int argc, char **argv) {
       (has_lib_flag && !has_explicit_zld) ||
       (c_file_count > 1 && compile_only) || (!input_c_file && obj_count == 0) ||
       has_trace_abi || has_emit_gguf || has_frontend_dump || has_wasm_target ||
-      has_ptx_target || (has_arm_target && !has_arm64_target) ||
+      has_spirv_target || has_ptx_target || (has_arm_target && !has_arm64_target) ||
       has_yul_target || has_stark_proof_target) {
     if (temp_multi_c_filename[0] != '\0') {
       remove(temp_multi_c_filename);
