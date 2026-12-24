@@ -39,6 +39,7 @@ NORMALIZER_ID = "normalize_dwarf_file_zcc_c_v1"
 MIN_ASM_LINES = 50000
 
 HEX32_RE = re.compile(r"^[0-9a-f]{32}$")
+HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 GCC_VER_RE = re.compile(r"\bgcc\b.*?\b(\d+)\.(\d+)(?:\.(\d+))?")
 VALID_TSV_POLICIES = ("match_toolchain_latest", "frozen_ledger_integrity_only")
@@ -116,11 +117,13 @@ def resolve_environment_fingerprint(uname_srm: str, cc_version: str) -> Tuple[st
         env_kind = "wsl2"
     elif "azure" in k_low:
         env_kind = "azure"
+    elif "aws" in k_low:
+        env_kind = "aws"
     else:
         raise VerificationError(
             EXIT_UNQUALIFIED,
             "UNQUALIFIED_ENVIRONMENT",
-            f"Unknown Linux kernel environment (not qualified wsl2/azure): {kernel_rel!r}",
+            f"Unknown Linux kernel environment (not qualified wsl2/azure/aws): {kernel_rel!r}",
         )
 
     env_id = f"{env_kind}_{arch}_gcc{major}_{minor}"
@@ -349,6 +352,7 @@ def validate_legacy_tsv(
             )
         env_match = (
             (env_kind == "azure" and "azure" in row_uname)
+            or (env_kind == "aws" and "aws" in row_uname)
             or (env_kind == "wsl2" and ("wsl" in row_uname or "microsoft" in row_uname))
         )
         if not env_match:
@@ -438,7 +442,18 @@ def measure_stage_artifacts(
         "normalization_rule": NORMALIZER_ID,
         "normalized_replacements": repl_count,
         "stage2_equals_stage3": True,
+        "_normalized_bytes": norm_b2,
     }
+
+
+def write_normalized_asm(path: Optional[str], norm_bytes: Optional[bytes]) -> None:
+    if not path or norm_bytes is None:
+        return
+    out = Path(path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(f".{out.name}.tmp.{os.getpid()}")
+    tmp.write_bytes(norm_bytes)
+    os.replace(tmp, out)
 
 
 def write_receipt(path: Optional[str], payload: Dict[str, Any]) -> None:
@@ -454,18 +469,52 @@ def write_receipt(path: Optional[str], payload: Dict[str, Any]) -> None:
 def cmd_verify(args: argparse.Namespace) -> int:
     registry_path = Path(args.registry)
     tsv_path = Path(args.legacy_tsv)
+    norm_out_path = getattr(args, "normalized_out", None)
+    provenance_info: Dict[str, Any] = {
+        "commit": args.commit,
+        "commit_full": getattr(args, "commit_full", "") or "",
+        "tree_sha": getattr(args, "tree_sha", "") or "",
+        "parents": [p for p in str(getattr(args, "parents", "") or "").split() if p],
+        "github_sha": getattr(args, "github_sha", "") or "",
+        "pr_head_sha": getattr(args, "pr_head_sha", "") or "",
+        "pr_base_sha": getattr(args, "pr_base_sha", "") or "",
+        "event_name": getattr(args, "event_name", "") or "",
+        "run_id": getattr(args, "run_id", "") or "",
+        "run_attempt": getattr(args, "run_attempt", "") or "",
+    }
     receipt: Dict[str, Any] = {
         "schema_version": "synkrisis.verification_receipt.v1",
         "mode": "verify",
         "commit": args.commit,
+        "provenance": provenance_info,
         "checkout_root": args.checkout_root,
         "registry_path": str(registry_path),
         "legacy_tsv_path": str(tsv_path),
         "status": "FAIL",
         "classification": "INTERNAL_ERROR",
     }
+    tc_path = getattr(args, "toolchain_capsule", None)
+    if tc_path and Path(tc_path).is_file():
+        try:
+            receipt["toolchain_capsule"] = json.loads(
+                Path(tc_path).read_text(encoding="utf-8"),
+                object_pairs_hook=_no_duplicate_keys_hook,
+            )
+        except VerificationError:
+            raise
+        except Exception as exc:
+            receipt["toolchain_capsule_error"] = str(exc)
 
     try:
+        gh_sha = provenance_info["github_sha"].lower()
+        cm_full = provenance_info["commit_full"].lower()
+        if gh_sha and cm_full and HEX40_RE.match(gh_sha) and HEX40_RE.match(cm_full) and gh_sha != cm_full:
+            raise VerificationError(
+                EXIT_MALFORMED,
+                "PROVENANCE_MISMATCH",
+                f"Checked-out HEAD {cm_full} != GITHUB_SHA {gh_sha}",
+            )
+
         registry = load_and_validate_registry(registry_path)
         env_id, env_meta = resolve_environment_fingerprint(args.uname, args.cc_version)
         receipt["environment"] = env_meta
@@ -476,6 +525,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
             checkout_root=args.checkout_root,
             min_lines=args.min_lines,
         )
+        norm_bytes = meas.pop("_normalized_bytes", None)
+        write_normalized_asm(norm_out_path, norm_bytes)
         if args.stage2_bin and args.stage3_bin:
             p2b, p3b = Path(args.stage2_bin), Path(args.stage3_bin)
             if not p2b.is_file() or not p3b.is_file():
@@ -552,6 +603,12 @@ def cmd_verify(args: argparse.Namespace) -> int:
         print(f"BOOTSTRAP SHA256: {meas['raw_sha256']}")
         print(f"BOOTSTRAP NORM_SHA256: {meas['normalized_sha256']}")
         print(f"TOOLCHAIN: {env_meta['compiler_version']} | {env_meta['uname_srm']}")
+        if provenance_info["commit_full"] or provenance_info["tree_sha"]:
+            print(
+                f"PROVENANCE: commit={provenance_info['commit_full'] or args.commit} "
+                f"tree={provenance_info['tree_sha']} pr_head={provenance_info['pr_head_sha']} "
+                f"pr_base={provenance_info['pr_base_sha']}"
+            )
         print("BOOTSTRAP_HASH_EXIT=0 (verified active pinned MD5 + SHA256 + normalized SHA256)")
         return EXIT_OK
 
@@ -564,6 +621,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
                     checkout_root=args.checkout_root,
                     min_lines=args.min_lines,
                 )
+                norm_bytes = diag_meas.pop("_normalized_bytes", None)
+                write_normalized_asm(norm_out_path, norm_bytes)
                 if args.stage2_bin and args.stage3_bin:
                     p2b, p3b = Path(args.stage2_bin), Path(args.stage3_bin)
                     if p2b.is_file() and p3b.is_file():
@@ -609,6 +668,7 @@ def cmd_enroll(args: argparse.Namespace) -> int:
             checkout_root=args.checkout_root,
             min_lines=args.min_lines,
         )
+        meas.pop("_normalized_bytes", None)
         envs = registry["environments"]
         if env_id in envs:
             cur = envs[env_id]
@@ -677,6 +737,18 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(f"NORMALIZED_DIVERGENCE: {n1} != {n2}", file=sys.stderr)
         return EXIT_DRIFT
 
+    asm_a = getattr(args, "asm_a", None)
+    asm_b = getattr(args, "asm_b", None)
+    if asm_a and asm_b:
+        pa, pb = Path(asm_a), Path(asm_b)
+        if not pa.is_file() or not pb.is_file():
+            print("MALFORMED_RECEIPT: missing --asm-a or --asm-b file", file=sys.stderr)
+            return EXIT_MALFORMED
+        ba, bb = pa.read_bytes(), pb.read_bytes()
+        if ba != bb or sha256_bytes(ba) != n1:
+            print("NORMALIZED_ASM_BYTE_MISMATCH", file=sys.stderr)
+            return EXIT_DRIFT
+
     print(
         f"CROSS_ENV_NORMALIZED_MATCH: normalized_sha256={n1} "
         f"raw_a={m1.get('raw_sha256')} raw_b={m2.get('raw_sha256')}"
@@ -704,6 +776,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         sp.add_argument("--min-lines", type=int, default=MIN_ASM_LINES)
         if subname == "verify":
             sp.add_argument("--receipt-out")
+            sp.add_argument("--normalized-out")
+            sp.add_argument("--toolchain-capsule")
+            sp.add_argument("--commit-full", default="")
+            sp.add_argument("--tree-sha", default="")
+            sp.add_argument("--parents", default="")
+            sp.add_argument("--github-sha", default="")
+            sp.add_argument("--pr-head-sha", default="")
+            sp.add_argument("--pr-base-sha", default="")
+            sp.add_argument("--event-name", default="")
+            sp.add_argument("--run-id", default="")
+            sp.add_argument("--run-attempt", default="")
             sp.add_argument("--skip-tsv-check", action="store_true")
             sp.add_argument("--allow-custom-tsv-hash", action="store_true")
         else:
@@ -719,6 +802,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     cp = sub.add_parser("compare")
     cp.add_argument("receipt_a")
     cp.add_argument("receipt_b")
+    cp.add_argument("--asm-a")
+    cp.add_argument("--asm-b")
 
     args = p.parse_args(argv)
     if args.cmd == "verify":

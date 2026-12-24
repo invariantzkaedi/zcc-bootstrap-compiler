@@ -657,6 +657,152 @@ class TestSynkrisisBootstrapVerification(unittest.TestCase):
         )
         self.assertEqual(res_tamper.returncode, sb.EXIT_LEDGER_MISMATCH)
 
+    def test_10_katholikos_provenance_capsule_and_five_profile_controls(self) -> None:
+        az_checkout = "/home/runner/work/zcc-bootstrap-compiler/zcc-bootstrap-compiler"
+        az_asm = _make_padded_asm(f'    .file 1 "{az_checkout}/zcc.c"\n')
+        az_s2 = self.tmp / "k5_az_2.s"
+        az_s3 = self.tmp / "k5_az_3.s"
+        az_s2.write_bytes(az_asm)
+        az_s3.write_bytes(az_asm)
+        az_md5 = sb.md5_bytes(az_asm)
+        az_sha = sb.sha256_bytes(az_asm)
+        az_norm = sb.sha256_bytes(sb.normalize_bootstrap_asm(az_asm, az_checkout)[0])
+
+        capsule_p = self.tmp / "capsule.json"
+        capsule_p.write_text(
+            json.dumps({"gcc_dumpfullversion": "13.3.0", "gcc_dumpmachine": "x86_64-linux-gnu"}),
+            encoding="utf-8",
+        )
+
+        # AWS kernel resolves strictly to aws_x86_64_gcc13_3 and fails closed until enrolled,
+        # while writing --normalized-out and telemetry.
+        aws_norm_out = self.tmp / "aws13.normalized.s"
+        aws_unq_rec = self.tmp / "aws13_unq.json"
+        r_aws_unq = self._run_cli(
+            "verify",
+            "--stage2-s", str(az_s2),
+            "--stage3-s", str(az_s3),
+            "--registry", str(self.registry),
+            "--legacy-tsv", str(self.tsv),
+            "--uname", "Linux 7.0.0-1018-aws x86_64",
+            "--cc-version", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+            "--checkout-root", az_checkout,
+            "--receipt-out", str(aws_unq_rec),
+            "--normalized-out", str(aws_norm_out),
+            "--toolchain-capsule", str(capsule_p),
+            "--commit-full", "a" * 40,
+            "--github-sha", "a" * 40,
+            "--tree-sha", "b" * 40,
+            "--pr-head-sha", "c" * 40,
+            "--pr-base-sha", "d" * 40,
+        )
+        self.assertEqual(r_aws_unq.returncode, sb.EXIT_UNQUALIFIED, msg=r_aws_unq.stdout + r_aws_unq.stderr)
+        self.assertIn("MEASURED_ENV_PROFILE: aws_x86_64_gcc13_3", r_aws_unq.stdout)
+        self.assertTrue(aws_norm_out.is_file())
+        self.assertEqual(sb.sha256_bytes(aws_norm_out.read_bytes()), az_norm)
+
+        # Provenance mismatch: commit_full != github_sha must fail closed cleanly.
+        r_prov_bad = self._run_cli(
+            "verify",
+            "--stage2-s", str(self.s2),
+            "--stage3-s", str(self.s3),
+            "--registry", str(self.registry),
+            "--legacy-tsv", str(self.tsv),
+            "--uname", "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64",
+            "--cc-version", "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+            "--checkout-root", self.checkout,
+            "--commit-full", "a" * 40,
+            "--github-sha", "f" * 40,
+        )
+        self.assertEqual(r_prov_bad.returncode, sb.EXIT_MALFORMED, msg=r_prov_bad.stdout + r_prov_bad.stderr)
+        self.assertIn("PROVENANCE_MISMATCH", r_prov_bad.stdout + r_prov_bad.stderr)
+
+        # 5-profile convergence + raw normalized assembly byte cmp verification.
+        tsv5 = self.tmp / "five.tsv"
+        tsv5.write_text(
+            "date\tcommit\tmd5_zcc2s\telisions\ttoolchain\tuname\tcomment\n"
+            f"2026-12-24T01:24:50Z\t19d3ab4b\t{self.raw_md5}\t2213\t"
+            "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\tLinux 6.18.58.1-microsoft-standard-WSL2 x86_64\twsl\n"
+            f"2026-12-24T01:47:41Z\t19d3ab4b\t{az_md5}\t2213\t"
+            "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\tLinux 7.0.0-1024-azure x86_64\tazure\n",
+            encoding="utf-8",
+        )
+        reg5 = json.loads(json.dumps(self.reg_data))
+        reg5["legacy_tsv"]["frozen_sha256"] = sb.sha256_bytes(tsv5.read_bytes())
+        reg5["environments"]["wsl2_x86_64_gcc15_2"]["compiler_patch"] = "0"
+        reg5["environments"]["wsl2_x86_64_gcc15_2"]["legacy_tsv_policy"] = "match_toolchain_latest"
+        for eid, ekind, maj_min, cver, policy in (
+            ("azure_x86_64_gcc15_2", "azure", "15.2", "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0", "match_toolchain_latest"),
+            ("azure_x86_64_gcc13_3", "azure", "13.3", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0", "frozen_ledger_integrity_only"),
+            ("aws_x86_64_gcc15_2", "aws", "15.2", "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0", "frozen_ledger_integrity_only"),
+            ("aws_x86_64_gcc13_3", "aws", "13.3", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0", "frozen_ledger_integrity_only"),
+        ):
+            reg5["environments"][eid] = {
+                "env_kind": ekind,
+                "arch": "x86_64",
+                "compiler_family": "gcc",
+                "compiler_major_minor": maj_min,
+                "compiler_patch": "0",
+                "compiler_version": cver,
+                "legacy_tsv_policy": policy,
+                "raw_md5": az_md5,
+                "raw_sha256": az_sha,
+                "normalized_sha256": az_norm,
+                "elisions": 2213,
+            }
+        reg5_p = self.tmp / "reg5.json"
+        reg5_p.write_text(json.dumps(reg5), encoding="utf-8")
+
+        recs, norms = {}, {}
+        for eid, s2p, s3p, cr, un, cc in (
+            ("wsl2_x86_64_gcc15_2", self.s2, self.s3, self.checkout, "Linux 6.18.58.1-microsoft-standard-WSL2 x86_64", "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0"),
+            ("azure_x86_64_gcc15_2", az_s2, az_s3, az_checkout, "Linux 7.0.0-1024-azure x86_64", "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0"),
+            ("azure_x86_64_gcc13_3", az_s2, az_s3, az_checkout, "Linux 7.0.0-1020-azure x86_64", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"),
+            ("aws_x86_64_gcc15_2", az_s2, az_s3, az_checkout, "Linux 7.0.0-1021-aws x86_64", "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0"),
+            ("aws_x86_64_gcc13_3", az_s2, az_s3, az_checkout, "Linux 7.0.0-1018-aws x86_64", "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0"),
+        ):
+            rec_p = self.tmp / f"{eid}_5.json"
+            nrm_p = self.tmp / f"{eid}_5.norm.s"
+            r = self._run_cli(
+                "verify",
+                "--stage2-s", str(s2p),
+                "--stage3-s", str(s3p),
+                "--registry", str(reg5_p),
+                "--legacy-tsv", str(tsv5),
+                "--uname", un,
+                "--cc-version", cc,
+                "--checkout-root", cr,
+                "--receipt-out", str(rec_p),
+                "--normalized-out", str(nrm_p),
+                "--toolchain-capsule", str(capsule_p),
+                "--commit-full", "1" * 40,
+                "--tree-sha", "2" * 40,
+                "--parents", "3" * 40 + " " + "4" * 40,
+                "--pr-head-sha", "4" * 40,
+                "--pr-base-sha", "3" * 40,
+            )
+            self.assertEqual(r.returncode, 0, msg=f"{eid}: {r.stdout}\n{r.stderr}")
+            recs[eid], norms[eid] = rec_p, nrm_p
+
+        rec_obj = json.loads(recs["aws_x86_64_gcc13_3"].read_text(encoding="utf-8"))
+        self.assertEqual(rec_obj["toolchain_capsule"]["gcc_dumpfullversion"], "13.3.0")
+        self.assertEqual(len(rec_obj["provenance"]["parents"]), 2)
+
+        for other in ("azure_x86_64_gcc15_2", "azure_x86_64_gcc13_3", "aws_x86_64_gcc15_2", "aws_x86_64_gcc13_3"):
+            c_ok = self._run_cli(
+                "compare", str(recs["wsl2_x86_64_gcc15_2"]), str(recs[other]),
+                "--asm-a", str(norms["wsl2_x86_64_gcc15_2"]), "--asm-b", str(norms[other]),
+            )
+            self.assertEqual(c_ok.returncode, 0, msg=c_ok.stdout + c_ok.stderr)
+
+        bad_norm = self.tmp / "tampered.norm.s"
+        bad_norm.write_bytes(norms["aws_x86_64_gcc13_3"].read_bytes().replace(b"nop", b"ret", 1) + b"#")
+        c_bad = self._run_cli(
+            "compare", str(recs["wsl2_x86_64_gcc15_2"]), str(recs["aws_x86_64_gcc13_3"]),
+            "--asm-a", str(norms["wsl2_x86_64_gcc15_2"]), "--asm-b", str(bad_norm),
+        )
+        self.assertEqual(c_bad.returncode, sb.EXIT_DRIFT)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

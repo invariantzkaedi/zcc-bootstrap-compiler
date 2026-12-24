@@ -1,30 +1,15 @@
-compiler:
+documentation:
   - changed-files:
       - any-glob-to-any-file:
-          - "src/ir/**"
-          - "src/verifier/**"
-optimizer:
+          - "docs/**"
+          - "**/*.md"
+
+enhancement:
   - changed-files:
       - any-glob-to-any-file:
-          - "src/opt/**"
-perf:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "scripts/bench/**"
-          - "benchmarks/**"
-ci:
-  - changed-files:
-      - any-glob-to-any-file:
-          - ".github/workflows/**"
-infra:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "scripts/ci/**"
-qa:
-  - changed-files:
-      - any-glob-to-any-file:
+          - "src/**"
+          - "contracts/**"
+          - "scripts/**"
           - "tests/**"
-release:
-  - changed-files:
-      - any-glob-to-any-file:
-          - "docs/releases/**"
+          - "*.c"
+          - "*.h"
