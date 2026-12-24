@@ -1,100 +1,120 @@
 #!/usr/bin/env bash
-# Item 4: automated per-commit bootstrap-hash logger with host-toolchain identity.
-# Appends one row to BOOTSTRAP_BASELINES.tsv on each invocation (CI-friendly).
-# Verdict logic: compares against the last locked row for the same toolchain key
-# and exits nonzero on unexplained drift.
+# Fail-closed bootstrap verification & separated enrollment wrapper (SYNKRISIS OMEGA).
+#
+# Verification mode (default AND `--check` / `--readonly`):
+#   Strictly read-only against BOOTSTRAP_BASELINES.tsv and contracts/bootstrap_active_baselines.json.
+#   Verifies stage2 == stage3 byte identity, MD5 legacy parity, SHA-256, normalized SHA-256,
+#   and environment qualification. Unknown environments fail closed (`UNQUALIFIED_ENVIRONMENT`).
+#
+# Enrollment mode (explicit `--enroll` only):
+#   Separately records active environment digests into contracts/bootstrap_active_baselines.json
+#   without silently rewriting an existing mismatched baseline unless `--allow-update` is passed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-CHECK_ONLY=0
+
+MODE="verify"
+ALLOW_UPDATE=0
+SKIP_BUILD=0
+RECEIPT_OUT=""
 COMMENT=""
-for arg in "$@"; do
-  case "$arg" in
+
+while [ $# -gt 0 ]; do
+  case "$1" in
     --check|--readonly)
-      CHECK_ONLY=1
+      if [ "$MODE" = "enroll" ]; then
+        echo "ERROR: cannot combine --enroll with --check/--readonly" >&2
+        exit 2
+      fi
+      MODE="verify"
+      shift
+      ;;
+    --enroll)
+      MODE="enroll"
+      shift
+      ;;
+    --allow-update)
+      ALLOW_UPDATE=1
+      shift
+      ;;
+    --skip-build)
+      SKIP_BUILD=1
+      shift
+      ;;
+    --receipt-out)
+      RECEIPT_OUT="${2:?--receipt-out requires a path}"
+      shift 2
       ;;
     *)
       if [ -z "$COMMENT" ]; then
-        COMMENT="$arg"
+        COMMENT="$1"
       else
-        COMMENT="$COMMENT $arg"
+        COMMENT="$COMMENT $1"
       fi
+      shift
       ;;
   esac
 done
 
 LEDGER="${BOOTSTRAP_LEDGER:-BOOTSTRAP_BASELINES.tsv}"
-if [ "$CHECK_ONLY" -eq 1 ] && [ ! -f "$LEDGER" ]; then
-  echo "BOOTSTRAP CHECK FAILED — ledger missing: $LEDGER"
+REGISTRY="${BOOTSTRAP_ACTIVE_REGISTRY:-contracts/bootstrap_active_baselines.json}"
+
+if [ ! -f "$LEDGER" ]; then
+  echo "BOOTSTRAP CHECK FAILED — legacy ledger missing: $LEDGER" >&2
+  exit 2
+fi
+if [ ! -f "$REGISTRY" ]; then
+  echo "BOOTSTRAP CHECK FAILED — active baseline registry missing: $REGISTRY" >&2
   exit 2
 fi
 
-BUILD_LOG=$(mktemp)
-make selfhost >"$BUILD_LOG" 2>&1 || { echo "SELFHOST FAILED — cannot baseline"; cat "$BUILD_LOG"; exit 2; }
-
-HASH=$(md5sum zcc2.s | cut -d' ' -f1 | tr -d ' \t\r\n')
-COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "nogit")
-CC_ID=$( ${CC:-gcc} --version | head -1 )
-UNAME=$(uname -srm)
-ELISIONS=$(grep -oE '[0-9]+ elided' "$BUILD_LOG" | head -1 | grep -oE '[0-9]+' || echo "?")
-rm -f "$BUILD_LOG"
-DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-
-if [ "$CHECK_ONLY" -eq 0 ] && [ ! -f "$LEDGER" ]; then
-  printf "date\tcommit\tmd5_zcc2s\telisions\ttoolchain\tuname\tcomment\n" > "$LEDGER"
+ELISIONS="0"
+if [ "$SKIP_BUILD" -eq 0 ]; then
+  BUILD_LOG=$(mktemp)
+  make selfhost >"$BUILD_LOG" 2>&1 || { echo "SELFHOST FAILED — cannot verify/enroll" >&2; cat "$BUILD_LOG" >&2; rm -f "$BUILD_LOG"; exit 2; }
+  ELISIONS=$(grep -oE '[0-9]+ elided' "$BUILD_LOG" | head -1 | grep -oE '[0-9]+' || echo "0")
+  rm -f "$BUILD_LOG"
 fi
 
-python3 - <<EOF
-import sys
+if [ ! -s zcc2.s ] || [ ! -s zcc3.s ]; then
+  echo "BOOTSTRAP CHECK FAILED — zcc2.s or zcc3.s missing/empty" >&2
+  exit 6
+fi
 
-ledger = "$LEDGER"
-current_hash = "$HASH".strip()
-commit = "$COMMIT".strip()
-elisions = "$ELISIONS".strip()
-cc_id = """$CC_ID""".strip()
-uname = """$UNAME""".strip()
-comment = """$COMMENT""".strip()
-date = "$DATE".strip()
-check_only = int("$CHECK_ONLY")
+if ! cmp -s zcc2.s zcc3.s; then
+  echo "STAGE2_STAGE3_DIVERGENCE — cmp zcc2.s zcc3.s failed" >&2
+  exit 6
+fi
 
-uname_lower = uname.lower()
-is_azure = "azure" in uname_lower
-is_wsl = "wsl" in uname_lower or "microsoft" in uname_lower
+COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "HEAD")
+CC_ID=$(${CC:-gcc} --version | head -1)
+UNAME=$(uname -srm)
+DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-valid_hashes = set()
-try:
-    with open(ledger, "r", encoding="utf-8", errors="ignore") as f:
-        for line in f:
-            parts = line.rstrip("\r\n").split("\t")
-            if len(parts) >= 6:
-                row_hash = parts[2].strip()
-                row_uname = parts[5].strip().lower()
-                if is_azure and "azure" in row_uname:
-                    valid_hashes.add(row_hash)
-                elif is_wsl and ("wsl" in row_uname or "microsoft" in row_uname):
-                    valid_hashes.add(row_hash)
-                elif not is_azure and not is_wsl:
-                    valid_hashes.add(row_hash)
-except Exception:
-    pass
+PY_ARGS=(
+  --stage2-s zcc2.s
+  --stage3-s zcc3.s
+  --registry "$REGISTRY"
+  --legacy-tsv "$LEDGER"
+  --uname "$UNAME"
+  --cc-version "$CC_ID"
+  --checkout-root "$PWD"
+  --commit "$COMMIT"
+  --elisions "$ELISIONS"
+)
 
-if check_only == 0:
-    # Append current run row
-    with open(ledger, "a", encoding="utf-8") as f:
-        f.write(f"{date}\t{commit}\t{current_hash}\t{elisions}\t{cc_id}\t{uname}\t{comment}\n")
+if [ -f zcc2 ] && [ -f zcc3 ]; then
+  PY_ARGS+=(--stage2-bin zcc2 --stage3-bin zcc3)
+fi
 
-print(f"BOOTSTRAP HASH: {current_hash}  commit={commit}  elisions={elisions}  check_only={check_only}")
-print(f"TOOLCHAIN: {cc_id} | {uname}")
-
-if check_only == 1 and not valid_hashes:
-    print(f"DRIFT CHECK FAILED — no prior baselines for toolchain in {ledger}")
-    print("BOOTSTRAP_HASH_EXIT=1")
-    sys.exit(1)
-
-if valid_hashes and current_hash not in valid_hashes:
-    print(f"DRIFT DETECTED vs prior same-toolchain baselines: {valid_hashes}")
-    print("BOOTSTRAP_HASH_EXIT=1 (codegen drifted or units added — review required)")
-    sys.exit(1)
-
-print("BOOTSTRAP_HASH_EXIT=0 (stable or first baseline for this toolchain)")
-sys.exit(0)
-EOF
+if [ "$MODE" = "verify" ]; then
+  if [ -n "$RECEIPT_OUT" ]; then
+    PY_ARGS+=(--receipt-out "$RECEIPT_OUT")
+  fi
+  exec python3 -O -B scripts/synkrisis_bootstrap.py verify "${PY_ARGS[@]}"
+else
+  PY_ARGS+=(--timestamp "$DATE" --comment "$COMMENT")
+  if [ "$ALLOW_UPDATE" -eq 1 ]; then
+    PY_ARGS+=(--allow-update)
+  fi
+  exec python3 -O -B scripts/synkrisis_bootstrap.py enroll "${PY_ARGS[@]}"
+fi
